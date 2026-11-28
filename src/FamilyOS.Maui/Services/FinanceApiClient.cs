@@ -31,6 +31,9 @@ public sealed class FinanceApiClient
     public Task<BudgetEnvelopeDto> CreateEnvelopeAsync(string name, string? category = null, long initialFundMinor = 0, CancellationToken ct = default) =>
         PostAsync<BudgetEnvelopeDto>("api/finance/envelopes", new { name, category, initialFundMinor }, ct);
 
+    public Task<BudgetEnvelopeDto> RenameAsync(Guid id, string name, CancellationToken ct = default) =>
+        PutAsync<BudgetEnvelopeDto>($"api/finance/envelopes/{id}/name", new { name }, ct);
+
     public Task<BudgetEnvelopeDto> FundAsync(Guid id, long amountMinor, string? memo = null, CancellationToken ct = default) =>
         PostAsync<BudgetEnvelopeDto>($"api/finance/envelopes/{id}/fund", new { amountMinor, memo }, ct);
 
@@ -74,6 +77,9 @@ public sealed class FinanceApiClient
     public Task<AllowanceDto> EndAllowanceAsync(Guid id, CancellationToken ct = default) =>
         PostAsync<AllowanceDto>($"api/finance/allowances/{id}/end", new { }, ct);
 
+    public Task<AllowanceDto> SetAllowanceSourceAsync(Guid id, Guid? sourceEnvelopeId, CancellationToken ct = default) =>
+        PutAsync<AllowanceDto>($"api/finance/allowances/{id}/source", new { sourceEnvelopeId }, ct);
+
     public async Task<int> ApplyDueAllowancesAsync(CancellationToken ct = default)
     {
         var result = await PostAsync<ApplyDueResult>("api/finance/allowances/apply-due", new { }, ct);
@@ -89,6 +95,13 @@ public sealed class FinanceApiClient
     private async Task<T> PostAsync<T>(string relative, object body, CancellationToken ct)
     {
         using var request = await AuthorizedAsync(HttpMethod.Post, relative, ct);
+        request.Content = new StringContent(JsonSerializer.Serialize(body, JsonOptions), Encoding.UTF8, "application/json");
+        return await SendAsync<T>(request, ct);
+    }
+
+    private async Task<T> PutAsync<T>(string relative, object body, CancellationToken ct)
+    {
+        using var request = await AuthorizedAsync(HttpMethod.Put, relative, ct);
         request.Content = new StringContent(JsonSerializer.Serialize(body, JsonOptions), Encoding.UTF8, "application/json");
         return await SendAsync<T>(request, ct);
     }
