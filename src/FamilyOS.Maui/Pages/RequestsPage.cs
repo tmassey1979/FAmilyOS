@@ -105,8 +105,10 @@ public sealed class RequestsPage : ContentPage
         catch (FamilyApiException ex)
         {
             _items.Children.Clear();
-            await CopyApiErrorToClipboardAsync(ex);
-            _status.Text = $"{ex.Message} (error details copied to clipboard)";
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied
+                ? $"{ex.Message} (full error details copied to clipboard)"
+                : $"{ex.Message} (clipboard copy failed; please retry)";
         }
         catch (HttpRequestException)
         {
@@ -148,8 +150,10 @@ public sealed class RequestsPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            await CopyApiErrorToClipboardAsync(ex);
-            _status.Text = $"{ex.Message} (error details copied to clipboard)";
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied
+                ? $"{ex.Message} (full error details copied to clipboard)"
+                : $"{ex.Message} (clipboard copy failed; please retry)";
         }
         catch (OperationCanceledException)
         {
@@ -407,8 +411,10 @@ public sealed class RequestsPage : ContentPage
             await _api.AskQuestionAsync(requestId, question.Trim());
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { await CopyApiErrorToClipboardAsync(ex);
-            _status.Text = $"{ex.Message} (error details copied to clipboard)"; }
+        catch (FamilyApiException ex) { var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied
+                ? $"{ex.Message} (full error details copied to clipboard)"
+                : $"{ex.Message} (clipboard copy failed; please retry)"; }
         catch (Exception) { _status.Text = "Could not send that question. Try again."; }
     }
 
@@ -444,8 +450,10 @@ public sealed class RequestsPage : ContentPage
                 Title = "History", Content = new ScrollView { Content = content }
             }));
         }
-        catch (FamilyApiException ex) { await CopyApiErrorToClipboardAsync(ex);
-            _status.Text = $"{ex.Message} (error details copied to clipboard)"; }
+        catch (FamilyApiException ex) { var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied
+                ? $"{ex.Message} (full error details copied to clipboard)"
+                : $"{ex.Message} (clipboard copy failed; please retry)"; }
         catch (Exception) { _status.Text = "Could not load request history. Try again."; }
     }
 
@@ -459,8 +467,10 @@ public sealed class RequestsPage : ContentPage
             await _api.AnswerQuestionAsync(requestId, questionId, answer.Trim());
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { await CopyApiErrorToClipboardAsync(ex);
-            _status.Text = $"{ex.Message} (error details copied to clipboard)"; }
+        catch (FamilyApiException ex) { var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied
+                ? $"{ex.Message} (full error details copied to clipboard)"
+                : $"{ex.Message} (clipboard copy failed; please retry)"; }
         catch (Exception) { _status.Text = "Could not send that answer. Try again."; }
     }
 
@@ -539,8 +549,10 @@ public sealed class RequestsPage : ContentPage
                         satisfy.Clicked += async (_, _) =>
                         {
                             try { await _api.SatisfyConditionAsync(condition.Id); await LoadAsync(); }
-                            catch (FamilyApiException ex) { await CopyApiErrorToClipboardAsync(ex);
-            _status.Text = $"{ex.Message} (error details copied to clipboard)"; }
+                            catch (FamilyApiException ex) { var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied
+                ? $"{ex.Message} (full error details copied to clipboard)"
+                : $"{ex.Message} (clipboard copy failed; please retry)"; }
                             catch (Exception) { _status.Text = "Could not update that condition. Try again."; }
                         };
                         stack.Children.Add(satisfy);
@@ -640,8 +652,10 @@ public sealed class RequestsPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            await CopyApiErrorToClipboardAsync(ex);
-            _status.Text = $"{ex.Message} (error details copied to clipboard)";
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied
+                ? $"{ex.Message} (full error details copied to clipboard)"
+                : $"{ex.Message} (clipboard copy failed; please retry)";
         }
         catch (Exception)
         {
@@ -754,8 +768,10 @@ public sealed class RequestsPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            await CopyApiErrorToClipboardAsync(ex);
-            _status.Text = $"{ex.Message} (error details copied to clipboard)";
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied
+                ? $"{ex.Message} (full error details copied to clipboard)"
+                : $"{ex.Message} (clipboard copy failed; please retry)";
         }
         catch (Exception ex)
         {
@@ -776,19 +792,8 @@ public sealed class RequestsPage : ContentPage
         border.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
         _items.Children.Add(border);
     }
-    private async Task CopyApiErrorToClipboardAsync(Exception exception)
-    {
-        try
-        {
-            // Include the full exception so backend status, response details, and stack
-            // information are available when sharing a bug report.
-            await Microsoft.Maui.ApplicationModel.DataTransfer.Clipboard.Default.SetTextAsync(exception.ToString());
-        }
-        catch
-        {
-            // Clipboard access must never hide the original API error.
-        }
-    }
+    private Task<bool> CopyApiErrorToClipboardAsync(Exception exception) =>
+        ErrorClipboard.TryCopyAsync(exception);
 
 
 }
