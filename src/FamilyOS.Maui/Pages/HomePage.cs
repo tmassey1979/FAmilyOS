@@ -77,31 +77,6 @@ public sealed class HomePage : ContentPage
 
     private View BuildShell()
     {
-        var crest = new Label
-        {
-            Text = "\u25C8",
-            FontSize = 15,
-            VerticalTextAlignment = TextAlignment.Center
-        };
-        crest.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
-
-        var brand = new Label
-        {
-            Text = "FAMILY OS",
-            FontSize = 12,
-            FontAttributes = FontAttributes.Bold,
-            CharacterSpacing = 2.2,
-            VerticalTextAlignment = TextAlignment.Center
-        };
-        brand.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
-
-        var brandRow = new HorizontalStackLayout
-        {
-            Spacing = 8,
-            VerticalOptions = LayoutOptions.Center,
-            Children = { crest, brand }
-        };
-
         var top = new Grid
         {
             ColumnDefinitions =
@@ -110,7 +85,7 @@ public sealed class HomePage : ContentPage
                 new ColumnDefinition(GridLength.Auto)
             }
         };
-        top.Add(brandRow, 0, 0);
+        top.Add(new BoxView { Opacity = 0 }, 0, 0);
         top.Add(_editToggle, 1, 0);
 
         var scan = new BoxView { HeightRequest = 2, Opacity = 0.9, Margin = new Thickness(0, 2, 0, 0) };
