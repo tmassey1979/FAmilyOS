@@ -20,6 +20,7 @@ public static class HomeModuleCatalog
         new("tasks", "Tasks", "Assign & track", "menu_tasks.png", nameof(Pages.TasksPage), "✓", "#DBEAFE"),
         new("calendar", "Calendar", "Events & plans", "menu_calendar.png", nameof(Pages.CalendarPage), "▦", "#E0E7FF"),
         new("requests", "Requests", "Ask & approve", "menu_requests.png", nameof(Pages.RequestsPage), "✉", "#FCE7F3"),
+        new("budget", "Budget", "Envelopes & allowances", "menu_outcomes.png", nameof(Pages.BudgetPage), "$", "#DCFCE7"),
         new("meals", "Meals", "Plan & share", "menu_meals.png", nameof(Pages.MealsPage), "◉", "#D1FAE5"),
         new("recipes", "Recipes", "Family favorites", "menu_meals.png", nameof(Pages.RecipesPage), "▤", "#FCE7F3"),
         new("ingredients", "Ingredients", "Shared catalog", "menu_shopping.png", nameof(Pages.IngredientsPage), "✣", "#E0F2FE"),
