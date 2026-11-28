@@ -1,3 +1,6 @@
+using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.ApplicationModel.DataTransfer;
+
 namespace FamilyOS.Maui.Services;
 
 /// <summary>Copies diagnostic details from API failures and verifies the clipboard write.</summary>
