@@ -584,6 +584,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     private async Task<bool> CopyApiErrorToClipboardAsync(Exception exception)
     {
         _lastErrorDetails = exception.ToString();
+        _copyErrorButton.IsVisible = true;
         return await ErrorClipboard.TryCopyTextAsync(_lastErrorDetails);
     }
 
