@@ -4,6 +4,7 @@ using MediatR;
 using FamilyOS.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace FamilyOS.Api.Controllers;
 
@@ -58,7 +59,21 @@ public class TasksController : ControllerBase
 
     [HttpPost("{id:guid}/decline")]
     public async Task<ActionResult<TaskDto>> Decline(Guid id, [FromBody] DeclineBody? body, CancellationToken ct)
-        => Ok(await _mediator.Send(new DeclineTaskCommand(id, body?.ReasonId, body?.Note), ct));
+    {
+        try
+        {
+            return Ok(await _mediator.Send(new DeclineTaskCommand(id, body?.ReasonId, body?.Note), ct));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another action (or another household member) changed this task between
+            // load and save. Return a refreshable conflict instead of an opaque 500.
+            return Conflict(new
+            {
+                error = "This task changed before the decline could be saved. Refresh the task list and try again."
+            });
+        }
+    }
 
     [HttpPost("{id:guid}/start")]
     public async Task<ActionResult<TaskDto>> Start(Guid id, CancellationToken ct)
