@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using FamilyOS.Application.Common;
 using FamilyOS.Application.Interfaces;
 using FamilyOS.Domain.Common;
