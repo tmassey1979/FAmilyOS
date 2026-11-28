@@ -42,7 +42,7 @@ public sealed class HomePage : ContentPage
             new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto),
             new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto),
             new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto),
-            new RowDefinition(GridLength.Auto)
+            new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto)
         },
         ColumnSpacing = 10,
         RowSpacing = 10
@@ -386,21 +386,22 @@ public sealed class HomePage : ContentPage
         // Secondary pages use the exact global routes registered by AppShell.
         AddModule(0, 0, "Tasks", "Assigned work", nameof(TasksPage));
         AddModule(1, 0, "Requests", "Approvals", nameof(RequestsPage));
-        AddModule(0, 1, "Calendar", "Coming up", nameof(CalendarPage));
-        AddModule(1, 1, "Family", "Household", "//family");
-        AddModule(0, 2, "Meals", "Plan & shop", nameof(MealsPage));
-        AddModule(1, 2, "Map", "Locations", "//map");
-        AddModule(0, 3, "Recipes", "Family recipes", nameof(RecipesPage));
-        AddModule(1, 3, "Ingredients", "Pantry & ingredients", nameof(IngredientsPage));
-        AddModule(0, 4, "Shopping", "Shopping lists", nameof(ShoppingPage));
-        AddModule(1, 4, "Chat", "Family conversations", nameof(ChatPage));
-        AddModule(0, 5, "Notifications", "Updates & alerts", nameof(NotificationsPage));
-        AddModule(1, 5, "Outcomes", "Goals & progress", nameof(OutcomesPage));
-        AddModule(0, 6, "Location", "Location sharing", nameof(LocationPage));
-        AddModule(1, 6, "Check-ins", "Family check-ins", nameof(CheckInsPage));
-        AddModule(0, 7, "Emergency SOS", "Urgent help", nameof(EmergencySosPage));
-        AddModule(1, 7, "Saved Places", "Important places", nameof(SavedPlacesPage));
-        AddModule(0, 8, "Settings", "FamilyOS preferences", nameof(SettingsPage));
+        AddModule(0, 1, "Budget", "Envelopes & allowances", nameof(BudgetPage));
+        AddModule(1, 1, "Calendar", "Coming up", nameof(CalendarPage));
+        AddModule(0, 2, "Family", "Household", "//family");
+        AddModule(1, 2, "Meals", "Plan & shop", nameof(MealsPage));
+        AddModule(0, 3, "Map", "Locations", "//map");
+        AddModule(1, 3, "Recipes", "Family recipes", nameof(RecipesPage));
+        AddModule(0, 4, "Ingredients", "Pantry & ingredients", nameof(IngredientsPage));
+        AddModule(1, 4, "Shopping", "Shopping lists", nameof(ShoppingPage));
+        AddModule(0, 5, "Chat", "Family conversations", nameof(ChatPage));
+        AddModule(1, 5, "Notifications", "Updates & alerts", nameof(NotificationsPage));
+        AddModule(0, 6, "Outcomes", "Goals & progress", nameof(OutcomesPage));
+        AddModule(1, 6, "Location", "Location sharing", nameof(LocationPage));
+        AddModule(0, 7, "Check-ins", "Family check-ins", nameof(CheckInsPage));
+        AddModule(1, 7, "Emergency SOS", "Urgent help", nameof(EmergencySosPage));
+        AddModule(0, 8, "Saved Places", "Important places", nameof(SavedPlacesPage));
+        AddModule(1, 8, "Settings", "FamilyOS preferences", nameof(SettingsPage));
     }
 
     private void AddModule(int col, int row, string title, string subtitle, string route)
@@ -411,7 +412,7 @@ public sealed class HomePage : ContentPage
         s.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
         var glyph = title switch
         {
-            "Tasks" => "☑", "Requests" => "▤", "Calendar" => "▦", "Family" => "♧",
+            "Tasks" => "☑", "Requests" => "▤", "Budget" => "$", "Calendar" => "▦", "Family" => "♧",
             "Meals" => "◉", "Map" => "⌖", "Recipes" => "♨", "Ingredients" => "✿",
             "Shopping" => "🛒", "Chat" => "☏", "Notifications" => "◉", "Outcomes" => "✧",
             "Location" => "⌖", "Check-ins" => "✓", "Emergency SOS" => "⚕",

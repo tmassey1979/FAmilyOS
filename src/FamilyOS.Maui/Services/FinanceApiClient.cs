@@ -36,10 +36,11 @@ public sealed class FinanceApiClient
     public Task<BudgetEnvelopeDto> FundAsync(Guid id, long amountMinor, string? memo = null, CancellationToken ct = default) =>
         PostAsync<BudgetEnvelopeDto>($"api/finance/envelopes/{id}/fund", new { amountMinor, memo }, ct);
 
-    public Task<int> ApplyDueAllowancesAsync(CancellationToken ct = default) =>
-        PostAsync<ApplyDueResult>("api/finance/allowances/apply-due", new { }, ct)
-            .ContinueWith(t => t.Result.Applied, ct, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default)
-            .Unwrap();
+    public async Task<int> ApplyDueAllowancesAsync(CancellationToken ct = default)
+    {
+        var result = await PostAsync<ApplyDueResult>("api/finance/allowances/apply-due", new { }, ct);
+        return result.Applied;
+    }
 
     private async Task<T> GetAsync<T>(string relative, CancellationToken ct)
     {
@@ -82,17 +83,7 @@ public sealed class FinanceApiClient
             throw new FamilyApiException(response.StatusCode, message);
         }
 
-        if (typeof(T) == typeof(object) || response.StatusCode == HttpStatusCode.NoContent)
-            return default!;
-
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
-        if (typeof(T) == typeof(ApplyDueResult))
-        {
-            var result = await JsonSerializer.DeserializeAsync<ApplyDueResult>(stream, JsonOptions, timeout.Token)
-                ?? new ApplyDueResult(0);
-            return (T)(object)result;
-        }
-
         var data = await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, timeout.Token);
         if (data is null)
             throw new InvalidOperationException("The FamilyOS finance API returned an empty response.");
