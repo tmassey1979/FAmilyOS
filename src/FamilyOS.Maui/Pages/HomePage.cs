@@ -127,14 +127,18 @@ public sealed class HomePage : ContentPage
             Content = _members
         };
 
-        return new VerticalStackLayout
+        var fixedHeader = new VerticalStackLayout
         {
-            Padding = new Thickness(16, 10, 16, 28),
+            Padding = new Thickness(16, 10, 16, 8),
+            Spacing = 8,
+            Children = { top, scan }
+        };
+        var pageBody = new VerticalStackLayout
+        {
+            Padding = new Thickness(16, 8, 16, 28),
             Spacing = 14,
             Children =
             {
-                top,
-                scan,
                 membersScroll,
                 BuildStatusPanel(),
                 _statsGrid,
@@ -142,6 +146,13 @@ public sealed class HomePage : ContentPage
                 _moduleGrid
             }
         };
+        var root = new Grid
+        {
+            RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) }
+        };
+        root.Add(fixedHeader, 0, 0);
+        root.Add(new ScrollView { Content = pageBody }, 0, 1);
+        return root;
     }
 
     private View BuildStatusPanel()
@@ -204,8 +215,15 @@ public sealed class HomePage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _editToggle.IsVisible = true;
         if (!_loading)
             await LoadAsync();
+    }
+
+    protected override void OnDisappearing()
+    {
+        _editToggle.IsVisible = false;
+        base.OnDisappearing();
     }
 
     private void ToggleEditMode()
@@ -415,7 +433,27 @@ public sealed class HomePage : ContentPage
         t.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         var s = new Label { Text = subtitle, FontSize = 11 };
         s.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        var body = new VerticalStackLayout { Spacing = 4, Children = { t, s }, Padding = new Thickness(14) };
+        var glyph = title switch
+        {
+            "Tasks" => "☑", "Requests" => "▤", "Calendar" => "▦", "Family" => "♧",
+            "Meals" => "◉", "Map" => "⌖", "Recipes" => "♨", "Ingredients" => "✿",
+            "Shopping" => "🛒", "Chat" => "☏", "Notifications" => "◉", "Outcomes" => "✧",
+            "Location" => "⌖", "Check-ins" => "✓", "Emergency SOS" => "⚕",
+            "Saved Places" => "⚑", "Settings" => "⚙", _ => "◇"
+        };
+        var icon = new Label
+        {
+            Text = glyph,
+            FontSize = 25,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalTextAlignment = TextAlignment.Center,
+            VerticalTextAlignment = TextAlignment.Center,
+            WidthRequest = 42,
+            HeightRequest = 42
+        };
+        icon.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
+        var titleRow = new HorizontalStackLayout { Spacing = 10, Children = { icon, new VerticalStackLayout { Spacing = 4, Children = { t, s }, VerticalOptions = LayoutOptions.Center } } };
+        var body = new VerticalStackLayout { Spacing = 4, Children = { titleRow }, Padding = new Thickness(14) };
         var border = new Border
         {
             StrokeThickness = 1,
