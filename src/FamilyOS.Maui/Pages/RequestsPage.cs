@@ -105,7 +105,8 @@ public sealed class RequestsPage : ContentPage
         catch (FamilyApiException ex)
         {
             _items.Children.Clear();
-            _status.Text = ex.Message;
+            await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = $"{ex.Message} (error details copied to clipboard)";
         }
         catch (HttpRequestException)
         {
@@ -147,7 +148,8 @@ public sealed class RequestsPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = $"{ex.Message} (error details copied to clipboard)";
         }
         catch (OperationCanceledException)
         {
@@ -405,7 +407,8 @@ public sealed class RequestsPage : ContentPage
             await _api.AskQuestionAsync(requestId, question.Trim());
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = $"{ex.Message} (error details copied to clipboard)"; }
         catch (Exception) { _status.Text = "Could not send that question. Try again."; }
     }
 
@@ -441,7 +444,8 @@ public sealed class RequestsPage : ContentPage
                 Title = "History", Content = new ScrollView { Content = content }
             }));
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = $"{ex.Message} (error details copied to clipboard)"; }
         catch (Exception) { _status.Text = "Could not load request history. Try again."; }
     }
 
@@ -455,7 +459,8 @@ public sealed class RequestsPage : ContentPage
             await _api.AnswerQuestionAsync(requestId, questionId, answer.Trim());
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = $"{ex.Message} (error details copied to clipboard)"; }
         catch (Exception) { _status.Text = "Could not send that answer. Try again."; }
     }
 
@@ -534,7 +539,8 @@ public sealed class RequestsPage : ContentPage
                         satisfy.Clicked += async (_, _) =>
                         {
                             try { await _api.SatisfyConditionAsync(condition.Id); await LoadAsync(); }
-                            catch (FamilyApiException ex) { _status.Text = ex.Message; }
+                            catch (FamilyApiException ex) { await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = $"{ex.Message} (error details copied to clipboard)"; }
                             catch (Exception) { _status.Text = "Could not update that condition. Try again."; }
                         };
                         stack.Children.Add(satisfy);
@@ -634,7 +640,8 @@ public sealed class RequestsPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = $"{ex.Message} (error details copied to clipboard)";
         }
         catch (Exception)
         {
@@ -747,7 +754,8 @@ public sealed class RequestsPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = $"{ex.Message} (error details copied to clipboard)";
         }
         catch (Exception ex)
         {
@@ -768,4 +776,19 @@ public sealed class RequestsPage : ContentPage
         border.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
         _items.Children.Add(border);
     }
+    private async Task CopyApiErrorToClipboardAsync(Exception exception)
+    {
+        try
+        {
+            // Include the full exception so backend status, response details, and stack
+            // information are available when sharing a bug report.
+            await Microsoft.Maui.ApplicationModel.DataTransfer.Clipboard.Default.SetTextAsync(exception.ToString());
+        }
+        catch
+        {
+            // Clipboard access must never hide the original API error.
+        }
+    }
+
+
 }
