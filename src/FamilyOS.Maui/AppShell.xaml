@@ -5,6 +5,8 @@
        x:Class="FamilyOS.Maui.AppShell"
        FlyoutBehavior="Disabled"
        Shell.NavBarIsVisible="True"
+       Shell.TabBarIsVisible="True"
+       Shell.NavBarHasShadow="False"
        Shell.BackgroundColor="{StaticResource BgPage}"
        Shell.ForegroundColor="{StaticResource TextPrimary}"
        Shell.TitleColor="{StaticResource TextPrimary}"
