@@ -36,9 +36,18 @@
     <MauiImage Update="Resources\Images\menu_*.png" BaseSize="24,24" Resize="True" />
   </ItemGroup>
 
-  <ItemGroup>
-    <MauiImage Update="Resources\Images\familyos-wordmark.png" />
-  </ItemGroup>
+  <!--
+    Brand/menu PNGs are generated immediately before dotnet publish. Refresh MAUI's
+    image items immediately before Resizetizer runs so generated files are packaged
+    even when the initial project evaluation happened before those files existed.
+  -->
+  <Target Name="IncludeGeneratedFamilyOsImages" BeforeTargets="ResizetizeImages">
+    <ItemGroup>
+      <MauiImage Remove="@(MauiImage)" />
+      <MauiImage Include="Resources\Images\**\*.*" />
+      <MauiImage Update="Resources\Images\menu_*.png" BaseSize="24,24" Resize="True" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.0" />
