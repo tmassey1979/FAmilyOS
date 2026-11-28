@@ -5,7 +5,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APPICON_DIR="$ROOT/src/FamilyOS.Maui/Resources/AppIcon"
 SPLASH_DIR="$ROOT/src/FamilyOS.Maui/Resources/Splash"
-mkdir -p "$APPICON_DIR" "$SPLASH_DIR"
+IMAGE_DIR="$ROOT/src/FamilyOS.Maui/Resources/Images"
+mkdir -p "$APPICON_DIR" "$SPLASH_DIR" "$IMAGE_DIR"
+
+# The global Shell title bar uses the official light wordmark on its dark surface.
+WORDMARK_SRC="$ROOT/mobile/assets/brand/logo-wordmark-light.png"
+if [[ ! -s "$WORDMARK_SRC" ]]; then
+  echo "::error::Required FamilyOS light wordmark is missing: $WORDMARK_SRC"
+  exit 1
+fi
+cp "$WORDMARK_SRC" "$IMAGE_DIR/familyos-wordmark.png"
 
 ensure_pillow() {
   if python3 -c "from PIL import Image" 2>/dev/null; then
