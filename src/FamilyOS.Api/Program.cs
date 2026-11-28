@@ -162,8 +162,6 @@ try
         await DatabaseStartup.RunAsync(migrationDb, migrationLogger, applyMigrations);
     }
 
-    // Keep API documentation available in production during the current rollout.
-    // Set Swagger:Enabled=false (environment variable Swagger__Enabled=false) at launch to disable it.
     if (app.Configuration.GetValue("Swagger:Enabled", true))
     {
         app.UseSwagger();
@@ -306,6 +304,7 @@ try
         await EnsureLocationSchema.RunAsync(db, schemaLog);
         await EnsureAvatarSchema.RunAsync(db, schemaLog);
         await EnsureTaskSchema.RunAsync(db, schemaLog);
+        await EnsureFinanceSchema.RunAsync(db, schemaLog);
     }
 
     var avatarsRoot = Path.Combine(app.Environment.ContentRootPath, "avatars");
