@@ -8,8 +8,8 @@ SPLASH_DIR="$ROOT/src/FamilyOS.Maui/Resources/Splash"
 IMAGE_DIR="$ROOT/src/FamilyOS.Maui/Resources/Images"
 mkdir -p "$APPICON_DIR" "$SPLASH_DIR" "$IMAGE_DIR"
 
-# The global Shell title bar uses the official light wordmark on its dark surface.
-WORDMARK_SRC="$ROOT/mobile/assets/brand/logo-wordmark-light.png"
+# The global Shell title bar uses the official light logo lockup on its dark surface.
+WORDMARK_SRC="$ROOT/mobile/assets/brand/logo-lockup-light.png"
 if [[ ! -s "$WORDMARK_SRC" ]]; then
   echo "::error::Required FamilyOS light wordmark is missing: $WORDMARK_SRC"
   exit 1
