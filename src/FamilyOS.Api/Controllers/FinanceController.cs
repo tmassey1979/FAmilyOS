@@ -1,0 +1,144 @@
+using FamilyOS.Application.Finance;
+using FamilyOS.Infrastructure.Identity;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace FamilyOS.Api.Controllers;
+
+[ApiController]
+[Route("api/finance")]
+[Authorize(Policy = FamilyAuthPolicies.FamilyMember)]
+public class FinanceController : ControllerBase
+{
+    private readonly IMediator _mediator;
+
+    public FinanceController(IMediator mediator) => _mediator = mediator;
+
+    // ── Envelopes ─────────────────────────────────────────────────────────────
+
+    [HttpGet("envelopes")]
+    public async Task<ActionResult<List<BudgetEnvelopeDto>>> ListEnvelopes(
+        [FromQuery] bool includeArchived = false, CancellationToken ct = default)
+        => Ok(await _mediator.Send(new ListEnvelopesQuery(includeArchived), ct));
+
+    [HttpGet("envelopes/{id:guid}")]
+    public async Task<ActionResult<BudgetEnvelopeDto>> GetEnvelope(Guid id, CancellationToken ct)
+        => Ok(await _mediator.Send(new GetEnvelopeQuery(id), ct));
+
+    [HttpGet("envelopes/{id:guid}/ledger")]
+    public async Task<ActionResult<List<LedgerEntryDto>>> GetLedger(
+        Guid id, [FromQuery] int take = 50, CancellationToken ct = default)
+        => Ok(await _mediator.Send(new GetEnvelopeLedgerQuery(id, take), ct));
+
+    [HttpPost("envelopes")]
+    public async Task<ActionResult<BudgetEnvelopeDto>> CreateEnvelope(
+        [FromBody] CreateEnvelopeBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new CreateEnvelopeCommand(
+            body.Name, body.Category, body.Notes, body.OwnerMemberId, body.InitialFundMinor), ct));
+
+    [HttpPut("envelopes/{id:guid}/name")]
+    public async Task<ActionResult<BudgetEnvelopeDto>> Rename(
+        Guid id, [FromBody] RenameBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new RenameEnvelopeCommand(id, body.Name), ct));
+
+    [HttpPost("envelopes/{id:guid}/fund")]
+    public async Task<ActionResult<BudgetEnvelopeDto>> Fund(
+        Guid id, [FromBody] AmountBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new FundEnvelopeCommand(id, body.AmountMinor, body.Memo), ct));
+
+    [HttpPost("envelopes/{id:guid}/expense")]
+    public async Task<ActionResult<BudgetEnvelopeDto>> Expense(
+        Guid id, [FromBody] ExpenseBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new RecordExpenseCommand(
+            id, body.AmountMinor, body.Memo, body.ExternalRef), ct));
+
+    [HttpPost("transfers")]
+    public async Task<ActionResult<object>> Transfer(
+        [FromBody] TransferBody body, CancellationToken ct)
+    {
+        var (source, target) = await _mediator.Send(new TransferBetweenEnvelopesCommand(
+            body.SourceEnvelopeId, body.TargetEnvelopeId, body.AmountMinor, body.Memo), ct);
+        return Ok(new { source, target });
+    }
+
+    [HttpPost("envelopes/{id:guid}/archive")]
+    public async Task<IActionResult> Archive(Guid id, CancellationToken ct)
+    {
+        await _mediator.Send(new ArchiveEnvelopeCommand(id), ct);
+        return NoContent();
+    }
+
+    // ── Allowances ────────────────────────────────────────────────────────────
+
+    [HttpGet("allowances")]
+    public async Task<ActionResult<List<AllowanceDto>>> ListAllowances(
+        [FromQuery] bool includeEnded = false, CancellationToken ct = default)
+        => Ok(await _mediator.Send(new ListAllowancesQuery(includeEnded), ct));
+
+    [HttpPost("allowances")]
+    public async Task<ActionResult<AllowanceDto>> CreateAllowance(
+        [FromBody] CreateAllowanceBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new CreateAllowanceCommand(
+            body.Name, body.BeneficiaryMemberId, body.TargetEnvelopeId,
+            body.AmountMinor, body.Cadence, body.SourceEnvelopeId,
+            body.RequiresApproval, body.Notes, body.StartUtc), ct));
+
+    [HttpPost("allowances/{id:guid}/pause")]
+    public async Task<ActionResult<AllowanceDto>> Pause(Guid id, CancellationToken ct)
+        => Ok(await _mediator.Send(new PauseAllowanceCommand(id), ct));
+
+    [HttpPost("allowances/{id:guid}/resume")]
+    public async Task<ActionResult<AllowanceDto>> Resume(Guid id, CancellationToken ct)
+        => Ok(await _mediator.Send(new ResumeAllowanceCommand(id), ct));
+
+    [HttpPost("allowances/{id:guid}/end")]
+    public async Task<ActionResult<AllowanceDto>> End(Guid id, CancellationToken ct)
+        => Ok(await _mediator.Send(new EndAllowanceCommand(id), ct));
+
+    [HttpPut("allowances/{id:guid}/source")]
+    public async Task<ActionResult<AllowanceDto>> SetSource(
+        Guid id, [FromBody] SetSourceBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new SetAllowanceSourceCommand(id, body.SourceEnvelopeId), ct));
+
+    [HttpPost("allowances/apply-due")]
+    public async Task<ActionResult<object>> ApplyDue(CancellationToken ct)
+    {
+        var applied = await _mediator.Send(new ApplyDueAllowancesCommand(), ct);
+        return Ok(new { applied });
+    }
+
+    // ── Bodies ────────────────────────────────────────────────────────────────
+
+    public record CreateEnvelopeBody(
+        string Name,
+        string? Category = null,
+        string? Notes = null,
+        Guid? OwnerMemberId = null,
+        long InitialFundMinor = 0);
+
+    public record RenameBody(string Name);
+
+    public record AmountBody(long AmountMinor, string? Memo = null);
+
+    public record ExpenseBody(long AmountMinor, string? Memo = null, string? ExternalRef = null);
+
+    public record TransferBody(
+        Guid SourceEnvelopeId,
+        Guid TargetEnvelopeId,
+        long AmountMinor,
+        string? Memo = null);
+
+    public record CreateAllowanceBody(
+        string Name,
+        Guid BeneficiaryMemberId,
+        Guid TargetEnvelopeId,
+        long AmountMinor,
+        string Cadence,
+        Guid? SourceEnvelopeId = null,
+        bool RequiresApproval = false,
+        string? Notes = null,
+        DateTime? StartUtc = null);
+
+    public record SetSourceBody(Guid? SourceEnvelopeId);
+}
