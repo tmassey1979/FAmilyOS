@@ -20,7 +20,6 @@ ensure_pillow() {
   if python3 -m pip install --break-system-packages pillow -q 2>/dev/null; then
     return 0
   fi
-  # Last resort on Debian/Ubuntu runners
   if command -v apt-get >/dev/null 2>&1; then
     sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil && return 0
   fi
@@ -32,60 +31,91 @@ ensure_pillow
 
 # ---------------------------------------------------------------------------
 # Header wordmark for dark Shell chrome (#070B14)
-# Source is a dark logo on an opaque light background (logo-lockup-light.png).
+# Prefer the high-res navy/black wordmark (2400×743). Fall back to lockup.
 # Android resource names: lowercase, letter start/end, only [a-z0-9_].
+# Keep ~3–4× the on-screen height so Resizetizer / @3x stays sharp.
 # ---------------------------------------------------------------------------
-WORDMARK_SRC="$ROOT/mobile/assets/brand/logo-lockup-light.png"
 WORDMARK_OUT="$IMAGE_DIR/familyos_wordmark.png"
-if [[ ! -s "$WORDMARK_SRC" ]]; then
-  echo "::error::Required FamilyOS light lockup is missing: $WORDMARK_SRC"
+WORDMARK_CANDIDATES=(
+  "$ROOT/mobile/assets/brand/logo-wordmark-black.png"
+  "$ROOT/mobile/assets/brand/logo-wordmark-navy.png"
+  "$ROOT/mobile/assets/brand/logo-lockup-light.png"
+)
+WORDMARK_SRC=""
+for c in "${WORDMARK_CANDIDATES[@]}"; do
+  if [[ -s "$c" ]]; then
+    WORDMARK_SRC="$c"
+    break
+  fi
+done
+if [[ -z "$WORDMARK_SRC" ]]; then
+  echo "::error::No FamilyOS wordmark source found under mobile/assets/brand"
   exit 1
 fi
 
 python3 - "$WORDMARK_SRC" "$WORDMARK_OUT" <<'PY'
-"""Knock out light background and emit a crisp white lockup on transparency."""
+"""Emit a crisp light wordmark on transparency for the dark Shell header."""
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFilter, ImageOps
 
 src_path = Path(sys.argv[1])
 out_path = Path(sys.argv[2])
 im = Image.open(src_path).convert("RGBA")
+
+# If source is dark ink on light/transparent, invert luminance into white ink.
+pixels = im.load()
 w, h = im.size
-src = im.load()
 out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
 dst = out.load()
 
 for y in range(h):
     for x in range(w):
-        r, g, b, a = src[x, y]
-        # Treat the beige/off-white studio background as transparent.
-        if r > 200 and g > 195 and b > 190:
+        r, g, b, a = pixels[x, y]
+        if a < 16:
             continue
-        # Map remaining dark logo ink to near-white for the dark header.
-        luminance = 0.299 * r + 0.587 * g + 0.114 * b
-        t = max(0, min(255, int(255 - luminance * 0.85)))
-        t = min(255, int(t * 1.15 + 40))
-        dst[x, y] = (t, t, t, 255)
+        # Knock out near-white / beige backgrounds from lockup assets.
+        if r > 210 and g > 205 and b > 200 and a > 200:
+            continue
+        lum = 0.299 * r + 0.587 * g + 0.114 * b
+        # Dark logo ink → opaque white; midtones keep partial alpha for AA.
+        strength = max(0.0, min(1.0, (210 - lum) / 210))
+        if strength < 0.08:
+            continue
+        alpha = int(min(255, a * (0.35 + 0.65 * strength)))
+        dst[x, y] = (255, 255, 255, alpha)
 
 bbox = out.getbbox()
 if not bbox:
     raise SystemExit("::error::Wordmark processing produced an empty image")
-out = out.crop(bbox)
+# Pad a few px so crop does not clip antialiased edges.
+pad = 4
+left = max(0, bbox[0] - pad)
+top = max(0, bbox[1] - pad)
+right = min(w, bbox[2] + pad)
+bottom = min(h, bbox[3] + pad)
+out = out.crop((left, top, right, bottom))
 
-# Cap height for toolbar use; keep aspect ratio (header uses ~40dp height).
-max_h = 160
+# Target ~320px height: on-screen header is ~40dp; 8× oversampling stays sharp at @3x/@4x.
+max_h = 320
 if out.height > max_h:
     scale = max_h / out.height
     out = out.resize(
         (max(1, int(out.width * scale)), max_h),
         Image.Resampling.LANCZOS,
     )
+elif out.height < 160:
+    # Upscale only if source is tiny — prefer native high-res.
+    scale = 160 / out.height
+    out = out.resize(
+        (max(1, int(out.width * scale)), 160),
+        Image.Resampling.LANCZOS,
+    )
 
 out_path.parent.mkdir(parents=True, exist_ok=True)
 out.save(out_path, format="PNG", optimize=True)
-print(f"wrote header wordmark {out_path} ({out.size[0]}x{out.size[1]}, {out_path.stat().st_size} bytes)")
+print(f"wrote header wordmark {out_path} ({out.size[0]}x{out.size[1]}, {out_path.stat().st_size} bytes) from {src_path.name}")
 PY
 
 python3 - "$WORDMARK_OUT" <<'PY'
@@ -106,19 +136,6 @@ ICON_LOGO_RATIO=0.72
 SPLASH_LOGO_RATIO=0.55
 NAVY="#0F172A"
 
-find_src() {
-  local c
-  for c in "$@"; do
-    if [[ -f "$c" ]]; then
-      printf '%s' "$c"
-      return 0
-    fi
-  done
-  return 1
-}
-
-# MAUI must use the same canonical app icon and splash artwork as the mobile app.
-# These are committed source assets; fail the build instead of silently generating placeholders.
 ICON_SRC="$ROOT/mobile/assets/icon.png"
 SPLASH_SRC="$ROOT/mobile/assets/splash-icon.png"
 
@@ -206,7 +223,6 @@ else:
     print("::warning::No splash source; empty transparent splash (navy Color only)")
 PY
 
-# Verify both generated MAUI inputs exist and are valid PNGs before MSBuild consumes them.
 python3 - "$APPICON_DIR/appicon.png" "$APPICON_DIR/appicon_foreground.png" "$SPLASH_DIR/splash.png" <<'PY'
 import struct
 import sys
@@ -223,7 +239,6 @@ for raw in sys.argv[1:]:
     print(f"validated {path} ({width}x{height}, {len(data)} bytes)")
 PY
 
-# Tab + More-menu line icons (monochrome, transparent)
 python3 "$ROOT/scripts/generate-maui-menu-icons.py"
 
 echo "Staged MAUI brand + menu assets:"

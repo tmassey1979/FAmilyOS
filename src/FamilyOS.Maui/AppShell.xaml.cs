@@ -53,18 +53,16 @@ public partial class AppShell : Shell
         if (page is null)
             return;
 
-        // Keep the application chrome enabled on root tabs and pushed module pages.
-        // Shell renders this native toolbar above page content, so it cannot scroll away.
         Shell.SetNavBarIsVisible(page, true);
         Shell.SetTabBarIsVisible(page, true);
 
-        // Resource name must be Android-valid: lowercase, letter start/end, only [a-z0-9_].
+        // BaseSize 200×48 in csproj + 320px staged asset → sharp on @3x.
         var logo = new Image
         {
             Source = ImageSource.FromFile("familyos_wordmark.png"),
             Aspect = Aspect.AspectFit,
-            WidthRequest = 176,
-            HeightRequest = 40,
+            WidthRequest = 200,
+            HeightRequest = 44,
             IsVisible = true,
             Opacity = 1,
             HorizontalOptions = LayoutOptions.Start,
@@ -75,8 +73,8 @@ public partial class AppShell : Shell
         var header = new Grid
         {
             Padding = new Thickness(8, 0, 12, 0),
-            HeightRequest = 48,
-            MinimumHeightRequest = 48,
+            HeightRequest = 52,
+            MinimumHeightRequest = 52,
             BackgroundColor = Color.FromArgb("#070B14"),
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Center,
