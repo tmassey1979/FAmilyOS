@@ -57,9 +57,10 @@ public partial class AppShell : Shell
         Shell.SetNavBarIsVisible(page, true);
         Shell.SetTabBarIsVisible(page, true);
 
+        // Resource name must be Android-valid: lowercase, letter start/end, only [a-z0-9_].
         var logo = new Image
         {
-            Source = ImageSource.FromFile("familyos-wordmark.png"),
+            Source = ImageSource.FromFile("familyos_wordmark.png"),
             Aspect = Aspect.AspectFit,
             WidthRequest = 176,
             HeightRequest = 40,

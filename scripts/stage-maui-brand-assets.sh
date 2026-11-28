@@ -9,15 +9,17 @@ IMAGE_DIR="$ROOT/src/FamilyOS.Maui/Resources/Images"
 mkdir -p "$APPICON_DIR" "$SPLASH_DIR" "$IMAGE_DIR"
 
 # The global Shell title bar uses the official light logo lockup on its dark surface.
+# Android resource names must be lowercase, start/end with a letter, and use only
+# alphanumeric + underscore (no hyphens) — see MAUI Resizetizer rules.
 WORDMARK_SRC="$ROOT/mobile/assets/brand/logo-lockup-light.png"
 if [[ ! -s "$WORDMARK_SRC" ]]; then
   echo "::error::Required FamilyOS light wordmark is missing: $WORDMARK_SRC"
   exit 1
 fi
-cp "$WORDMARK_SRC" "$IMAGE_DIR/familyos-wordmark.png"
+cp "$WORDMARK_SRC" "$IMAGE_DIR/familyos_wordmark.png"
 
 # The Shell header consumes this exact packaged resource name.
-WORDMARK_OUT="$IMAGE_DIR/familyos-wordmark.png"
+WORDMARK_OUT="$IMAGE_DIR/familyos_wordmark.png"
 python3 - "$WORDMARK_OUT" <<'PY'
 import sys
 from pathlib import Path
