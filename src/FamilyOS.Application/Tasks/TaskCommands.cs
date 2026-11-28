@@ -54,6 +54,7 @@ public record GetRecurrencesQuery() : IRequest<List<RecurrenceDto>>;
 public record DeactivateRecurrenceCommand(Guid RecurrenceId) : IRequest<RecurrenceDto>;
 
 public record AssignTaskCommand(Guid TaskId, Guid AssignToMemberId) : IRequest<TaskDto>;
+public record DeleteTaskCommand(Guid TaskId) : IRequest<bool>;
 public record AcceptTaskCommand(Guid TaskId) : IRequest<TaskDto>;
 public record DeclineTaskCommand(Guid TaskId, Guid? ReasonId, string? Note) : IRequest<TaskDto>;
 public record StartTaskCommand(Guid TaskId) : IRequest<TaskDto>;
