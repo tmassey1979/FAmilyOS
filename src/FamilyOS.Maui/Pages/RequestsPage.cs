@@ -162,10 +162,13 @@ public sealed class RequestsPage : ContentPage
                 return;
             }
 
-            var selected = await DisplayActionSheetAsync("Choose a request type", "Cancel", null,
-                types.Select(x => x.Name).ToArray());
-            var type = types.FirstOrDefault(x => string.Equals(x.Name, selected, StringComparison.Ordinal));
-            if (type is null) return;
+            // Include the stable code in each label so even legacy duplicate
+            // display names cannot make the user's selection ambiguous.
+            var labels = types.Select(x => $"{x.Name} ({x.Code})").ToArray();
+            var selected = await DisplayActionSheetAsync("Choose a request type", "Cancel", null, labels);
+            var selectedIndex = Array.IndexOf(labels, selected);
+            if (selectedIndex < 0) return;
+            var type = types[selectedIndex];
 
             await ShowCreateRequestFormAsync(type);
         }

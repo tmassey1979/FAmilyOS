@@ -62,7 +62,22 @@ public class TasksController : ControllerBase
 
     [HttpPost("{id:guid}/accept")]
     public async Task<ActionResult<TaskDto>> Accept(Guid id, CancellationToken ct)
-        => Ok(await _mediator.Send(new AcceptTaskCommand(id), ct));
+    {
+        try
+        {
+            return Ok(await _mediator.Send(new AcceptTaskCommand(id), ct));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Accept can race with another device or a calendar update. The
+            // handler logs the conflicting EF entity/key; return a recoverable
+            // conflict so the client refreshes instead of displaying a 500.
+            return Conflict(new
+            {
+                error = "This task changed while it was being accepted. Refresh the task list and try again."
+            });
+        }
+    }
 
     [HttpPost("{id:guid}/decline")]
     public async Task<ActionResult<TaskDto>> Decline(Guid id, [FromBody] DeclineBody? body, CancellationToken ct)

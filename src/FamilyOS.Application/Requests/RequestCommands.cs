@@ -315,11 +315,21 @@ public class RequestCommandHandlers :
     public async Task<List<RequestTypeDto>> Handle(GetRequestTypesQuery query, CancellationToken ct)
     {
         await _current.EnsureLoadedAsync(ct);
+        // Older databases may contain duplicate seeded definitions for the same
+        // request code. Return one deterministic option per code so the mobile
+        // picker cannot show duplicate entries or submit an ambiguous selection.
         var types = await _db.RequestTypeDefinitions.AsNoTracking()
             .Where(t => t.IsEnabled)
             .OrderBy(t => t.SortOrder)
+            .ThenBy(t => t.Id)
             .ToListAsync(ct);
-        return types.Select(t => new RequestTypeDto(t.Id, t.Code, t.Name, t.Description, t.GetQuestions())).ToList();
+        return types
+            .GroupBy(t => t.Code)
+            .Select(group => group.First())
+            .OrderBy(t => t.SortOrder)
+            .ThenBy(t => t.Name)
+            .Select(t => new RequestTypeDto(t.Id, t.Code, t.Name, t.Description, t.GetQuestions()))
+            .ToList();
     }
 
     public async Task<PolicyEvaluationResult> Handle(EvaluatePolicyQuery query, CancellationToken ct)

@@ -188,16 +188,32 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         _status.Text = "Loading your tasks\u2026";
         try
         {
-            var tasksTask = _showFamilyTasks ? _tasks.GetFamilyTasksAsync() : _tasks.GetMyTasksAsync();
-            var recurrencesTask = _tasks.GetRecurrencesAsync();
-            await Task.WhenAll(tasksTask, recurrencesTask);
-            var tasks = await tasksTask;
-            var recurrences = await recurrencesTask;
+            // The core task list must not disappear just because the optional
+            // recurring-routines endpoint is temporarily unavailable.
+            var tasks = _showFamilyTasks
+                ? await _tasks.GetFamilyTasksAsync()
+                : await _tasks.GetMyTasksAsync();
+
+            List<RecurrenceDto> recurrences = new();
+            string? recurrenceLoadError = null;
+            try
+            {
+                recurrences = await _tasks.GetRecurrencesAsync();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                recurrenceLoadError = ex.Message;
+                _lastErrorDetails = ex.ToString();
+                _copyErrorButton.IsVisible = true;
+            }
+
             _items.Children.Clear();
             _recurrences.Children.Clear();
             foreach (var recurrence in recurrences)
                 AddRecurrence(recurrence);
-            if (recurrences.Count == 0)
+            if (recurrenceLoadError is not null)
+                AddEmptyCard(_recurrences, "Recurring routines unavailable", "Your tasks are still available. Refresh to retry recurring routines.");
+            else if (recurrences.Count == 0)
                 AddEmptyCard(_recurrences, "No recurring routines", "Add a daily, weekly, or monthly household routine.");
             if (tasks.Count == 0)
             {
@@ -455,9 +471,10 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         button.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         button.Clicked += async (_, _) =>
         {
-            var pick = await DisplayActionSheet("Task actions", "Close", null, "History", "Cancel task");
+            var pick = await DisplayActionSheet("Task actions", "Close", "Delete task", "History", "Cancel task");
             if (pick == "History") await ShowHistoryAsync(task.Id, task.Title);
             else if (pick == "Cancel task") await ExecuteAsync(task, "cancel");
+            else if (pick == "Delete task") await DeleteTaskAsync(task);
         };
         return button;
     }
@@ -561,6 +578,32 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             await DisplayAlert("Task action failed", copied
                 ? $"{ex.Message}\n\nFull error details copied to clipboard."
                 : $"{ex.Message}\n\nClipboard copy failed. Use Copy error details on the page to retry.", "OK");
+        }
+    }
+
+    private async Task DeleteTaskAsync(FamilyTaskDto task)
+    {
+        var confirm = await DisplayAlert(
+            "Delete task?",
+            "This removes the task from family task lists. Any linked calendar event will also be hidden.",
+            "Delete",
+            "Keep task");
+        if (!confirm) return;
+
+        try
+        {
+            await _tasks.DeleteAsync(task.Id);
+            _pulseRefresh.RequestRefresh();
+            _status.Text = "Task deleted.";
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _copyErrorButton.IsVisible = true;
+            await DisplayAlert("Could not delete task", copied
+                ? $"{ex.Message}\n\nFull error details copied to clipboard."
+                : $"{ex.Message}\n\nClipboard copy failed. Use Copy error details to retry.", "OK");
         }
     }
 

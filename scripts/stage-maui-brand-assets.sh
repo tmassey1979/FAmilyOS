@@ -16,6 +16,19 @@ if [[ ! -s "$WORDMARK_SRC" ]]; then
 fi
 cp "$WORDMARK_SRC" "$IMAGE_DIR/familyos-wordmark.png"
 
+# The Shell header consumes this exact packaged resource name.
+WORDMARK_OUT="$IMAGE_DIR/familyos-wordmark.png"
+python3 - "$WORDMARK_OUT" <<'PY'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+if not path.is_file() or path.stat().st_size < 100:
+    raise SystemExit(f"::error::FamilyOS header logo was not staged: {path}")
+if path.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+    raise SystemExit(f"::error::FamilyOS header logo is not a valid PNG: {path}")
+print(f"validated header logo: {path} ({path.stat().st_size} bytes)")
+PY
+
 ensure_pillow() {
   if python3 -c "from PIL import Image" 2>/dev/null; then
     return 0

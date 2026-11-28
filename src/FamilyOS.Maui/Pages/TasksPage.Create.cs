@@ -32,8 +32,31 @@ public sealed partial class TasksPage
                     }
                 }
                 var dueRaw = await DisplayPromptAsync("New task", "Due date (yyyy-MM-dd) optional", accept: "Create", cancel: "Skip", maxLength: 20);
-                if (!string.IsNullOrWhiteSpace(dueRaw) && DateTime.TryParse(dueRaw, out var parsed))
-                    due = parsed.Date;
+                if (!string.IsNullOrWhiteSpace(dueRaw) && DateTime.TryParseExact(
+                    dueRaw.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+                    due = DateTime.SpecifyKind(parsed.Date.AddHours(17), DateTimeKind.Local).ToUniversalTime();
+
+                // The API requires a due date for assigned tasks. Do not send a
+                // request that is guaranteed to fail validation.
+                if (assigneeId.HasValue && !due.HasValue)
+                {
+                    var requiredDue = await DisplayPromptAsync(
+                        "Due date required",
+                        "Assigned tasks need a due date. Enter it as YYYY-MM-DD:",
+                        accept: "Continue",
+                        cancel: "Cancel",
+                        placeholder: "YYYY-MM-DD",
+                        initialValue: DateTime.Today.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                        maxLength: 20);
+                    if (string.IsNullOrWhiteSpace(requiredDue)) return;
+                    if (!DateTime.TryParseExact(requiredDue.Trim(), "yyyy-MM-dd",
+                        CultureInfo.InvariantCulture, DateTimeStyles.None, out var requiredDate))
+                    {
+                        await DisplayAlert("Invalid date", "Enter the due date in YYYY-MM-DD format.", "OK");
+                        return;
+                    }
+                    due = DateTime.SpecifyKind(requiredDate.Date.AddHours(17), DateTimeKind.Local).ToUniversalTime();
+                }
             });
 
             if (string.IsNullOrWhiteSpace(title)) return;

@@ -294,6 +294,16 @@ def build_from_mobile() -> int:
         written += 1
         print(f"  Brand {dest_name} from {src}")
 
+    # AppShell loads this exact filename from the root Images resource folder.
+    # The previous generator only emitted Images/Brand/logo_lockup.png, leaving
+    # the Shell TitleView with a valid-looking but unresolved image source.
+    if lockup is None:
+        raise RuntimeError("Required light FamilyOS logo lockup is missing: mobile/assets/brand/logo-lockup-light.png")
+    header_logo = MAUI_RES / "Images" / "familyos-wordmark.png"
+    Image.open(lockup).convert("RGBA").save(header_logo, optimize=True)
+    written += 1
+    print(f"  Header logo {header_logo.relative_to(ROOT)} from {lockup}")
+
     return written
 
 
@@ -305,8 +315,9 @@ def main() -> int:
     total = n_menu + n_embed + n_mobile
     appicon = MAUI_RES / "AppIcon" / "appicon.png"
     splash = MAUI_RES / "Splash" / "splash.png"
-    if not appicon.is_file() or not splash.is_file():
-        print("::error::MAUI AppIcon/Splash missing after expand", file=sys.stderr)
+    header_logo = MAUI_RES / "Images" / "familyos-wordmark.png"
+    if not appicon.is_file() or not splash.is_file() or not header_logo.is_file():
+        print("::error::MAUI AppIcon/Splash/header logo missing after expand", file=sys.stderr)
         return 1
     print(f"MAUI graphics ready ({total} files written)")
     return 0
