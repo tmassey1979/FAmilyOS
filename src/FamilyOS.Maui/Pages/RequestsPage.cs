@@ -19,12 +19,21 @@ public sealed class RequestsPage : ContentPage
     private readonly Button _createButton = new() { Text = "New request" };
     private bool _showQueue;
     private bool _loading;
+    private string? _lastErrorDetails;
+    private readonly Button _copyErrorButton = new() { Text = "Copy error details", IsVisible = false, FontSize = 12 };
 
     public RequestsPage(RequestsApiClient api)
     {
         _api = api;
         Title = "Requests";
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+        _copyErrorButton.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+        _copyErrorButton.Clicked += async (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(_lastErrorDetails)) return;
+            var copied = await ErrorClipboard.TryCopyTextAsync(_lastErrorDetails);
+            _status.Text = copied ? "Full error details copied to clipboard." : "Android still could not access the clipboard.";
+        };
         _mineButton.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         _queueButton.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         _refreshButton.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
@@ -47,7 +56,7 @@ public sealed class RequestsPage : ContentPage
         {
             Padding = new Thickness(20, 12),
             Spacing = 16,
-            Children = { header, tabs, _createButton, _status, _items }
+            Children = { header, tabs, _createButton, _status, _copyErrorButton, _items }
         };
         Content = new RefreshView
         {
@@ -72,6 +81,7 @@ public sealed class RequestsPage : ContentPage
         _mineButton.IsEnabled = false;
         _queueButton.IsEnabled = false;
         _status.Text = "Loading requests…";
+        _copyErrorButton.IsVisible = false;
         try
         {
             var rows = _showQueue
@@ -106,9 +116,10 @@ public sealed class RequestsPage : ContentPage
         {
             _items.Children.Clear();
             var copied = await CopyApiErrorToClipboardAsync(ex);
+            _copyErrorButton.IsVisible = true;
             _status.Text = copied
-                ? $"{ex.Message} (full error details copied to clipboard)"
-                : $"{ex.Message} (clipboard copy failed; please retry)";
+                ? $"{ex.Message} (full error details copied to clipboard; tap Copy error details to copy again)"
+                : $"{ex.Message} (clipboard copy failed; tap Copy error details to retry)";
         }
         catch (HttpRequestException)
         {
@@ -792,8 +803,11 @@ public sealed class RequestsPage : ContentPage
         border.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
         _items.Children.Add(border);
     }
-    private Task<bool> CopyApiErrorToClipboardAsync(Exception exception) =>
-        ErrorClipboard.TryCopyAsync(exception);
+    private async Task<bool> CopyApiErrorToClipboardAsync(Exception exception)
+    {
+        _lastErrorDetails = exception.ToString();
+        return await ErrorClipboard.TryCopyTextAsync(_lastErrorDetails);
+    }
 
 
 }
