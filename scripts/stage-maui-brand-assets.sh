@@ -24,7 +24,7 @@ from pathlib import Path
 path = Path(sys.argv[1])
 if not path.is_file() or path.stat().st_size < 100:
     raise SystemExit(f"::error::FamilyOS header logo was not staged: {path}")
-if path.read_bytes()[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+if path.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
     raise SystemExit(f"::error::FamilyOS header logo is not a valid PNG: {path}")
 print(f"validated header logo: {path} ({path.stat().st_size} bytes)")
 PY
