@@ -243,10 +243,21 @@ public partial class TaskCommandHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         var task = await GetTaskForFamily(cmd.TaskId, ct);
+        var memberId = _current.MemberId!.Value;
+
+        // Accept is an idempotent action. A double tap, retry after a slow
+        // response, or two devices accepting at once must not turn the
+        // successful first request into a user-visible failure.
+        if (task.AssigneeMemberId != memberId)
+            throw new UnauthorizedAccessException("Only the assignee can accept this task.");
+
+        if (task.Status == FamilyTaskStatus.Accepted)
+            return await ToDto(task, ct);
+
         // Due dates are recommended, but not required to accept legacy or
         // intentionally unscheduled tasks. Calendar backing uses an all-day
         // placeholder when no planned time or due date exists.
-        task.Accept(_current.MemberId!.Value);
+        task.Accept(memberId);
         await EnsureTaskCalendarEventAsync(task, ct);
         try
         {
@@ -263,8 +274,19 @@ public partial class TaskCommandHandlers :
                         $"{p.Name}={entry.Property(p.Name).CurrentValue ?? entry.Property(p.Name).OriginalValue ?? "null"}"));
                 _logger.LogError(ex,
                     "Task accept concurrency conflict. Entity={EntityType}; State={EntityState}; Key={EntityKey}; TaskId={TaskId}; FamilyId={FamilyId}; MemberId={MemberId}",
-                    entry.Metadata.ClrType.Name, entry.State, keyValues, task.Id, task.FamilyId, _current.MemberId);
+                    entry.Metadata.ClrType.Name, entry.State, keyValues, task.Id, task.FamilyId, memberId);
             }
+
+            // If another request won the race, reload the persisted task. A
+            // completed first acceptance is success, not a conflict for the
+            // second caller. Other state changes remain genuine conflicts.
+            var persistedTask = await _db.Tasks.AsNoTracking()
+                .FirstOrDefaultAsync(t => t.Id == task.Id && t.FamilyId == task.FamilyId, ct);
+            if (persistedTask is not null &&
+                persistedTask.AssigneeMemberId == memberId &&
+                persistedTask.Status == FamilyTaskStatus.Accepted)
+                return await ToDto(persistedTask, ct);
+
             throw;
         }
         return await ToDto(task, ct);
