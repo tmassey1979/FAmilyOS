@@ -4,7 +4,7 @@
        xmlns:pages="clr-namespace:FamilyOS.Maui.Pages"
        x:Class="FamilyOS.Maui.AppShell"
        FlyoutBehavior="Disabled"
-       Shell.NavBarIsVisible="False"
+       Shell.NavBarIsVisible="True"
        Shell.BackgroundColor="{StaticResource BgPage}"
        Shell.ForegroundColor="{StaticResource TextPrimary}"
        Shell.TitleColor="{StaticResource TextPrimary}"
