@@ -43,8 +43,37 @@ public sealed class ExceptionHandlingMiddleware
     {
         var (status, title, detail) = Map(ex);
 
-        _logger.LogError(ex, "Unhandled exception {StatusCode} {Method} {Path}",
-            status, context.Request.Method, context.Request.Path);
+        if (ex is DbUpdateConcurrencyException concurrency)
+        {
+            // Identify which row EF failed to update without logging entity payloads or personal data.
+            var failedEntries = concurrency.Entries.Select(entry =>
+            {
+                var key = entry.Metadata.FindPrimaryKey();
+                var keyValues = key is null
+                    ? "unknown"
+                    : string.Join(", ", key.Properties.Select(property =>
+                        $"{property.Name}={entry.Property(property.Name).CurrentValue ?? "null"}"));
+                var modifiedProperties = string.Join(", ",
+                    entry.Properties.Where(property => property.IsModified)
+                        .Select(property => property.Metadata.Name));
+                return new
+                {
+                    Entity = entry.Metadata.ClrType.Name,
+                    Key = keyValues,
+                    State = entry.State.ToString(),
+                    ModifiedProperties = modifiedProperties
+                };
+            }).ToArray();
+
+            _logger.LogError(concurrency,
+                "EF concurrency conflict. Method={Method} Path={Path} FailedEntries={@FailedEntries}",
+                context.Request.Method, context.Request.Path, failedEntries);
+        }
+        else
+        {
+            _logger.LogError(ex, "Unhandled exception {StatusCode} {Method} {Path}",
+                status, context.Request.Method, context.Request.Path);
+        }
 
         // 5xx → PostHog (when configured)
         if ((int)status >= 500)
