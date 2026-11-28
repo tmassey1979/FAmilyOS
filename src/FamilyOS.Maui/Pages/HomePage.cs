@@ -71,11 +71,8 @@ public sealed class HomePage : ContentPage
         _editToggle.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         _editToggle.Clicked += (_, _) => ToggleEditMode();
 
-        Content = new RefreshView
-        {
-            Content = new ScrollView { Content = BuildShell() },
-            Command = new Command(async () => await LoadAsync())
-        };
+        _editToggle.IsVisible = false;
+        Content = BuildShell();
     }
 
     private View BuildShell()
