@@ -49,6 +49,13 @@ public class TasksController : ControllerBase
     public async Task<ActionResult<TaskDto>> Create([FromBody] CreateTaskCommand cmd, CancellationToken ct)
         => Ok(await _mediator.Send(cmd, ct));
 
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        await _mediator.Send(new DeleteTaskCommand(id), ct);
+        return NoContent();
+    }
+
     [HttpPost("{id:guid}/assign")]
     public async Task<ActionResult<TaskDto>> Assign(Guid id, [FromBody] AssignBody body, CancellationToken ct)
         => Ok(await _mediator.Send(new AssignTaskCommand(id, body.AssignToMemberId), ct));
