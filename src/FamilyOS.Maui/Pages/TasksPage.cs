@@ -21,6 +21,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     private readonly Label _heading;
     private bool _showFamilyTasks;
     private bool _loading;
+    private string? _lastErrorDetails;
+    private readonly Button _copyErrorButton = new() { Text = "Copy error details", IsVisible = false, FontSize = 12, HeightRequest = 36 };
 
     public TasksPage(TasksApiClient tasks, FamilyApiClient family, PulseRefreshSignal pulseRefresh)
     {
@@ -120,7 +122,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         var header = new VerticalStackLayout
         {
             Spacing = 8,
-            Children = { eyebrow, titleRow, scan, _status }
+            Children = { eyebrow, titleRow, scan, _status, _copyErrorButton }
         };
 
         var routinesTitle = new Label
@@ -222,9 +224,10 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         catch (FamilyApiException ex)
         {
             var copied = await CopyApiErrorToClipboardAsync(ex);
+            _copyErrorButton.IsVisible = true;
             _status.Text = copied
-                ? $"{ex.Message} (full error details copied to clipboard)"
-                : $"{ex.Message} (clipboard copy failed; please retry)";
+                ? $"{ex.Message} (full error details copied to clipboard; tap Copy error details to copy again)"
+                : $"{ex.Message} (clipboard copy failed; tap Copy error details to retry)";
         }
         catch (HttpRequestException)
         {
@@ -556,8 +559,11 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             await DisplayAlert("History", ex.Message, "OK");
         }
     }
-    private Task<bool> CopyApiErrorToClipboardAsync(Exception exception) =>
-        ErrorClipboard.TryCopyAsync(exception);
+    private async Task<bool> CopyApiErrorToClipboardAsync(Exception exception)
+    {
+        _lastErrorDetails = exception.ToString();
+        return await ErrorClipboard.TryCopyTextAsync(_lastErrorDetails);
+    }
 
 
 }
