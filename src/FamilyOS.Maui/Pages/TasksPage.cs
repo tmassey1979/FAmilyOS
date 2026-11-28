@@ -221,7 +221,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = $"{ex.Message} (error details copied to clipboard)";
         }
         catch (HttpRequestException)
         {
@@ -504,7 +505,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = $"{ex.Message} (error details copied to clipboard)";
         }
         catch (Exception ex)
         {
@@ -550,4 +552,19 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             await DisplayAlert("History", ex.Message, "OK");
         }
     }
+    private async Task CopyApiErrorToClipboardAsync(Exception exception)
+    {
+        try
+        {
+            // Include the full exception so backend status, response details, and stack
+            // information are available when sharing a bug report.
+            await Microsoft.Maui.ApplicationModel.DataTransfer.Clipboard.Default.SetTextAsync(exception.ToString());
+        }
+        catch
+        {
+            // Clipboard access must never hide the original API error.
+        }
+    }
+
+
 }
