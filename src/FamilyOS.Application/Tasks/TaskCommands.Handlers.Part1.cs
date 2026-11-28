@@ -280,9 +280,12 @@ public partial class TaskCommandHandlers :
             // If another request won the race, reload the persisted task. A
             // completed first acceptance is success, not a conflict for the
             // second caller. Other state changes remain genuine conflicts.
-            await _db.Entry(task).ReloadAsync(ct);
-            if (task.AssigneeMemberId == memberId && task.Status == FamilyTaskStatus.Accepted)
-                return await ToDto(task, ct);
+            var persistedTask = await _db.Tasks.AsNoTracking()
+                .FirstOrDefaultAsync(t => t.Id == task.Id && t.FamilyId == task.FamilyId, ct);
+            if (persistedTask is not null &&
+                persistedTask.AssigneeMemberId == memberId &&
+                persistedTask.Status == FamilyTaskStatus.Accepted)
+                return await ToDto(persistedTask, ct);
 
             throw;
         }
