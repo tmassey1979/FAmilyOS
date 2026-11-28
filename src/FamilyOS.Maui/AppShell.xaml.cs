@@ -52,23 +52,36 @@ public partial class AppShell : Shell
         if (page is null)
             return;
 
-        // A real Shell navigation bar keeps this brand strip stationary while each
-        // destination scrolls independently underneath it.
+        // Keep the application chrome enabled on root tabs and pushed module pages.
+        // Shell renders this native toolbar above page content, so it cannot scroll away.
         Shell.SetNavBarIsVisible(page, true);
+        Shell.SetTabBarIsVisible(page, true);
+
         var logo = new Image
         {
-            Source = "familyos-wordmark.png",
+            Source = ImageSource.FromFile("familyos-wordmark.png"),
             Aspect = Aspect.AspectFit,
-            WidthRequest = 156,
-            HeightRequest = 34,
+            WidthRequest = 176,
+            HeightRequest = 40,
+            IsVisible = true,
+            Opacity = 1,
             HorizontalOptions = LayoutOptions.Start,
-            VerticalOptions = LayoutOptions.Center
-        };
-        Shell.SetTitleView(page, new Grid
-        {
-            Padding = new Thickness(4, 0, 12, 0),
             VerticalOptions = LayoutOptions.Center,
+            ZIndex = 1001
+        };
+
+        var header = new Grid
+        {
+            Padding = new Thickness(8, 0, 12, 0),
+            HeightRequest = 48,
+            MinimumHeightRequest = 48,
+            BackgroundColor = Color.FromArgb("#070B14"),
+            HorizontalOptions = LayoutOptions.Fill,
+            VerticalOptions = LayoutOptions.Center,
+            ZIndex = 1000,
             Children = { logo }
-        });
+        };
+
+        Shell.SetTitleView(page, header);
     }
 }
