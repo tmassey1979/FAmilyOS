@@ -527,7 +527,11 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Assignment failed", ex.Message, "OK");
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _copyErrorButton.IsVisible = true;
+            await DisplayAlert("Assignment failed", copied
+                ? $"{ex.Message}\n\nFull error details copied to clipboard."
+                : $"{ex.Message}\n\nClipboard copy failed. Use Copy error details on the page to retry.", "OK");
         }
     }
 
@@ -552,7 +556,11 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Task action failed", ex.Message, "OK");
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _copyErrorButton.IsVisible = true;
+            await DisplayAlert("Task action failed", copied
+                ? $"{ex.Message}\n\nFull error details copied to clipboard."
+                : $"{ex.Message}\n\nClipboard copy failed. Use Copy error details on the page to retry.", "OK");
         }
     }
 
@@ -566,7 +574,11 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         }
         catch (Exception ex)
         {
-            await DisplayAlert("History", ex.Message, "OK");
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _copyErrorButton.IsVisible = true;
+            await DisplayAlert("History", copied
+                ? $"{ex.Message}\n\nFull error details copied to clipboard."
+                : $"{ex.Message}\n\nClipboard copy failed. Use Copy error details on the page to retry.", "OK");
         }
     }
     private async Task<bool> CopyApiErrorToClipboardAsync(Exception exception)
