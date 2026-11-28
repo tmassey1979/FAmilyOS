@@ -8,6 +8,7 @@ using FamilyOS.Domain.Tasks;
 using FamilyOS.Domain.TimeIntelligence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace FamilyOS.Application.Tasks;
 
@@ -18,6 +19,7 @@ public partial class TaskCommandHandlers :
     IRequestHandler<DeactivateRecurrenceCommand, RecurrenceDto>,
     IRequestHandler<AssignTaskCommand, TaskDto>,
     IRequestHandler<AcceptTaskCommand, TaskDto>,
+    IRequestHandler<DeleteTaskCommand, bool>,
     IRequestHandler<DeclineTaskCommand, TaskDto>,
     IRequestHandler<StartTaskCommand, TaskDto>,
     IRequestHandler<PauseTaskCommand, TaskDto>,
@@ -37,12 +39,14 @@ public partial class TaskCommandHandlers :
     private readonly IFamilyOsDbContext _db;
     private readonly ICurrentUserService _current;
     private readonly IPushNotificationSender _push;
+    private readonly ILogger<TaskCommandHandlers> _logger;
 
-    public TaskCommandHandlers(IFamilyOsDbContext db, ICurrentUserService current, IPushNotificationSender push)
+    public TaskCommandHandlers(IFamilyOsDbContext db, ICurrentUserService current, IPushNotificationSender push, ILogger<TaskCommandHandlers> logger)
     {
         _db = db;
         _current = current;
         _push = push;
+        _logger = logger;
     }
 
     private async Task TryPushAsync(
@@ -244,7 +248,25 @@ public partial class TaskCommandHandlers :
         // placeholder when no planned time or due date exists.
         task.Accept(_current.MemberId!.Value);
         await EnsureTaskCalendarEventAsync(task, ct);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            foreach (var entry in ex.Entries)
+            {
+                var key = entry.Metadata.FindPrimaryKey();
+                var keyValues = key is null
+                    ? "unknown"
+                    : string.Join(", ", key.Properties.Select(p =>
+                        $"{p.Name}={entry.Property(p.Name).CurrentValue ?? entry.Property(p.Name).OriginalValue ?? "null"}"));
+                _logger.LogError(ex,
+                    "Task accept concurrency conflict. Entity={EntityType}; State={EntityState}; Key={EntityKey}; TaskId={TaskId}; FamilyId={FamilyId}; MemberId={MemberId}",
+                    entry.Metadata.ClrType.Name, entry.State, keyValues, task.Id, task.FamilyId, _current.MemberId);
+            }
+            throw;
+        }
         return await ToDto(task, ct);
     }
 
