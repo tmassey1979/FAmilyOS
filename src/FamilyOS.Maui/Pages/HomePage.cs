@@ -148,7 +148,11 @@ public sealed class HomePage : ContentPage
             RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) }
         };
         root.Add(fixedHeader, 0, 0);
-        root.Add(new ScrollView { Content = pageBody }, 0, 1);
+        root.Add(new RefreshView
+        {
+            Content = new ScrollView { Content = pageBody },
+            Command = new Command(async () => await LoadAsync())
+        }, 0, 1);
         return root;
     }
 
