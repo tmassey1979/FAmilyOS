@@ -1,0 +1,266 @@
+using FamilyOS.Domain.Common;
+
+namespace FamilyOS.Domain.Finance;
+
+/// <summary>
+/// Virtual budgeting envelope. Not a bank account or stored-value instrument.
+/// Balance is tracked in minor units (cents) to avoid floating-point error.
+/// Overdraft policy: spending that would make balance negative is rejected;
+/// caller must transfer funds in first (warning + require transfer).
+/// </summary>
+public class BudgetEnvelope : Entity
+{
+    public const string DefaultCurrencyCode = "USD";
+
+    public Guid FamilyId { get; private set; }
+    public string Name { get; private set; } = string.Empty;
+    public string? Category { get; private set; }
+    public string? Notes { get; private set; }
+
+    /// <summary>Balance in minor units (cents for USD).</summary>
+    public long BalanceMinor { get; private set; }
+
+    public FinanceCurrency Currency { get; private set; } = FinanceCurrency.Usd;
+    public EnvelopeStatus Status { get; private set; } = EnvelopeStatus.Active;
+
+    /// <summary>Optional member this envelope is primarily associated with (e.g. child allowance pot).</summary>
+    public Guid? OwnerMemberId { get; private set; }
+
+    /// <summary>Created by (adult/owner).</summary>
+    public Guid CreatedByMemberId { get; private set; }
+
+    private readonly List<EnvelopeLedgerEntry> _ledger = new();
+    public IReadOnlyCollection<EnvelopeLedgerEntry> Ledger => _ledger.AsReadOnly();
+
+    private BudgetEnvelope() { }
+
+    public static BudgetEnvelope Create(
+        Guid familyId,
+        string name,
+        Guid createdByMemberId,
+        string? category = null,
+        string? notes = null,
+        Guid? ownerMemberId = null,
+        long initialFundMinor = 0,
+        Guid? fundedByMemberId = null)
+    {
+        if (familyId == Guid.Empty)
+            throw new ArgumentException("FamilyId is required.", nameof(familyId));
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Name is required.", nameof(name));
+        if (createdByMemberId == Guid.Empty)
+            throw new ArgumentException("CreatedByMemberId is required.", nameof(createdByMemberId));
+        if (initialFundMinor < 0)
+            throw new ArgumentException("Initial fund cannot be negative.", nameof(initialFundMinor));
+
+        var envelope = new BudgetEnvelope
+        {
+            FamilyId = familyId,
+            Name = name.Trim(),
+            Category = NormalizeOptional(category),
+            Notes = NormalizeOptional(notes),
+            OwnerMemberId = ownerMemberId,
+            CreatedByMemberId = createdByMemberId,
+            Currency = FinanceCurrency.Usd,
+            Status = EnvelopeStatus.Active,
+            BalanceMinor = 0
+        };
+
+        if (initialFundMinor > 0)
+        {
+            var actor = fundedByMemberId ?? createdByMemberId;
+            envelope.ApplyFund(initialFundMinor, actor, "Initial funding");
+        }
+
+        return envelope;
+    }
+
+    public void Rename(string name)
+    {
+        EnsureActive();
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Name is required.", nameof(name));
+        Name = name.Trim();
+        MarkUpdated();
+    }
+
+    public void SetCategory(string? category)
+    {
+        EnsureActive();
+        Category = NormalizeOptional(category);
+        MarkUpdated();
+    }
+
+    public void SetNotes(string? notes)
+    {
+        Notes = NormalizeOptional(notes);
+        MarkUpdated();
+    }
+
+    public void AssignOwner(Guid? memberId)
+    {
+        EnsureActive();
+        OwnerMemberId = memberId;
+        MarkUpdated();
+    }
+
+    public void Archive()
+    {
+        if (Status == EnvelopeStatus.Archived)
+            return;
+        if (BalanceMinor != 0)
+            throw new InvalidOperationException(
+                "Cannot archive an envelope with a non-zero balance. Transfer funds out first.");
+        Status = EnvelopeStatus.Archived;
+        MarkUpdated();
+    }
+
+    public void Reactivate()
+    {
+        if (Status == EnvelopeStatus.Active)
+            return;
+        Status = EnvelopeStatus.Active;
+        MarkUpdated();
+    }
+
+    public EnvelopeLedgerEntry Fund(long amountMinor, Guid actorMemberId, string? memo = null)
+    {
+        EnsureActive();
+        if (amountMinor <= 0)
+            throw new ArgumentException("Fund amount must be positive.", nameof(amountMinor));
+        return ApplyFund(amountMinor, actorMemberId, memo);
+    }
+
+    public EnvelopeLedgerEntry RecordExpense(
+        long amountMinor,
+        Guid actorMemberId,
+        string? memo = null,
+        string? externalRef = null)
+    {
+        EnsureActive();
+        if (amountMinor <= 0)
+            throw new ArgumentException("Expense amount must be positive.", nameof(amountMinor));
+        if (BalanceMinor < amountMinor)
+            throw new InvalidOperationException(
+                $"Insufficient funds in envelope '{Name}'. Balance is {FormatUsd(BalanceMinor)}; " +
+                $"expense is {FormatUsd(amountMinor)}. Transfer funds in before spending.");
+
+        BalanceMinor -= amountMinor;
+        var entry = EnvelopeLedgerEntry.Create(
+            Id, FamilyId, LedgerEntryKind.Expense, -amountMinor, BalanceMinor,
+            actorMemberId, memo, externalRef);
+        _ledger.Add(entry);
+        MarkUpdated();
+        return entry;
+    }
+
+    public EnvelopeLedgerEntry TransferOut(
+        long amountMinor,
+        Guid targetEnvelopeId,
+        Guid actorMemberId,
+        Guid correlationId,
+        string? memo = null)
+    {
+        EnsureActive();
+        if (amountMinor <= 0)
+            throw new ArgumentException("Transfer amount must be positive.", nameof(amountMinor));
+        if (targetEnvelopeId == Id)
+            throw new InvalidOperationException("Cannot transfer to the same envelope.");
+        if (BalanceMinor < amountMinor)
+            throw new InvalidOperationException(
+                $"Insufficient funds in envelope '{Name}' to transfer {FormatUsd(amountMinor)}. " +
+                $"Balance is {FormatUsd(BalanceMinor)}.");
+
+        BalanceMinor -= amountMinor;
+        var entry = EnvelopeLedgerEntry.Create(
+            Id, FamilyId, LedgerEntryKind.TransferOut, -amountMinor, BalanceMinor,
+            actorMemberId, memo, relatedEnvelopeId: targetEnvelopeId, correlationId: correlationId);
+        _ledger.Add(entry);
+        MarkUpdated();
+        return entry;
+    }
+
+    public EnvelopeLedgerEntry TransferIn(
+        long amountMinor,
+        Guid sourceEnvelopeId,
+        Guid actorMemberId,
+        Guid correlationId,
+        string? memo = null)
+    {
+        EnsureActive();
+        if (amountMinor <= 0)
+            throw new ArgumentException("Transfer amount must be positive.", nameof(amountMinor));
+
+        BalanceMinor += amountMinor;
+        var entry = EnvelopeLedgerEntry.Create(
+            Id, FamilyId, LedgerEntryKind.TransferIn, amountMinor, BalanceMinor,
+            actorMemberId, memo, relatedEnvelopeId: sourceEnvelopeId, correlationId: correlationId);
+        _ledger.Add(entry);
+        MarkUpdated();
+        return entry;
+    }
+
+    public EnvelopeLedgerEntry Adjust(long deltaMinor, Guid actorMemberId, string reason)
+    {
+        EnsureActive();
+        if (deltaMinor == 0)
+            throw new ArgumentException("Adjustment delta cannot be zero.", nameof(deltaMinor));
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("Reason is required for adjustments.", nameof(reason));
+        if (BalanceMinor + deltaMinor < 0)
+            throw new InvalidOperationException(
+                "Adjustment would result in a negative balance. Transfer funds in first.");
+
+        BalanceMinor += deltaMinor;
+        var entry = EnvelopeLedgerEntry.Create(
+            Id, FamilyId, LedgerEntryKind.Adjustment, deltaMinor, BalanceMinor,
+            actorMemberId, reason.Trim());
+        _ledger.Add(entry);
+        MarkUpdated();
+        return entry;
+    }
+
+    public EnvelopeLedgerEntry ReceiveAllowancePayout(
+        long amountMinor,
+        Guid actorMemberId,
+        Guid allowanceId,
+        string? memo = null)
+    {
+        EnsureActive();
+        if (amountMinor <= 0)
+            throw new ArgumentException("Allowance amount must be positive.", nameof(amountMinor));
+
+        BalanceMinor += amountMinor;
+        var entry = EnvelopeLedgerEntry.Create(
+            Id, FamilyId, LedgerEntryKind.AllowancePayout, amountMinor, BalanceMinor,
+            actorMemberId, memo, relatedAllowanceId: allowanceId);
+        _ledger.Add(entry);
+        MarkUpdated();
+        return entry;
+    }
+
+    public decimal BalanceUsd => BalanceMinor / 100m;
+
+    public static string FormatUsd(long minor) =>
+        (minor / 100m).ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+
+    private EnvelopeLedgerEntry ApplyFund(long amountMinor, Guid actorMemberId, string? memo)
+    {
+        BalanceMinor += amountMinor;
+        var entry = EnvelopeLedgerEntry.Create(
+            Id, FamilyId, LedgerEntryKind.Fund, amountMinor, BalanceMinor,
+            actorMemberId, memo);
+        _ledger.Add(entry);
+        MarkUpdated();
+        return entry;
+    }
+
+    private void EnsureActive()
+    {
+        if (Status == EnvelopeStatus.Archived)
+            throw new InvalidOperationException("Envelope is archived.");
+    }
+
+    private static string? NormalizeOptional(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}
