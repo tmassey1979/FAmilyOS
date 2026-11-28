@@ -503,6 +503,7 @@ export const tasksApi = {
   }) => api<RecurrenceDto>('/api/tasks/recurrences', { method: 'POST', body: JSON.stringify(body) }),
   deactivateRecurrence: (id: string) =>
     api<RecurrenceDto>(`/api/tasks/recurrences/${id}/deactivate`, { method: 'POST' }),
+  delete: (id: string) => api<void>(`/api/tasks/${id}`, { method: 'DELETE' }),
   assign: (id: string, assignToMemberId: string) => api<TaskDto>(`/api/tasks/${id}/assign`, { method: 'POST', body: JSON.stringify({ assignToMemberId }) }),
   accept: (id: string) => api<TaskDto>(`/api/tasks/${id}/accept`, { method: 'POST' }),
   start: (id: string) => api<TaskDto>(`/api/tasks/${id}/start`, { method: 'POST' }),
