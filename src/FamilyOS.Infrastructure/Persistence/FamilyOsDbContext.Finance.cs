@@ -35,6 +35,7 @@ public partial class FamilyOsDbContext
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
             e.Property(x => x.Memo).HasMaxLength(500);
             e.Property(x => x.ExternalRef).HasMaxLength(200);
+            // Ledger entries are immutable; soft-delete filter still applied for consistency
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 
