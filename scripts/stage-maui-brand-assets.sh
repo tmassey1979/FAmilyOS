@@ -31,15 +31,15 @@ ensure_pillow
 
 # ---------------------------------------------------------------------------
 # Header wordmark for dark Shell chrome (#070B14)
-# Prefer the high-res navy/black wordmark (2400×743). Fall back to lockup.
-# Android resource names: lowercase, letter start/end, only [a-z0-9_].
-# Keep ~3–4× the on-screen height so Resizetizer / @3x stays sharp.
+# Prefer light-lockup (dark ink on beige). Fall back to navy/black boards.
+# Flood-fill from corners removes the solid studio background so the header
+# never shows a white/black rectangle behind the mark.
 # ---------------------------------------------------------------------------
 WORDMARK_OUT="$IMAGE_DIR/familyos_wordmark.png"
 WORDMARK_CANDIDATES=(
-  "$ROOT/mobile/assets/brand/logo-wordmark-black.png"
-  "$ROOT/mobile/assets/brand/logo-wordmark-navy.png"
   "$ROOT/mobile/assets/brand/logo-lockup-light.png"
+  "$ROOT/mobile/assets/brand/logo-wordmark-navy.png"
+  "$ROOT/mobile/assets/brand/logo-wordmark-black.png"
 )
 WORDMARK_SRC=""
 for c in "${WORDMARK_CANDIDATES[@]}"; do
@@ -54,80 +54,123 @@ if [[ -z "$WORDMARK_SRC" ]]; then
 fi
 
 python3 - "$WORDMARK_SRC" "$WORDMARK_OUT" <<'PY'
-"""Emit a crisp light wordmark on transparency for the dark Shell header."""
+"""Flood-fill background removal → white ink on full transparency."""
 import sys
+from collections import deque
 from pathlib import Path
 
-from PIL import Image, ImageFilter, ImageOps
+from PIL import Image
 
 src_path = Path(sys.argv[1])
 out_path = Path(sys.argv[2])
 im = Image.open(src_path).convert("RGBA")
-
-# If source is dark ink on light/transparent, invert luminance into white ink.
-pixels = im.load()
 w, h = im.size
+pixels = im.load()
+
+# Sample corner median as background color.
+corners = [pixels[0, 0], pixels[w - 1, 0], pixels[0, h - 1], pixels[w - 1, h - 1]]
+bg_r = sum(c[0] for c in corners) // 4
+bg_g = sum(c[1] for c in corners) // 4
+bg_b = sum(c[2] for c in corners) // 4
+
+def color_dist(r, g, b):
+    return abs(r - bg_r) + abs(g - bg_g) + abs(b - bg_b)
+
+# Tolerance: light boards ~ beige; navy/black boards need matching dark bg.
+tolerance = 90 if (bg_r + bg_g + bg_b) > 400 else 55
+
+# Flood-fill from edges: mark all background-connected pixels.
+is_bg = [[False] * w for _ in range(h)]
+q = deque()
+for x in range(w):
+    q.append((x, 0))
+    q.append((x, h - 1))
+for y in range(h):
+    q.append((0, y))
+    q.append((w - 1, y))
+
+while q:
+    x, y = q.popleft()
+    if x < 0 or y < 0 or x >= w or y >= h or is_bg[y][x]:
+        continue
+    r, g, b, a = pixels[x, y]
+    if a < 8 or color_dist(r, g, b) <= tolerance:
+        is_bg[y][x] = True
+        q.append((x + 1, y))
+        q.append((x - 1, y))
+        q.append((x, y + 1))
+        q.append((x, y - 1))
+
+# Emit white ink; alpha from contrast vs background (keeps AA soft edges).
 out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
 dst = out.load()
+bg_is_light = (bg_r + bg_g + bg_b) > 400
 
 for y in range(h):
     for x in range(w):
-        r, g, b, a = pixels[x, y]
-        if a < 16:
+        if is_bg[y][x]:
             continue
-        # Knock out near-white / beige backgrounds from lockup assets.
-        if r > 210 and g > 205 and b > 200 and a > 200:
+        r, g, b, a = pixels[x, y]
+        if a < 8:
             continue
         lum = 0.299 * r + 0.587 * g + 0.114 * b
-        # Dark logo ink → opaque white; midtones keep partial alpha for AA.
-        strength = max(0.0, min(1.0, (210 - lum) / 210))
-        if strength < 0.08:
+        if bg_is_light:
+            # Dark ink on light board → white, strength from darkness.
+            strength = max(0.0, min(1.0, (220 - lum) / 220))
+        else:
+            # Light/colored mark on dark board → white, strength from lightness.
+            strength = max(0.0, min(1.0, (lum - 40) / 200))
+        if strength < 0.12:
+            # Near-bg fringe inside the mark region — treat as transparent.
+            if color_dist(r, g, b) <= tolerance + 25:
+                continue
+            strength = 0.12
+        alpha = int(min(255, max(a, 180) * strength))
+        if alpha < 12:
             continue
-        alpha = int(min(255, a * (0.35 + 0.65 * strength)))
         dst[x, y] = (255, 255, 255, alpha)
 
 bbox = out.getbbox()
 if not bbox:
-    raise SystemExit("::error::Wordmark processing produced an empty image")
-# Pad a few px so crop does not clip antialiased edges.
-pad = 4
+    raise SystemExit("::error::Wordmark processing produced an empty image — check source contrast")
+pad = 6
 left = max(0, bbox[0] - pad)
 top = max(0, bbox[1] - pad)
 right = min(w, bbox[2] + pad)
 bottom = min(h, bbox[3] + pad)
 out = out.crop((left, top, right, bottom))
 
-# Target ~320px height: on-screen header is ~40dp; 8× oversampling stays sharp at @3x/@4x.
+# ~320px height for sharp @3x/@4x header (displayed ~44dp).
 max_h = 320
 if out.height > max_h:
     scale = max_h / out.height
-    out = out.resize(
-        (max(1, int(out.width * scale)), max_h),
-        Image.Resampling.LANCZOS,
-    )
-elif out.height < 160:
-    # Upscale only if source is tiny — prefer native high-res.
-    scale = 160 / out.height
-    out = out.resize(
-        (max(1, int(out.width * scale)), 160),
-        Image.Resampling.LANCZOS,
-    )
+    out = out.resize((max(1, int(out.width * scale)), max_h), Image.Resampling.LANCZOS)
 
 out_path.parent.mkdir(parents=True, exist_ok=True)
 out.save(out_path, format="PNG", optimize=True)
-print(f"wrote header wordmark {out_path} ({out.size[0]}x{out.size[1]}, {out_path.stat().st_size} bytes) from {src_path.name}")
+print(
+    f"wrote header wordmark {out_path} ({out.size[0]}x{out.size[1]}, {out_path.stat().st_size} bytes) "
+    f"from {src_path.name} bg=({bg_r},{bg_g},{bg_b}) tol={tolerance}"
+)
 PY
 
 python3 - "$WORDMARK_OUT" <<'PY'
 import sys
 from pathlib import Path
+from PIL import Image
 path = Path(sys.argv[1])
 if not path.is_file() or path.stat().st_size < 100:
     raise SystemExit(f"::error::FamilyOS header logo was not staged: {path}")
 data = path.read_bytes()
 if data[:8] != b"\x89PNG\r\n\x1a\n":
-    raise SystemExit(f"::error::FamilyOS header logo is not a valid PNG: {path}")
-print(f"validated header logo: {path} ({path.stat().st_size} bytes)")
+    raise SystemExit(f"::error::FamilyOS header logo is not a PNG: {path}")
+im = Image.open(path).convert("RGBA")
+# Reject fully-opaque canvases (failed bg removal).
+opaque = sum(1 for p in im.getdata() if p[3] > 250)
+total = im.width * im.height
+if opaque / max(1, total) > 0.92:
+    raise SystemExit(f"::error::Header logo still looks opaque ({opaque}/{total}) — bg not removed")
+print(f"validated header logo: {path} ({im.size[0]}x{im.size[1]}, {path.stat().st_size} bytes, opaque={opaque}/{total})")
 PY
 
 ICON_SIZE=1024
