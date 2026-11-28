@@ -239,8 +239,9 @@ public partial class TaskCommandHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         var task = await GetTaskForFamily(cmd.TaskId, ct);
-        if (task.DueDate is null)
-            throw new ValidationException("DueDate", "This task needs a due date before it can be accepted.");
+        // Due dates are recommended, but not required to accept legacy or
+        // intentionally unscheduled tasks. Calendar backing uses an all-day
+        // placeholder when no planned time or due date exists.
         task.Accept(_current.MemberId!.Value);
         await EnsureTaskCalendarEventAsync(task, ct);
         await _db.SaveChangesAsync(ct);
