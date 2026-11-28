@@ -180,9 +180,12 @@ public sealed class RequestsPage : ContentPage
         {
             _status.Text = "Loading request types timed out. Try again.";
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            _status.Text = "The request form could not be opened. Try again.";
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied
+                ? "The request form could not be opened. Error details copied to clipboard."
+                : "The request form could not be opened. Tap Copy error details to retry.";
         }
         finally
         {
@@ -382,12 +385,18 @@ public sealed class RequestsPage : ContentPage
             }
             catch (FamilyApiException ex)
             {
-                status.Text = ex.Message;
+                var copied = await CopyApiErrorToClipboardAsync(ex);
+                status.Text = copied
+                    ? $"{ex.Message} (error details copied to clipboard)"
+                    : $"{ex.Message} (clipboard copy failed)";
                 submit.IsEnabled = true;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                status.Text = "The request could not be created. Check your connection and try again.";
+                var copied = await CopyApiErrorToClipboardAsync(ex);
+                status.Text = copied
+                    ? "The request could not be created. Error details copied to clipboard."
+                    : "The request could not be created. Clipboard copy failed.";
                 submit.IsEnabled = true;
             }
         };
@@ -436,7 +445,12 @@ public sealed class RequestsPage : ContentPage
             _status.Text = copied
                 ? $"{ex.Message} (full error details copied to clipboard)"
                 : $"{ex.Message} (clipboard copy failed; please retry)"; }
-        catch (Exception) { _status.Text = "Could not send that question. Try again."; }
+        catch (Exception ex)
+        {
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied ? "Could not send that question. Error details copied to clipboard."
+                : "Could not send that question. Tap Copy error details to retry.";
+        }
     }
 
     private async Task ShowHistoryAsync(Guid requestId, string requestTitle)
@@ -475,7 +489,12 @@ public sealed class RequestsPage : ContentPage
             _status.Text = copied
                 ? $"{ex.Message} (full error details copied to clipboard)"
                 : $"{ex.Message} (clipboard copy failed; please retry)"; }
-        catch (Exception) { _status.Text = "Could not load request history. Try again."; }
+        catch (Exception ex)
+        {
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied ? "Could not load request history. Error details copied to clipboard."
+                : "Could not load request history. Tap Copy error details to retry.";
+        }
     }
 
     private async Task AnswerQuestionAsync(Guid requestId, Guid questionId, string prompt)
@@ -492,7 +511,12 @@ public sealed class RequestsPage : ContentPage
             _status.Text = copied
                 ? $"{ex.Message} (full error details copied to clipboard)"
                 : $"{ex.Message} (clipboard copy failed; please retry)"; }
-        catch (Exception) { _status.Text = "Could not send that answer. Try again."; }
+        catch (Exception ex)
+        {
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied ? "Could not send that answer. Error details copied to clipboard."
+                : "Could not send that answer. Tap Copy error details to retry.";
+        }
     }
 
     private void UpdateTabs()
@@ -574,7 +598,12 @@ public sealed class RequestsPage : ContentPage
             _status.Text = copied
                 ? $"{ex.Message} (full error details copied to clipboard)"
                 : $"{ex.Message} (clipboard copy failed; please retry)"; }
-                            catch (Exception) { _status.Text = "Could not update that condition. Try again."; }
+                            catch (Exception ex)
+                            {
+                                var copied = await CopyApiErrorToClipboardAsync(ex);
+                                _status.Text = copied ? "Could not update that condition. Error details copied to clipboard."
+                                    : "Could not update that condition. Tap Copy error details to retry.";
+                            }
                         };
                         stack.Children.Add(satisfy);
                     }
@@ -678,9 +707,12 @@ public sealed class RequestsPage : ContentPage
                 ? $"{ex.Message} (full error details copied to clipboard)"
                 : $"{ex.Message} (clipboard copy failed; please retry)";
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            _status.Text = "The request could not be updated. Refresh and try again.";
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied
+                ? "The request could not be updated. Error details copied to clipboard."
+                : "The request could not be updated. Tap Copy error details to retry.";
         }
     }
 
@@ -766,12 +798,15 @@ public sealed class RequestsPage : ContentPage
                     }
                     catch (FamilyApiException ex)
                     {
-                        message.Text = ex.Message;
+                        var copied = await CopyApiErrorToClipboardAsync(ex);
+                        message.Text = copied ? $"{ex.Message} (details copied to clipboard)" : $"{ex.Message} (clipboard copy failed)";
                         commit.IsEnabled = true;
                     }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
-                        message.Text = "Could not create the selected items. Refresh and try again.";
+                        var copied = await CopyApiErrorToClipboardAsync(ex);
+                        message.Text = copied ? "Could not create the selected items. Error details copied to clipboard."
+                            : "Could not create the selected items. Clipboard copy failed.";
                         commit.IsEnabled = true;
                     }
                 };
@@ -796,7 +831,10 @@ public sealed class RequestsPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = ex is InvalidOperationException ? ex.Message : "Could not open the execution plan. Refresh and try again.";
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _status.Text = copied
+                ? (ex is InvalidOperationException ? $"{ex.Message} (details copied to clipboard)" : "Could not open the execution plan. Error details copied to clipboard.")
+                : "Could not open the execution plan. Tap Copy error details to retry.";
         }
     }
 
