@@ -8,29 +8,6 @@ SPLASH_DIR="$ROOT/src/FamilyOS.Maui/Resources/Splash"
 IMAGE_DIR="$ROOT/src/FamilyOS.Maui/Resources/Images"
 mkdir -p "$APPICON_DIR" "$SPLASH_DIR" "$IMAGE_DIR"
 
-# The global Shell title bar uses the official light logo lockup on its dark surface.
-# Android resource names must be lowercase, start/end with a letter, and use only
-# alphanumeric + underscore (no hyphens) — see MAUI Resizetizer rules.
-WORDMARK_SRC="$ROOT/mobile/assets/brand/logo-lockup-light.png"
-if [[ ! -s "$WORDMARK_SRC" ]]; then
-  echo "::error::Required FamilyOS light wordmark is missing: $WORDMARK_SRC"
-  exit 1
-fi
-cp "$WORDMARK_SRC" "$IMAGE_DIR/familyos_wordmark.png"
-
-# The Shell header consumes this exact packaged resource name.
-WORDMARK_OUT="$IMAGE_DIR/familyos_wordmark.png"
-python3 - "$WORDMARK_OUT" <<'PY'
-import sys
-from pathlib import Path
-path = Path(sys.argv[1])
-if not path.is_file() or path.stat().st_size < 100:
-    raise SystemExit(f"::error::FamilyOS header logo was not staged: {path}")
-if path.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
-    raise SystemExit(f"::error::FamilyOS header logo is not a valid PNG: {path}")
-print(f"validated header logo: {path} ({path.stat().st_size} bytes)")
-PY
-
 ensure_pillow() {
   if python3 -c "from PIL import Image" 2>/dev/null; then
     return 0
@@ -52,6 +29,76 @@ ensure_pillow() {
 }
 
 ensure_pillow
+
+# ---------------------------------------------------------------------------
+# Header wordmark for dark Shell chrome (#070B14)
+# Source is a dark logo on an opaque light background (logo-lockup-light.png).
+# Android resource names: lowercase, letter start/end, only [a-z0-9_].
+# ---------------------------------------------------------------------------
+WORDMARK_SRC="$ROOT/mobile/assets/brand/logo-lockup-light.png"
+WORDMARK_OUT="$IMAGE_DIR/familyos_wordmark.png"
+if [[ ! -s "$WORDMARK_SRC" ]]; then
+  echo "::error::Required FamilyOS light lockup is missing: $WORDMARK_SRC"
+  exit 1
+fi
+
+python3 - "$WORDMARK_SRC" "$WORDMARK_OUT" <<'PY'
+"""Knock out light background and emit a crisp white lockup on transparency."""
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+src_path = Path(sys.argv[1])
+out_path = Path(sys.argv[2])
+im = Image.open(src_path).convert("RGBA")
+w, h = im.size
+src = im.load()
+out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+dst = out.load()
+
+for y in range(h):
+    for x in range(w):
+        r, g, b, a = src[x, y]
+        # Treat the beige/off-white studio background as transparent.
+        if r > 200 and g > 195 and b > 190:
+            continue
+        # Map remaining dark logo ink to near-white for the dark header.
+        luminance = 0.299 * r + 0.587 * g + 0.114 * b
+        t = max(0, min(255, int(255 - luminance * 0.85)))
+        t = min(255, int(t * 1.15 + 40))
+        dst[x, y] = (t, t, t, 255)
+
+bbox = out.getbbox()
+if not bbox:
+    raise SystemExit("::error::Wordmark processing produced an empty image")
+out = out.crop(bbox)
+
+# Cap height for toolbar use; keep aspect ratio (header uses ~40dp height).
+max_h = 160
+if out.height > max_h:
+    scale = max_h / out.height
+    out = out.resize(
+        (max(1, int(out.width * scale)), max_h),
+        Image.Resampling.LANCZOS,
+    )
+
+out_path.parent.mkdir(parents=True, exist_ok=True)
+out.save(out_path, format="PNG", optimize=True)
+print(f"wrote header wordmark {out_path} ({out.size[0]}x{out.size[1]}, {out_path.stat().st_size} bytes)")
+PY
+
+python3 - "$WORDMARK_OUT" <<'PY'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+if not path.is_file() or path.stat().st_size < 100:
+    raise SystemExit(f"::error::FamilyOS header logo was not staged: {path}")
+data = path.read_bytes()
+if data[:8] != b"\x89PNG\r\n\x1a\n":
+    raise SystemExit(f"::error::FamilyOS header logo is not a valid PNG: {path}")
+print(f"validated header logo: {path} ({path.stat().st_size} bytes)")
+PY
 
 ICON_SIZE=1024
 SPLASH_SIZE=512
