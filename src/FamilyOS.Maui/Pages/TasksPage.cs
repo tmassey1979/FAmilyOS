@@ -455,9 +455,10 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         button.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         button.Clicked += async (_, _) =>
         {
-            var pick = await DisplayActionSheet("Task actions", "Close", null, "History", "Cancel task");
+            var pick = await DisplayActionSheet("Task actions", "Close", "Delete task", "History", "Cancel task");
             if (pick == "History") await ShowHistoryAsync(task.Id, task.Title);
             else if (pick == "Cancel task") await ExecuteAsync(task, "cancel");
+            else if (pick == "Delete task") await DeleteTaskAsync(task);
         };
         return button;
     }
@@ -561,6 +562,32 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             await DisplayAlert("Task action failed", copied
                 ? $"{ex.Message}\n\nFull error details copied to clipboard."
                 : $"{ex.Message}\n\nClipboard copy failed. Use Copy error details on the page to retry.", "OK");
+        }
+    }
+
+    private async Task DeleteTaskAsync(FamilyTaskDto task)
+    {
+        var confirm = await DisplayAlert(
+            "Delete task?",
+            "This removes the task from family task lists. Any linked calendar event will also be hidden.",
+            "Delete",
+            "Keep task");
+        if (!confirm) return;
+
+        try
+        {
+            await _tasks.DeleteAsync(task.Id);
+            _pulseRefresh.RequestRefresh();
+            _status.Text = "Task deleted.";
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            var copied = await CopyApiErrorToClipboardAsync(ex);
+            _copyErrorButton.IsVisible = true;
+            await DisplayAlert("Could not delete task", copied
+                ? $"{ex.Message}\n\nFull error details copied to clipboard."
+                : $"{ex.Message}\n\nClipboard copy failed. Use Copy error details to retry.", "OK");
         }
     }
 
