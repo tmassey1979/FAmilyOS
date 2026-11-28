@@ -33,6 +33,35 @@ public partial class TaskCommandHandlers :
     IRequestHandler<UpdateTaskDetailsCommand, TaskDto>,
     IRequestHandler<SetPlannedTimesCommand, TaskDto>
 {
+    public async Task<bool> Handle(DeleteTaskCommand cmd, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        EnsureCanAssign();
+
+        var task = await GetTaskForFamily(cmd.TaskId, ct);
+        if (task.CalendarEventId is Guid eventId)
+        {
+            var linkedEvent = await _db.CalendarEvents.FirstOrDefaultAsync(
+                e => e.Id == eventId && e.FamilyId == _current.FamilyId, ct);
+            if (linkedEvent is not null)
+                _db.CalendarEvents.Remove(linkedEvent);
+        }
+        else
+        {
+            var linkedEvents = await _db.CalendarEvents
+                .Where(e => e.LinkedTaskId == task.Id && e.FamilyId == _current.FamilyId)
+                .ToListAsync(ct);
+            _db.CalendarEvents.RemoveRange(linkedEvents);
+        }
+
+        _db.Tasks.Remove(task);
+        await _db.SaveChangesAsync(ct);
+        _logger.LogInformation(
+            "Task deleted. TaskId={TaskId}; FamilyId={FamilyId}; DeletedByMemberId={MemberId}",
+            task.Id, task.FamilyId, _current.MemberId);
+        return true;
+    }
+
     public async Task<TaskDto> Handle(PauseTaskCommand cmd, CancellationToken ct)
     {
         await _current.EnsureLoadedAsync(ct);
