@@ -400,6 +400,8 @@ function TasksScreen() {
     if (isAdult && !['Completed', 'Cancelled', 'Skipped'].includes(task.status)) {
       actions.push({ label: 'Edit / assign', onPress: () => openEdit(task) });
       actions.push({ label: 'Cancel', onPress: () => openNoteAction(task, 'cancel'), danger: true });
+    }
+    if (isAdult) {
       actions.push({ label: 'Delete', onPress: () => confirmDeleteTask(task), danger: true });
     }
 
