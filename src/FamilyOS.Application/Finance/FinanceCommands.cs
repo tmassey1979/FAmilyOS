@@ -1,0 +1,478 @@
+using FamilyOS.Application.Common;
+using FamilyOS.Application.Interfaces;
+using FamilyOS.Domain.Common;
+using FamilyOS.Domain.Finance;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace FamilyOS.Application.Finance;
+
+// ── DTOs ──────────────────────────────────────────────────────────────────────
+
+public record BudgetEnvelopeDto(
+    Guid Id,
+    string Name,
+    string? Category,
+    string? Notes,
+    long BalanceMinor,
+    decimal BalanceUsd,
+    string Currency,
+    string Status,
+    Guid? OwnerMemberId,
+    Guid CreatedByMemberId,
+    DateTime CreatedAtUtc);
+
+public record LedgerEntryDto(
+    Guid Id,
+    Guid EnvelopeId,
+    string Kind,
+    long AmountMinor,
+    long BalanceAfterMinor,
+    Guid ActorMemberId,
+    string? Memo,
+    Guid? RelatedEnvelopeId,
+    Guid? CorrelationId,
+    Guid? RelatedAllowanceId,
+    DateTime OccurredAtUtc);
+
+public record AllowanceDto(
+    Guid Id,
+    string Name,
+    Guid BeneficiaryMemberId,
+    Guid TargetEnvelopeId,
+    Guid? SourceEnvelopeId,
+    long AmountMinor,
+    decimal AmountUsd,
+    string Cadence,
+    string Status,
+    DateTime StartUtc,
+    DateTime? NextPayoutUtc,
+    DateTime? LastPayoutUtc,
+    DateTime? EndUtc,
+    bool RequiresApproval,
+    string? Notes);
+
+// ── Queries / Commands ────────────────────────────────────────────────────────
+
+public record ListEnvelopesQuery(bool IncludeArchived = false) : IRequest<List<BudgetEnvelopeDto>>;
+
+public record GetEnvelopeQuery(Guid EnvelopeId) : IRequest<BudgetEnvelopeDto>;
+
+public record GetEnvelopeLedgerQuery(Guid EnvelopeId, int Take = 50) : IRequest<List<LedgerEntryDto>>;
+
+public record CreateEnvelopeCommand(
+    string Name,
+    string? Category = null,
+    string? Notes = null,
+    Guid? OwnerMemberId = null,
+    long InitialFundMinor = 0
+) : IRequest<BudgetEnvelopeDto>;
+
+public record RenameEnvelopeCommand(Guid EnvelopeId, string Name) : IRequest<BudgetEnvelopeDto>;
+
+public record FundEnvelopeCommand(Guid EnvelopeId, long AmountMinor, string? Memo = null)
+    : IRequest<BudgetEnvelopeDto>;
+
+public record RecordExpenseCommand(
+    Guid EnvelopeId,
+    long AmountMinor,
+    string? Memo = null,
+    string? ExternalRef = null
+) : IRequest<BudgetEnvelopeDto>;
+
+/// <summary>
+/// Parent chooses source envelope; funds move source → target.
+/// </summary>
+public record TransferBetweenEnvelopesCommand(
+    Guid SourceEnvelopeId,
+    Guid TargetEnvelopeId,
+    long AmountMinor,
+    string? Memo = null
+) : IRequest<(BudgetEnvelopeDto Source, BudgetEnvelopeDto Target)>;
+
+public record ArchiveEnvelopeCommand(Guid EnvelopeId) : IRequest;
+
+public record ListAllowancesQuery(bool IncludeEnded = false) : IRequest<List<AllowanceDto>>;
+
+public record CreateAllowanceCommand(
+    string Name,
+    Guid BeneficiaryMemberId,
+    Guid TargetEnvelopeId,
+    long AmountMinor,
+    string Cadence,
+    Guid? SourceEnvelopeId = null,
+    bool RequiresApproval = false,
+    string? Notes = null,
+    DateTime? StartUtc = null
+) : IRequest<AllowanceDto>;
+
+public record PauseAllowanceCommand(Guid AllowanceId) : IRequest<AllowanceDto>;
+public record ResumeAllowanceCommand(Guid AllowanceId) : IRequest<AllowanceDto>;
+public record EndAllowanceCommand(Guid AllowanceId) : IRequest<AllowanceDto>;
+
+public record SetAllowanceSourceCommand(Guid AllowanceId, Guid? SourceEnvelopeId)
+    : IRequest<AllowanceDto>;
+
+/// <summary>
+/// Apply all due allowances for the household. Debits source (if set) and credits target.
+/// </summary>
+public record ApplyDueAllowancesCommand : IRequest<int>;
+
+// ── Handlers ──────────────────────────────────────────────────────────────────
+
+public class FinanceCommandHandlers :
+    IRequestHandler<ListEnvelopesQuery, List<BudgetEnvelopeDto>>,
+    IRequestHandler<GetEnvelopeQuery, BudgetEnvelopeDto>,
+    IRequestHandler<GetEnvelopeLedgerQuery, List<LedgerEntryDto>>,
+    IRequestHandler<CreateEnvelopeCommand, BudgetEnvelopeDto>,
+    IRequestHandler<RenameEnvelopeCommand, BudgetEnvelopeDto>,
+    IRequestHandler<FundEnvelopeCommand, BudgetEnvelopeDto>,
+    IRequestHandler<RecordExpenseCommand, BudgetEnvelopeDto>,
+    IRequestHandler<TransferBetweenEnvelopesCommand, (BudgetEnvelopeDto Source, BudgetEnvelopeDto Target)>,
+    IRequestHandler<ArchiveEnvelopeCommand>,
+    IRequestHandler<ListAllowancesQuery, List<AllowanceDto>>,
+    IRequestHandler<CreateAllowanceCommand, AllowanceDto>,
+    IRequestHandler<PauseAllowanceCommand, AllowanceDto>,
+    IRequestHandler<ResumeAllowanceCommand, AllowanceDto>,
+    IRequestHandler<EndAllowanceCommand, AllowanceDto>,
+    IRequestHandler<SetAllowanceSourceCommand, AllowanceDto>,
+    IRequestHandler<ApplyDueAllowancesCommand, int>
+{
+    private readonly IFamilyOsDbContext _db;
+    private readonly ICurrentUserService _current;
+
+    public FinanceCommandHandlers(IFamilyOsDbContext db, ICurrentUserService current)
+    {
+        _db = db;
+        _current = current;
+    }
+
+    public async Task<List<BudgetEnvelopeDto>> Handle(ListEnvelopesQuery query, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        var q = _db.BudgetEnvelopes.AsNoTracking()
+            .Where(e => e.FamilyId == familyId);
+        if (!query.IncludeArchived)
+            q = q.Where(e => e.Status == EnvelopeStatus.Active);
+
+        // Children only see envelopes they own (or unowned household ones if Adult+)
+        if (role == FamilyRole.Child || role == FamilyRole.Teen)
+            q = q.Where(e => e.OwnerMemberId == null || e.OwnerMemberId == memberId);
+
+        var list = await q.OrderBy(e => e.Name).ToListAsync(ct);
+        return list.Select(ToEnvelopeDto).ToList();
+    }
+
+    public async Task<BudgetEnvelopeDto> Handle(GetEnvelopeQuery query, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        var env = await LoadEnvelopeAsync(query.EnvelopeId, familyId, ct);
+        EnsureCanView(env, memberId, role);
+        return ToEnvelopeDto(env);
+    }
+
+    public async Task<List<LedgerEntryDto>> Handle(GetEnvelopeLedgerQuery query, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        var env = await LoadEnvelopeAsync(query.EnvelopeId, familyId, ct);
+        EnsureCanView(env, memberId, role);
+
+        var take = Math.Clamp(query.Take, 1, 200);
+        return env.Ledger
+            .OrderByDescending(e => e.OccurredAtUtc)
+            .Take(take)
+            .Select(ToLedgerDto)
+            .ToList();
+    }
+
+    public async Task<BudgetEnvelopeDto> Handle(CreateEnvelopeCommand cmd, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        EnsureAdultOrOwner(role);
+
+        var env = BudgetEnvelope.Create(
+            familyId, cmd.Name, memberId,
+            cmd.Category, cmd.Notes, cmd.OwnerMemberId,
+            cmd.InitialFundMinor, memberId);
+
+        _db.BudgetEnvelopes.Add(env);
+        await _db.SaveChangesAsync(ct);
+        return ToEnvelopeDto(env);
+    }
+
+    public async Task<BudgetEnvelopeDto> Handle(RenameEnvelopeCommand cmd, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        EnsureAdultOrOwner(role);
+        var env = await LoadEnvelopeAsync(cmd.EnvelopeId, familyId, ct);
+        env.Rename(cmd.Name);
+        await _db.SaveChangesAsync(ct);
+        return ToEnvelopeDto(env);
+    }
+
+    public async Task<BudgetEnvelopeDto> Handle(FundEnvelopeCommand cmd, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        EnsureAdultOrOwner(role);
+        var env = await LoadEnvelopeAsync(cmd.EnvelopeId, familyId, ct);
+        env.Fund(cmd.AmountMinor, memberId, cmd.Memo);
+        await _db.SaveChangesAsync(ct);
+        return ToEnvelopeDto(env);
+    }
+
+    public async Task<BudgetEnvelopeDto> Handle(RecordExpenseCommand cmd, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        var env = await LoadEnvelopeAsync(cmd.EnvelopeId, familyId, ct);
+        // Adults can expense any; children only their own envelope
+        if (role is FamilyRole.Child or FamilyRole.Teen)
+        {
+            if (env.OwnerMemberId != memberId)
+                throw new ForbiddenException("You can only spend from your own envelope.");
+        }
+        else
+        {
+            EnsureAdultOrOwner(role);
+        }
+
+        try
+        {
+            env.RecordExpense(cmd.AmountMinor, memberId, cmd.Memo, cmd.ExternalRef);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new BusinessRuleException(ex.Message);
+        }
+
+        await _db.SaveChangesAsync(ct);
+        return ToEnvelopeDto(env);
+    }
+
+    public async Task<(BudgetEnvelopeDto Source, BudgetEnvelopeDto Target)> Handle(
+        TransferBetweenEnvelopesCommand cmd, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        EnsureAdultOrOwner(role);
+
+        if (cmd.SourceEnvelopeId == cmd.TargetEnvelopeId)
+            throw new ValidationException("TargetEnvelopeId", "Source and target must differ.");
+
+        var source = await LoadEnvelopeAsync(cmd.SourceEnvelopeId, familyId, ct);
+        var target = await LoadEnvelopeAsync(cmd.TargetEnvelopeId, familyId, ct);
+        var correlation = Guid.NewGuid();
+
+        try
+        {
+            source.TransferOut(cmd.AmountMinor, target.Id, memberId, correlation, cmd.Memo);
+            target.TransferIn(cmd.AmountMinor, source.Id, memberId, correlation, cmd.Memo);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new BusinessRuleException(ex.Message);
+        }
+
+        await _db.SaveChangesAsync(ct);
+        return (ToEnvelopeDto(source), ToEnvelopeDto(target));
+    }
+
+    public async Task Handle(ArchiveEnvelopeCommand cmd, CancellationToken ct)
+    {
+        var (familyId, _, role) = await _current.RequireFamilyAsync(ct);
+        EnsureAdultOrOwner(role);
+        var env = await LoadEnvelopeAsync(cmd.EnvelopeId, familyId, ct);
+        try
+        {
+            env.Archive();
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new BusinessRuleException(ex.Message);
+        }
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task<List<AllowanceDto>> Handle(ListAllowancesQuery query, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        var q = _db.Allowances.AsNoTracking().Where(a => a.FamilyId == familyId);
+        if (!query.IncludeEnded)
+            q = q.Where(a => a.Status != AllowanceStatus.Ended);
+        if (role is FamilyRole.Child or FamilyRole.Teen)
+            q = q.Where(a => a.BeneficiaryMemberId == memberId);
+
+        var list = await q.OrderBy(a => a.Name).ToListAsync(ct);
+        return list.Select(ToAllowanceDto).ToList();
+    }
+
+    public async Task<AllowanceDto> Handle(CreateAllowanceCommand cmd, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        EnsureAdultOrOwner(role);
+
+        if (!Enum.TryParse<AllowanceCadence>(cmd.Cadence, ignoreCase: true, out var cadence))
+            throw new ValidationException("Cadence", "Cadence must be Weekly, BiWeekly, or Monthly.");
+
+        // Validate envelopes belong to family
+        await LoadEnvelopeAsync(cmd.TargetEnvelopeId, familyId, ct);
+        if (cmd.SourceEnvelopeId.HasValue)
+            await LoadEnvelopeAsync(cmd.SourceEnvelopeId.Value, familyId, ct);
+
+        var allowance = Allowance.Create(
+            familyId, cmd.Name, cmd.BeneficiaryMemberId, cmd.TargetEnvelopeId,
+            cmd.AmountMinor, cadence, memberId,
+            cmd.StartUtc, cmd.SourceEnvelopeId, cmd.RequiresApproval, cmd.Notes);
+
+        _db.Allowances.Add(allowance);
+        await _db.SaveChangesAsync(ct);
+        return ToAllowanceDto(allowance);
+    }
+
+    public async Task<AllowanceDto> Handle(PauseAllowanceCommand cmd, CancellationToken ct)
+    {
+        var (familyId, _, role) = await _current.RequireFamilyAsync(ct);
+        EnsureAdultOrOwner(role);
+        var a = await LoadAllowanceAsync(cmd.AllowanceId, familyId, ct);
+        a.Pause();
+        await _db.SaveChangesAsync(ct);
+        return ToAllowanceDto(a);
+    }
+
+    public async Task<AllowanceDto> Handle(ResumeAllowanceCommand cmd, CancellationToken ct)
+    {
+        var (familyId, _, role) = await _current.RequireFamilyAsync(ct);
+        EnsureAdultOrOwner(role);
+        var a = await LoadAllowanceAsync(cmd.AllowanceId, familyId, ct);
+        a.Resume();
+        await _db.SaveChangesAsync(ct);
+        return ToAllowanceDto(a);
+    }
+
+    public async Task<AllowanceDto> Handle(EndAllowanceCommand cmd, CancellationToken ct)
+    {
+        var (familyId, _, role) = await _current.RequireFamilyAsync(ct);
+        EnsureAdultOrOwner(role);
+        var a = await LoadAllowanceAsync(cmd.AllowanceId, familyId, ct);
+        a.End();
+        await _db.SaveChangesAsync(ct);
+        return ToAllowanceDto(a);
+    }
+
+    public async Task<AllowanceDto> Handle(SetAllowanceSourceCommand cmd, CancellationToken ct)
+    {
+        var (familyId, _, role) = await _current.RequireFamilyAsync(ct);
+        EnsureAdultOrOwner(role);
+        var a = await LoadAllowanceAsync(cmd.AllowanceId, familyId, ct);
+        if (cmd.SourceEnvelopeId.HasValue)
+            await LoadEnvelopeAsync(cmd.SourceEnvelopeId.Value, familyId, ct);
+        a.SetSourceEnvelope(cmd.SourceEnvelopeId);
+        await _db.SaveChangesAsync(ct);
+        return ToAllowanceDto(a);
+    }
+
+    public async Task<int> Handle(ApplyDueAllowancesCommand cmd, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        EnsureAdultOrOwner(role);
+
+        var now = DateTime.UtcNow;
+        var due = await _db.Allowances
+            .Where(a => a.FamilyId == familyId && a.Status == AllowanceStatus.Active)
+            .ToListAsync(ct);
+
+        var applied = 0;
+        foreach (var a in due.Where(x => x.IsDue(now)))
+        {
+            if (a.RequiresApproval)
+                continue; // future: queue for approval
+
+            var target = await LoadEnvelopeAsync(a.TargetEnvelopeId, familyId, ct);
+
+            try
+            {
+                if (a.SourceEnvelopeId.HasValue)
+                {
+                    var source = await LoadEnvelopeAsync(a.SourceEnvelopeId.Value, familyId, ct);
+                    var correlation = Guid.NewGuid();
+                    source.TransferOut(a.AmountMinor, target.Id, memberId, correlation,
+                        $"Allowance: {a.Name}");
+                    target.TransferIn(a.AmountMinor, source.Id, memberId, correlation,
+                        $"Allowance: {a.Name}");
+                    // Also tag as allowance payout on target for reporting
+                    // (transfer already credited; optional separate payout line skipped to avoid double-count)
+                }
+                else
+                {
+                    target.ReceiveAllowancePayout(a.AmountMinor, memberId, a.Id, $"Allowance: {a.Name}");
+                }
+
+                a.RecordPayout(now);
+                applied++;
+            }
+            catch (InvalidOperationException)
+            {
+                // Insufficient funds in source — skip this cycle; next run will retry
+            }
+        }
+
+        if (applied > 0)
+            await _db.SaveChangesAsync(ct);
+        return applied;
+    }
+
+    // ── helpers ───────────────────────────────────────────────────────────────
+
+    private async Task<BudgetEnvelope> LoadEnvelopeAsync(Guid id, Guid familyId, CancellationToken ct)
+    {
+        var env = await _db.BudgetEnvelopes
+            .Include(e => e.Ledger)
+            .FirstOrDefaultAsync(e => e.Id == id && e.FamilyId == familyId, ct);
+        if (env is null)
+            throw new NotFoundException("BudgetEnvelope", id);
+        return env;
+    }
+
+    private async Task<Allowance> LoadAllowanceAsync(Guid id, Guid familyId, CancellationToken ct)
+    {
+        var a = await _db.Allowances
+            .FirstOrDefaultAsync(x => x.Id == id && x.FamilyId == familyId, ct);
+        if (a is null)
+            throw new NotFoundException("Allowance", id);
+        return a;
+    }
+
+    private static void EnsureAdultOrOwner(FamilyRole role)
+    {
+        if (role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Only adults or the owner can manage household finance.");
+    }
+
+    private static void EnsureCanView(BudgetEnvelope env, Guid memberId, FamilyRole role)
+    {
+        if (role is FamilyRole.Child or FamilyRole.Teen)
+        {
+            if (env.OwnerMemberId.HasValue && env.OwnerMemberId != memberId)
+                throw new ForbiddenException("You cannot view this envelope.");
+        }
+    }
+
+    private static BudgetEnvelopeDto ToEnvelopeDto(BudgetEnvelope e) => new(
+        e.Id, e.Name, e.Category, e.Notes,
+        e.BalanceMinor, e.BalanceUsd,
+        BudgetEnvelope.DefaultCurrencyCode,
+        e.Status.ToString(),
+        e.OwnerMemberId, e.CreatedByMemberId, e.CreatedAtUtc);
+
+    private static LedgerEntryDto ToLedgerDto(EnvelopeLedgerEntry e) => new(
+        e.Id, e.EnvelopeId, e.Kind.ToString(),
+        e.AmountMinor, e.BalanceAfterMinor,
+        e.ActorMemberId, e.Memo,
+        e.RelatedEnvelopeId, e.CorrelationId, e.RelatedAllowanceId,
+        e.OccurredAtUtc);
+
+    private static AllowanceDto ToAllowanceDto(Allowance a) => new(
+        a.Id, a.Name, a.BeneficiaryMemberId, a.TargetEnvelopeId, a.SourceEnvelopeId,
+        a.AmountMinor, a.AmountMinor / 100m,
+        a.Cadence.ToString(), a.Status.ToString(),
+        a.StartUtc, a.NextPayoutUtc, a.LastPayoutUtc, a.EndUtc,
+        a.RequiresApproval, a.Notes);
+}
