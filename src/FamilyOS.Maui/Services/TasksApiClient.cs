@@ -105,6 +105,26 @@ public sealed class TasksApiClient
                 HttpStatusCode.Conflict => "That task action is not allowed in the current state.",
                 _ => $"FamilyOS could not complete the task action (HTTP {(int)response.StatusCode})."
             };
+            var detail = await response.Content.ReadAsStringAsync(timeout.Token);
+            if (!string.IsNullOrWhiteSpace(detail))
+            {
+                try
+                {
+                    using var document = JsonDocument.Parse(detail);
+                    var root = document.RootElement;
+                    var serverMessage = root.TryGetProperty("detail", out var detailValue) ? detailValue.GetString()
+                        : root.TryGetProperty("message", out var messageValue) ? messageValue.GetString()
+                        : root.TryGetProperty("title", out var titleValue) ? titleValue.GetString()
+                        : null;
+                    if (!string.IsNullOrWhiteSpace(serverMessage))
+                        message = $"{message} {serverMessage}";
+                }
+                catch (JsonException)
+                {
+                    if (detail.Length <= 240)
+                        message = $"{message} {detail}";
+                }
+            }
             throw new FamilyApiException(response.StatusCode, message);
         }
 
