@@ -258,6 +258,25 @@ jobs:
           cp "$APK" "$OUT"
           ls -lh "$OUT"
 
+          # A successful compile is not enough: prove the generated brand assets
+          # are present in the final APK's Android resource table.
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          if [[ ! -x "$AAPT" ]]; then
+            AAPT="$(command -v aapt || true)"
+          fi
+          if [[ -z "$AAPT" || ! -x "$AAPT" ]]; then
+            echo "::error::Android aapt tool not found; cannot verify packaged FamilyOS images."
+            exit 1
+          fi
+          "$AAPT" dump resources "$OUT" > "$RUNNER_TEMP/familyos-apk-resources.txt"
+          for resource in familyos_wordmark menu_home menu_family menu_map; do
+            if ! grep -Fq "$resource" "$RUNNER_TEMP/familyos-apk-resources.txt"; then
+              echo "::error::Required image resource '$resource' is missing from the APK."
+              exit 1
+            fi
+            echo "Verified APK resource: $resource"
+          done
+
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
