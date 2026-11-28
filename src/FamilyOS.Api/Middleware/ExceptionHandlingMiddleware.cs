@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using FamilyOS.Api.Observability;
 using FamilyOS.Application.Common;
+using Microsoft.EntityFrameworkCore;
 
 namespace FamilyOS.Api.Middleware;
 
@@ -84,6 +85,7 @@ public sealed class ExceptionHandlingMiddleware
 
     private static (HttpStatusCode status, string title, string detail) Map(Exception ex) => ex switch
     {
+        DbUpdateConcurrencyException => (HttpStatusCode.Conflict, "Task Changed", "This item changed before your action could be saved. Refresh the list and try again."),
         NotFoundException nfe => (HttpStatusCode.NotFound, "Not Found", nfe.Message),
         ForbiddenException fe => (HttpStatusCode.Forbidden, "Forbidden", fe.Message),
         UnauthorizedException ue => (HttpStatusCode.Unauthorized, "Unauthorized", ue.Message),
