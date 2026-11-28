@@ -129,8 +129,30 @@ public sealed class RequestsApiClient
                 HttpStatusCode.Unauthorized => "Your session has expired. Sign in again.",
                 HttpStatusCode.Forbidden => "Your family role does not allow that request action.",
                 HttpStatusCode.NotFound => "That request could not be found.",
+                HttpStatusCode.Conflict => "This request changed before the action could be saved. Refresh and try again.",
                 _ => $"FamilyOS could not complete the request action (HTTP {(int)response.StatusCode})."
             };
+            var detail = await response.Content.ReadAsStringAsync(timeout.Token);
+            if (!string.IsNullOrWhiteSpace(detail))
+            {
+                try
+                {
+                    using var document = JsonDocument.Parse(detail);
+                    var root = document.RootElement;
+                    var serverMessage = root.TryGetProperty("detail", out var detailValue) && detailValue.ValueKind == JsonValueKind.String ? detailValue.GetString()
+                        : root.TryGetProperty("error", out var errorValue) && errorValue.ValueKind == JsonValueKind.String ? errorValue.GetString()
+                        : root.TryGetProperty("message", out var messageValue) && messageValue.ValueKind == JsonValueKind.String ? messageValue.GetString()
+                        : root.TryGetProperty("title", out var titleValue) && titleValue.ValueKind == JsonValueKind.String ? titleValue.GetString()
+                        : null;
+                    if (!string.IsNullOrWhiteSpace(serverMessage))
+                        message = $"{message} {serverMessage}";
+                }
+                catch (JsonException)
+                {
+                    if (detail.Length <= 240)
+                        message = $"{message} {detail}";
+                }
+            }
             throw new FamilyApiException(response.StatusCode, message);
         }
 
