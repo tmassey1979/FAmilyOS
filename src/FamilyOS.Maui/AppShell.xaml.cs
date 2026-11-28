@@ -57,7 +57,7 @@ public partial class AppShell : Shell
         Shell.SetNavBarIsVisible(page, true);
         var logo = new Image
         {
-            Source = "Brand/logo_wordmark_on_dark.png",
+            Source = "familyos-wordmark.png",
             Aspect = Aspect.AspectFit,
             WidthRequest = 156,
             HeightRequest = 34,
