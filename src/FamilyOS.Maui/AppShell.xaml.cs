@@ -48,7 +48,8 @@ public partial class AppShell : Shell
 
     private void ApplyFamilyOsHeader()
     {
-        if (CurrentPage is not Page page)
+        var page = CurrentPage;
+        if (page is null)
             return;
 
         // A real Shell navigation bar keeps this brand strip stationary while each
