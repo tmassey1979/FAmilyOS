@@ -37,6 +37,9 @@ public sealed class TasksApiClient
     public Task<FamilyTaskDto> CreateTaskAsync(CreateTaskBody body, CancellationToken cancellationToken = default)
         => SendAsync<FamilyTaskDto>(HttpMethod.Post, "api/tasks", JsonBody(body), cancellationToken);
 
+    public Task<bool> DeleteAsync(Guid taskId, CancellationToken cancellationToken = default)
+        => SendAsync<bool>(HttpMethod.Delete, $"api/tasks/{taskId:D}", null, cancellationToken);
+
     public Task<FamilyTaskDto> AssignAsync(Guid taskId, Guid memberId, CancellationToken cancellationToken = default)
         => SendAsync<FamilyTaskDto>(HttpMethod.Post, $"api/tasks/{taskId:D}/assign", JsonBody(new AssignTaskBody(memberId)), cancellationToken);
 
@@ -128,6 +131,9 @@ public sealed class TasksApiClient
             }
             throw new FamilyApiException(response.StatusCode, message);
         }
+
+        if (response.StatusCode == HttpStatusCode.NoContent && typeof(T) == typeof(bool))
+            return (T)(object)true;
 
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
         var result = await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, timeout.Token);
