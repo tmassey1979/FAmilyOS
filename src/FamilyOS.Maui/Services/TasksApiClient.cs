@@ -113,6 +113,7 @@ public sealed class TasksApiClient
                     using var document = JsonDocument.Parse(detail);
                     var root = document.RootElement;
                     var serverMessage = root.TryGetProperty("detail", out var detailValue) ? detailValue.GetString()
+                        : root.TryGetProperty("error", out var errorValue) ? errorValue.GetString()
                         : root.TryGetProperty("message", out var messageValue) ? messageValue.GetString()
                         : root.TryGetProperty("title", out var titleValue) ? titleValue.GetString()
                         : null;
