@@ -11,6 +11,8 @@ public sealed class SavedPlacesPage : ContentPage
     private readonly VerticalStackLayout _places;
     private readonly Label _status;
     private readonly Button _add;
+    private readonly Button _copyErrorButton = new() { Text = "Copy error details", IsVisible = false, FontSize = 12 };
+    private string? _lastErrorDetails;
     private bool _busy;
 
     public SavedPlacesPage(FamilyApiClient api, DeviceLocationService location)
@@ -30,6 +32,13 @@ public sealed class SavedPlacesPage : ContentPage
         explanation.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
         _status = new Label { Text = "Loading saved places…", FontSize = 13 };
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+        _copyErrorButton.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+        _copyErrorButton.Clicked += async (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(_lastErrorDetails)) return;
+            var copied = await ErrorClipboard.TryCopyTextAsync(_lastErrorDetails);
+            _status.Text = copied ? "Full error details copied to clipboard." : "Android still could not access the clipboard.";
+        };
         _add = new Button { Text = "Add place at my current location" };
         _add.Clicked += async (_, _) => await AddPlaceAsync();
         var refresh = new Button { Text = "Refresh places", FontSize = 13 };
@@ -42,7 +51,7 @@ public sealed class SavedPlacesPage : ContentPage
             Content = new VerticalStackLayout
             {
                 Spacing = 12,
-                Children = { heading, explanation, _status, _add, refresh, _places }
+                Children = { heading, explanation, _status, _copyErrorButton, _add, refresh, _places }
             }
         };
         card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
@@ -69,6 +78,7 @@ public sealed class SavedPlacesPage : ContentPage
         _busy = true;
         _add.IsEnabled = false;
         _status.Text = "Loading household places…";
+        _copyErrorButton.IsVisible = false;
         try
         {
             var places = await _api.GetSavedPlacesAsync();
@@ -118,7 +128,7 @@ public sealed class SavedPlacesPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = $"Could not load saved places: {ex.Message}";
+            await ShowErrorAsync($"Could not load saved places: {ex.Message}", ex);
         }
         finally
         {
@@ -180,7 +190,7 @@ public sealed class SavedPlacesPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = $"Could not create saved place: {ex.Message}";
+            await ShowErrorAsync($"Could not create saved place: {ex.Message}", ex);
         }
         finally
         {
@@ -258,13 +268,23 @@ public sealed class SavedPlacesPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = $"Could not update {place.Name}: {ex.Message}";
+            await ShowErrorAsync($"Could not update {place.Name}: {ex.Message}", ex);
         }
         finally
         {
             _busy = false;
             _add.IsEnabled = true;
         }
+    }
+
+    private async Task ShowErrorAsync(string message, Exception exception)
+    {
+        _lastErrorDetails = exception.ToString();
+        _copyErrorButton.IsVisible = true;
+        var copied = await ErrorClipboard.TryCopyTextAsync(_lastErrorDetails);
+        _status.Text = copied
+            ? $"{message} (details copied to clipboard; tap Copy error details to copy again)"
+            : $"{message} (clipboard copy failed; tap Copy error details to retry)";
     }
 
     private async Task DeletePlaceAsync(SavedPlaceDto place)
@@ -279,7 +299,7 @@ public sealed class SavedPlacesPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = $"Could not delete {place.Name}: {ex.Message}";
+            await ShowErrorAsync($"Could not delete {place.Name}: {ex.Message}", ex);
         }
     }
 }
