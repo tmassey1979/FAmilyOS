@@ -103,6 +103,7 @@ public sealed class MorePage() : FeaturePlaceholderPage(
 
         var list = new VerticalStackLayout { Spacing = 10 };
         AddDestination(list, "Requests", nameof(RequestsPage), "menu_requests.png");
+        AddDestination(list, "Budget", nameof(BudgetPage), "menu_outcomes.png");
         AddDestination(list, "Meals", nameof(MealsPage), "menu_meals.png");
         AddDestination(list, "Recipes", nameof(RecipesPage), "menu_meals.png");
         AddDestination(list, "Ingredients", nameof(IngredientsPage), "menu_shopping.png");

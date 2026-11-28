@@ -44,6 +44,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<ProcurementApiClient>();
         builder.Services.AddSingleton<ChatApiClient>();
         builder.Services.AddSingleton<OutcomesApiClient>();
+        builder.Services.AddSingleton<FinanceApiClient>();
         builder.Services.AddTransient<TasksPage>();
         builder.Services.AddSingleton<CalendarApiClient>();
         builder.Services.AddTransient<CalendarPage>();
@@ -73,6 +74,7 @@ public static class MauiProgram
         builder.Services.AddTransient<ChatPage>();
         builder.Services.AddTransient<NotificationsPage>();
         builder.Services.AddTransient<OutcomesPage>();
+        builder.Services.AddTransient<BudgetPage>();
         builder.Services.AddTransient<SettingsPage>();
 
 #if DEBUG
