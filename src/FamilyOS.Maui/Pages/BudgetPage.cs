@@ -11,12 +11,14 @@ public sealed class BudgetPage : ContentPage
     private readonly VerticalStackLayout _allowances = new() { Spacing = 10 };
     private readonly Label _status = new() { FontSize = 13 };
     private readonly Label _total = new() { FontSize = 22, FontAttributes = FontAttributes.Bold };
+    private readonly Label _summary = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
     private readonly Button _refresh = new() { Text = "Refresh" };
     private readonly Button _newEnvelope = new() { Text = "New envelope" };
     private readonly Button _newAllowance = new() { Text = "New allowance" };
     private readonly Button _applyDue = new() { Text = "Apply due" };
     private bool _loading;
     private List<BudgetEnvelopeDto> _envelopeCache = [];
+    private List<AllowanceDto> _allowanceCache = [];
     private FamilyDto? _family;
 
     public BudgetPage(FinanceApiClient api, FamilyApiClient familyApi)
@@ -27,6 +29,7 @@ public sealed class BudgetPage : ContentPage
 
         _status.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
         _total.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        _summary.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
         _refresh.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         _newEnvelope.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         _newAllowance.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
@@ -80,6 +83,7 @@ public sealed class BudgetPage : ContentPage
                 header,
                 subtitle,
                 _total,
+                _summary,
                 actions,
                 _status,
                 Section("Envelopes"),
@@ -124,14 +128,14 @@ public sealed class BudgetPage : ContentPage
         _status.Text = "Loading budgets…";
         try
         {
-            try { _family = await _familyApi.GetMyFamilyAsync(); } catch { /* optional for allowance picker */ }
+            try { _family = await _familyApi.GetMyFamilyAsync(); } catch { /* optional */ }
 
             var envelopesTask = _api.ListEnvelopesAsync();
             var allowancesTask = _api.ListAllowancesAsync();
             await Task.WhenAll(envelopesTask, allowancesTask);
 
             _envelopeCache = envelopesTask.Result;
-            var allowances = allowancesTask.Result;
+            _allowanceCache = allowancesTask.Result;
 
             _envelopes.Children.Clear();
             _allowances.Children.Clear();
@@ -139,19 +143,37 @@ public sealed class BudgetPage : ContentPage
             var totalUsd = _envelopeCache.Sum(e => e.BalanceUsd);
             _total.Text = $"Household total  ${totalUsd:0.00}";
 
+            var activeAllowances = _allowanceCache.Count(a => string.Equals(a.Status, "Active", StringComparison.OrdinalIgnoreCase));
+            var dueSoon = _allowanceCache.Count(a =>
+                a.NextPayoutUtc is not null && a.NextPayoutUtc <= DateTime.UtcNow.AddDays(7)
+                && string.Equals(a.Status, "Active", StringComparison.OrdinalIgnoreCase));
+            var weeklyBurn = _allowanceCache
+                .Where(a => string.Equals(a.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                .Sum(a => a.Cadence switch
+                {
+                    "Weekly" => a.AmountUsd,
+                    "BiWeekly" => a.AmountUsd / 2m,
+                    "Monthly" => a.AmountUsd / 4.345m,
+                    _ => 0m
+                });
+            _summary.Text =
+                $"{_envelopeCache.Count} envelope(s) · {activeAllowances} active allowance(s)"
+                + (dueSoon > 0 ? $" · {dueSoon} due within 7 days" : "")
+                + (weeklyBurn > 0 ? $" · ~${weeklyBurn:0.00}/wk planned" : "");
+
             if (_envelopeCache.Count == 0)
                 _envelopes.Children.Add(Muted("No envelopes yet. Create one to start tracking spending."));
             else
                 foreach (var env in _envelopeCache.OrderBy(e => e.Name))
                     _envelopes.Children.Add(EnvelopeCard(env));
 
-            if (allowances.Count == 0)
+            if (_allowanceCache.Count == 0)
                 _allowances.Children.Add(Muted("No allowances configured. Parents can set weekly or monthly payouts."));
             else
-                foreach (var a in allowances.OrderBy(a => a.Name))
+                foreach (var a in _allowanceCache.OrderBy(a => a.Name))
                     _allowances.Children.Add(AllowanceCard(a));
 
-            _status.Text = $"{_envelopeCache.Count} envelope(s) · {allowances.Count} allowance(s)";
+            _status.Text = "Up to date.";
         }
         catch (OperationCanceledException) { _status.Text = "Timed out. Pull to refresh."; }
         catch (FamilyApiException ex) { _status.Text = ex.Message; }
@@ -200,6 +222,9 @@ public sealed class BudgetPage : ContentPage
         row.Children.Add(ActionChip("Spend", async () => await ExpenseEnvelopeAsync(env)));
         row.Children.Add(ActionChip("Transfer", async () => await TransferAsync(env)));
         row.Children.Add(ActionChip("Ledger", async () => await ShowLedgerAsync(env)));
+        row.Children.Add(ActionChip("Rename", async () => await RenameEnvelopeAsync(env)));
+        if (env.BalanceMinor == 0)
+            row.Children.Add(ActionChip("Archive", async () => await ArchiveEnvelopeAsync(env)));
 
         var body = new VerticalStackLayout { Spacing = 10, Children = { grid, row } };
         var border = new Border { Padding = 14, Content = body };
@@ -213,9 +238,12 @@ public sealed class BudgetPage : ContentPage
         name.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         var next = a.NextPayoutUtc is null ? a.Status : $"{a.Status} · next {a.NextPayoutUtc:MMM d}";
         var target = _envelopeCache.FirstOrDefault(e => e.Id == a.TargetEnvelopeId)?.Name ?? "envelope";
+        var source = a.SourceEnvelopeId is null
+            ? "external"
+            : (_envelopeCache.FirstOrDefault(e => e.Id == a.SourceEnvelopeId)?.Name ?? "source");
         var meta = new Label
         {
-            Text = $"{a.Cadence} · ${a.AmountUsd:0.00} → {target} · {next}",
+            Text = $"{a.Cadence} · ${a.AmountUsd:0.00} → {target} · from {source} · {next}",
             FontSize = 12,
             LineBreakMode = LineBreakMode.WordWrap
         };
@@ -231,7 +259,10 @@ public sealed class BudgetPage : ContentPage
         else if (string.Equals(a.Status, "Paused", StringComparison.OrdinalIgnoreCase))
             row.Children.Add(ActionChip("Resume", async () => await MutateAllowanceAsync(a.Id, "resume")));
         if (!string.Equals(a.Status, "Ended", StringComparison.OrdinalIgnoreCase))
+        {
+            row.Children.Add(ActionChip("Source", async () => await SetSourceAsync(a)));
             row.Children.Add(ActionChip("End", async () => await MutateAllowanceAsync(a.Id, "end")));
+        }
 
         var body = new VerticalStackLayout { Spacing = 8, Children = { name, meta, row } };
         var border = new Border { Padding = 14, Content = body };
@@ -281,6 +312,39 @@ public sealed class BudgetPage : ContentPage
         }
         catch (FamilyApiException ex) { _status.Text = ex.Message; }
         catch { _status.Text = "Could not create envelope."; }
+    }
+
+    private async Task RenameEnvelopeAsync(BudgetEnvelopeDto env)
+    {
+        var name = await DisplayPromptAsync("Rename envelope", "New name", "Save", "Cancel", env.Name, maxLength: 80);
+        if (string.IsNullOrWhiteSpace(name) || name.Trim() == env.Name) return;
+        try
+        {
+            await _api.RenameAsync(env.Id, name.Trim());
+            _status.Text = $"Renamed to “{name.Trim()}”.";
+            await LoadAsync();
+        }
+        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch { _status.Text = "Could not rename envelope."; }
+    }
+
+    private async Task ArchiveEnvelopeAsync(BudgetEnvelopeDto env)
+    {
+        if (env.BalanceMinor != 0)
+        {
+            _status.Text = "Transfer the balance out before archiving.";
+            return;
+        }
+        if (!await DisplayAlert("Archive envelope", $"Archive “{env.Name}”? Balance must stay at $0.", "Archive", "Cancel"))
+            return;
+        try
+        {
+            await _api.ArchiveAsync(env.Id);
+            _status.Text = $"Archived {env.Name}.";
+            await LoadAsync();
+        }
+        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch { _status.Text = "Could not archive envelope."; }
     }
 
     private async Task FundEnvelopeAsync(BudgetEnvelopeDto env)
@@ -423,6 +487,24 @@ public sealed class BudgetPage : ContentPage
         }
         catch (FamilyApiException ex) { _status.Text = ex.Message; }
         catch { _status.Text = "Could not create allowance."; }
+    }
+
+    private async Task SetSourceAsync(AllowanceDto a)
+    {
+        var options = new List<string> { "None (external fund)" };
+        options.AddRange(_envelopeCache.Where(e => e.Id != a.TargetEnvelopeId).OrderBy(e => e.Name).Select(e => e.Name));
+        var pick = await DisplayActionSheet("Source envelope", "Cancel", null, options.ToArray());
+        if (string.IsNullOrEmpty(pick) || pick == "Cancel") return;
+
+        Guid? sourceId = pick.StartsWith("None") ? null : _envelopeCache.First(e => e.Name == pick).Id;
+        try
+        {
+            await _api.SetAllowanceSourceAsync(a.Id, sourceId);
+            _status.Text = "Allowance source updated.";
+            await LoadAsync();
+        }
+        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch { _status.Text = "Could not update source."; }
     }
 
     private async Task MutateAllowanceAsync(Guid id, string action)
