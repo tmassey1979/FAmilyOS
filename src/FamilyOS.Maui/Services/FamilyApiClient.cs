@@ -151,6 +151,11 @@ public sealed class FamilyApiClient
     public Task<SavedPlaceDto> CreateSavedPlaceAsync(string name, double latitude, double longitude, double radiusMeters, bool alertOnArrival, bool alertOnDeparture, CancellationToken ct = default)
         => SendAsync<SavedPlaceDto>(HttpMethod.Post, "api/location/places", JsonContent.Create(new { name, latitude, longitude, radiusMeters, alertOnArrival, alertOnDeparture }, options: JsonOptions), ct);
 
+    public Task UpdateSavedPlaceAsync(Guid placeId, string name, double latitude, double longitude,
+        double radiusMeters, bool alertOnArrival, bool alertOnDeparture, CancellationToken ct = default)
+        => SendNoContentAsync(HttpMethod.Put, $"api/location/places/{placeId:D}",
+            JsonContent.Create(new { name, latitude, longitude, radiusMeters, alertOnArrival, alertOnDeparture }, options: JsonOptions), ct);
+
     public Task DeleteSavedPlaceAsync(Guid placeId, CancellationToken ct = default)
         => SendNoContentAsync(HttpMethod.Delete, $"api/location/places/{placeId:D}", null, ct);
 
