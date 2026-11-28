@@ -39,8 +39,35 @@ public partial class AppShell : Shell
 
         Navigated += (_, _) =>
         {
+            ApplyFamilyOsHeader();
             diagnostics.RecordCheckpoint("AppShell navigation completed");
             diagnostics.MarkLaunchCompleted();
         };
+        Loaded += (_, _) => ApplyFamilyOsHeader();
+    }
+
+    private void ApplyFamilyOsHeader()
+    {
+        if (CurrentPage is not Page page)
+            return;
+
+        // A real Shell navigation bar keeps this brand strip stationary while each
+        // destination scrolls independently underneath it.
+        Shell.SetNavBarIsVisible(page, true);
+        var logo = new Image
+        {
+            Source = "Brand/logo_wordmark_on_dark.png",
+            Aspect = Aspect.AspectFit,
+            WidthRequest = 156,
+            HeightRequest = 34,
+            HorizontalOptions = LayoutOptions.Start,
+            VerticalOptions = LayoutOptions.Center
+        };
+        Shell.SetTitleView(page, new Grid
+        {
+            Padding = new Thickness(4, 0, 12, 0),
+            VerticalOptions = LayoutOptions.Center,
+            Children = { logo }
+        });
     }
 }
