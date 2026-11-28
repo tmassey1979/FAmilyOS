@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   Pressable,
   RefreshControl,
@@ -319,6 +320,23 @@ function TasksScreen() {
     }
   };
 
+  const confirmDeleteTask = (task: TaskDto) => {
+    Alert.alert(
+      'Delete task?',
+      task.isRecurring
+        ? 'This removes only this occurrence. The recurring schedule will remain active.'
+        : 'This permanently deletes the task and its linked calendar event.',
+      [
+        { text: 'Keep task', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => void run(task.id, () => tasksApi.delete(task.id)),
+        },
+      ],
+    );
+  };
+
   const openHistory = async (task: TaskDto) => {
     setHistoryTask(task);
     setHistory([]);
@@ -382,6 +400,7 @@ function TasksScreen() {
     if (isAdult && !['Completed', 'Cancelled', 'Skipped'].includes(task.status)) {
       actions.push({ label: 'Edit / assign', onPress: () => openEdit(task) });
       actions.push({ label: 'Cancel', onPress: () => openNoteAction(task, 'cancel'), danger: true });
+      actions.push({ label: 'Delete', onPress: () => confirmDeleteTask(task), danger: true });
     }
 
     return actions;
