@@ -121,13 +121,23 @@ public sealed class RequestsPage : ContentPage
                 ? $"{ex.Message} (full error details copied to clipboard; tap Copy error details to copy again)"
                 : $"{ex.Message} (clipboard copy failed; tap Copy error details to retry)";
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
-            _status.Text = "FamilyOS could not be reached. Check your connection and try again.";
+            _lastErrorDetails = ex.ToString();
+            _copyErrorButton.IsVisible = true;
+            var copied = await ErrorClipboard.TryCopyTextAsync(_lastErrorDetails);
+            _status.Text = copied
+                ? "FamilyOS could not be reached. Connection error details copied to clipboard."
+                : "FamilyOS could not be reached. Tap Copy error details to retry.";
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            _status.Text = "Something went wrong while loading requests.";
+            _lastErrorDetails = ex.ToString();
+            _copyErrorButton.IsVisible = true;
+            var copied = await ErrorClipboard.TryCopyTextAsync(_lastErrorDetails);
+            _status.Text = copied
+                ? "Something went wrong while loading requests. Error details copied to clipboard."
+                : "Something went wrong while loading requests. Tap Copy error details to retry.";
         }
         finally
         {
