@@ -4,6 +4,7 @@ using FamilyOS.Domain.Chat;
 using FamilyOS.Domain.Conditions;
 using FamilyOS.Domain.Execution;
 using FamilyOS.Domain.Family;
+using FamilyOS.Domain.Finance;
 using FamilyOS.Domain.Meals;
 using FamilyOS.Domain.Notifications;
 using FamilyOS.Domain.Procurement;
@@ -55,5 +56,8 @@ public interface IFamilyOsDbContext
     DbSet<RecipeMemberPreference> RecipeMemberPreferences { get; }
     DbSet<MealNomination> MealNominations { get; }
     DbSet<MealNominationVote> MealNominationVotes { get; }
+    DbSet<BudgetEnvelope> BudgetEnvelopes { get; }
+    DbSet<EnvelopeLedgerEntry> EnvelopeLedgerEntries { get; }
+    DbSet<Allowance> Allowances { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
