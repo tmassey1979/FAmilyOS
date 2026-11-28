@@ -44,17 +44,18 @@ public partial class TaskCommandHandlers :
             var linkedEvent = await _db.CalendarEvents.FirstOrDefaultAsync(
                 e => e.Id == eventId && e.FamilyId == _current.FamilyId, ct);
             if (linkedEvent is not null)
-                _db.CalendarEvents.Remove(linkedEvent);
+                linkedEvent.SoftDelete();
         }
         else
         {
             var linkedEvents = await _db.CalendarEvents
                 .Where(e => e.LinkedTaskId == task.Id && e.FamilyId == _current.FamilyId)
                 .ToListAsync(ct);
-            _db.CalendarEvents.RemoveRange(linkedEvents);
+            foreach (var linkedEvent in linkedEvents)
+                linkedEvent.SoftDelete();
         }
 
-        _db.Tasks.Remove(task);
+        task.SoftDelete();
         await _db.SaveChangesAsync(ct);
         _logger.LogInformation(
             "Task deleted. TaskId={TaskId}; FamilyId={FamilyId}; DeletedByMemberId={MemberId}",
