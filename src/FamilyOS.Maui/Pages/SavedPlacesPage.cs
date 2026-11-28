@@ -98,9 +98,14 @@ public sealed class SavedPlacesPage : ContentPage
                 row.Children.Add(labels);
                 if (place.CanEdit)
                 {
+                    var actions = new VerticalStackLayout { Spacing = 6, VerticalOptions = LayoutOptions.Center };
+                    var edit = new Button { Text = "Edit", FontSize = 12, Padding = new Thickness(10, 6) };
+                    edit.Clicked += async (_, _) => await EditPlaceAsync(place);
                     var delete = new Button { Text = "Delete", FontSize = 12, Padding = new Thickness(10, 6) };
                     delete.Clicked += async (_, _) => await DeletePlaceAsync(place);
-                    row.Children.Add(delete);
+                    actions.Children.Add(edit);
+                    actions.Children.Add(delete);
+                    row.Children.Add(actions);
                 }
                 var item = new Border
                 {
@@ -176,6 +181,84 @@ public sealed class SavedPlacesPage : ContentPage
         catch (Exception ex)
         {
             _status.Text = $"Could not create saved place: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+            _add.IsEnabled = true;
+        }
+    }
+
+    private async Task EditPlaceAsync(SavedPlaceDto place)
+    {
+        if (_busy || !place.CanEdit) return;
+
+        var name = await DisplayPromptAsync("Edit place", "Place name", "Save", "Cancel",
+            "Up to 120 characters", 120, Keyboard.Text, place.Name);
+        if (name is null) return;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            await DisplayAlertAsync("Invalid name", "Enter a name for this place.", "OK");
+            return;
+        }
+
+        var radiusText = await DisplayPromptAsync("Geofence radius",
+            "Choose a boundary radius in meters (50–5,000).", "Continue", "Cancel",
+            "150", 5, Keyboard.Numeric, place.RadiusMeters.ToString("0", CultureInfo.InvariantCulture));
+        if (radiusText is null) return;
+        if (!double.TryParse(radiusText, NumberStyles.Float, CultureInfo.InvariantCulture, out var radius)
+            || !double.IsFinite(radius) || radius is < 50 or > 5000)
+        {
+            await DisplayAlertAsync("Invalid radius", "Enter a number between 50 and 5,000 meters.", "OK");
+            return;
+        }
+
+        var arrival = await DisplayAlertAsync("Arrival notifications",
+            $"Arrival alerts are currently {(place.AlertOnArrival ? "on" : "off")}. Turn them on?",
+            "On", "Off");
+        var departure = await DisplayAlertAsync("Departure notifications",
+            $"Departure alerts are currently {(place.AlertOnDeparture ? "on" : "off")}. Turn them on?",
+            "On", "Off");
+
+        var latitude = place.Latitude;
+        var longitude = place.Longitude;
+        var locationChoice = await DisplayActionSheetAsync("Saved location",
+            "Keep current location", null, "Use my current location");
+        if (locationChoice == "Use my current location")
+        {
+            if (!_location.IsEnabled)
+            {
+                await DisplayAlertAsync("Location is off",
+                    "Enable device location before updating this place's coordinates.", "OK");
+                return;
+            }
+
+            var fix = await _location.GetCurrentLocationAsync();
+            if (fix is null)
+            {
+                await DisplayAlertAsync("Location unavailable",
+                    "Android could not determine your current location. The saved coordinates were left unchanged.", "OK");
+                return;
+            }
+            latitude = fix.Latitude;
+            longitude = fix.Longitude;
+        }
+
+        _busy = true;
+        _add.IsEnabled = false;
+        _status.Text = $"Updating {place.Name}…";
+        try
+        {
+            await _api.UpdateSavedPlaceAsync(place.Id, name.Trim(), latitude, longitude,
+                radius, arrival, departure);
+            _status.Text = $"Updated {name.Trim()}.";
+            _busy = false;
+            _add.IsEnabled = true;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _status.Text = $"Could not update {place.Name}: {ex.Message}";
         }
         finally
         {
