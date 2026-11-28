@@ -22,19 +22,57 @@ public sealed class FinanceApiClient
     public Task<List<BudgetEnvelopeDto>> ListEnvelopesAsync(bool includeArchived = false, CancellationToken ct = default) =>
         GetAsync<List<BudgetEnvelopeDto>>($"api/finance/envelopes?includeArchived={includeArchived.ToString().ToLowerInvariant()}", ct);
 
+    public Task<List<LedgerEntryDto>> GetLedgerAsync(Guid envelopeId, int take = 40, CancellationToken ct = default) =>
+        GetAsync<List<LedgerEntryDto>>($"api/finance/envelopes/{envelopeId}/ledger?take={take}", ct);
+
     public Task<List<AllowanceDto>> ListAllowancesAsync(bool includeEnded = false, CancellationToken ct = default) =>
         GetAsync<List<AllowanceDto>>($"api/finance/allowances?includeEnded={includeEnded.ToString().ToLowerInvariant()}", ct);
 
     public Task<BudgetEnvelopeDto> CreateEnvelopeAsync(string name, string? category = null, long initialFundMinor = 0, CancellationToken ct = default) =>
-        PostAsync<BudgetEnvelopeDto>("api/finance/envelopes", new
-        {
-            name,
-            category,
-            initialFundMinor
-        }, ct);
+        PostAsync<BudgetEnvelopeDto>("api/finance/envelopes", new { name, category, initialFundMinor }, ct);
 
     public Task<BudgetEnvelopeDto> FundAsync(Guid id, long amountMinor, string? memo = null, CancellationToken ct = default) =>
         PostAsync<BudgetEnvelopeDto>($"api/finance/envelopes/{id}/fund", new { amountMinor, memo }, ct);
+
+    public Task<BudgetEnvelopeDto> ExpenseAsync(Guid id, long amountMinor, string? memo = null, string? externalRef = null, CancellationToken ct = default) =>
+        PostAsync<BudgetEnvelopeDto>($"api/finance/envelopes/{id}/expense", new { amountMinor, memo, externalRef }, ct);
+
+    public Task TransferAsync(Guid sourceEnvelopeId, Guid targetEnvelopeId, long amountMinor, string? memo = null, CancellationToken ct = default) =>
+        PostAsync<object>("api/finance/transfers", new { sourceEnvelopeId, targetEnvelopeId, amountMinor, memo }, ct);
+
+    public Task ArchiveAsync(Guid id, CancellationToken ct = default) =>
+        PostAsync<object>($"api/finance/envelopes/{id}/archive", new { }, ct);
+
+    public Task<AllowanceDto> CreateAllowanceAsync(
+        string name,
+        Guid beneficiaryMemberId,
+        Guid targetEnvelopeId,
+        long amountMinor,
+        string cadence,
+        Guid? sourceEnvelopeId = null,
+        bool requiresApproval = false,
+        string? notes = null,
+        CancellationToken ct = default) =>
+        PostAsync<AllowanceDto>("api/finance/allowances", new
+        {
+            name,
+            beneficiaryMemberId,
+            targetEnvelopeId,
+            amountMinor,
+            cadence,
+            sourceEnvelopeId,
+            requiresApproval,
+            notes
+        }, ct);
+
+    public Task<AllowanceDto> PauseAllowanceAsync(Guid id, CancellationToken ct = default) =>
+        PostAsync<AllowanceDto>($"api/finance/allowances/{id}/pause", new { }, ct);
+
+    public Task<AllowanceDto> ResumeAllowanceAsync(Guid id, CancellationToken ct = default) =>
+        PostAsync<AllowanceDto>($"api/finance/allowances/{id}/resume", new { }, ct);
+
+    public Task<AllowanceDto> EndAllowanceAsync(Guid id, CancellationToken ct = default) =>
+        PostAsync<AllowanceDto>($"api/finance/allowances/{id}/end", new { }, ct);
 
     public async Task<int> ApplyDueAllowancesAsync(CancellationToken ct = default)
     {
@@ -74,20 +112,32 @@ public sealed class FinanceApiClient
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (!response.IsSuccessStatusCode)
         {
+            var body = await response.Content.ReadAsStringAsync(timeout.Token);
             var message = response.StatusCode switch
             {
                 HttpStatusCode.Unauthorized => "Your session has expired. Sign in again.",
                 HttpStatusCode.Forbidden => "Your account cannot manage this household budget.",
-                _ => $"FamilyOS could not load finance (HTTP {(int)response.StatusCode})."
+                HttpStatusCode.BadRequest when !string.IsNullOrWhiteSpace(body) => TrimApiMessage(body),
+                _ => $"FamilyOS could not complete the finance request (HTTP {(int)response.StatusCode})."
             };
             throw new FamilyApiException(response.StatusCode, message);
         }
+
+        if (typeof(T) == typeof(object))
+            return default!;
 
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
         var data = await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, timeout.Token);
         if (data is null)
             throw new InvalidOperationException("The FamilyOS finance API returned an empty response.");
         return data;
+    }
+
+    private static string TrimApiMessage(string body)
+    {
+        body = body.Trim();
+        if (body.Length > 240) body = body[..240] + "…";
+        return body;
     }
 
     private sealed record ApplyDueResult(int Applied);
@@ -105,6 +155,19 @@ public sealed record BudgetEnvelopeDto(
     Guid? OwnerMemberId,
     Guid CreatedByMemberId,
     DateTime CreatedAtUtc);
+
+public sealed record LedgerEntryDto(
+    Guid Id,
+    Guid EnvelopeId,
+    string Kind,
+    long AmountMinor,
+    long BalanceAfterMinor,
+    Guid ActorMemberId,
+    string? Memo,
+    Guid? RelatedEnvelopeId,
+    Guid? CorrelationId,
+    Guid? RelatedAllowanceId,
+    DateTime OccurredAtUtc);
 
 public sealed record AllowanceDto(
     Guid Id,
