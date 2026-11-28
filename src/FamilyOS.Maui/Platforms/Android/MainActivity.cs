@@ -17,16 +17,30 @@ namespace FamilyOS.Maui;
         | ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity
 {
+    private NavigationLayoutListener? _navigationLayoutListener;
+
     protected override void OnCreate(Android.OS.Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
 
-        // Shell does not expose a public tab-bar height property. Size the native
-        // Material bottom-navigation view after Shell has attached its content.
-        Window?.DecorView?.Post(ApplyBottomNavigationSizing);
+        // Shell creates its native bottom navigation after Activity.OnCreate.
+        // Observe layout until it exists instead of making a one-shot lookup too early.
+        var decor = Window?.DecorView;
+        if (decor is null) return;
+
+        _navigationLayoutListener = new NavigationLayoutListener(this);
+        decor.ViewTreeObserver?.AddOnGlobalLayoutListener(_navigationLayoutListener);
+        decor.Post(EnsureBottomNavigationVisible);
     }
 
-    private void ApplyBottomNavigationSizing()
+    protected override void OnResume()
+    {
+        base.OnResume();
+        // Reassert visibility after Android resumes or Shell recreates its native chrome.
+        Window?.DecorView?.Post(EnsureBottomNavigationVisible);
+    }
+
+    private void EnsureBottomNavigationVisible()
     {
         var root = Window?.DecorView;
         if (root is null) return;
@@ -34,30 +48,26 @@ public class MainActivity : MauiAppCompatActivity
         var bottomNavigation = FindBottomNavigation(root);
         if (bottomNavigation is null) return;
 
-        var height = (int)Android.Util.TypedValue.ApplyDimension(
-            Android.Util.ComplexUnitType.Dip, 84, Resources!.DisplayMetrics!);
+        bottomNavigation.Visibility = ViewStates.Visible;
+        bottomNavigation.Alpha = 1f;
+        bottomNavigation.Elevation = Dp(12);
+        bottomNavigation.BringToFront();
 
-        if (bottomNavigation.LayoutParameters is { } layout)
-        {
-            layout.Height = height;
-            bottomNavigation.LayoutParameters = layout;
-        }
-
-        // Give each destination the full touch target and enlarge its icon
-        // without changing Shell routing, labels, or selected-state behavior.
-        for (var i = 0; i < bottomNavigation.ChildCount; i++)
-        {
-            if (bottomNavigation.GetChildAt(i) is not ViewGroup item) continue;
-            if (item.LayoutParameters is { } itemLayout)
-            {
-                itemLayout.Height = height;
-                item.LayoutParameters = itemLayout;
-            }
-            SizeNavigationIcons(item);
-        }
-
+        // Do not replace Material's internal ImageView layout parameters: Shell owns
+        // icon measurement and changing those child layouts can clip or hide glyphs.
+        MakeNavigationChildrenVisible(bottomNavigation);
         bottomNavigation.RequestLayout();
+
+        var listener = _navigationLayoutListener;
+        if (listener is not null)
+        {
+            root.ViewTreeObserver?.RemoveOnGlobalLayoutListener(listener);
+            _navigationLayoutListener = null;
+        }
     }
+
+    private int Dp(float value) => (int)Android.Util.TypedValue.ApplyDimension(
+        Android.Util.ComplexUnitType.Dip, value, Resources!.DisplayMetrics!);
 
     private static ViewGroup? FindBottomNavigation(NativeView view)
     {
@@ -76,20 +86,22 @@ public class MainActivity : MauiAppCompatActivity
         return null;
     }
 
-    private void SizeNavigationIcons(NativeView view)
+    private static void MakeNavigationChildrenVisible(NativeView view)
     {
-        if (view is ImageView image)
-        {
-            var iconSize = (int)Android.Util.TypedValue.ApplyDimension(
-                Android.Util.ComplexUnitType.Dip, 28, Resources!.DisplayMetrics!);
-            image.LayoutParameters = new ViewGroup.LayoutParams(iconSize, iconSize);
-            return;
-        }
+        if (view is not ViewGroup group) return;
 
-        if (view is ViewGroup group)
+        for (var i = 0; i < group.ChildCount; i++)
         {
-            for (var i = 0; i < group.ChildCount; i++)
-                SizeNavigationIcons(group.GetChildAt(i)!);
+            var child = group.GetChildAt(i)!;
+            child.Visibility = ViewStates.Visible;
+            child.Alpha = 1f;
+            MakeNavigationChildrenVisible(child);
         }
+    }
+
+    private sealed class NavigationLayoutListener(MainActivity activity)
+        : Java.Lang.Object, ViewTreeObserver.IOnGlobalLayoutListener
+    {
+        public void OnGlobalLayout() => activity.EnsureBottomNavigationVisible();
     }
 }
