@@ -325,7 +325,7 @@ function TasksScreen() {
       'Delete task?',
       task.isRecurring
         ? 'This removes only this occurrence. The recurring schedule will remain active.'
-        : 'This permanently deletes the task and its linked calendar event.',
+        : 'This removes the task from family task lists and hides its linked calendar event.',
       [
         { text: 'Keep task', style: 'cancel' },
         {
