@@ -77,6 +77,12 @@ public sealed class RequestsPage : ContentPage
             var rows = _showQueue
                 ? await _api.GetApprovalQueueAsync()
                 : await _api.GetMineAsync();
+            // Protect the list from repeated API rows (including duplicate IDs
+            // returned across joined workflow records) without hiding distinct requests.
+            rows = rows
+                .GroupBy(x => x.Id)
+                .Select(group => group.OrderByDescending(x => x.CreatedAtUtc).First())
+                .ToList();
             _items.Children.Clear();
             if (rows.Count == 0)
             {
