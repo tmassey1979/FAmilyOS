@@ -19,6 +19,8 @@ DATA_DIR = ROOT / "scripts" / "maui-graphics"
 NAVY = (15, 23, 42, 255)
 MENU_ICON = (69, 243, 255, 255)  # High-contrast cyan for dark Shell tab bar
 SIZE = 128
+# Android drawable names: lowercase, letters, digits, underscore only — no hyphens.
+HEADER_WORDMARK = "familyos_wordmark.png"
 
 
 def ensure_pillow():
@@ -155,7 +157,7 @@ def generate_menu_icons() -> int:
     d.polygon([(48, 92), (72, 60), (100, 92)], fill=MENU_ICON)
     save("menu_gallery.png", im)
 
-    # map pin — clean locator outline with a distinct center point
+    # map pin
     im = blank(); d = ImageDraw.Draw(im)
     d.arc([30, 14, 98, 88], 180, 360, fill=MENU_ICON, width=7)
     d.line([(30, 51), (64, 112), (98, 51)], fill=MENU_ICON, width=7, joint="curve")
@@ -187,6 +189,10 @@ def write_embedded() -> int:
             continue
         for rel, b64 in data.items():
             if not isinstance(rel, str) or "/" not in rel or not isinstance(b64, str):
+                continue
+            # Never write hyphenated Android resource names.
+            if "-" in Path(rel).name:
+                print(f"  skip invalid android name {rel}")
                 continue
             try:
                 raw = base64.b64decode(b64)
@@ -247,9 +253,17 @@ def build_from_mobile() -> int:
     appicon_dir = MAUI_RES / "AppIcon"
     splash_dir = MAUI_RES / "Splash"
     brand_dir = MAUI_RES / "Images" / "Brand"
+    images_dir = MAUI_RES / "Images"
     appicon_dir.mkdir(parents=True, exist_ok=True)
     splash_dir.mkdir(parents=True, exist_ok=True)
     brand_dir.mkdir(parents=True, exist_ok=True)
+    images_dir.mkdir(parents=True, exist_ok=True)
+
+    # Remove any legacy hyphenated wordmark that breaks Android Resizetizer.
+    legacy = images_dir / "familyos-wordmark.png"
+    if legacy.is_file():
+        legacy.unlink()
+        print("  removed legacy familyos-wordmark.png")
 
     if icon is not None:
         full = fit_logo(icon, 1024, 0.92, NAVY)
@@ -294,15 +308,14 @@ def build_from_mobile() -> int:
         written += 1
         print(f"  Brand {dest_name} from {src}")
 
-    # AppShell loads this exact filename from the root Images resource folder.
-    # The previous generator only emitted Images/Brand/logo_lockup.png, leaving
-    # the Shell TitleView with a valid-looking but unresolved image source.
-    if lockup is None:
-        raise RuntimeError("Required light FamilyOS logo lockup is missing: mobile/assets/brand/logo-lockup-light.png")
-    header_logo = MAUI_RES / "Images" / "familyos-wordmark.png"
-    Image.open(lockup).convert("RGBA").save(header_logo, optimize=True)
+    # AppShell TitleView loads familyos_wordmark.png (underscore — Android-safe).
+    if lockup is None and word_navy is None and word_black is None:
+        raise RuntimeError("Required FamilyOS wordmark source is missing under mobile/assets/brand")
+    src = lockup or word_navy or word_black
+    header_logo = images_dir / HEADER_WORDMARK
+    Image.open(src).convert("RGBA").save(header_logo, optimize=True)
     written += 1
-    print(f"  Header logo {header_logo.relative_to(ROOT)} from {lockup}")
+    print(f"  Header logo {header_logo.relative_to(ROOT)} from {src}")
 
     return written
 
@@ -315,7 +328,7 @@ def main() -> int:
     total = n_menu + n_embed + n_mobile
     appicon = MAUI_RES / "AppIcon" / "appicon.png"
     splash = MAUI_RES / "Splash" / "splash.png"
-    header_logo = MAUI_RES / "Images" / "familyos-wordmark.png"
+    header_logo = MAUI_RES / "Images" / HEADER_WORDMARK
     if not appicon.is_file() or not splash.is_file() or not header_logo.is_file():
         print("::error::MAUI AppIcon/Splash/header logo missing after expand", file=sys.stderr)
         return 1
