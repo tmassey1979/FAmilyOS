@@ -86,7 +86,13 @@ public partial class TaskCommandHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         var task = await GetTaskForFamily(cmd.TaskId, ct);
+        var historyBefore = task.History.Count;
         task.Complete(_current.MemberId!.Value);
+
+        // Completion closes the active time segment and appends a history row.
+        // Register the new history row explicitly, matching the accept/start paths.
+        foreach (var entry in task.History.Skip(historyBefore))
+            TrackNewTaskHistory(entry);
 
         var actualMinutes = task.TimeSegments
             .Where(s => s.EndedAtUtc.HasValue)
@@ -100,7 +106,25 @@ public partial class TaskCommandHandlers :
         }
 
         await TrySpawnNextOccurrenceAsync(task, ct);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            foreach (var entry in ex.Entries)
+            {
+                var key = entry.Metadata.FindPrimaryKey();
+                var keyValues = key is null
+                    ? "unknown"
+                    : string.Join(", ", key.Properties.Select(p =>
+                        $"{p.Name}={entry.Property(p.Name).CurrentValue ?? entry.Property(p.Name).OriginalValue ?? "null"}"));
+                _logger.LogError(ex,
+                    "Task complete concurrency conflict. Entity={EntityType}; State={EntityState}; Key={EntityKey}; TaskId={TaskId}; FamilyId={FamilyId}; MemberId={MemberId}",
+                    entry.Metadata.ClrType.Name, entry.State, keyValues, task.Id, task.FamilyId, _current.MemberId);
+            }
+            throw;
+        }
         return await ToDto(task, ct);
     }
 
