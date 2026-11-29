@@ -20,7 +20,9 @@ public record BudgetEnvelopeDto(
     string Status,
     Guid? OwnerMemberId,
     Guid CreatedByMemberId,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    string BackingKind = "Cash",
+    Guid? PhysicalAccountId = null);
 
 public record LedgerEntryDto(
     Guid Id,
@@ -65,7 +67,9 @@ public record CreateEnvelopeCommand(
     string? Category = null,
     string? Notes = null,
     Guid? OwnerMemberId = null,
-    long InitialFundMinor = 0
+    long InitialFundMinor = 0,
+    string BackingKind = "Cash",
+    Guid? PhysicalAccountId = null
 ) : IRequest<BudgetEnvelopeDto>;
 
 public record RenameEnvelopeCommand(Guid EnvelopeId, string Name) : IRequest<BudgetEnvelopeDto>;
@@ -155,7 +159,6 @@ public class FinanceCommandHandlers :
         if (!query.IncludeArchived)
             q = q.Where(e => e.Status == EnvelopeStatus.Active);
 
-        // Children only see envelopes they own (or unowned household ones if Adult+)
         if (role == FamilyRole.Child || role == FamilyRole.Teen)
             q = q.Where(e => e.OwnerMemberId == null || e.OwnerMemberId == memberId);
 
@@ -190,10 +193,24 @@ public class FinanceCommandHandlers :
         var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
         EnsureAdultOrOwner(role);
 
+        if (!Enum.TryParse<EnvelopeBackingKind>(cmd.BackingKind, ignoreCase: true, out var backing))
+            throw new ValidationException("BackingKind", "Must be Cash or PhysicalAccount.");
+
+        if (backing == EnvelopeBackingKind.PhysicalAccount)
+        {
+            if (!cmd.PhysicalAccountId.HasValue)
+                throw new ValidationException("PhysicalAccountId", "Required when backing is PhysicalAccount.");
+            var account = await _db.PhysicalAccounts.FirstOrDefaultAsync(
+                a => a.Id == cmd.PhysicalAccountId && a.FamilyId == familyId, ct);
+            if (account is null)
+                throw new NotFoundException("PhysicalAccount", cmd.PhysicalAccountId.Value);
+        }
+
         var env = BudgetEnvelope.Create(
             familyId, cmd.Name, memberId,
             cmd.Category, cmd.Notes, cmd.OwnerMemberId,
-            cmd.InitialFundMinor, memberId);
+            cmd.InitialFundMinor, memberId,
+            backing, cmd.PhysicalAccountId);
 
         _db.BudgetEnvelopes.Add(env);
         await _db.SaveChangesAsync(ct);
@@ -224,7 +241,6 @@ public class FinanceCommandHandlers :
     {
         var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
         var env = await LoadEnvelopeAsync(cmd.EnvelopeId, familyId, ct);
-        // Adults can expense any; children only their own envelope
         if (role is FamilyRole.Child or FamilyRole.Teen)
         {
             if (env.OwnerMemberId != memberId)
@@ -312,7 +328,6 @@ public class FinanceCommandHandlers :
         if (!Enum.TryParse<AllowanceCadence>(cmd.Cadence, ignoreCase: true, out var cadence))
             throw new ValidationException("Cadence", "Cadence must be Weekly, BiWeekly, or Monthly.");
 
-        // Validate envelopes belong to family
         await LoadEnvelopeAsync(cmd.TargetEnvelopeId, familyId, ct);
         if (cmd.SourceEnvelopeId.HasValue)
             await LoadEnvelopeAsync(cmd.SourceEnvelopeId.Value, familyId, ct);
@@ -383,7 +398,7 @@ public class FinanceCommandHandlers :
         foreach (var a in due.Where(x => x.IsDue(now)))
         {
             if (a.RequiresApproval)
-                continue; // future: queue for approval
+                continue;
 
             var target = await LoadEnvelopeAsync(a.TargetEnvelopeId, familyId, ct);
 
@@ -397,8 +412,6 @@ public class FinanceCommandHandlers :
                         $"Allowance: {a.Name}");
                     target.TransferIn(a.AmountMinor, source.Id, memberId, correlation,
                         $"Allowance: {a.Name}");
-                    // Also tag as allowance payout on target for reporting
-                    // (transfer already credited; optional separate payout line skipped to avoid double-count)
                 }
                 else
                 {
@@ -410,7 +423,6 @@ public class FinanceCommandHandlers :
             }
             catch (InvalidOperationException)
             {
-                // Insufficient funds in source — skip this cycle; next run will retry
             }
         }
 
@@ -418,8 +430,6 @@ public class FinanceCommandHandlers :
             await _db.SaveChangesAsync(ct);
         return applied;
     }
-
-    // ── helpers ───────────────────────────────────────────────────────────────
 
     private async Task<BudgetEnvelope> LoadEnvelopeAsync(Guid id, Guid familyId, CancellationToken ct)
     {
@@ -460,7 +470,8 @@ public class FinanceCommandHandlers :
         e.BalanceMinor, e.BalanceUsd,
         BudgetEnvelope.DefaultCurrencyCode,
         e.Status.ToString(),
-        e.OwnerMemberId, e.CreatedByMemberId, e.CreatedAtUtc);
+        e.OwnerMemberId, e.CreatedByMemberId, e.CreatedAtUtc,
+        e.BackingKind.ToString(), e.PhysicalAccountId);
 
     private static LedgerEntryDto ToLedgerDto(EnvelopeLedgerEntry e) => new(
         e.Id, e.EnvelopeId, e.Kind.ToString(),

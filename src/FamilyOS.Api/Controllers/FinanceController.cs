@@ -35,12 +35,19 @@ public class FinanceController : ControllerBase
     public async Task<ActionResult<BudgetEnvelopeDto>> CreateEnvelope(
         [FromBody] CreateEnvelopeBody body, CancellationToken ct)
         => Ok(await _mediator.Send(new CreateEnvelopeCommand(
-            body.Name, body.Category, body.Notes, body.OwnerMemberId, body.InitialFundMinor), ct));
+            body.Name, body.Category, body.Notes, body.OwnerMemberId, body.InitialFundMinor,
+            body.BackingKind ?? "Cash", body.PhysicalAccountId), ct));
 
     [HttpPut("envelopes/{id:guid}/name")]
     public async Task<ActionResult<BudgetEnvelopeDto>> Rename(
         Guid id, [FromBody] RenameBody body, CancellationToken ct)
         => Ok(await _mediator.Send(new RenameEnvelopeCommand(id, body.Name), ct));
+
+    [HttpPut("envelopes/{id:guid}/backing")]
+    public async Task<ActionResult<BudgetEnvelopeDto>> SetBacking(
+        Guid id, [FromBody] SetBackingBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new SetEnvelopeBackingCommand(
+            id, body.BackingKind, body.PhysicalAccountId), ct));
 
     [HttpPost("envelopes/{id:guid}/fund")]
     public async Task<ActionResult<BudgetEnvelopeDto>> Fund(
@@ -68,6 +75,75 @@ public class FinanceController : ControllerBase
         await _mediator.Send(new ArchiveEnvelopeCommand(id), ct);
         return NoContent();
     }
+
+    // ── Physical accounts ─────────────────────────────────────────────────────
+
+    [HttpGet("accounts")]
+    public async Task<ActionResult<List<PhysicalAccountDto>>> ListAccounts(
+        [FromQuery] bool includeArchived = false, CancellationToken ct = default)
+        => Ok(await _mediator.Send(new ListPhysicalAccountsQuery(includeArchived), ct));
+
+    [HttpPost("accounts")]
+    public async Task<ActionResult<PhysicalAccountDto>> CreateAccount(
+        [FromBody] CreateAccountBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new CreatePhysicalAccountCommand(
+            body.Name, body.AccountType ?? "Checking", body.InitialBalanceMinor,
+            body.Institution, body.LastFour, body.IsIncomeAccount, body.Notes), ct));
+
+    [HttpPost("accounts/{id:guid}/income")]
+    public async Task<ActionResult<PhysicalAccountDto>> RecordIncome(
+        Guid id, [FromBody] IncomeBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new RecordAccountIncomeCommand(
+            id, body.AmountMinor, body.Memo, body.AllocateToEnvelopeId), ct));
+
+    [HttpPut("accounts/{id:guid}/balance")]
+    public async Task<ActionResult<PhysicalAccountDto>> SetBalance(
+        Guid id, [FromBody] BalanceBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new SetAccountBalanceCommand(id, body.BalanceMinor), ct));
+
+    [HttpPost("accounts/{id:guid}/archive")]
+    public async Task<IActionResult> ArchiveAccount(Guid id, CancellationToken ct)
+    {
+        await _mediator.Send(new ArchivePhysicalAccountCommand(id), ct);
+        return NoContent();
+    }
+
+    // ── Bills ─────────────────────────────────────────────────────────────────
+
+    [HttpGet("bills")]
+    public async Task<ActionResult<List<BillDto>>> ListBills(
+        [FromQuery] bool includeEnded = false, CancellationToken ct = default)
+        => Ok(await _mediator.Send(new ListBillsQuery(includeEnded), ct));
+
+    [HttpPost("bills")]
+    public async Task<ActionResult<BillDto>> CreateBill(
+        [FromBody] CreateBillBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new CreateBillCommand(
+            body.Name, body.AmountMinor, body.Cadence, body.EnvelopeId,
+            body.PhysicalAccountId, body.Payee, body.Notes, body.AutoPay, body.StartUtc), ct));
+
+    [HttpPost("bills/{id:guid}/pay")]
+    public async Task<ActionResult<BillDto>> PayBill(
+        Guid id, [FromBody] PayBillBody? body, CancellationToken ct)
+        => Ok(await _mediator.Send(new PayBillCommand(
+            id, body?.ActualAmountMinor, body?.Memo), ct));
+
+    [HttpPost("bills/{id:guid}/pause")]
+    public async Task<ActionResult<BillDto>> PauseBill(Guid id, CancellationToken ct)
+        => Ok(await _mediator.Send(new PauseBillCommand(id), ct));
+
+    [HttpPost("bills/{id:guid}/resume")]
+    public async Task<ActionResult<BillDto>> ResumeBill(Guid id, CancellationToken ct)
+        => Ok(await _mediator.Send(new ResumeBillCommand(id), ct));
+
+    [HttpPost("bills/{id:guid}/end")]
+    public async Task<ActionResult<BillDto>> EndBill(Guid id, CancellationToken ct)
+        => Ok(await _mediator.Send(new EndBillCommand(id), ct));
+
+    [HttpPut("bills/{id:guid}/envelope")]
+    public async Task<ActionResult<BillDto>> SetBillEnvelope(
+        Guid id, [FromBody] SetBillEnvelopeBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new SetBillEnvelopeCommand(id, body.EnvelopeId), ct));
 
     // ── Allowances ────────────────────────────────────────────────────────────
 
@@ -115,19 +191,49 @@ public class FinanceController : ControllerBase
         string? Category = null,
         string? Notes = null,
         Guid? OwnerMemberId = null,
-        long InitialFundMinor = 0);
+        long InitialFundMinor = 0,
+        string? BackingKind = "Cash",
+        Guid? PhysicalAccountId = null);
 
     public record RenameBody(string Name);
-
+    public record SetBackingBody(string BackingKind, Guid? PhysicalAccountId = null);
     public record AmountBody(long AmountMinor, string? Memo = null);
-
     public record ExpenseBody(long AmountMinor, string? Memo = null, string? ExternalRef = null);
-
     public record TransferBody(
         Guid SourceEnvelopeId,
         Guid TargetEnvelopeId,
         long AmountMinor,
         string? Memo = null);
+
+    public record CreateAccountBody(
+        string Name,
+        string? AccountType = "Checking",
+        long InitialBalanceMinor = 0,
+        string? Institution = null,
+        string? LastFour = null,
+        bool IsIncomeAccount = false,
+        string? Notes = null);
+
+    public record IncomeBody(
+        long AmountMinor,
+        string? Memo = null,
+        Guid? AllocateToEnvelopeId = null);
+
+    public record BalanceBody(long BalanceMinor);
+
+    public record CreateBillBody(
+        string Name,
+        long AmountMinor,
+        string Cadence,
+        Guid EnvelopeId,
+        Guid? PhysicalAccountId = null,
+        string? Payee = null,
+        string? Notes = null,
+        bool AutoPay = false,
+        DateTime? StartUtc = null);
+
+    public record PayBillBody(long? ActualAmountMinor = null, string? Memo = null);
+    public record SetBillEnvelopeBody(Guid EnvelopeId);
 
     public record CreateAllowanceBody(
         string Name,
