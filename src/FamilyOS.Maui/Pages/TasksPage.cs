@@ -291,7 +291,21 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
 
     private void AddTask(FamilyTaskDto task)
     {
+        var isInProgress = string.Equals(NormalizeTaskStatus(task.Status), "InProgress", StringComparison.Ordinal);
         var content = new VerticalStackLayout { Spacing = 10 };
+
+        if (isInProgress)
+        {
+            var activeLabel = new Label
+            {
+                Text = "●  YOUR ACTIVE TASK",
+                FontSize = 11,
+                FontAttributes = FontAttributes.Bold,
+                CharacterSpacing = 1.1
+            };
+            activeLabel.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
+            content.Children.Add(activeLabel);
+        }
 
         var title = new Label
         {
@@ -361,8 +375,10 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 16 },
             Content = content
         };
-        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
-        card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
+        card.SetDynamicResource(Border.BackgroundColorProperty, isInProgress ? "BgGlow" : "BgSurface");
+        card.SetDynamicResource(Border.StrokeProperty, isInProgress ? "AccentPrimary" : "BorderSubtle");
+        if (isInProgress)
+            card.StrokeThickness = 2;
         _items.Children.Add(card);
     }
 
