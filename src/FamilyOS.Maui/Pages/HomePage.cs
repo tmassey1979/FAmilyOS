@@ -51,7 +51,9 @@ public sealed class HomePage : ContentPage
         Padding = new Thickness(14, 6),
         HeightRequest = 36,
         VerticalOptions = LayoutOptions.Center,
-        HorizontalOptions = LayoutOptions.End
+        HorizontalOptions = LayoutOptions.End,
+        BackgroundColor = Colors.Transparent,
+        TextColor = Color.FromArgb("#45F3FF")
     };
     private readonly Label _editHint = new()
     {
@@ -63,6 +65,7 @@ public sealed class HomePage : ContentPage
 
     private bool _editMode;
     private bool _loading;
+    private bool _headerApplied;
     private FamilyDto? _family;
     private List<ModuleDef> _modules = [];
     private string? _dragKey;
@@ -105,43 +108,68 @@ public sealed class HomePage : ContentPage
         _greeting.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         _roleHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
         _editHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        _editToggle.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         _editToggle.Clicked += (_, _) => ToggleEditMode();
 
         _modules = LoadModuleOrder();
         Content = BuildShell();
     }
 
-    /// <summary>Logo left + Edit right in the Shell nav bar.</summary>
+    /// <summary>Logo left + Edit right in the Shell nav bar. Safe to call repeatedly.</summary>
     public void ApplyShellHeader()
     {
-        var logo = new Image
+        try
         {
-            Source = ImageSource.FromFile("familyos_wordmark.png"),
-            Aspect = Aspect.AspectFit,
-            WidthRequest = 180,
-            HeightRequest = 40,
-            HorizontalOptions = LayoutOptions.Start,
-            VerticalOptions = LayoutOptions.Center
-        };
-
-        var header = new Grid
-        {
-            Padding = new Thickness(8, 0, 8, 0),
-            HeightRequest = 52,
-            BackgroundColor = Color.FromArgb("#070B14"),
-            ColumnDefinitions =
+            // Re-adding the same Button instance throws (already has a parent).
+            if (_headerApplied && Shell.GetTitleView(this) is not null && _editToggle.Parent is not null)
             {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Auto)
-            },
-            HorizontalOptions = LayoutOptions.Fill,
-            VerticalOptions = LayoutOptions.Center
-        };
-        header.Add(logo, 0, 0);
-        header.Add(_editToggle, 1, 0);
+                _editToggle.Text = _editMode ? "Done" : "Edit";
+                return;
+            }
 
-        Shell.SetTitleView(this, header);
+            if (_editToggle.Parent is Layout existingParent)
+            {
+                existingParent.Children.Remove(_editToggle);
+            }
+            else if (_editToggle.Parent is Grid g)
+            {
+                g.Children.Remove(_editToggle);
+            }
+
+            var logo = new Image
+            {
+                Source = ImageSource.FromFile("familyos_wordmark.png"),
+                Aspect = Aspect.AspectFit,
+                WidthRequest = 180,
+                HeightRequest = 40,
+                HorizontalOptions = LayoutOptions.Start,
+                VerticalOptions = LayoutOptions.Center
+            };
+
+            var header = new Grid
+            {
+                Padding = new Thickness(8, 0, 8, 0),
+                HeightRequest = 52,
+                BackgroundColor = Color.FromArgb("#070B14"),
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition(GridLength.Star),
+                    new ColumnDefinition(GridLength.Auto)
+                },
+                HorizontalOptions = LayoutOptions.Fill,
+                VerticalOptions = LayoutOptions.Center
+            };
+            header.Add(logo, 0, 0);
+            header.Add(_editToggle, 1, 0);
+
+            Shell.SetTitleView(this, header);
+            _headerApplied = true;
+            _editToggle.Text = _editMode ? "Done" : "Edit";
+        }
+        catch
+        {
+            // Never let chrome failure take down the page.
+            _headerApplied = false;
+        }
     }
 
     private View BuildShell()
@@ -495,9 +523,10 @@ public sealed class HomePage : ContentPage
                 WidthRequest = 40,
                 HeightRequest = 32,
                 Padding = 0,
-                IsEnabled = index > 0
+                IsEnabled = index > 0,
+                BackgroundColor = Colors.Transparent,
+                TextColor = Color.FromArgb("#45F3FF")
             };
-            up.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
             up.Clicked += (_, _) => MoveModule(index, index - 1);
 
             var down = new Button
@@ -507,9 +536,10 @@ public sealed class HomePage : ContentPage
                 WidthRequest = 40,
                 HeightRequest = 32,
                 Padding = 0,
-                IsEnabled = index < _modules.Count - 1
+                IsEnabled = index < _modules.Count - 1,
+                BackgroundColor = Colors.Transparent,
+                TextColor = Color.FromArgb("#45F3FF")
             };
-            down.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
             down.Clicked += (_, _) => MoveModule(index, index + 1);
 
             var controls = new HorizontalStackLayout
@@ -547,7 +577,6 @@ public sealed class HomePage : ContentPage
             drop.Drop += (_, e) =>
             {
                 e.Handled = true;
-                // DropEventArgs.Data is DataPackageView (no Text). Prefer in-memory drag key.
                 var fromKey = _dragKey;
                 if (string.IsNullOrEmpty(fromKey) && e.Data.Properties.TryGetValue("moduleKey", out var prop))
                     fromKey = prop?.ToString();
