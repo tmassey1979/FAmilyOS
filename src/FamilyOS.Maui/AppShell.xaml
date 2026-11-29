@@ -31,6 +31,12 @@
             <ShellContent x:Name="FamilyShellContent" Title="Family"
                           ContentTemplate="{DataTemplate pages:FamilyPage}" />
         </Tab>
+        <Tab Title="Finance"
+             Icon="menu_finance.png"
+             Route="finance">
+            <ShellContent x:Name="FinanceShellContent" Title="Finance"
+                          ContentTemplate="{DataTemplate pages:BudgetPage}" />
+        </Tab>
         <Tab Title="Map"
              Icon="menu_map.png"
              Route="map">
