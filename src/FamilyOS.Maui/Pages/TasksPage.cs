@@ -556,7 +556,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     {
         try
         {
-            FamilyTaskDto? updatedTask = action switch
+            var updatedTask = action switch
             {
                 "accept" => await _tasks.RunActionAsync(task.Id, "accept"),
                 "decline" => await _tasks.DeclineAsync(task.Id),
