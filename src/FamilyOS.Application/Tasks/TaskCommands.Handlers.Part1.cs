@@ -252,7 +252,7 @@ public partial class TaskCommandHandlers :
             throw new UnauthorizedAccessException("Only the assignee can accept this task.");
 
         if (task.Status == FamilyTaskStatus.Accepted)
-            return await ToDto(task, ct);
+            return await EnsureAcceptedCalendarAndGetDtoAsync(task, ct);
 
         // Due dates are recommended, but not required to accept legacy or
         // intentionally unscheduled tasks. Calendar backing uses an all-day
@@ -270,7 +270,8 @@ public partial class TaskCommandHandlers :
                 _db.TaskHistory.Add(entry);
         }
 
-        await EnsureTaskCalendarEventAsync(task, ct);
+        // Persist the core workflow transition independently. Calendar
+        // backing is a secondary side effect and must never roll back acceptance.
         try
         {
             await _db.SaveChangesAsync(ct);
@@ -318,14 +319,42 @@ public partial class TaskCommandHandlers :
                     if (_db.TaskHistory.Local.All(h => h.Id != entry.Id))
                         _db.TaskHistory.Add(entry);
                 }
-                await EnsureTaskCalendarEventAsync(fresh, ct);
                 await _db.SaveChangesAsync(ct);
-                return await ToDto(fresh, ct);
+                return await EnsureAcceptedCalendarAndGetDtoAsync(fresh, ct);
             }
 
             throw;
         }
-        return await ToDto(task, ct);
+        return await EnsureAcceptedCalendarAndGetDtoAsync(task, ct);
+    }
+
+    /// <summary>
+    /// Persist calendar backing after the task acceptance has committed. If the
+    /// optional calendar write fails, keep the accepted task and return its
+    /// persisted state; a later accept retry can attempt calendar backing again.
+    /// </summary>
+    private async Task<TaskDto> EnsureAcceptedCalendarAndGetDtoAsync(TaskItem task, CancellationToken ct)
+    {
+        try
+        {
+            await EnsureTaskCalendarEventAsync(task, ct);
+            await _db.SaveChangesAsync(ct);
+            return await ToDto(task, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex,
+                "Task accepted but calendar backing could not be saved. TaskId={TaskId}; FamilyId={FamilyId}; MemberId={MemberId}",
+                task.Id, task.FamilyId, _current.MemberId);
+
+            // Do not return in-memory calendar flags from a failed save. Read
+            // the committed task row so the client sees the authoritative status.
+            var persisted = await _db.Tasks.AsNoTracking()
+                .FirstOrDefaultAsync(t => t.Id == task.Id && t.FamilyId == task.FamilyId, ct);
+            if (persisted is null)
+                throw;
+            return await ToDto(persisted, ct);
+        }
     }
 
 
