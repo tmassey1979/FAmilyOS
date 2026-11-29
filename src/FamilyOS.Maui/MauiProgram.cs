@@ -75,6 +75,9 @@ public static class MauiProgram
         builder.Services.AddTransient<NotificationsPage>();
         builder.Services.AddTransient<OutcomesPage>();
         builder.Services.AddTransient<BudgetPage>();
+        builder.Services.AddTransient<FinanceAccountsPage>();
+        builder.Services.AddTransient<FinanceEnvelopesPage>();
+        builder.Services.AddTransient<FinanceBillsPage>();
         builder.Services.AddTransient<SettingsPage>();
 
 #if DEBUG
