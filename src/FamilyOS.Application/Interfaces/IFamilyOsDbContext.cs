@@ -59,5 +59,7 @@ public interface IFamilyOsDbContext
     DbSet<BudgetEnvelope> BudgetEnvelopes { get; }
     DbSet<EnvelopeLedgerEntry> EnvelopeLedgerEntries { get; }
     DbSet<Allowance> Allowances { get; }
+    DbSet<PhysicalAccount> PhysicalAccounts { get; }
+    DbSet<Bill> Bills { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
