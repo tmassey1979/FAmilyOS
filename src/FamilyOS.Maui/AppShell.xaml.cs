@@ -12,6 +12,7 @@ public partial class AppShell : Shell
         InitializeComponent();
         diagnostics.RecordCheckpoint("AppShell.InitializeComponent completed");
 
+        // DI-backed pages (override XAML DataTemplate so ctor injection works).
         HomeShellContent.ContentTemplate = new DataTemplate(() => services.GetRequiredService<HomePage>());
         FamilyShellContent.ContentTemplate = new DataTemplate(() => services.GetRequiredService<FamilyPage>());
         MapShellContent.ContentTemplate = new DataTemplate(() => services.GetRequiredService<FamilyMapPage>());
@@ -40,11 +41,23 @@ public partial class AppShell : Shell
 
         Navigated += (_, _) =>
         {
-            ApplyFamilyOsHeader();
+            try
+            {
+                ApplyFamilyOsHeader();
+            }
+            catch (Exception ex)
+            {
+                diagnostics.RecordException("AppShell.ApplyFamilyOsHeader failed", ex);
+            }
+
             diagnostics.RecordCheckpoint("AppShell navigation completed");
             diagnostics.MarkLaunchCompleted();
         };
-        Loaded += (_, _) => ApplyFamilyOsHeader();
+        Loaded += (_, _) =>
+        {
+            try { ApplyFamilyOsHeader(); }
+            catch (Exception ex) { diagnostics.RecordException("AppShell.Loaded header failed", ex); }
+        };
     }
 
     private void ApplyFamilyOsHeader()
@@ -56,7 +69,7 @@ public partial class AppShell : Shell
         Shell.SetNavBarIsVisible(page, true);
         Shell.SetTabBarIsVisible(page, true);
 
-        // Home owns its TitleView (logo + Edit on the right).
+        // Home owns logo + Edit TitleView.
         if (page is HomePage home)
         {
             home.ApplyShellHeader();
