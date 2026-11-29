@@ -33,13 +33,15 @@ public static class EnsureFinanceSchema
                     ON familyos."BudgetEnvelopes" ("FamilyId");
                 CREATE INDEX IF NOT EXISTS "IX_BudgetEnvelopes_FamilyId_Name"
                     ON familyos."BudgetEnvelopes" ("FamilyId", "Name");
-                CREATE INDEX IF NOT EXISTS "IX_BudgetEnvelopes_PhysicalAccountId"
-                    ON familyos."BudgetEnvelopes" ("PhysicalAccountId");
-
+                -- Upgrade existing installations before creating indexes that depend
+                -- on columns introduced after BudgetEnvelopes was first deployed.
                 ALTER TABLE familyos."BudgetEnvelopes"
                     ADD COLUMN IF NOT EXISTS "BackingKind" character varying(30) NOT NULL DEFAULT 'Cash';
                 ALTER TABLE familyos."BudgetEnvelopes"
                     ADD COLUMN IF NOT EXISTS "PhysicalAccountId" uuid NULL;
+
+                CREATE INDEX IF NOT EXISTS "IX_BudgetEnvelopes_PhysicalAccountId"
+                    ON familyos."BudgetEnvelopes" ("PhysicalAccountId");
 
                 CREATE TABLE IF NOT EXISTS familyos."EnvelopeLedgerEntries" (
                     "Id" uuid NOT NULL PRIMARY KEY,
