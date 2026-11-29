@@ -690,7 +690,7 @@ public sealed class RequestsPage : ContentPage
                 if (logicGroup == "Cancel" || logicGroup is null) return;
                 logicGroup = logicGroup.StartsWith("Any", StringComparison.Ordinal) ? "Any" : "All";
                 if (action == "conditional-approve")
-                    await _api.RunActionAsync(id, action);
+                    updatedRequest = await _api.RunActionAsync(id, action);
                 await _api.CreateConditionAsync(id, name.Trim(), description.Trim(), logicGroup);
             }
             else if (action == "deny")
@@ -715,10 +715,12 @@ public sealed class RequestsPage : ContentPage
                 _ => null
             };
             if (expectedStatus is not null &&
-                !string.Equals(updatedRequest.Status, expectedStatus, StringComparison.Ordinal))
+                (updatedRequest is null ||
+                 !string.Equals(updatedRequest.Status, expectedStatus, StringComparison.Ordinal)))
             {
+                var actualStatus = updatedRequest?.Status ?? "no response";
                 throw new InvalidOperationException(
-                    $"The server returned request status '{updatedRequest.Status}' after '{action}'; expected '{expectedStatus}'.");
+                    $"The server returned request status '{actualStatus}' after '{action}'; expected '{expectedStatus}'.");
             }
 
             if (updatedRequest is not null)
