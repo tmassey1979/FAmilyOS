@@ -434,9 +434,48 @@ public partial class TaskCommandHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         var task = await GetTaskForFamily(cmd.TaskId, ct);
+
+        // Starting work appends BOTH a history row and a time segment to the
+        // aggregate's private collections. Register those rows explicitly so
+        // EF cannot interpret either new child as an UPDATE to a missing row.
+        var historyBefore = task.History.Count;
+        var segmentsBefore = task.TimeSegments.Count;
         task.Start(_current.MemberId!.Value);
-        await _db.SaveChangesAsync(ct);
+
+        foreach (var entry in task.History.Skip(historyBefore))
+            TrackNewTaskHistory(entry);
+        foreach (var segment in task.TimeSegments.Skip(segmentsBefore))
+            TrackNewTaskTimeSegment(segment);
+
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            foreach (var entry in ex.Entries)
+            {
+                var key = entry.Metadata.FindPrimaryKey();
+                var keyValues = key is null
+                    ? "unknown"
+                    : string.Join(", ", key.Properties.Select(p =>
+                        $"{p.Name}={entry.Property(p.Name).CurrentValue ?? entry.Property(p.Name).OriginalValue ?? "null"}"));
+                _logger.LogError(ex,
+                    "Task start concurrency conflict. Entity={EntityType}; State={EntityState}; Key={EntityKey}; TaskId={TaskId}; FamilyId={FamilyId}; MemberId={MemberId}",
+                    entry.Metadata.ClrType.Name, entry.State, keyValues, task.Id, task.FamilyId, _current.MemberId);
+            }
+            throw;
+        }
+
         return await ToDto(task, ct);
+    }
+
+    private void TrackNewTaskTimeSegment(TaskTimeSegment segment)
+    {
+        var tracked = _db.TaskTimeSegments.Local.FirstOrDefault(s => s.Id == segment.Id);
+        if (tracked is not null)
+            _db.TaskTimeSegments.Remove(tracked);
+        _db.TaskTimeSegments.Add(segment);
     }
 
 }
