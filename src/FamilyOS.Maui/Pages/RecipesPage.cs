@@ -151,8 +151,7 @@ public sealed class RecipesPage : ContentPage
         if (recipe.Tags is { Count: > 0 }) stack.Children.Add(new Label { Text = string.Join(" · ", recipe.Tags), FontSize = 11 });
         var memberPrefs = _preferences.Where(p => p.RecipeId == recipe.Id).ToList();
         var names = new List<string>();
-        var favs = memberPrefs.Where(p => p.IsFavorite).Select(p => p.MemberName).ToArray();
-        var likes = memberPrefs.Where(p => p.Preference == "Like").Select(p => p.MemberName).ToArray();
+        var favs = memberPrefs.Where(p => p.IsFavorite).Select(p => p.MemberName).ToArray();\n        var likes = memberPrefs.Where(p => p.Preference == "Like").Select(p => p.MemberName).ToArray();
         var dislikes = memberPrefs.Where(p => p.Preference == "Dislike").Select(p => p.MemberName).ToArray();
         if (favs.Length > 0) names.Add("♥ " + string.Join(", ", favs));
         if (likes.Length > 0) names.Add("👍 " + string.Join(", ", likes));
@@ -177,10 +176,13 @@ public sealed class RecipesPage : ContentPage
         var apply = new Button { Text = "Add to meal plan", FontSize = 12 };
         apply.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         apply.Clicked += async (_, _) => await ApplyAsync(recipe);
+        var suggest = new Button { Text = "Suggest for week", FontSize = 12 };
+        suggest.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
+        suggest.Clicked += async (_, _) => await SuggestForWeekAsync(recipe);
         var shop = new Button { Text = "Add ingredients to shopping", FontSize = 12 };
         shop.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         shop.Clicked += async (_, _) => await AddToShoppingAsync(recipe);
-        actions.Children.Add(details); actions.Children.Add(apply); actions.Children.Add(shop);
+        actions.Children.Add(details); actions.Children.Add(apply); actions.Children.Add(suggest); actions.Children.Add(shop);
         if (!recipe.IsBuiltIn)
         {
             var delete = new Button { Text = "Delete", FontSize = 11 };
@@ -242,6 +244,69 @@ public sealed class RecipesPage : ContentPage
             }
         }
         catch (Exception ex) { await DisplayAlertAsync("Import unavailable", ex is FamilyApiException ? ex.Message : "Could not import that recipe.", "OK"); }
+    }
+
+    /// <summary>Place this recipe on the next open Dinner slot in the current meal-plan week.</summary>
+    private async Task SuggestForWeekAsync(RecipeDto recipe)
+    {
+        try
+        {
+            var start = DateTime.UtcNow.Date;
+            start = start.AddDays(-(((int)start.DayOfWeek + 6) % 7));
+            var plan = await _api.GetWeekAsync(start);
+            var filledDinners = plan.Entries
+                .Where(e => string.Equals(e.Slot, "Dinner", StringComparison.OrdinalIgnoreCase))
+                .Select(e => e.DayUtc.Date)
+                .ToHashSet();
+
+            DateTime? pick = null;
+            var today = DateTime.UtcNow.Date;
+            for (var i = 0; i < 7; i++)
+            {
+                var day = start.AddDays(i);
+                if (day < today) continue;
+                if (!filledDinners.Contains(day))
+                {
+                    pick = day;
+                    break;
+                }
+            }
+            if (pick is null)
+            {
+                for (var i = 0; i < 7; i++)
+                {
+                    var day = start.AddDays(i);
+                    if (!filledDinners.Contains(day))
+                    {
+                        pick = day;
+                        break;
+                    }
+                }
+            }
+
+            if (pick is null)
+            {
+                await DisplayAlertAsync("Week is full", "Every dinner this week already has a dish.", "OK");
+                return;
+            }
+
+            if (!await DisplayAlertAsync(
+                    "Suggest for week",
+                    $"Add “{recipe.Name}” as Dinner on {pick:ddd, MMM d}?",
+                    "Add",
+                    "Cancel"))
+                return;
+
+            await _api.ApplyRecipeAsync(recipe.Id, new ApplyRecipeDto(pick.Value, "Dinner", start));
+            await DisplayAlertAsync("Suggested", $"{recipe.Name} is on the plan for {pick:ddd} dinner.", "OK");
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlertAsync(
+                "Could not suggest recipe",
+                ex is FamilyApiException ? ex.Message : "Please try again.",
+                "OK");
+        }
     }
 
     private async Task ApplyAsync(RecipeDto recipe)
