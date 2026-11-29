@@ -264,11 +264,7 @@ public partial class TaskCommandHandlers :
         // collection appends have been observed to land as Modified with no
         // matching DB row, which throws DbUpdateConcurrencyException.
         foreach (var entry in task.History.Skip(historyBefore))
-        {
-            var tracked = _db.TaskHistory.Local.FirstOrDefault(h => h.Id == entry.Id);
-            if (tracked is null)
-                _db.TaskHistory.Add(entry);
-        }
+            TrackNewTaskHistory(entry);
 
         // Persist the core workflow transition independently. Calendar
         // backing is a secondary side effect and must never roll back acceptance.
@@ -315,10 +311,7 @@ public partial class TaskCommandHandlers :
                 var beforeRetry = fresh.History.Count;
                 fresh.Accept(memberId);
                 foreach (var entry in fresh.History.Skip(beforeRetry))
-                {
-                    if (_db.TaskHistory.Local.All(h => h.Id != entry.Id))
-                        _db.TaskHistory.Add(entry);
-                }
+                    TrackNewTaskHistory(entry);
                 await _db.SaveChangesAsync(ct);
                 return await EnsureAcceptedCalendarAndGetDtoAsync(fresh, ct);
             }
@@ -326,6 +319,25 @@ public partial class TaskCommandHandlers :
             throw;
         }
         return await EnsureAcceptedCalendarAndGetDtoAsync(task, ct);
+    }
+
+    /// <summary>
+    /// A history item is added to the aggregate's private navigation collection
+    /// before EF has necessarily detected the relationship change. Normalize its
+    /// state explicitly so SaveChanges inserts it rather than issuing an UPDATE
+    /// against a row that does not exist yet.
+    /// </summary>
+    private void TrackNewTaskHistory(TaskHistoryEntry entry)
+    {
+        var tracked = _db.TaskHistory.Local.FirstOrDefault(h => h.Id == entry.Id);
+        if (tracked is not null)
+        {
+            // The entity is new and has no database row. Reset any state inferred
+            // from the navigation fix-up before marking it Added.
+            _db.TaskHistory.Remove(tracked);
+        }
+
+        _db.TaskHistory.Add(entry);
     }
 
     /// <summary>
