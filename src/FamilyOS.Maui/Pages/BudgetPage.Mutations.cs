@@ -90,7 +90,7 @@ public sealed partial class BudgetPage
         }
         try
         {
-            await _api.CreateEnvelopeAsync(name.Trim(), string.IsNullOrWhiteSpace(category) ? null : category.Trim(), backing, accountId);
+            await _api.CreateEnvelopeAsync(name.Trim(), string.IsNullOrWhiteSpace(category) ? null : category.Trim(), backingKind: backing, physicalAccountId: accountId);
             _status.Text = $"Created envelope “{name.Trim()}”.";
             await LoadAsync();
         }
@@ -107,7 +107,7 @@ public sealed partial class BudgetPage
         try
         {
             if (pick == "Cash")
-                await _api.SetEnvelopeBackingAsync(env.Id, "Cash", null);
+                await _api.SetBackingAsync(env.Id, "Cash", null);
             else
                 await _api.SetEnvelopeBackingAsync(env.Id, "PhysicalAccount", _accountCache.First(a => a.Name == pick).Id);
             await LoadAsync();
@@ -122,7 +122,7 @@ public sealed partial class BudgetPage
         if (string.IsNullOrWhiteSpace(name)) return;
         try
         {
-            await _api.RenameEnvelopeAsync(env.Id, name.Trim());
+            await _api.RenameAsync(env.Id, name.Trim());
             await LoadAsync();
         }
         catch (FamilyApiException ex) { _status.Text = ex.Message; }
@@ -134,7 +134,7 @@ public sealed partial class BudgetPage
         if (!await DisplayAlert("Archive", $"Archive {env.Name}?", "Archive", "Cancel")) return;
         try
         {
-            await _api.ArchiveEnvelopeAsync(env.Id);
+            await _api.ArchiveAsync(env.Id);
             await LoadAsync();
         }
         catch (FamilyApiException ex) { _status.Text = ex.Message; }
@@ -148,7 +148,7 @@ public sealed partial class BudgetPage
         if (minor is null) return;
         try
         {
-            await _api.FundEnvelopeAsync(env.Id, minor.Value);
+            await _api.FundAsync(env.Id, minor.Value);
             await LoadAsync();
         }
         catch (FamilyApiException ex) { _status.Text = ex.Message; }
@@ -163,7 +163,7 @@ public sealed partial class BudgetPage
         var note = await DisplayPromptAsync("Note", "Optional", "Save", "Skip", maxLength: 200);
         try
         {
-            await _api.SpendEnvelopeAsync(env.Id, minor.Value, string.IsNullOrWhiteSpace(note) ? null : note.Trim());
+            await _api.ExpenseAsync(env.Id, minor.Value, string.IsNullOrWhiteSpace(note) ? null : note.Trim());
             await LoadAsync();
         }
         catch (FamilyApiException ex) { _status.Text = ex.Message; }
@@ -186,7 +186,7 @@ public sealed partial class BudgetPage
         if (minor is null) return;
         try
         {
-            await _api.TransferEnvelopeAsync(source.Id, target.Id, minor.Value);
+            await _api.TransferAsync(source.Id, target.Id, minor.Value);
             await LoadAsync();
         }
         catch (FamilyApiException ex) { _status.Text = ex.Message; }
@@ -197,14 +197,14 @@ public sealed partial class BudgetPage
     {
         try
         {
-            var entries = await _api.GetEnvelopeLedgerAsync(env.Id);
+            var entries = await _api.GetLedgerAsync(env.Id);
             if (entries.Count == 0)
             {
                 await DisplayAlert(env.Name, "No ledger entries yet.", "OK");
                 return;
             }
             var lines = entries.Take(20).Select(e =>
-                $"{e.TimestampUtc:MMM d} · {e.Kind} · ${e.AmountUsd:0.00} · {e.Note ?? ""}");
+                $"{e.OccurredAtUtc:MMM d} · {e.Kind} · ${(e.AmountMinor / 100m):0.00} · {e.Memo ?? ""}");
             await DisplayAlert($"{env.Name} ledger", string.Join("\n", lines), "OK");
         }
         catch (FamilyApiException ex) { _status.Text = ex.Message; }

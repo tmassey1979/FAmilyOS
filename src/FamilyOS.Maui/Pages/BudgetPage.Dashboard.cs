@@ -62,7 +62,7 @@ public sealed partial class BudgetPage
 
         if (_accountCache.Count > 0)
         {
-            var maxBal = Math.Max(1.0, _accountCache.Max(a => Math.Abs(a.BalanceUsd)));
+            var maxBal = Math.Max(1m, _accountCache.Max(a => Math.Abs(a.BalanceUsd)));
             var bars = new VerticalStackLayout { Spacing = 8 };
             bars.Children.Add(DashTitle("Account balances"));
             foreach (var a in _accountCache.OrderByDescending(a => Math.Abs(a.BalanceUsd)))
@@ -71,7 +71,7 @@ public sealed partial class BudgetPage
                 bars.Children.Add(LabeledBar(
                     $"{a.Name} · {a.AccountType}",
                     $"${a.BalanceUsd:0.00}",
-                    Math.Abs(a.BalanceUsd) / maxBal,
+                    (double)(Math.Abs(a.BalanceUsd) / maxBal),
                     isDebt ? BarDebt : BarFill));
             }
             _dashboard.Children.Add(Card(bars));
@@ -79,7 +79,7 @@ public sealed partial class BudgetPage
 
         if (_envelopeCache.Count > 0)
         {
-            var maxEnv = Math.Max(1.0, _envelopeCache.Max(e => Math.Abs(e.BalanceUsd)));
+            var maxEnv = Math.Max(1m, _envelopeCache.Max(e => Math.Abs(e.BalanceUsd)));
             var bars = new VerticalStackLayout { Spacing = 8 };
             bars.Children.Add(DashTitle("Envelope allocation"));
             bars.Children.Add(Muted("Zero-based idea: every dollar in an envelope has a job."));
@@ -88,7 +88,7 @@ public sealed partial class BudgetPage
                 bars.Children.Add(LabeledBar(
                     e.Name + (string.IsNullOrWhiteSpace(e.Category) ? "" : $" · {e.Category}"),
                     $"${e.BalanceUsd:0.00}",
-                    Math.Abs(e.BalanceUsd) / maxEnv,
+                    (double)(Math.Abs(e.BalanceUsd) / maxEnv),
                     BarGood));
             }
             _dashboard.Children.Add(Card(bars));
@@ -179,7 +179,7 @@ public sealed partial class BudgetPage
                 stack.Children.Add(LabeledBar(
                     $"{rank} · {d.Name}",
                     $"${Math.Abs(d.BalanceUsd):0.00}",
-                    Math.Abs(d.BalanceUsd) / Math.Max(1.0, (double)debtTotal),
+                    (double)(Math.Abs(d.BalanceUsd) / Math.Max(1m, debtTotal)),
                     i == 0 ? BarWarn : BarDebt));
             }
         }
