@@ -58,7 +58,7 @@ public sealed class FinanceAccountsPage : ContentPage
             _accounts = await _api.ListAccountsAsync();
             _status.Text = "";
             if (_accounts.Count == 0)
-                       {
+            {
                 _list.Children.Add(Muted("No accounts yet."));
                 return;
             }
