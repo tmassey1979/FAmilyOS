@@ -62,7 +62,7 @@ public sealed partial class BudgetPage
 
         if (_accountCache.Count > 0)
         {
-            var maxBal = Math.Max(1.0, _accountCache.Max(a => Math.Abs(a.BalanceUsd)));
+            var maxBal = Math.Max(1.0, (double)_accountCache.Max(a => Math.Abs(a.BalanceUsd)));
             var bars = new VerticalStackLayout { Spacing = 8 };
             bars.Children.Add(DashTitle("Account balances"));
             foreach (var a in _accountCache.OrderByDescending(a => Math.Abs(a.BalanceUsd)))
@@ -71,7 +71,7 @@ public sealed partial class BudgetPage
                 bars.Children.Add(LabeledBar(
                     $"{a.Name} · {a.AccountType}",
                     $"${a.BalanceUsd:0.00}",
-                    Math.Abs(a.BalanceUsd) / maxBal,
+                    Math.Abs((double)a.BalanceUsd) / maxBal,
                     isDebt ? BarDebt : BarFill));
             }
             _dashboard.Children.Add(Card(bars));
@@ -79,7 +79,7 @@ public sealed partial class BudgetPage
 
         if (_envelopeCache.Count > 0)
         {
-            var maxEnv = Math.Max(1.0, _envelopeCache.Max(e => Math.Abs(e.BalanceUsd)));
+            var maxEnv = Math.Max(1.0, (double)_envelopeCache.Max(e => Math.Abs(e.BalanceUsd)));
             var bars = new VerticalStackLayout { Spacing = 8 };
             bars.Children.Add(DashTitle("Envelope allocation"));
             bars.Children.Add(Muted("Zero-based idea: every dollar in an envelope has a job."));
@@ -88,7 +88,7 @@ public sealed partial class BudgetPage
                 bars.Children.Add(LabeledBar(
                     e.Name + (string.IsNullOrWhiteSpace(e.Category) ? "" : $" · {e.Category}"),
                     $"${e.BalanceUsd:0.00}",
-                    Math.Abs(e.BalanceUsd) / maxEnv,
+                    Math.Abs((double)e.BalanceUsd) / maxEnv,
                     BarGood));
             }
             _dashboard.Children.Add(Card(bars));
@@ -143,7 +143,7 @@ public sealed partial class BudgetPage
             || e.Name.Contains("rainy", StringComparison.OrdinalIgnoreCase)).ToList();
         var efTotal = efAccounts.Sum(a => a.BalanceUsd) + efEnvelopes.Sum(e => e.BalanceUsd);
         const decimal starterGoal = 1000m;
-        var efPct = Math.Min(1.0, (double)(efTotal / starterGoal));
+        var efPct = Math.Min(1.0, (double)efTotal / (double)starterGoal);
 
         var efLabel = new Label
         {
@@ -172,6 +172,7 @@ public sealed partial class BudgetPage
             stack.Children.Add(snowLabel);
             stack.Children.Add(Muted($"Credit balances total ${debtTotal:0.00}. Pay minimums on all; put extra on #1."));
             var ordered = debts.OrderBy(d => Math.Abs(d.BalanceUsd)).ToList();
+            var debtTotalD = Math.Max(1.0, (double)debtTotal);
             for (var i = 0; i < ordered.Count; i++)
             {
                 var d = ordered[i];
@@ -179,7 +180,7 @@ public sealed partial class BudgetPage
                 stack.Children.Add(LabeledBar(
                     $"{rank} · {d.Name}",
                     $"${Math.Abs(d.BalanceUsd):0.00}",
-                    Math.Abs(d.BalanceUsd) / Math.Max(1.0, (double)debtTotal),
+                    Math.Abs((double)d.BalanceUsd) / debtTotalD,
                     i == 0 ? BarWarn : BarDebt));
             }
         }
