@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace FamilyOS.Maui.Services;
 
-/// <summary>Budget envelopes and allowances against /api/finance.</summary>
+/// <summary>Budget envelopes, accounts, bills, and allowances against /api/finance.</summary>
 public sealed class FinanceApiClient
 {
     private static readonly Uri ApiBaseUri = new("https://api.18.226.226.118.sslip.io/");
@@ -19,20 +19,35 @@ public sealed class FinanceApiClient
         _auth = auth;
     }
 
+    // ── Envelopes ─────────────────────────────────────────────────────────────
+
     public Task<List<BudgetEnvelopeDto>> ListEnvelopesAsync(bool includeArchived = false, CancellationToken ct = default) =>
         GetAsync<List<BudgetEnvelopeDto>>($"api/finance/envelopes?includeArchived={includeArchived.ToString().ToLowerInvariant()}", ct);
 
     public Task<List<LedgerEntryDto>> GetLedgerAsync(Guid envelopeId, int take = 40, CancellationToken ct = default) =>
         GetAsync<List<LedgerEntryDto>>($"api/finance/envelopes/{envelopeId}/ledger?take={take}", ct);
 
-    public Task<List<AllowanceDto>> ListAllowancesAsync(bool includeEnded = false, CancellationToken ct = default) =>
-        GetAsync<List<AllowanceDto>>($"api/finance/allowances?includeEnded={includeEnded.ToString().ToLowerInvariant()}", ct);
-
-    public Task<BudgetEnvelopeDto> CreateEnvelopeAsync(string name, string? category = null, long initialFundMinor = 0, CancellationToken ct = default) =>
-        PostAsync<BudgetEnvelopeDto>("api/finance/envelopes", new { name, category, initialFundMinor }, ct);
+    public Task<BudgetEnvelopeDto> CreateEnvelopeAsync(
+        string name,
+        string? category = null,
+        long initialFundMinor = 0,
+        string backingKind = "Cash",
+        Guid? physicalAccountId = null,
+        CancellationToken ct = default) =>
+        PostAsync<BudgetEnvelopeDto>("api/finance/envelopes", new
+        {
+            name,
+            category,
+            initialFundMinor,
+            backingKind,
+            physicalAccountId
+        }, ct);
 
     public Task<BudgetEnvelopeDto> RenameAsync(Guid id, string name, CancellationToken ct = default) =>
         PutAsync<BudgetEnvelopeDto>($"api/finance/envelopes/{id}/name", new { name }, ct);
+
+    public Task<BudgetEnvelopeDto> SetBackingAsync(Guid id, string backingKind, Guid? physicalAccountId = null, CancellationToken ct = default) =>
+        PutAsync<BudgetEnvelopeDto>($"api/finance/envelopes/{id}/backing", new { backingKind, physicalAccountId }, ct);
 
     public Task<BudgetEnvelopeDto> FundAsync(Guid id, long amountMinor, string? memo = null, CancellationToken ct = default) =>
         PostAsync<BudgetEnvelopeDto>($"api/finance/envelopes/{id}/fund", new { amountMinor, memo }, ct);
@@ -45,6 +60,93 @@ public sealed class FinanceApiClient
 
     public Task ArchiveAsync(Guid id, CancellationToken ct = default) =>
         PostAsync<object>($"api/finance/envelopes/{id}/archive", new { }, ct);
+
+    // ── Physical accounts ─────────────────────────────────────────────────────
+
+    public Task<List<PhysicalAccountDto>> ListAccountsAsync(bool includeArchived = false, CancellationToken ct = default) =>
+        GetAsync<List<PhysicalAccountDto>>($"api/finance/accounts?includeArchived={includeArchived.ToString().ToLowerInvariant()}", ct);
+
+    public Task<PhysicalAccountDto> CreateAccountAsync(
+        string name,
+        string accountType = "Checking",
+        long initialBalanceMinor = 0,
+        string? institution = null,
+        string? lastFour = null,
+        bool isIncomeAccount = false,
+        string? notes = null,
+        CancellationToken ct = default) =>
+        PostAsync<PhysicalAccountDto>("api/finance/accounts", new
+        {
+            name,
+            accountType,
+            initialBalanceMinor,
+            institution,
+            lastFour,
+            isIncomeAccount,
+            notes
+        }, ct);
+
+    public Task<PhysicalAccountDto> RecordIncomeAsync(
+        Guid accountId,
+        long amountMinor,
+        string? memo = null,
+        Guid? allocateToEnvelopeId = null,
+        CancellationToken ct = default) =>
+        PostAsync<PhysicalAccountDto>($"api/finance/accounts/{accountId}/income",
+            new { amountMinor, memo, allocateToEnvelopeId }, ct);
+
+    public Task<PhysicalAccountDto> SetAccountBalanceAsync(Guid accountId, long balanceMinor, CancellationToken ct = default) =>
+        PutAsync<PhysicalAccountDto>($"api/finance/accounts/{accountId}/balance", new { balanceMinor }, ct);
+
+    public Task ArchiveAccountAsync(Guid accountId, CancellationToken ct = default) =>
+        PostAsync<object>($"api/finance/accounts/{accountId}/archive", new { }, ct);
+
+    // ── Bills ─────────────────────────────────────────────────────────────────
+
+    public Task<List<BillDto>> ListBillsAsync(bool includeEnded = false, CancellationToken ct = default) =>
+        GetAsync<List<BillDto>>($"api/finance/bills?includeEnded={includeEnded.ToString().ToLowerInvariant()}", ct);
+
+    public Task<BillDto> CreateBillAsync(
+        string name,
+        long amountMinor,
+        string cadence,
+        Guid envelopeId,
+        Guid? physicalAccountId = null,
+        string? payee = null,
+        string? notes = null,
+        bool autoPay = false,
+        CancellationToken ct = default) =>
+        PostAsync<BillDto>("api/finance/bills", new
+        {
+            name,
+            amountMinor,
+            cadence,
+            envelopeId,
+            physicalAccountId,
+            payee,
+            notes,
+            autoPay
+        }, ct);
+
+    public Task<BillDto> PayBillAsync(Guid billId, long? actualAmountMinor = null, string? memo = null, CancellationToken ct = default) =>
+        PostAsync<BillDto>($"api/finance/bills/{billId}/pay", new { actualAmountMinor, memo }, ct);
+
+    public Task<BillDto> PauseBillAsync(Guid id, CancellationToken ct = default) =>
+        PostAsync<BillDto>($"api/finance/bills/{id}/pause", new { }, ct);
+
+    public Task<BillDto> ResumeBillAsync(Guid id, CancellationToken ct = default) =>
+        PostAsync<BillDto>($"api/finance/bills/{id}/resume", new { }, ct);
+
+    public Task<BillDto> EndBillAsync(Guid id, CancellationToken ct = default) =>
+        PostAsync<BillDto>($"api/finance/bills/{id}/end", new { }, ct);
+
+    public Task<BillDto> SetBillEnvelopeAsync(Guid billId, Guid envelopeId, CancellationToken ct = default) =>
+        PutAsync<BillDto>($"api/finance/bills/{billId}/envelope", new { envelopeId }, ct);
+
+    // ── Allowances ────────────────────────────────────────────────────────────
+
+    public Task<List<AllowanceDto>> ListAllowancesAsync(bool includeEnded = false, CancellationToken ct = default) =>
+        GetAsync<List<AllowanceDto>>($"api/finance/allowances?includeEnded={includeEnded.ToString().ToLowerInvariant()}", ct);
 
     public Task<AllowanceDto> CreateAllowanceAsync(
         string name,
@@ -167,7 +269,40 @@ public sealed record BudgetEnvelopeDto(
     string Status,
     Guid? OwnerMemberId,
     Guid CreatedByMemberId,
+    DateTime CreatedAtUtc,
+    string BackingKind = "Cash",
+    Guid? PhysicalAccountId = null);
+
+public sealed record PhysicalAccountDto(
+    Guid Id,
+    string Name,
+    string AccountType,
+    string Status,
+    string? Institution,
+    string? LastFour,
+    long BalanceMinor,
+    decimal BalanceUsd,
+    bool IsIncomeAccount,
+    string? Notes,
+    Guid CreatedByMemberId,
     DateTime CreatedAtUtc);
+
+public sealed record BillDto(
+    Guid Id,
+    string Name,
+    string? Payee,
+    string? Notes,
+    long AmountMinor,
+    decimal AmountUsd,
+    string Cadence,
+    string Status,
+    Guid EnvelopeId,
+    Guid? PhysicalAccountId,
+    DateTime StartUtc,
+    DateTime? NextDueUtc,
+    DateTime? LastPaidUtc,
+    DateTime? EndUtc,
+    bool AutoPay);
 
 public sealed record LedgerEntryDto(
     Guid Id,
