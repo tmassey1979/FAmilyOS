@@ -56,29 +56,30 @@ public partial class AppShell : Shell
         Shell.SetNavBarIsVisible(page, true);
         Shell.SetTabBarIsVisible(page, true);
 
-        // BaseSize 200×48 in csproj + 320px staged asset → sharp on @3x.
+        // Home owns its TitleView (logo + Edit on the right).
+        if (page is HomePage home)
+        {
+            home.ApplyShellHeader();
+            return;
+        }
+
         var logo = new Image
         {
             Source = ImageSource.FromFile("familyos_wordmark.png"),
             Aspect = Aspect.AspectFit,
             WidthRequest = 200,
             HeightRequest = 44,
-            IsVisible = true,
-            Opacity = 1,
             HorizontalOptions = LayoutOptions.Start,
-            VerticalOptions = LayoutOptions.Center,
-            ZIndex = 1001
+            VerticalOptions = LayoutOptions.Center
         };
 
         var header = new Grid
         {
             Padding = new Thickness(8, 0, 12, 0),
             HeightRequest = 52,
-            MinimumHeightRequest = 52,
             BackgroundColor = Color.FromArgb("#070B14"),
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Center,
-            ZIndex = 1000,
             Children = { logo }
         };
 
