@@ -671,6 +671,7 @@ public sealed class RequestsPage : ContentPage
         _status.Text = "Saving request update…";
         try
         {
+            FamilyRequestDto? updatedRequest = null;
             if (action is "conditional-approve" or "add-condition")
             {
                 var name = await DisplayPromptAsync("Add an approval condition", "What must happen before this request is fully approved?",
@@ -700,7 +701,28 @@ public sealed class RequestsPage : ContentPage
                 await _api.RunActionAsync(id, action, string.IsNullOrWhiteSpace(reason) ? "Not approved" : reason.Trim());
             }
             else
-                await _api.RunActionAsync(id, action);
+                updatedRequest = await _api.RunActionAsync(id, action);
+
+            // The mutation response is the first source of truth. Do not
+            // silently refresh and mask a server-side no-op transition.
+            var expectedStatus = action switch
+            {
+                "submit" => "Submitted",
+                "approve" => "Approved",
+                "conditional-approve" => "ConditionallyApproved",
+                "deny" => "Denied",
+                "cancel" => "Cancelled",
+                _ => null
+            };
+            if (expectedStatus is not null &&
+                !string.Equals(updatedRequest.Status, expectedStatus, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"The server returned request status '{updatedRequest.Status}' after '{action}'; expected '{expectedStatus}'.");
+            }
+
+            if (updatedRequest is not null)
+                _status.Text = $"Request updated · {updatedRequest.Status}.";
             await LoadAsync();
         }
         catch (FamilyApiException ex)
