@@ -258,8 +258,17 @@ public partial class TaskCommandHandlers :
         }
     }
 
+    /// <summary>
+    /// Mutation paths need History and TimeSegments loaded so domain methods that
+    /// append to the private collections do not confuse EF change tracking
+    /// (empty unloaded collection + new children was producing Modified history
+    /// rows and DbUpdateConcurrencyException on accept).
+    /// </summary>
     private async Task<TaskItem> GetTaskForFamily(Guid taskId, CancellationToken ct) =>
-        await _db.Tasks.FirstOrDefaultAsync(t => t.Id == taskId && t.FamilyId == _current.FamilyId, ct)
+        await _db.Tasks
+            .Include(t => t.History)
+            .Include(t => t.TimeSegments)
+            .FirstOrDefaultAsync(t => t.Id == taskId && t.FamilyId == _current.FamilyId, ct)
         ?? throw new NotFoundException("Task", taskId);
 
     private async Task EnsureMemberInFamily(Guid memberId, CancellationToken ct)
