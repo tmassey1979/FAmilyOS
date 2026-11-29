@@ -556,18 +556,40 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     {
         try
         {
-            switch (action)
+            FamilyTaskDto? updatedTask = action switch
             {
-                case "accept": await _tasks.RunActionAsync(task.Id, "accept"); break;
-                case "decline": await _tasks.DeclineAsync(task.Id); break;
-                case "start": await _tasks.RunActionAsync(task.Id, "start"); break;
-                case "complete": await _tasks.RunActionAsync(task.Id, "complete"); break;
-                case "pause": await _tasks.RunActionAsync(task.Id, "pause"); break;
-                case "resume": await _tasks.RunActionAsync(task.Id, "resume"); break;
-                case "cancel": await _tasks.CancelAsync(task.Id); break;
-                case "defer": await _tasks.DeferAsync(task.Id); break;
-                case "skip": await _tasks.SkipAsync(task.Id); break;
+                "accept" => await _tasks.RunActionAsync(task.Id, "accept"),
+                "decline" => await _tasks.DeclineAsync(task.Id),
+                "start" => await _tasks.RunActionAsync(task.Id, "start"),
+                "complete" => await _tasks.RunActionAsync(task.Id, "complete"),
+                "pause" => await _tasks.RunActionAsync(task.Id, "pause"),
+                "resume" => await _tasks.RunActionAsync(task.Id, "resume"),
+                "cancel" => await _tasks.CancelAsync(task.Id),
+                "defer" => await _tasks.DeferAsync(task.Id),
+                "skip" => await _tasks.SkipAsync(task.Id),
+                _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unsupported task action.")
+            };
+
+            var expectedStatus = action switch
+            {
+                "accept" => "Accepted",
+                "decline" => "Declined",
+                "start" or "resume" => "InProgress",
+                "complete" => "Completed",
+                "pause" => "Paused",
+                "cancel" => "Cancelled",
+                "defer" => "Deferred",
+                "skip" => "Skipped",
+                _ => null
+            };
+            if (expectedStatus is not null &&
+                !string.Equals(updatedTask.Status, expectedStatus, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"The server returned task status '{updatedTask.Status}' after '{action}'; expected '{expectedStatus}'.");
             }
+
+            _status.Text = $"Task updated · {updatedTask.Status}.";
             _pulseRefresh.RequestRefresh();
             await LoadAsync();
         }
