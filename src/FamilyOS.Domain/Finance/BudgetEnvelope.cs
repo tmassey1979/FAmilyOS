@@ -5,6 +5,7 @@ namespace FamilyOS.Domain.Finance;
 /// <summary>
 /// Virtual budgeting envelope. Not a bank account or stored-value instrument.
 /// Balance is tracked in minor units (cents) to avoid floating-point error.
+/// Each envelope is backed by household cash or a PhysicalAccount.
 /// Overdraft policy: spending that would make balance negative is rejected;
 /// caller must transfer funds in first (warning + require transfer).
 /// </summary>
@@ -22,6 +23,12 @@ public class BudgetEnvelope : Entity
 
     public FinanceCurrency Currency { get; private set; } = FinanceCurrency.Usd;
     public EnvelopeStatus Status { get; private set; } = EnvelopeStatus.Active;
+
+    /// <summary>Cash wallet or a tracked physical bank/cash account.</summary>
+    public EnvelopeBackingKind BackingKind { get; private set; } = EnvelopeBackingKind.Cash;
+
+    /// <summary>Required when BackingKind is PhysicalAccount.</summary>
+    public Guid? PhysicalAccountId { get; private set; }
 
     /// <summary>Optional member this envelope is primarily associated with (e.g. child allowance pot).</summary>
     public Guid? OwnerMemberId { get; private set; }
@@ -42,7 +49,9 @@ public class BudgetEnvelope : Entity
         string? notes = null,
         Guid? ownerMemberId = null,
         long initialFundMinor = 0,
-        Guid? fundedByMemberId = null)
+        Guid? fundedByMemberId = null,
+        EnvelopeBackingKind backingKind = EnvelopeBackingKind.Cash,
+        Guid? physicalAccountId = null)
     {
         if (familyId == Guid.Empty)
             throw new ArgumentException("FamilyId is required.", nameof(familyId));
@@ -52,6 +61,8 @@ public class BudgetEnvelope : Entity
             throw new ArgumentException("CreatedByMemberId is required.", nameof(createdByMemberId));
         if (initialFundMinor < 0)
             throw new ArgumentException("Initial fund cannot be negative.", nameof(initialFundMinor));
+
+        ValidateBacking(backingKind, physicalAccountId);
 
         var envelope = new BudgetEnvelope
         {
@@ -63,7 +74,11 @@ public class BudgetEnvelope : Entity
             CreatedByMemberId = createdByMemberId,
             Currency = FinanceCurrency.Usd,
             Status = EnvelopeStatus.Active,
-            BalanceMinor = 0
+            BalanceMinor = 0,
+            BackingKind = backingKind,
+            PhysicalAccountId = backingKind == EnvelopeBackingKind.PhysicalAccount
+                ? physicalAccountId
+                : null
         };
 
         if (initialFundMinor > 0)
@@ -73,6 +88,17 @@ public class BudgetEnvelope : Entity
         }
 
         return envelope;
+    }
+
+    public void SetBacking(EnvelopeBackingKind backingKind, Guid? physicalAccountId)
+    {
+        EnsureActive();
+        ValidateBacking(backingKind, physicalAccountId);
+        BackingKind = backingKind;
+        PhysicalAccountId = backingKind == EnvelopeBackingKind.PhysicalAccount
+            ? physicalAccountId
+            : null;
+        MarkUpdated();
     }
 
     public void Rename(string name)
@@ -149,6 +175,29 @@ public class BudgetEnvelope : Entity
         var entry = EnvelopeLedgerEntry.Create(
             Id, FamilyId, LedgerEntryKind.Expense, -amountMinor, BalanceMinor,
             actorMemberId, memo, externalRef);
+        _ledger.Add(entry);
+        MarkUpdated();
+        return entry;
+    }
+
+    public EnvelopeLedgerEntry RecordBillPayment(
+        long amountMinor,
+        Guid actorMemberId,
+        Guid billId,
+        string? memo = null)
+    {
+        EnsureActive();
+        if (amountMinor <= 0)
+            throw new ArgumentException("Payment amount must be positive.", nameof(amountMinor));
+        if (BalanceMinor < amountMinor)
+            throw new InvalidOperationException(
+                $"Insufficient funds in envelope '{Name}' to pay bill. Balance is {FormatUsd(BalanceMinor)}; " +
+                $"payment is {FormatUsd(amountMinor)}. Fund the envelope first.");
+
+        BalanceMinor -= amountMinor;
+        var entry = EnvelopeLedgerEntry.Create(
+            Id, FamilyId, LedgerEntryKind.BillPayment, -amountMinor, BalanceMinor,
+            actorMemberId, memo ?? $"Bill payment", externalRef: billId.ToString("N"));
         _ledger.Add(entry);
         MarkUpdated();
         return entry;
@@ -259,6 +308,23 @@ public class BudgetEnvelope : Entity
     {
         if (Status == EnvelopeStatus.Archived)
             throw new InvalidOperationException("Envelope is archived.");
+    }
+
+    private static void ValidateBacking(EnvelopeBackingKind kind, Guid? physicalAccountId)
+    {
+        if (kind == EnvelopeBackingKind.PhysicalAccount)
+        {
+            if (physicalAccountId is null || physicalAccountId == Guid.Empty)
+                throw new ArgumentException(
+                    "PhysicalAccountId is required when backing is PhysicalAccount.",
+                    nameof(physicalAccountId));
+        }
+        else if (physicalAccountId.HasValue && physicalAccountId != Guid.Empty)
+        {
+            throw new ArgumentException(
+                "PhysicalAccountId must be empty when backing is Cash.",
+                nameof(physicalAccountId));
+        }
     }
 
     private static string? NormalizeOptional(string? value) =>

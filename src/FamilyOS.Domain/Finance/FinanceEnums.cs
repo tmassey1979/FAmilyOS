@@ -27,7 +27,9 @@ public enum LedgerEntryKind
     /// <summary>Recurring or one-time allowance payout into a member envelope.</summary>
     AllowancePayout = 4,
     /// <summary>Manual adjustment (owner-only; requires reason).</summary>
-    Adjustment = 5
+    Adjustment = 5,
+    /// <summary>Bill payment drawn from an envelope.</summary>
+    BillPayment = 6
 }
 
 public enum AllowanceStatus
@@ -42,4 +44,45 @@ public enum AllowanceCadence
     Weekly = 0,
     BiWeekly = 1,
     Monthly = 2
+}
+
+/// <summary>Where an envelope's dollars live in the real world.</summary>
+public enum EnvelopeBackingKind
+{
+    /// <summary>Household cash / wallet (no bank account).</summary>
+    Cash = 0,
+    /// <summary>Backed by a tracked PhysicalAccount (checking, savings, etc.).</summary>
+    PhysicalAccount = 1
+}
+
+public enum PhysicalAccountType
+{
+    Checking = 0,
+    Savings = 1,
+    Cash = 2,
+    Credit = 3,
+    Other = 4
+}
+
+public enum PhysicalAccountStatus
+{
+    Active = 0,
+    Archived = 1
+}
+
+public enum BillStatus
+{
+    Active = 0,
+    Paused = 1,
+    Ended = 2
+}
+
+public enum BillCadence
+{
+    Weekly = 0,
+    BiWeekly = 1,
+    Monthly = 2,
+    Quarterly = 3,
+    Yearly = 4,
+    OneTime = 5
 }
