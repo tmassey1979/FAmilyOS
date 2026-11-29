@@ -165,6 +165,15 @@ def generate_menu_icons() -> int:
     d.ellipse([59, 43, 69, 53], fill=MENU_ICON)
     save("menu_map.png", im)
 
+    # finance — wallet / envelope cash
+    im = blank(); d = ImageDraw.Draw(im)
+    d.rounded_rectangle([22, 40, 106, 96], radius=12, outline=MENU_ICON, width=6)
+    d.rectangle([22, 52, 106, 68], fill=MENU_ICON)
+    d.ellipse([52, 62, 76, 86], outline=MENU_ICON, width=5)
+    d.line([(64, 66), (64, 82)], fill=MENU_ICON, width=4)
+    d.line([(58, 74), (70, 74)], fill=MENU_ICON, width=4)
+    save("menu_finance.png", im)
+
     # shopping
     im = blank(); d = ImageDraw.Draw(im)
     d.line([(28, 36), (40, 36), (52, 80), (96, 80)], fill=MENU_ICON, width=6)
