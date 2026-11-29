@@ -151,7 +151,8 @@ public sealed class RecipesPage : ContentPage
         if (recipe.Tags is { Count: > 0 }) stack.Children.Add(new Label { Text = string.Join(" · ", recipe.Tags), FontSize = 11 });
         var memberPrefs = _preferences.Where(p => p.RecipeId == recipe.Id).ToList();
         var names = new List<string>();
-        var favs = memberPrefs.Where(p => p.IsFavorite).Select(p => p.MemberName).ToArray();\n        var likes = memberPrefs.Where(p => p.Preference == "Like").Select(p => p.MemberName).ToArray();
+        var favs = memberPrefs.Where(p => p.IsFavorite).Select(p => p.MemberName).ToArray();
+        var likes = memberPrefs.Where(p => p.Preference == "Like").Select(p => p.MemberName).ToArray();
         var dislikes = memberPrefs.Where(p => p.Preference == "Dislike").Select(p => p.MemberName).ToArray();
         if (favs.Length > 0) names.Add("♥ " + string.Join(", ", favs));
         if (likes.Length > 0) names.Add("👍 " + string.Join(", ", likes));
