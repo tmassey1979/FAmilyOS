@@ -177,7 +177,7 @@ public sealed class RecipesPage : ContentPage
         var apply = new Button { Text = "Add to meal plan", FontSize = 12 };
         apply.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         apply.Clicked += async (_, _) => await ApplyAsync(recipe);
-        var suggest = new Button { Text = "Suggest for week", FontSize = 12 };
+        var suggest = new Button { Text = "Suggest for vote", FontSize = 12 };
         suggest.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         suggest.Clicked += async (_, _) => await SuggestForWeekAsync(recipe);
         var shop = new Button { Text = "Add ingredients to shopping", FontSize = 12 };
@@ -247,64 +247,39 @@ public sealed class RecipesPage : ContentPage
         catch (Exception ex) { await DisplayAlertAsync("Import unavailable", ex is FamilyApiException ? ex.Message : "Could not import that recipe.", "OK"); }
     }
 
-    /// <summary>Place this recipe on the next open Dinner slot in the current meal-plan week.</summary>
+    /// <summary>
+    /// Nominate this recipe for the family meal vote this week.
+    /// If the household picks it, the planner places it on any day/slot they want.
+    /// </summary>
     private async Task SuggestForWeekAsync(RecipeDto recipe)
     {
         try
         {
             var start = DateTime.UtcNow.Date;
             start = start.AddDays(-(((int)start.DayOfWeek + 6) % 7));
-            var plan = await _api.GetWeekAsync(start);
-            var filledDinners = plan.Entries
-                .Where(e => string.Equals(e.Slot, "Dinner", StringComparison.OrdinalIgnoreCase))
-                .Select(e => e.DayUtc.Date)
-                .ToHashSet();
-
-            DateTime? pick = null;
-            var today = DateTime.UtcNow.Date;
-            for (var i = 0; i < 7; i++)
-            {
-                var day = start.AddDays(i);
-                if (day < today) continue;
-                if (!filledDinners.Contains(day))
-                {
-                    pick = day;
-                    break;
-                }
-            }
-            if (pick is null)
-            {
-                for (var i = 0; i < 7; i++)
-                {
-                    var day = start.AddDays(i);
-                    if (!filledDinners.Contains(day))
-                    {
-                        pick = day;
-                        break;
-                    }
-                }
-            }
-
-            if (pick is null)
-            {
-                await DisplayAlertAsync("Week is full", "Every dinner this week already has a dish.", "OK");
-                return;
-            }
 
             if (!await DisplayAlertAsync(
                     "Suggest for week",
-                    $"Add “{recipe.Name}” as Dinner on {pick:ddd, MMM d}?",
-                    "Add",
+                    $"Put “{recipe.Name}” on the family meal vote for this week?\n\nIf it’s chosen, the planner can place it on any day and meal.",
+                    "Nominate",
                     "Cancel"))
                 return;
 
-            await _api.ApplyRecipeAsync(recipe.Id, new ApplyRecipeDto(pick.Value, "Dinner", start));
-            await DisplayAlertAsync("Suggested", $"{recipe.Name} is on the plan for {pick:ddd} dinner.", "OK");
+            await _api.NominateMealAsync(new NominateMealDto(
+                recipe.Name,
+                WeekStartUtc: start,
+                RecipeId: recipe.Id,
+                Note: "Suggested from recipe library"));
+
+            await DisplayAlertAsync(
+                "On the vote board",
+                $"{recipe.Name} is nominated for this week’s meal vote. Family can vote on Meals; if chosen, place it wherever you want on the plan.",
+                "OK");
         }
         catch (Exception ex)
         {
             await DisplayAlertAsync(
-                "Could not suggest recipe",
+                "Could not nominate recipe",
                 ex is FamilyApiException ? ex.Message : "Please try again.",
                 "OK");
         }
