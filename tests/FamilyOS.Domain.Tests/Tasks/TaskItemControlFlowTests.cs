@@ -26,6 +26,29 @@ public class TaskItemControlFlowTests
     }
 
     [Fact]
+    public void Accept_changes_status_and_records_history()
+    {
+        var t = AssignedTask();
+
+        t.Accept(Assignee);
+
+        t.Status.Should().Be(FamilyTaskStatus.Accepted);
+        t.History.Should().Contain(h =>
+            h.Status == FamilyTaskStatus.Accepted && h.Detail == "Task accepted");
+    }
+
+    [Fact]
+    public void Only_assignee_can_accept()
+    {
+        var t = AssignedTask();
+
+        var act = () => t.Accept(Creator);
+
+        act.Should().Throw<UnauthorizedAccessException>();
+        t.Status.Should().Be(FamilyTaskStatus.Assigned);
+    }
+
+    [Fact]
     public void Pause_and_Resume()
     {
         var t = AcceptedTask();
