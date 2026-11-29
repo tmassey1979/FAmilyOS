@@ -257,7 +257,19 @@ public partial class TaskCommandHandlers :
         // Due dates are recommended, but not required to accept legacy or
         // intentionally unscheduled tasks. Calendar backing uses an all-day
         // placeholder when no planned time or due date exists.
+        var historyBefore = task.History.Count;
         task.Accept(memberId);
+
+        // Explicitly register new history rows as Added. Unloaded/private
+        // collection appends have been observed to land as Modified with no
+        // matching DB row, which throws DbUpdateConcurrencyException.
+        foreach (var entry in task.History.Skip(historyBefore))
+        {
+            var tracked = _db.TaskHistory.Local.FirstOrDefault(h => h.Id == entry.Id);
+            if (tracked is null)
+                _db.TaskHistory.Add(entry);
+        }
+
         await EnsureTaskCalendarEventAsync(task, ct);
         try
         {
@@ -275,6 +287,9 @@ public partial class TaskCommandHandlers :
                 _logger.LogError(ex,
                     "Task accept concurrency conflict. Entity={EntityType}; State={EntityState}; Key={EntityKey}; TaskId={TaskId}; FamilyId={FamilyId}; MemberId={MemberId}",
                     entry.Metadata.ClrType.Name, entry.State, keyValues, task.Id, task.FamilyId, memberId);
+
+                // Drop the conflicting entry from the tracker so a clean reload can proceed.
+                entry.State = EntityState.Detached;
             }
 
             // If another request won the race, reload the persisted task. A
@@ -286,6 +301,27 @@ public partial class TaskCommandHandlers :
                 persistedTask.AssigneeMemberId == memberId &&
                 persistedTask.Status == FamilyTaskStatus.Accepted)
                 return await ToDto(persistedTask, ct);
+
+            // Still Assigned (or similar): one clean retry with a fresh graph.
+            if (persistedTask is not null &&
+                persistedTask.AssigneeMemberId == memberId &&
+                persistedTask.Status is FamilyTaskStatus.Assigned or FamilyTaskStatus.Reassigned)
+            {
+                var fresh = await GetTaskForFamily(cmd.TaskId, ct);
+                if (fresh.Status == FamilyTaskStatus.Accepted)
+                    return await ToDto(fresh, ct);
+
+                var beforeRetry = fresh.History.Count;
+                fresh.Accept(memberId);
+                foreach (var entry in fresh.History.Skip(beforeRetry))
+                {
+                    if (_db.TaskHistory.Local.All(h => h.Id != entry.Id))
+                        _db.TaskHistory.Add(entry);
+                }
+                await EnsureTaskCalendarEventAsync(fresh, ct);
+                await _db.SaveChangesAsync(ct);
+                return await ToDto(fresh, ct);
+            }
 
             throw;
         }
