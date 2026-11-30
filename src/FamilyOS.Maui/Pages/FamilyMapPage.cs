@@ -35,7 +35,7 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
         FontSize = 13
     };
     private readonly Button _showHistory = new() { Text = "24h", FontSize = 13, IsEnabled = false };
-    private readonly Button _showTrips = new() { Text = "Trips", FontSize = 13, IsEnabled = false };
+    private readonly Button _showTrips = new() { Text = "30d trips", FontSize = 13, IsEnabled = false };
     private readonly Label _historyStatus = new() { FontSize = 11, LineBreakMode = LineBreakMode.WordWrap, IsVisible = false };
     private FamilyDto? _family;
     private List<FamilyLocationDto> _currentLocations = [];
@@ -459,19 +459,91 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
     private async Task ShowTripsAsync()
     {
         if (_historyMember.SelectedItem is not FamilyMemberDto member) return;
+
+        _showTrips.IsEnabled = false;
+        _historyStatus.IsVisible = true;
+        _historyStatus.Text = $"Loading {member.DisplayName}'s trips…";
+
         try
         {
-            var trips = await _api.GetLocationTripsAsync(member.Id, DateTimeOffset.UtcNow.AddHours(-24));
-            _historyStatus.IsVisible = true;
-            _historyStatus.Text = trips.Count == 0
-                ? $"{member.DisplayName}: no trips in the last 24 hours."
-                : string.Join(" \u00B7 ", trips.Select((trip, index) =>
-                    $"#{index + 1} {trip.DistanceMeters / 1000:0.0} km"));
+            // The API caps each request at seven days and retains up to thirty days.
+            var now = DateTimeOffset.UtcNow;
+            var rangeStart = now.AddDays(-30);
+            var trips = new List<LocationTripDto>();
+            var windowStart = rangeStart;
+
+            while (windowStart < now)
+            {
+                var windowEnd = windowStart.AddDays(7);
+                if (windowEnd > now) windowEnd = now;
+
+                var windowTrips = await _api.GetLocationTripsAsync(member.Id, windowStart, windowEnd);
+                trips.AddRange(windowTrips);
+                if (windowEnd >= now) break;
+
+                // A small overlap avoids dropping trips at query boundaries.
+                windowStart = windowEnd.AddMinutes(-11);
+            }
+
+            trips = trips
+                .GroupBy(x => (x.StartedAtUtc, x.EndedAtUtc))
+                .Select(g => g.First())
+                .OrderByDescending(x => x.StartedAtUtc)
+                .ToList();
+
+            if (trips.Count == 0)
+            {
+                _historyStatus.Text =
+                    $"{member.DisplayName}: no trips found in the last 30 days. " +
+                    "Trips require household sharing, location history enabled, and enough recorded movement. " +
+                    "Check Map → Settings → Location history if you expected trips here.";
+                return;
+            }
+
+            var choices = trips.Select(trip =>
+            {
+                var start = DateTime.SpecifyKind(trip.StartedAtUtc, DateTimeKind.Utc).ToLocalTime();
+                var distance = trip.DistanceMeters >= 1000
+                    ? $"{trip.DistanceMeters / 1000:0.0} km"
+                    : $"{trip.DistanceMeters:0} m";
+                return $"{start:g} · {distance} · {trip.DurationMinutes:0} min";
+            }).ToArray();
+
+            _historyStatus.Text = $"{member.DisplayName}: {trips.Count} trip(s) in the last 30 days.";
+            var selected = await DisplayActionSheet("Choose a trip to view", "Cancel", null, choices);
+            var selectedIndex = Array.IndexOf(choices, selected);
+            if (selectedIndex < 0) return;
+
+            var chosen = trips[selectedIndex];
+            var tripStart = new DateTimeOffset(DateTime.SpecifyKind(chosen.StartedAtUtc, DateTimeKind.Utc));
+            var tripEnd = new DateTimeOffset(DateTime.SpecifyKind(chosen.EndedAtUtc, DateTimeKind.Utc));
+            var routeFrom = tripStart.AddMinutes(-2);
+            var routeTo = tripEnd.AddMinutes(2);
+            if (routeTo - routeFrom > TimeSpan.FromDays(7))
+                routeFrom = routeTo.AddDays(-7);
+
+            var route = await _api.GetLocationHistoryAsync(member.Id, routeFrom, routeTo);
+            var places = await _api.GetSavedPlacesAsync();
+            _visibleHistory = route;
+            _historyTargetMemberId = member.Id;
+            _historyViewActive = true;
+            _map.Source = new HtmlWebViewSource
+            {
+                Html = BuildMapHtml(_currentLocations, places, _visibleHistory, member.Id)
+            };
+
+            _historyStatus.Text =
+                $"{member.DisplayName} · {tripStart.ToLocalTime():g} · " +
+                $"{chosen.DistanceMeters / 1000:0.0} km · {chosen.DurationMinutes:0} min · " +
+                $"{route.Count} route points";
         }
         catch (Exception ex)
         {
-            _historyStatus.IsVisible = true;
             _historyStatus.Text = $"Trips unavailable: {ex.Message}";
+        }
+        finally
+        {
+            _showTrips.IsEnabled = _historyMember.SelectedItem is FamilyMemberDto;
         }
     }
 
