@@ -67,7 +67,8 @@ public sealed class HomePage : ContentPage
     private bool _headerApplied;
     private FamilyDto? _family;
     private List<ModuleDef> _modules = [];
-    private string? _dragKey;\n    private string? _expandedGroupKey;
+    private string? _dragKey;
+    private string? _expandedGroupKey;
 
     private static readonly ModuleDef[] DefaultModules =
     [
