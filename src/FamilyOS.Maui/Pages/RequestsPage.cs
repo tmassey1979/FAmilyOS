@@ -34,12 +34,11 @@ public sealed class RequestsPage : ContentPage
             var copied = await ErrorClipboard.TryCopyTextAsync(_lastErrorDetails);
             _status.Text = copied ? "Full error details copied to clipboard." : "Android still could not access the clipboard.";
         };
-        _mineButton.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
-        _queueButton.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         _refreshButton.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         _createButton.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
-        _mineButton.Clicked += async (_, _) => { _showQueue = false; await LoadAsync(); };
-        _queueButton.Clicked += async (_, _) => { _showQueue = true; await LoadAsync(); };
+        UpdateScopeButtons();
+        _mineButton.Clicked += async (_, _) => { _showQueue = false; UpdateScopeButtons(); await LoadAsync(); };
+        _queueButton.Clicked += async (_, _) => { _showQueue = true; UpdateScopeButtons(); await LoadAsync(); };
         _refreshButton.Clicked += async (_, _) => await LoadAsync();
         _createButton.Clicked += async (_, _) => await CreateRequestAsync();
 
@@ -63,6 +62,14 @@ public sealed class RequestsPage : ContentPage
             Content = new ScrollView { Content = content },
             Command = new Command(async () => await LoadAsync())
         };
+    }
+
+    private void UpdateScopeButtons()
+    {
+        _mineButton.SetDynamicResource(VisualElement.StyleProperty,
+            _showQueue ? "FoSecondaryButtonStyle" : "FoPrimaryButtonStyle");
+        _queueButton.SetDynamicResource(VisualElement.StyleProperty,
+            _showQueue ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
     }
 
     protected override async void OnAppearing()
