@@ -97,7 +97,7 @@ public partial class AppShell : Shell
             Children = { logo }
         };
 
-        header.SetDynamicResource(Grid.BackgroundColorProperty, "BgSurface");
+        header.BackgroundColor = Color.FromArgb("#22344A");
         Shell.SetTitleView(page, header);
     }
 }
