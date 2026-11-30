@@ -351,7 +351,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             content.Children.Add(dueLabel);
         }
 
-        var actions = new HorizontalStackLayout { Spacing = 8 };
+        var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
         foreach (var (action, label, primary) in ActionsFor(task.Status).Take(2))
             actions.Children.Add(MakeActionButton(task, action, label, primary));
         actions.Children.Add(MakeMoreButton(task));
