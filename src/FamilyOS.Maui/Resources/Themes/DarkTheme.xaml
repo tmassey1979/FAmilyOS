@@ -3,22 +3,22 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
-    <!-- Merge-2 command center dark -->
-    <Color x:Key="BgPage">#0A0E14</Color>
-    <Color x:Key="BgSurface">#121A2B</Color>
-    <Color x:Key="BgGlow">#152033</Color>
-    <Color x:Key="BgSurfaceAlt">#1A2438</Color>
-    <Color x:Key="BorderSubtle">#2A3A55</Color>
-    <Color x:Key="BorderAccent">#22D3EE40</Color>
-    <Color x:Key="TextPrimary">#F1F5F9</Color>
-    <Color x:Key="TextMuted">#94A3B8</Color>
-    <Color x:Key="TextOnAccent">#041018</Color>
-    <Color x:Key="AccentPrimary">#22D3EE</Color>
-    <Color x:Key="AccentSecondary">#A78BFA</Color>
-    <Color x:Key="AccentGlow">#67E8F9</Color>
-    <Color x:Key="AccentDanger">#FB7185</Color>
-    <Color x:Key="AccentSuccess">#34D399</Color>
-    <Color x:Key="AccentWarning">#FBBF24</Color>
-    <Color x:Key="OverlayScrim">#000000B3</Color>
+    <!-- FamilyOS Aurora dark: softened blue-charcoal, never pure black -->
+    <Color x:Key="BgPage">#172333</Color>
+    <Color x:Key="BgSurface">#202F42</Color>
+    <Color x:Key="BgGlow">#263B50</Color>
+    <Color x:Key="BgSurfaceAlt">#2B3B50</Color>
+    <Color x:Key="BorderSubtle">#3B5068</Color>
+    <Color x:Key="BorderAccent">#63A7D944</Color>
+    <Color x:Key="TextPrimary">#F2F6FA</Color>
+    <Color x:Key="TextMuted">#A8B8C8</Color>
+    <Color x:Key="TextOnAccent">#102033</Color>
+    <Color x:Key="AccentPrimary">#78B5E5</Color>
+    <Color x:Key="AccentSecondary">#B2A5E5</Color>
+    <Color x:Key="AccentGlow">#70C9C3</Color>
+    <Color x:Key="AccentDanger">#F18A91</Color>
+    <Color x:Key="AccentSuccess">#70C6A5</Color>
+    <Color x:Key="AccentWarning">#E8BB70</Color>
+    <Color x:Key="OverlayScrim">#08132199</Color>
 
 </ResourceDictionary>
