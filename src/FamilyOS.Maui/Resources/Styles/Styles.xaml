@@ -109,6 +109,56 @@
         <Setter Property="FontSize" Value="16" />
     </Style>
 
+    <!-- Aurora form controls: shared surfaces and contrast across every module. -->
+    <Style TargetType="SearchBar" ApplyToDerivedTypes="True">
+        <Setter Property="BackgroundColor" Value="{DynamicResource BgSurface}" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="PlaceholderColor" Value="{DynamicResource TextMuted}" />
+        <Setter Property="CancelButtonColor" Value="{DynamicResource AccentPrimary}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="MinimumHeightRequest" Value="48" />
+    </Style>
+
+    <Style TargetType="Picker" ApplyToDerivedTypes="True">
+        <Setter Property="BackgroundColor" Value="{DynamicResource BgSurface}" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="TitleColor" Value="{DynamicResource TextMuted}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="MinimumHeightRequest" Value="48" />
+    </Style>
+
+    <Style TargetType="DatePicker" ApplyToDerivedTypes="True">
+        <Setter Property="BackgroundColor" Value="{DynamicResource BgSurface}" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="MinimumHeightRequest" Value="48" />
+    </Style>
+
+    <Style TargetType="TimePicker" ApplyToDerivedTypes="True">
+        <Setter Property="BackgroundColor" Value="{DynamicResource BgSurface}" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="MinimumHeightRequest" Value="48" />
+    </Style>
+
+    <Style TargetType="CheckBox" ApplyToDerivedTypes="True">
+        <Setter Property="Color" Value="{DynamicResource AccentPrimary}" />
+    </Style>
+
+    <Style TargetType="Switch" ApplyToDerivedTypes="True">
+        <Setter Property="OnColor" Value="{DynamicResource AccentPrimary}" />
+        <Setter Property="ThumbColor" Value="{DynamicResource BgSurface}" />
+        <Setter Property="MinimumHeightRequest" Value="40" />
+    </Style>
+
+    <Style TargetType="ActivityIndicator" ApplyToDerivedTypes="True">
+        <Setter Property="Color" Value="{DynamicResource AccentPrimary}" />
+    </Style>
+
+    <Style TargetType="ProgressBar" ApplyToDerivedTypes="True">
+        <Setter Property="ProgressColor" Value="{DynamicResource AccentPrimary}" />
+    </Style>
+
     <Style TargetType="Shell" ApplyToDerivedTypes="True">
         <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BgPage}, Dark={StaticResource BgPage}}" />
         <Setter Property="Shell.ForegroundColor" Value="{AppThemeBinding Light={StaticResource AccentPrimary}, Dark={StaticResource AccentGlow}}" />
