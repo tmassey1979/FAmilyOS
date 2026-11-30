@@ -189,6 +189,8 @@ public sealed record ExecutionPlanDto(Guid Id, Guid RequestId, string Status, Li
 public sealed record ExecutionItemDto(Guid Id, string Type, string Title, Guid? AssigneeMemberId, bool IsSelected, Guid? ResultingEntityId);
 
 public sealed record RequestHistoryEntryDto(Guid Id, string Status, Guid ActorMemberId, string ActorName, string Detail, DateTime TimestampUtc);
-public sealed record PolicyEvaluationDto(bool IsAllowed, bool RequiresOwner, bool AutoApproved, string Explanation);\n\npublic sealed record RequestConditionDto(Guid Id, Guid? RequestId, Guid? TaskId, string Name, string? Description,
+public sealed record PolicyEvaluationDto(bool IsAllowed, bool RequiresOwner, bool AutoApproved, string Explanation);
+
+public sealed record RequestConditionDto(Guid Id, Guid? RequestId, Guid? TaskId, string Name, string? Description,
     string Type, string Status, string LogicGroup, int GroupOrder, DateTime? DeadlineUtc,
     Guid? SatisfiedByMemberId, DateTime? SatisfiedAtUtc);
