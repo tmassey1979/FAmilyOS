@@ -1,4 +1,5 @@
 using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Controls;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FamilyOS.Maui.Pages;
@@ -50,27 +51,10 @@ public sealed partial class BudgetPage : ContentPage
         _newAllowance.Clicked += async (_, _) => await CreateAllowanceAsync();
         _applyDue.Clicked += async (_, _) => await ApplyDueAsync();
 
-        var heading = new Label { Text = "Finance", FontSize = 26, FontAttributes = FontAttributes.Bold };
-        heading.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-
-        var header = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Auto)
-            }
-        };
-        header.Add(heading, 0, 0);
-        header.Add(_refresh, 1, 0);
-
-        var subtitle = new Label
-        {
-            Text = "Household money · live — open Accounts, Envelopes, or Bills for full controls.",
-            FontSize = 13,
-            LineBreakMode = LineBreakMode.WordWrap
-        };
-        subtitle.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+        var header = Ui.PageHeader(
+            "Finance",
+            "Household money · live — open Accounts, Envelopes, or Bills for full controls.",
+            _refresh);
 
         var actions = new FlexLayout
         {
@@ -97,7 +81,6 @@ public sealed partial class BudgetPage : ContentPage
             Children =
             {
                 header,
-                subtitle,
                 _dashboard,
                 manage,
                 Section("Quick actions"),
@@ -124,17 +107,7 @@ public sealed partial class BudgetPage : ContentPage
 
     private View NavRow(string title, string subtitle, Type pageType)
     {
-        var t = new Label { Text = title, FontSize = 16, FontAttributes = FontAttributes.Bold };
-        t.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-        var s = new Label { Text = subtitle, FontSize = 12, LineBreakMode = LineBreakMode.WordWrap };
-        s.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        var body = new VerticalStackLayout { Spacing = 2, Children = { t, s } };
-        var border = new Border { Padding = 14, Content = body };
-        border.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += async (_, _) => await OpenAsync(pageType);
-        border.GestureRecognizers.Add(tap);
-        return border;
+        return Ui.NavRow(title, subtitle, async (_, _) => await OpenAsync(pageType));
     }
 
     private async Task OpenAsync(Type pageType)
@@ -147,18 +120,7 @@ public sealed partial class BudgetPage : ContentPage
             await Navigation.PushAsync(page);
     }
 
-    private static Label Section(string text)
-    {
-        var label = new Label
-        {
-            Text = text,
-            FontSize = 18,
-            FontAttributes = FontAttributes.Bold,
-            Margin = new Thickness(0, 8, 0, 0)
-        };
-        label.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-        return label;
-    }
+    private static Label Section(string text) => Ui.Section(text);
 
     private async Task LoadAsync()
     {
