@@ -52,7 +52,7 @@ public sealed class HomePage : ContentPage
         VerticalOptions = LayoutOptions.Center,
         HorizontalOptions = LayoutOptions.End,
         BackgroundColor = Colors.Transparent,
-        TextColor = Color.FromArgb("#45F3FF")
+
     };
     private readonly Label _editHint = new()
     {
@@ -108,6 +108,7 @@ public sealed class HomePage : ContentPage
         _greeting.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         _roleHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
         _editHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+        _editToggle.SetDynamicResource(Button.TextColorProperty, "AccentPrimary");
         _editToggle.Clicked += async (_, _) => await OpenFeaturePickerAsync();
 
         _modules = LoadModuleOrder();
@@ -164,7 +165,7 @@ public sealed class HomePage : ContentPage
 
             Shell.SetTitleView(this, header);
             _headerApplied = true;
-            _editToggle.Text = _editMode ? "Done" : "Edit";
+            _editToggle.Text = "All features";
         }
         catch
         {
@@ -406,8 +407,8 @@ public sealed class HomePage : ContentPage
             Padding = new Thickness(14, 0),
             HorizontalOptions = LayoutOptions.Start
         };
-        cta.BackgroundColor = Color.FromArgb("#22D3EE");
-        cta.TextColor = Color.FromArgb("#0A0E14");
+        cta.SetDynamicResource(Button.BackgroundColorProperty, "AccentPrimary");
+        cta.SetDynamicResource(Button.TextColorProperty, "TextOnAccent");
         cta.CornerRadius = 18;
         var action = pulse.NextAction;
         cta.Clicked += async (_, _) => await OpenNextActionAsync(action);
