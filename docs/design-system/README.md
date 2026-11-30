@@ -2,8 +2,7 @@
 
 Single source of truth for the .NET MAUI client visual language.
 
-**Parent issue:** [#30](https://github.com/tmassey1979/FAmilyOS/issues/30)  
-**Brand direction:** midnight sci-fi, ion cyan, restrained ultraviolet, calm and effortless interaction.
+**Brand direction:** Aurora — bright, calm, welcoming surfaces with confident blue, teal and restrained violet accents. Dark mode uses softened blue-charcoal rather than near-black.
 
 ## Contents
 
@@ -21,7 +20,7 @@ Single source of truth for the .NET MAUI client visual language.
 |------|------|
 | `src/FamilyOS.Maui/Resources/Styles/` | Color palette, semantic tokens, typography, spacing, control styles |
 | `src/FamilyOS.Maui/Resources/Themes/` | Light / dark theme dictionaries |
-| `src/FamilyOS.Maui/Controls/` | Reusable components (`Fo*` prefix) |
+| `src/FamilyOS.Maui/Controls/` | Reusable controls (`Fo*` prefix) |
 | `src/FamilyOS.Maui/Services/ThemeService.cs` | Runtime theme preference |
 | `src/FamilyOS.Maui/Pages/DesignSystemGalleryPage.xaml` | Component showcase |
 | `tests/FamilyOS.Maui.Tests/` | Theme resource availability tests |
@@ -33,3 +32,4 @@ Single source of truth for the .NET MAUI client visual language.
 3. **Every interactive control** exposes an accessibility name/state.
 4. **Loading / empty / error / offline / denied** states are first-class.
 5. Keep screens simple; the design system should make consistency easy rather than force developers to hand-style each page.
+6. Prefer one clear primary action per screen and progressive disclosure over large grids of equally weighted shortcuts.
