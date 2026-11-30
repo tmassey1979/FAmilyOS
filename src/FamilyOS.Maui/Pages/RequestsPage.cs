@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Controls;
 using Microsoft.Maui.Layouts;
 
 namespace FamilyOS.Maui.Pages;
@@ -42,20 +43,16 @@ public sealed class RequestsPage : ContentPage
         _refreshButton.Clicked += async (_, _) => await LoadAsync();
         _createButton.Clicked += async (_, _) => await CreateRequestAsync();
 
-        var heading = new Label { Text = "Requests", FontSize = 26, FontAttributes = FontAttributes.Bold };
-        heading.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
         var tabs = new HorizontalStackLayout { Spacing = 8, Children = { _mineButton, _queueButton } };
-        var header = new Grid
-        {
-            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
-            Children = { heading, _refreshButton }
-        };
-        Grid.SetColumn(_refreshButton, 1);
         var content = new VerticalStackLayout
         {
-            Padding = new Thickness(20, 12),
-            Spacing = 16,
-            Children = { header, tabs, _createButton, _status, _copyErrorButton, _items }
+            Padding = new Thickness(16, 12, 16, 28),
+            Spacing = 14,
+            Children =
+            {
+                Ui.PageHeader("Requests", "A clear view of what your family needs", _refreshButton),
+                tabs, _createButton, _status, _copyErrorButton, _items
+            }
         };
         Content = new RefreshView
         {
@@ -921,16 +918,8 @@ public sealed class RequestsPage : ContentPage
 
     private void AddCard(string title, string detail)
     {
-        var stack = new VerticalStackLayout { Spacing = 5 };
-        var heading = new Label { Text = title, FontSize = 16, FontAttributes = FontAttributes.Bold };
-        heading.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
-        var body = new Label { Text = detail, FontSize = 14 };
-        body.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
-        stack.Children.Add(heading);
-        stack.Children.Add(body);
-        var border = new Border { Padding = 14, Content = stack };
-        border.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        _items.Children.Add(border);
+        var stack = new VerticalStackLayout { Spacing = 5, Children = { Ui.Heading(title), Ui.Body(detail) } };
+        _items.Children.Add(Ui.ListCard(stack, "muted"));
     }
     private async Task<bool> CopyApiErrorToClipboardAsync(Exception exception)
     {
