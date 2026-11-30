@@ -442,7 +442,7 @@ public sealed class MealsPage : ContentPage
         feedbackActions.Children.Add(dislike);
         stack.Children.Add(feedbackActions);
 
-        var actions = new HorizontalStackLayout { Spacing = 8 };
+        var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
         var nominate = new Button { Text = "Nominate" , FontSize = 12 };
         nominate.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         nominate.Clicked += async (_, _) => await NominateMealAsync(recipe);
