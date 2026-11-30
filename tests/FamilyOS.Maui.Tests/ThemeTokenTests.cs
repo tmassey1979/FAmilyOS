@@ -4,38 +4,38 @@ namespace FamilyOS.Maui.Tests;
 
 /// <summary>
 /// Validates design-token contract without requiring a MAUI device host.
-/// Sci-fi command-center palette (dark-first electric cyan).
+/// Aurora palette (light-first blue, teal and softened blue-charcoal).
 /// </summary>
 public class ThemeTokenTests
 {
-    public static readonly IReadOnlyDictionary<string, string> ExpoDarkColors =
+    public static readonly IReadOnlyDictionary<string, string> AuroraDarkColors =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["bg"] = "#0A0E14",
-            ["surface"] = "#121A2B",
-            ["surfaceAlt"] = "#1A2438",
-            ["border"] = "#2A3A55",
-            ["primary"] = "#22D3EE",
-            ["text"] = "#F1F5F9",
-            ["textMuted"] = "#94A3B8",
-            ["danger"] = "#FB7185",
-            ["success"] = "#34D399",
-            ["warning"] = "#FBBF24",
+            ["bg"] = "#172333",
+            ["surface"] = "#202F42",
+            ["surfaceAlt"] = "#2B3B50",
+            ["border"] = "#3B5068",
+            ["primary"] = "#78B5E5",
+            ["text"] = "#F2F6FA",
+            ["textMuted"] = "#A8B8C8",
+            ["danger"] = "#F18A91",
+            ["success"] = "#70C6A5",
+            ["warning"] = "#E8BB70",
         };
 
     public static readonly IReadOnlyDictionary<string, string> MauiDarkSemantic =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["BgPage"] = "#0A0E14",
-            ["BgSurface"] = "#121A2B",
-            ["BgSurfaceAlt"] = "#1A2438",
-            ["BorderSubtle"] = "#2A3A55",
-            ["AccentPrimary"] = "#22D3EE",
-            ["TextPrimary"] = "#F1F5F9",
-            ["TextMuted"] = "#94A3B8",
-            ["AccentDanger"] = "#FB7185",
-            ["AccentSuccess"] = "#34D399",
-            ["AccentWarning"] = "#FBBF24",
+            ["BgPage"] = "#172333",
+            ["BgSurface"] = "#202F42",
+            ["BgSurfaceAlt"] = "#2B3B50",
+            ["BorderSubtle"] = "#3B5068",
+            ["AccentPrimary"] = "#78B5E5",
+            ["TextPrimary"] = "#F2F6FA",
+            ["TextMuted"] = "#A8B8C8",
+            ["AccentDanger"] = "#F18A91",
+            ["AccentSuccess"] = "#70C6A5",
+            ["AccentWarning"] = "#E8BB70",
         };
 
     public static readonly IReadOnlyList<string> RequiredSemanticKeys =
@@ -53,7 +53,7 @@ public class ThemeTokenTests
     ];
 
     [Fact]
-    public void Expo_dark_palette_maps_1_to_1_onto_maui_dark_semantics()
+    public void Aurora_dark_palette_maps_1_to_1_onto_maui_dark_semantics()
     {
         Assert.Equal(ExpoDarkColors["bg"], MauiDarkSemantic["BgPage"]);
         Assert.Equal(ExpoDarkColors["surface"], MauiDarkSemantic["BgSurface"]);
