@@ -5,12 +5,6 @@ namespace FamilyOS.Maui.Pages;
 
 public sealed partial class BudgetPage
 {
-    private static readonly Color BarTrack = Color.FromArgb("#1A2438");
-    private static readonly Color BarFill = Color.FromArgb("#45F3FF");
-    private static readonly Color BarWarn = Color.FromArgb("#F5A524");
-    private static readonly Color BarGood = Color.FromArgb("#3DDC97");
-    private static readonly Color BarDebt = Color.FromArgb("#FF6B6B");
-
     private void RebuildDashboard()
     {
         _dashboard.Children.Clear();
@@ -73,7 +67,7 @@ public sealed partial class BudgetPage
                     $"{a.Name} · {a.AccountType}",
                     $"${a.BalanceUsd:0.00}",
                     Math.Abs((double)a.BalanceUsd) / maxBal,
-                    isDebt ? BarDebt : BarFill));
+                    isDebt ? "AccentDanger" : "AccentPrimary"));
             }
             _dashboard.Children.Add(Card(bars));
         }
@@ -90,7 +84,7 @@ public sealed partial class BudgetPage
                     e.Name + (string.IsNullOrWhiteSpace(e.Category) ? "" : $" · {e.Category}"),
                     $"${e.BalanceUsd:0.00}",
                     Math.Abs((double)e.BalanceUsd) / maxEnv,
-                    BarGood));
+                    "AccentSuccess"));
             }
             _dashboard.Children.Add(Card(bars));
         }
@@ -154,7 +148,7 @@ public sealed partial class BudgetPage
         };
         efLabel.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         stack.Children.Add(efLabel);
-        stack.Children.Add(ProgressTrack(efPct, efPct >= 1 ? BarGood : BarWarn));
+        stack.Children.Add(ProgressTrack(efPct, efPct >= 1 ? "AccentSuccess" : "AccentWarning"));
         if (efPct < 1)
             stack.Children.Add(Muted("Tip: park the first $1,000 in a named Savings account or Emergency envelope before aggressive investing."));
         else
@@ -182,7 +176,7 @@ public sealed partial class BudgetPage
                     $"{rank} · {d.Name}",
                     $"${Math.Abs(d.BalanceUsd):0.00}",
                     Math.Abs((double)d.BalanceUsd) / debtTotalD,
-                    i == 0 ? BarWarn : BarDebt));
+                    i == 0 ? "AccentWarning" : "AccentDanger"));
             }
         }
         else
@@ -216,7 +210,7 @@ public sealed partial class BudgetPage
         return l;
     }
 
-    private static View LabeledBar(string label, string value, double ratio, Color fill)
+    private static View LabeledBar(string label, string value, double ratio, string fillResource)
     {
         ratio = Math.Clamp(ratio, 0.02, 1.0);
         var name = new Label { Text = label, FontSize = 12, LineBreakMode = LineBreakMode.TailTruncation };
@@ -230,16 +224,19 @@ public sealed partial class BudgetPage
         };
         row.Add(name, 0, 0);
         row.Add(amt, 1, 0);
-        return new VerticalStackLayout { Spacing = 4, Children = { row, ProgressTrack(ratio, fill) } };
+        return new VerticalStackLayout { Spacing = 4, Children = { row, ProgressTrack(ratio, fillResource) } };
     }
 
-    private static View ProgressTrack(double ratio, Color fill)
+    private static View ProgressTrack(double ratio, string fillResource)
     {
         ratio = Math.Clamp(ratio, 0, 1);
-        var track = new Grid { HeightRequest = 12, BackgroundColor = BarTrack };
+        var track = new Grid { HeightRequest = 12 };
+        track.SetDynamicResource(VisualElement.BackgroundColorProperty, "BgSurfaceAlt");
         track.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(Math.Max(ratio, 0.001), GridUnitType.Star)));
         track.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(Math.Max(1 - ratio, 0.001), GridUnitType.Star)));
-        track.Add(new BoxView { Color = fill, CornerRadius = 4 }, 0, 0);
+        var fill = new BoxView { CornerRadius = 4 };
+        fill.SetDynamicResource(BoxView.ColorProperty, fillResource);
+        track.Add(fill, 0, 0);
         return track;
     }
 
