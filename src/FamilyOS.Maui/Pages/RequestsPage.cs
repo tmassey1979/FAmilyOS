@@ -43,7 +43,7 @@ public sealed class RequestsPage : ContentPage
         _refreshButton.Clicked += async (_, _) => await LoadAsync();
         _createButton.Clicked += async (_, _) => await CreateRequestAsync();
 
-        var tabs = new HorizontalStackLayout { Spacing = 8, Children = { _mineButton, _queueButton } };
+        var tabs = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center, Children = { _mineButton, _queueButton } };
         var content = new VerticalStackLayout
         {
             Padding = new Thickness(16, 12, 16, 28),
