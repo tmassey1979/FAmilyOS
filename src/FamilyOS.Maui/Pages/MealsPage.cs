@@ -1,3 +1,4 @@
+using Microsoft.Maui.Layouts;
 using FamilyOS.Maui.Services;
 using FamilyOS.Maui.Controls;
 
@@ -80,7 +81,7 @@ public sealed class MealsPage : ContentPage
         _recipeSort.SelectedIndexChanged += (_, _) => RenderRecipes();
         foreach (var filter in new[] { "All", "Favorites", "Dinner", "Breakfast", "Lunch", "Quick", "Vegetarian", "Kid-Friendly", "Budget-Friendly", "Family-Favorite", "High-Protein", "Slow-Cooker" })
         {
-            var chip = new Button { Text = filter, FontSize = 12, Padding = new Thickness(14, 7), CornerRadius = 18 };
+            var chip = new Button { Text = filter, FontSize = 12, Padding = new Thickness(14, 7), CornerRadius = 18, Margin = new Thickness(0, 0, 8, 8) };
             chip.SetDynamicResource(VisualElement.StyleProperty, filter == "All" ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
             chip.Clicked += async (_, _) =>
             {
@@ -94,10 +95,10 @@ public sealed class MealsPage : ContentPage
         }
 
         var browse = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
-        var recipesLink = new Button { Text = "Recipe library", FontSize = 12 };
+        var recipesLink = new Button { Text = "Recipe library", FontSize = 12, Margin = new Thickness(0, 0, 8, 8) };
         recipesLink.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         recipesLink.Clicked += async (_, _) => await Shell.Current.GoToAsync(nameof(RecipesPage));
-        var ingredientsLink = new Button { Text = "Ingredients", FontSize = 12 };
+        var ingredientsLink = new Button { Text = "Ingredients", FontSize = 12, Margin = new Thickness(0, 0, 8, 8) };
         ingredientsLink.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         ingredientsLink.Clicked += async (_, _) => await Shell.Current.GoToAsync(nameof(IngredientsPage));
         browse.Children.Add(recipesLink);
