@@ -399,13 +399,14 @@ public sealed class LocationController : ControllerBase
     [HttpGet("places")]
     public async Task<IActionResult> GetPlaces(CancellationToken ct)
     {
-        var (familyId, memberId, _) = await _current.RequireFamilyAsync(ct);
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
         if (!await IsActiveMemberAsync(familyId, memberId, ct)) return Forbid();
+        var canManageAll = role is FamilyRole.Owner or FamilyRole.Adult;
         var places = await _db.SavedPlaces.AsNoTracking()
             .Where(x => x.FamilyId == familyId && x.IsActive && !x.IsDeleted)
             .OrderBy(x => x.Name)
             .Select(x => new PlaceDto(x.Id, x.Name, x.Latitude, x.Longitude, x.RadiusMeters,
-                x.AlertOnArrival, x.AlertOnDeparture, x.CreatedByMemberId == memberId))
+                x.AlertOnArrival, x.AlertOnDeparture, canManageAll || x.CreatedByMemberId == memberId))
             .ToListAsync(ct);
         return Ok(places);
     }
@@ -438,14 +439,14 @@ public sealed class LocationController : ControllerBase
     [HttpPut("places/{placeId:guid}")]
     public async Task<IActionResult> UpdatePlace(Guid placeId, [FromBody] PlaceBody body, CancellationToken ct)
     {
-        var (familyId, memberId, _) = await _current.RequireFamilyAsync(ct);
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
         if (!await IsActiveMemberAsync(familyId, memberId, ct)) return Forbid();
         var validation = ValidatePlace(body);
         if (validation is not null) return BadRequest(new { error = validation });
         var place = await _db.SavedPlaces.SingleOrDefaultAsync(x =>
             x.Id == placeId && x.FamilyId == familyId && x.IsActive && !x.IsDeleted, ct);
         if (place is null) return NotFound();
-        if (place.CreatedByMemberId != memberId) return Forbid();
+        if (place.CreatedByMemberId != memberId && role is not (FamilyRole.Owner or FamilyRole.Adult)) return Forbid();
         place.Name = body.Name.Trim();
         place.Latitude = body.Latitude;
         place.Longitude = body.Longitude;
@@ -460,12 +461,12 @@ public sealed class LocationController : ControllerBase
     [HttpDelete("places/{placeId:guid}")]
     public async Task<IActionResult> DeletePlace(Guid placeId, CancellationToken ct)
     {
-        var (familyId, memberId, _) = await _current.RequireFamilyAsync(ct);
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
         if (!await IsActiveMemberAsync(familyId, memberId, ct)) return Forbid();
         var place = await _db.SavedPlaces.SingleOrDefaultAsync(x =>
             x.Id == placeId && x.FamilyId == familyId && x.IsActive && !x.IsDeleted, ct);
         if (place is null) return NotFound();
-        if (place.CreatedByMemberId != memberId) return Forbid();
+        if (place.CreatedByMemberId != memberId && role is not (FamilyRole.Owner or FamilyRole.Adult)) return Forbid();
         place.IsActive = false;
         place.SoftDelete();
         await _db.MemberPlacePresences

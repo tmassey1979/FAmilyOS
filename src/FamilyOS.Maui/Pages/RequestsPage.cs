@@ -12,6 +12,7 @@ namespace FamilyOS.Maui.Pages;
 public sealed class RequestsPage : ContentPage
 {
     private readonly RequestsApiClient _api;
+    private readonly FamilyApiClient _familyApi;
     private readonly VerticalStackLayout _items = new() { Spacing = 12 };
     private readonly Label _status = new() { FontSize = 13 };
     private readonly Button _mineButton = new() { Text = "My requests" };
@@ -20,12 +21,14 @@ public sealed class RequestsPage : ContentPage
     private readonly Button _createButton = new() { Text = "New request" };
     private bool _showQueue;
     private bool _loading;
+    private string? _currentRole;
     private string? _lastErrorDetails;
     private readonly Button _copyErrorButton = new() { Text = "Copy error details", IsVisible = false, FontSize = 12 };
 
-    public RequestsPage(RequestsApiClient api)
+    public RequestsPage(RequestsApiClient api, FamilyApiClient familyApi)
     {
         _api = api;
+        _familyApi = familyApi;
         Title = "Requests";
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         _copyErrorButton.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
@@ -88,6 +91,13 @@ public sealed class RequestsPage : ContentPage
         _copyErrorButton.IsVisible = false;
         try
         {
+            try
+            {
+                var family = await _familyApi.GetMyFamilyAsync();
+                _currentRole = family.Members.FirstOrDefault(m => m.Id == family.CurrentMemberId)?.Role;
+            }
+            catch { _currentRole = null; }
+
             var rows = _showQueue
                 ? await _api.GetApprovalQueueAsync()
                 : await _api.GetMineAsync();
@@ -200,9 +210,13 @@ public sealed class RequestsPage : ContentPage
         }
     }
 
-    private async Task ShowCreateRequestFormAsync(RequestTypeOptionDto type)
+    private async Task ShowCreateRequestFormAsync(RequestTypeOptionDto type, FamilyRequestDto? draft = null)
     {
-        var title = new Entry { Placeholder = "Give your request a short title", MaxLength = 120 };
+        var title = new Entry { Placeholder = "Give your request a short title", MaxLength = 120, Text = draft?.Title ?? string.Empty };
+        FamilyDto? family = null;
+        List<SavedPlaceDto> savedPlaces = new();
+        try { family = await _familyApi.GetMyFamilyAsync(); } catch { /* Person selection remains available when family data is temporarily unavailable. */ }
+        try { savedPlaces = await _familyApi.GetSavedPlacesAsync(); } catch { /* Free-form location entry remains available. */ }
         var fields = new List<(string Key, string Label, bool Required, int Kind, View Control, TimePicker? Time)>();
         var form = new VerticalStackLayout { Padding = 20, Spacing = 14 };
         form.Children.Add(new Label
@@ -256,6 +270,35 @@ public sealed class RequestsPage : ContentPage
                 case 10:
                     control = new DatePicker { Date = DateTime.Today, Format = "ddd, MMM d, yyyy" };
                     break;
+                case 6:
+                    var availableMembers = family?.Members.Where(m => m.IsActive).OrderBy(m => m.DisplayName).ToList()
+                        ?? new List<FamilyMemberDto>();
+                    if (availableMembers.Count == 0)
+                    {
+                        control = new Entry { Placeholder = placeholder.Length > 0 ? placeholder : "Enter the family member's name", MaxLength = 120 };
+                    }
+                    else
+                    {
+                        var personPicker = new Picker { Title = placeholder.Length > 0 ? placeholder : "Choose a family member" };
+                        foreach (var member in availableMembers) personPicker.Items.Add(member.DisplayName);
+                        control = personPicker;
+                    }
+                    break;
+                case 7:
+                    var locationPicker = new Picker { Title = "Choose a saved place (optional)" };
+                    foreach (var place in savedPlaces.OrderBy(p => p.Name))
+                        locationPicker.Items.Add(place.Name);
+                    var locationEntry = new Entry
+                    {
+                        Placeholder = placeholder.Length > 0 ? placeholder : "Or enter a place or address",
+                        MaxLength = 300
+                    };
+                    control = new VerticalStackLayout
+                    {
+                        Spacing = 6,
+                        Children = { locationPicker, locationEntry }
+                    };
+                    break;
                 case 5:
                     control = new Editor
                     {
@@ -281,6 +324,52 @@ public sealed class RequestsPage : ContentPage
                 FontAttributes = FontAttributes.Bold,
                 FontSize = 14
             };
+            if (draft?.Answers is not null && draft.Answers.TryGetValue(key, out var existingAnswer))
+            {
+                var existingText = existingAnswer.ValueKind == JsonValueKind.Null ? string.Empty : existingAnswer.ToString();
+                switch (kind)
+                {
+                    case 2:
+                    case 8:
+                        ((Switch)control).IsToggled = existingAnswer.ValueKind == JsonValueKind.True
+                            || bool.TryParse(existingText, out var boolValue) && boolValue;
+                        break;
+                    case 3:
+                    case 6:
+                        if (control is Picker existingPicker)
+                        {
+                            var existingIndex = existingPicker.Items.IndexOf(existingText);
+                            if (existingIndex >= 0) existingPicker.SelectedIndex = existingIndex;
+                        }
+                        else if (control is Entry personEntry) personEntry.Text = existingText;
+                        break;
+                    case 5:
+                        ((Editor)control).Text = existingText;
+                        break;
+                    case 4:
+                        if (DateTime.TryParse(existingText, out var existingDateTime))
+                        {
+                            var dateGrid = (Grid)control;
+                            ((DatePicker)dateGrid.Children[0]).Date = existingDateTime.ToLocalTime().Date;
+                            time!.Time = existingDateTime.ToLocalTime().TimeOfDay;
+                        }
+                        break;
+                    case 7:
+                        var locationLayout = (VerticalStackLayout)control;
+                        var savedPlacePicker = (Picker)locationLayout.Children[0];
+                        var savedPlaceIndex = savedPlacePicker.Items.IndexOf(existingText);
+                        if (savedPlaceIndex >= 0) savedPlacePicker.SelectedIndex = savedPlaceIndex;
+                        else ((Entry)locationLayout.Children[1]).Text = existingText;
+                        break;
+                    case 10:
+                        if (DateTime.TryParse(existingText, out var existingDate))
+                            ((DatePicker)control).Date = existingDate.Date;
+                        break;
+                    default:
+                        if (control is Entry existingEntry) existingEntry.Text = existingText;
+                        break;
+                }
+            }
             form.Children.Add(caption);
             form.Children.Add(control);
             fields.Add((key, label, required, kind, control, time));
@@ -291,7 +380,7 @@ public sealed class RequestsPage : ContentPage
         form.Children.Add(status);
 
         var completion = new TaskCompletionSource<bool>();
-        var page = new ContentPage { Title = "New request" };
+        var page = new ContentPage { Title = draft is null ? "New request" : "Edit draft" };
         var cancel = new Button { Text = "Cancel" };
         cancel.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         cancel.Clicked += async (_, _) =>
@@ -300,7 +389,7 @@ public sealed class RequestsPage : ContentPage
             await Navigation.PopModalAsync();
         };
 
-        var submit = new Button { Text = "Create request" };
+        var submit = new Button { Text = draft is null ? "Create request" : "Save draft" };
         submit.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         submit.Clicked += async (_, _) =>
         {
@@ -326,6 +415,11 @@ public sealed class RequestsPage : ContentPage
                     case 3:
                         value = ((Picker)field.Control).SelectedItem?.ToString();
                         break;
+                    case 6:
+                        value = field.Control is Picker personSelect
+                            ? personSelect.SelectedItem?.ToString()
+                            : ((Entry)field.Control).Text?.Trim();
+                        break;
                     case 4:
                         var dateTimeGrid = (Grid)field.Control;
                         var pickedDate = (DatePicker)dateTimeGrid.Children[0];
@@ -344,6 +438,12 @@ public sealed class RequestsPage : ContentPage
                         break;
                     case 5:
                         value = ((Editor)field.Control).Text?.Trim();
+                        break;
+                    case 7:
+                        var locationLayout = (VerticalStackLayout)field.Control;
+                        var savedPlace = ((Picker)locationLayout.Children[0]).SelectedItem?.ToString();
+                        var typedLocation = ((Entry)locationLayout.Children[1]).Text?.Trim();
+                        value = !string.IsNullOrWhiteSpace(typedLocation) ? typedLocation : savedPlace;
                         break;
                     case 1:
                     case 9:
@@ -386,7 +486,10 @@ public sealed class RequestsPage : ContentPage
             status.Text = "Creating request…";
             try
             {
-                await _api.CreateAsync(type.Code, title.Text.Trim(), answers, amount, neededBy);
+                if (draft is null)
+                    await _api.CreateAsync(type.Code, title.Text.Trim(), answers, amount, neededBy);
+                else
+                    await _api.UpdateDraftAsync(draft.Id, title.Text.Trim(), answers, amount, neededBy);
                 completion.TrySetResult(true);
                 await Navigation.PopModalAsync();
             }
@@ -605,12 +708,56 @@ public sealed class RequestsPage : ContentPage
             stack.Children.Add(denial);
         }
 
-        foreach (var question in request.PendingQuestions?.Where(q => !q.IsAnswered) ?? Enumerable.Empty<PendingRequestQuestionDto>())
+        if (request.Answers is { Count: > 0 })
+        {
+            var answersHeading = new Label { Text = "Request details", FontAttributes = FontAttributes.Bold, FontSize = 14 };
+            answersHeading.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
+            stack.Children.Add(answersHeading);
+            foreach (var answer in request.Answers.Where(pair => pair.Value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)))
+            {
+                var answerText = answer.Value.ValueKind == JsonValueKind.True ? "Yes"
+                    : answer.Value.ValueKind == JsonValueKind.False ? "No" : answer.Value.ToString();
+                if (string.IsNullOrWhiteSpace(answerText)) continue;
+                var detailLine = new Label { Text = $"{SplitAnswerKey(answer.Key)}: {answerText}", FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
+                detailLine.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
+                stack.Children.Add(detailLine);
+            }
+        }
+
+        if (!_showQueue && request.Status is "Draft" or "WaitingForInformation")
+        {
+            var editDraft = new Button { Text = "Edit draft", FontSize = 13, HorizontalOptions = LayoutOptions.Start };
+            editDraft.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+            editDraft.Clicked += async (_, _) =>
+            {
+                try
+                {
+                    var type = (await _api.GetTypesAsync()).FirstOrDefault(x => string.Equals(x.Code, request.Type, StringComparison.OrdinalIgnoreCase));
+                    if (type is null) { _status.Text = "The original request type is no longer available."; return; }
+                    await ShowCreateRequestFormAsync(type, request);
+                }
+                catch (Exception ex)
+                {
+                    var copied = await CopyApiErrorToClipboardAsync(ex);
+                    _status.Text = copied ? "Could not open the draft editor. Error details copied to clipboard."
+                        : "Could not open the draft editor. Clipboard copy failed.";
+                }
+            };
+            stack.Children.Add(editDraft);
+        }
+
+        foreach (var question in request.PendingQuestions ?? Enumerable.Empty<PendingRequestQuestionDto>())
         {
             var prompt = new Label { Text = $"Question: {question.QuestionText}", FontSize = 14 };
             prompt.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
             stack.Children.Add(prompt);
-            if (!_showQueue)
+            if (question.IsAnswered)
+            {
+                var answer = new Label { Text = $"Answer: {question.Answer}", FontSize = 13 };
+                answer.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+                stack.Children.Add(answer);
+            }
+            else if (!_showQueue)
             {
                 var answerButton = new Button { Text = "Answer question", FontSize = 13, HorizontalOptions = LayoutOptions.Start };
                 answerButton.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
@@ -666,6 +813,36 @@ public sealed class RequestsPage : ContentPage
             catch (Exception) { /* Keep the request visible if condition details are temporarily unavailable. */ }
         }
 
+        if (_showQueue && request.Status is "Submitted" or "PendingApproval" or "UnderReview" or "WaitingForInformation")
+        {
+            try
+            {
+                var policy = await _api.GetPolicyAsync(request.Id);
+                var policyLabel = new Label
+                {
+                    Text = $"Approval guidance: {policy.Explanation}",
+                    FontSize = 12,
+                    LineBreakMode = LineBreakMode.WordWrap
+                };
+                policyLabel.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+                stack.Children.Add(policyLabel);
+                if ((!policy.IsAllowed || policy.RequiresOwner) && string.Equals(_currentRole, "Owner", StringComparison.OrdinalIgnoreCase))
+                {
+                    var overrideActions = new FlexLayout { Wrap = FlexWrap.Wrap, Direction = FlexDirection.Row };
+                    var overrideApprove = new Button { Text = "Owner override · approve", FontSize = 12 };
+                    overrideApprove.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+                    overrideApprove.Clicked += async (_, _) => await ExecuteAsync(request.Id, "override-approve");
+                    var overrideDeny = new Button { Text = "Owner override · deny", FontSize = 12 };
+                    overrideDeny.SetDynamicResource(VisualElement.StyleProperty, "FoDangerButtonStyle");
+                    overrideDeny.Clicked += async (_, _) => await ExecuteAsync(request.Id, "override-deny");
+                    overrideActions.Children.Add(overrideApprove);
+                    overrideActions.Children.Add(overrideDeny);
+                    stack.Children.Add(overrideActions);
+                }
+            }
+            catch (Exception) { /* The request remains actionable if policy evaluation is unavailable. */ }
+        }
+
         var actions = new FlexLayout { Wrap = FlexWrap.Wrap, Direction = FlexDirection.Row };
         foreach (var action in ActionsFor(request.Status, _showQueue))
         {
@@ -704,14 +881,20 @@ public sealed class RequestsPage : ContentPage
         _items.Children.Add(border);
     }
 
+    private static string SplitAnswerKey(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return "Detail";
+        return char.ToUpperInvariant(key[0]) + string.Concat(key.Skip(1).Select(ch => char.IsUpper(ch) ? " " + ch : ch.ToString()));
+    }
+
     private static IReadOnlyList<(string Name, string Label, bool Primary)> ActionsFor(string status, bool queue)
     {
         if (queue && status is "Submitted" or "PendingApproval" or "UnderReview" or "WaitingForInformation")
             return new[] { ("approve", "Approve", true), ("conditional-approve", "Approve with condition", false), ("deny", "Deny", false) };
         if (queue && status == "ConditionallyApproved")
             return new[] { ("add-condition", "Add condition", false), ("deny", "Reject request", false) };
-        if (!queue && status == "Draft")
-            return new[] { ("submit", "Submit", true), ("cancel", "Withdraw", false) };
+        if (!queue && status is "Draft" or "WaitingForInformation")
+            return new[] { ("submit", "Submit / resubmit", true), ("cancel", "Withdraw", false) };
         if (!queue && status is "Submitted" or "PendingApproval" or "UnderReview" or "WaitingForInformation")
             return new[] { ("cancel", "Withdraw", false) };
         return Array.Empty<(string, string, bool)>();
@@ -744,6 +927,16 @@ public sealed class RequestsPage : ContentPage
                     updatedRequest = await _api.RunActionAsync(id, action);
                 await _api.CreateConditionAsync(id, name.Trim(), description.Trim(), logicGroup);
             }
+            else if (action is "override-approve" or "override-deny")
+            {
+                var approve = action == "override-approve";
+                var reason = await DisplayPromptAsync("Owner policy override",
+                    approve ? "Optional reason for approving this request." : "Why is this request being denied?",
+                    "Continue", "Cancel", maxLength: 500);
+                if (reason is null) return;
+                updatedRequest = await _api.OverridePolicyAsync(id, approve,
+                    string.IsNullOrWhiteSpace(reason) ? null : reason.Trim());
+            }
             else if (action == "deny")
             {
                 var reason = await DisplayPromptAsync("Reject request", "Why is this request not approved?",
@@ -763,6 +956,8 @@ public sealed class RequestsPage : ContentPage
                 "conditional-approve" => "ConditionallyApproved",
                 "deny" => "Denied",
                 "cancel" => "Cancelled",
+                "override-approve" => "Approved",
+                "override-deny" => "Denied",
                 _ => null
             };
             if (expectedStatus is not null &&
