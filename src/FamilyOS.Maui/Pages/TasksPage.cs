@@ -99,17 +99,11 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         };
         eyebrow.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
 
-        var titleRow = new Grid
+        var titleRow = new VerticalStackLayout
         {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Auto)
-            },
-            ColumnSpacing = 8,
-            VerticalOptions = LayoutOptions.Center
+            Spacing = 8,
+            Children = { _heading }
         };
-        titleRow.Add(_heading, 0, 0);
 
         var actions = new FlexLayout
         {
@@ -118,7 +112,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             AlignItems = FlexAlignItems.Center,
             Children = { _scope, _create, _refresh }
         };
-        titleRow.Add(actions, 1, 0);
+        titleRow.Children.Add(actions);
 
         var scan = new BoxView { HeightRequest = 2, Opacity = 0.85, Margin = new Thickness(0, 2, 0, 0) };
         scan.SetDynamicResource(BoxView.ColorProperty, "AccentPrimary");
