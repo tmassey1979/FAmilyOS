@@ -46,7 +46,7 @@ public sealed class HomePage : ContentPage
     private readonly HorizontalStackLayout _members = new() { Spacing = 12 };
     private readonly Button _editToggle = new()
     {
-        Text = "Edit",
+        Text = "All features",
         FontSize = 14,
         Padding = new Thickness(14, 6),
         HeightRequest = 36,
@@ -108,7 +108,7 @@ public sealed class HomePage : ContentPage
         _greeting.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         _roleHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
         _editHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        _editToggle.Clicked += (_, _) => ToggleEditMode();
+        _editToggle.Clicked += async (_, _) => await OpenFeaturePickerAsync();
 
         _modules = LoadModuleOrder();
         Content = BuildShell();
@@ -195,7 +195,7 @@ public sealed class HomePage : ContentPage
                 membersScroll,
                 BuildStatusPanel(),
                 _statsGrid,
-                SectionLabel("COMMAND MODULES"),
+                SectionLabel("EXPLORE FAMILYOS"),
                 _editHint,
                 _moduleGrid
             }
@@ -457,15 +457,120 @@ public sealed class HomePage : ContentPage
         _moduleGrid.Children.Clear();
         _moduleGrid.RowDefinitions.Clear();
 
-        var rows = (_modules.Count + 1) / 2;
-        for (var r = 0; r < rows; r++)
-            _moduleGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-
-        for (var i = 0; i < _modules.Count; i++)
+        // Keep the home screen focused on five understandable destinations.
+        // Individual features remain available inside each category and through All features.
+        var groups = new[]
         {
-            var col = i % 2;
+            new ModuleGroup("daily", "Daily life", "Tasks, requests & calendar", "☑",
+                new[] { "tasks", "requests", "calendar" }),
+            new ModuleGroup("family", "Family", "People, conversations & check-ins", "♧",
+                new[] { "family", "chat", "checkins", "outcomes" }),
+            new ModuleGroup("home", "Home & meals", "Meals, recipes & shopping", "⌂",
+                new[] { "meals", "recipes", "ingredients", "shopping" }),
+            new ModuleGroup("places", "Places", "Map, location & saved places", "⌖",
+                new[] { "map", "location", "places" }),
+            new ModuleGroup("safety", "Alerts & safety", "Notifications & emergency help", "♡",
+                new[] { "notifications", "sos" })
+        };
+
+        for (var i = 0; i < groups.Length; i++)
+        {
             var row = i / 2;
-            _moduleGrid.Add(BuildModuleCard(_modules[i], i), col, row);
+            var col = i % 2;
+            if (row >= _moduleGrid.RowDefinitions.Count)
+                _moduleGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            _moduleGrid.Add(BuildCategoryCard(groups[i]), col, row);
+        }
+    }
+
+    private View BuildCategoryCard(ModuleGroup group)
+    {
+        var icon = new Label
+        {
+            Text = group.Glyph,
+            FontSize = 26,
+            HorizontalTextAlignment = TextAlignment.Center,
+            VerticalTextAlignment = TextAlignment.Center,
+            WidthRequest = 44,
+            HeightRequest = 44
+        };
+        icon.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+
+        var title = new Label
+        {
+            Text = group.Title,
+            FontSize = 15,
+            FontAttributes = FontAttributes.Bold
+        };
+        title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+
+        var subtitle = new Label
+        {
+            Text = group.Subtitle,
+            FontSize = 11,
+            LineBreakMode = LineBreakMode.WordWrap
+        };
+        subtitle.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+
+        var content = new VerticalStackLayout
+        {
+            Padding = new Thickness(14),
+            Spacing = 8,
+            Children =
+            {
+                icon,
+                title,
+                subtitle,
+                new Label
+                {
+                    Text = "Explore  ›",
+                    FontSize = 12,
+                    FontAttributes = FontAttributes.Bold,
+                    HorizontalOptions = LayoutOptions.End
+                }
+            }
+        };
+        ((Label)content.Children[^1]).SetDynamicResource(Label.TextColorProperty, "AccentGlow");
+
+        var card = new Border
+        {
+            StrokeThickness = 1,
+            Content = content
+        };
+        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
+        card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
+        card.StrokeShape = new RoundRectangle { CornerRadius = 18 };
+
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += async (_, _) => await OpenCategoryAsync(group);
+        card.GestureRecognizers.Add(tap);
+        return card;
+    }
+
+    private async Task OpenCategoryAsync(ModuleGroup group)
+    {
+        var features = _modules.Where(m => group.ModuleKeys.Contains(m.Key, StringComparer.OrdinalIgnoreCase)).ToList();
+        if (features.Count == 0) return;
+
+        var options = features.Select(m => m.Title).ToArray();
+        var selected = await DisplayActionSheet(group.Title, "Cancel", null, options);
+        var module = features.FirstOrDefault(m => string.Equals(m.Title, selected, StringComparison.Ordinal));
+        if (module is not null)
+        {
+            try { await Shell.Current.GoToAsync(module.Route); }
+            catch { /* Route registration is handled by the shell. */ }
+        }
+    }
+
+    private async Task OpenFeaturePickerAsync()
+    {
+        var options = _modules.Select(m => m.Title).ToArray();
+        var selected = await DisplayActionSheet("All features", "Cancel", null, options);
+        var module = _modules.FirstOrDefault(m => string.Equals(m.Title, selected, StringComparison.Ordinal));
+        if (module is not null)
+        {
+            try { await Shell.Current.GoToAsync(module.Route); }
+            catch { /* Route registration is handled by the shell. */ }
         }
     }
 
@@ -699,5 +804,5 @@ public sealed class HomePage : ContentPage
         return $"{part}, {name}";
     }
 
-    private sealed record ModuleDef(string Key, string Title, string Subtitle, string Route, string Glyph);
+    private sealed record ModuleDef(string Key, string Title, string Subtitle, string Route, string Glyph);\n    private sealed record ModuleGroup(string Key, string Title, string Subtitle, string Glyph, string[] ModuleKeys);
 }
