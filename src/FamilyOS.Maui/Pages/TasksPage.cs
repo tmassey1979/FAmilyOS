@@ -33,6 +33,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
 
         _status = new Label { Text = "Loading your tasks\u2026", FontSize = 13 };
         _status.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+        _copyErrorButton.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
 
         _refresh = new Button
         {
@@ -53,8 +54,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             Padding = new Thickness(14, 0),
             VerticalOptions = LayoutOptions.Center
         };
-        _create.BackgroundColor = Color.FromArgb("#22D3EE");
-        _create.TextColor = Color.FromArgb("#0A0E14");
+        _create.SetDynamicResource(Button.BackgroundColorProperty, "AccentPrimary");
+        _create.SetDynamicResource(Button.TextColorProperty, "TextOnAccent");
         _create.CornerRadius = 18;
         _create.Clicked += async (_, _) => await CreateTaskAsync();
 
@@ -458,8 +459,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         };
         if (primary)
         {
-            button.BackgroundColor = Color.FromArgb("#22D3EE");
-            button.TextColor = Color.FromArgb("#0A0E14");
+            button.SetDynamicResource(Button.BackgroundColorProperty, "AccentPrimary");
+            button.SetDynamicResource(Button.TextColorProperty, "TextOnAccent");
         }
         else
         {
