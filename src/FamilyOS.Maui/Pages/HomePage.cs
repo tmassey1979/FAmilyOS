@@ -54,21 +54,12 @@ public sealed class HomePage : ContentPage
         BackgroundColor = Colors.Transparent,
 
     };
-    private readonly Label _editHint = new()
-    {
-        Text = "Drag modules to reorder. Your layout is saved on this device.",
-        FontSize = 12,
-        IsVisible = false,
-        LineBreakMode = LineBreakMode.WordWrap
-    };
-
-    private bool _editMode;
+private bool _editMode;
     private bool _loading;
     private bool _headerApplied;
     private FamilyDto? _family;
     private List<ModuleDef> _modules = [];
-    private string? _dragKey;
-    private string? _expandedGroupKey;
+private string? _expandedGroupKey;
 
     private static readonly ModuleDef[] DefaultModules =
     [
@@ -594,17 +585,7 @@ public sealed class HomePage : ContentPage
         return DefaultModules.ToList();
     }
 
-    private void SaveModuleOrder()
-    {
-        try
-        {
-            var keys = _modules.Select(m => m.Key).ToList();
-            Preferences.Default.Set(ModuleOrderPrefsKey, JsonSerializer.Serialize(keys));
-        }
-        catch { /* non-fatal */ }
-    }
-
-    private async Task OpenNextActionAsync(PulseNextActionDto action)
+private async Task OpenNextActionAsync(PulseNextActionDto action)
     {
         try
         {
@@ -651,5 +632,6 @@ public sealed class HomePage : ContentPage
         return $"{part}, {name}";
     }
 
-    private sealed record ModuleDef(string Key, string Title, string Subtitle, string Route, string Glyph);\n    private sealed record ModuleGroup(string Key, string Title, string Subtitle, string Glyph, string[] ModuleKeys);
+    private sealed record ModuleDef(string Key, string Title, string Subtitle, string Route, string Glyph);
+    private sealed record ModuleGroup(string Key, string Title, string Subtitle, string Glyph, string[] ModuleKeys);
 }
