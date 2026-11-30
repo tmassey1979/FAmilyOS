@@ -206,7 +206,9 @@ public sealed class RequestsPage : ContentPage
     {
         var title = new Entry { Placeholder = "Give your request a short title", MaxLength = 120, Text = draft?.Title ?? string.Empty };
         FamilyDto? family = null;
+        List<SavedPlaceDto> savedPlaces = new();
         try { family = await _familyApi.GetMyFamilyAsync(); } catch { /* Person selection remains available when family data is temporarily unavailable. */ }
+        try { savedPlaces = await _familyApi.GetSavedPlacesAsync(); } catch { /* Free-form location entry remains available. */ }
         var fields = new List<(string Key, string Label, bool Required, int Kind, View Control, TimePicker? Time)>();
         var form = new VerticalStackLayout { Padding = 20, Spacing = 14 };
         form.Children.Add(new Label
@@ -275,10 +277,18 @@ public sealed class RequestsPage : ContentPage
                     }
                     break;
                 case 7:
-                    control = new Entry
+                    var locationPicker = new Picker { Title = "Choose a saved place (optional)" };
+                    foreach (var place in savedPlaces.OrderBy(p => p.Name))
+                        locationPicker.Items.Add(place.Name);
+                    var locationEntry = new Entry
                     {
-                        Placeholder = placeholder.Length > 0 ? placeholder : "Enter a place or address",
+                        Placeholder = placeholder.Length > 0 ? placeholder : "Or enter a place or address",
                         MaxLength = 300
+                    };
+                    control = new VerticalStackLayout
+                    {
+                        Spacing = 6,
+                        Children = { locationPicker, locationEntry }
                     };
                     break;
                 case 5:
@@ -335,6 +345,13 @@ public sealed class RequestsPage : ContentPage
                             ((DatePicker)dateGrid.Children[0]).Date = existingDateTime.ToLocalTime().Date;
                             time!.Time = existingDateTime.ToLocalTime().TimeOfDay;
                         }
+                        break;
+                    case 7:
+                        var locationLayout = (VerticalStackLayout)control;
+                        var savedPlacePicker = (Picker)locationLayout.Children[0];
+                        var savedPlaceIndex = savedPlacePicker.Items.IndexOf(existingText);
+                        if (savedPlaceIndex >= 0) savedPlacePicker.SelectedIndex = savedPlaceIndex;
+                        else ((Entry)locationLayout.Children[1]).Text = existingText;
                         break;
                     case 10:
                         if (DateTime.TryParse(existingText, out var existingDate))
@@ -413,6 +430,12 @@ public sealed class RequestsPage : ContentPage
                         break;
                     case 5:
                         value = ((Editor)field.Control).Text?.Trim();
+                        break;
+                    case 7:
+                        var locationLayout = (VerticalStackLayout)field.Control;
+                        var savedPlace = ((Picker)locationLayout.Children[0]).SelectedItem?.ToString();
+                        var typedLocation = ((Entry)locationLayout.Children[1]).Text?.Trim();
+                        value = !string.IsNullOrWhiteSpace(typedLocation) ? typedLocation : savedPlace;
                         break;
                     case 1:
                     case 9:
