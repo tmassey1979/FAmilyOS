@@ -122,7 +122,7 @@ public sealed class HomePage : ContentPage
             // Re-adding the same Button instance throws (already has a parent).
             if (_headerApplied && Shell.GetTitleView(this) is not null && _editToggle.Parent is not null)
             {
-                _editToggle.Text = _editMode ? "Done" : "Edit";
+                _editToggle.Text = "All features";
                 return;
             }
 
@@ -149,7 +149,7 @@ public sealed class HomePage : ContentPage
             {
                 Padding = new Thickness(8, 0, 8, 0),
                 HeightRequest = 52,
-                BackgroundColor = Color.FromArgb("#070B14"),
+                
                 ColumnDefinitions =
                 {
                     new ColumnDefinition(GridLength.Star),
@@ -158,6 +158,7 @@ public sealed class HomePage : ContentPage
                 HorizontalOptions = LayoutOptions.Fill,
                 VerticalOptions = LayoutOptions.Center
             };
+            header.SetDynamicResource(BackgroundColorProperty, "BgSurface");
             header.Add(logo, 0, 0);
             header.Add(_editToggle, 1, 0);
 
