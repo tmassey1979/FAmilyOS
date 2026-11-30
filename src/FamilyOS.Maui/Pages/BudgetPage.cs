@@ -188,9 +188,7 @@ public sealed partial class BudgetPage : ContentPage
             meta.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
             var pay = ActionChip("Pay", async () => await PayBillAsync(bill));
             var body = new VerticalStackLayout { Spacing = 6, Children = { name, meta, pay } };
-            var border = new Border { Padding = 12, Content = body };
-            border.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-            _comingUp.Children.Add(border);
+            _comingUp.Children.Add(Ui.ListCard(body, "warning"));
         }
     }
 
