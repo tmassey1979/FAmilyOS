@@ -261,10 +261,18 @@ public sealed class RequestsPage : ContentPage
                     control = new DatePicker { Date = DateTime.Today, Format = "ddd, MMM d, yyyy" };
                     break;
                 case 6:
-                    var personPicker = new Picker { Title = placeholder.Length > 0 ? placeholder : "Choose a family member" };
-                    foreach (var member in family?.Members.Where(m => m.IsActive).OrderBy(m => m.DisplayName) ?? Enumerable.Empty<FamilyMemberDto>())
-                        personPicker.Items.Add(member.DisplayName);
-                    control = personPicker;
+                    var availableMembers = family?.Members.Where(m => m.IsActive).OrderBy(m => m.DisplayName).ToList()
+                        ?? new List<FamilyMemberDto>();
+                    if (availableMembers.Count == 0)
+                    {
+                        control = new Entry { Placeholder = placeholder.Length > 0 ? placeholder : "Enter the family member's name", MaxLength = 120 };
+                    }
+                    else
+                    {
+                        var personPicker = new Picker { Title = placeholder.Length > 0 ? placeholder : "Choose a family member" };
+                        foreach (var member in availableMembers) personPicker.Items.Add(member.DisplayName);
+                        control = personPicker;
+                    }
                     break;
                 case 7:
                     control = new Entry
@@ -310,9 +318,12 @@ public sealed class RequestsPage : ContentPage
                         break;
                     case 3:
                     case 6:
-                        var existingPicker = (Picker)control;
-                        var existingIndex = existingPicker.Items.IndexOf(existingText);
-                        if (existingIndex >= 0) existingPicker.SelectedIndex = existingIndex;
+                        if (control is Picker existingPicker)
+                        {
+                            var existingIndex = existingPicker.Items.IndexOf(existingText);
+                            if (existingIndex >= 0) existingPicker.SelectedIndex = existingIndex;
+                        }
+                        else if (control is Entry personEntry) personEntry.Text = existingText;
                         break;
                     case 5:
                         ((Editor)control).Text = existingText;
@@ -377,8 +388,12 @@ public sealed class RequestsPage : ContentPage
                         value = ((Switch)field.Control).IsToggled;
                         break;
                     case 3:
-                    case 6:
                         value = ((Picker)field.Control).SelectedItem?.ToString();
+                        break;
+                    case 6:
+                        value = field.Control is Picker personSelect
+                            ? personSelect.SelectedItem?.ToString()
+                            : ((Entry)field.Control).Text?.Trim();
                         break;
                     case 4:
                         var dateTimeGrid = (Grid)field.Control;
@@ -761,6 +776,36 @@ public sealed class RequestsPage : ContentPage
             catch (Exception) { /* Keep the request visible if condition details are temporarily unavailable. */ }
         }
 
+        if (_showQueue && request.Status is "Submitted" or "PendingApproval" or "UnderReview" or "WaitingForInformation")
+        {
+            try
+            {
+                var policy = await _api.GetPolicyAsync(request.Id);
+                var policyLabel = new Label
+                {
+                    Text = $"Approval guidance: {policy.Explanation}",
+                    FontSize = 12,
+                    LineBreakMode = LineBreakMode.WordWrap
+                };
+                policyLabel.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+                stack.Children.Add(policyLabel);
+                if (!policy.IsAllowed || policy.RequiresOwner)
+                {
+                    var overrideActions = new FlexLayout { Wrap = FlexWrap.Wrap, Direction = FlexDirection.Row };
+                    var overrideApprove = new Button { Text = "Owner override · approve", FontSize = 12 };
+                    overrideApprove.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+                    overrideApprove.Clicked += async (_, _) => await ExecuteAsync(request.Id, "override-approve");
+                    var overrideDeny = new Button { Text = "Owner override · deny", FontSize = 12 };
+                    overrideDeny.SetDynamicResource(VisualElement.StyleProperty, "FoDangerButtonStyle");
+                    overrideDeny.Clicked += async (_, _) => await ExecuteAsync(request.Id, "override-deny");
+                    overrideActions.Children.Add(overrideApprove);
+                    overrideActions.Children.Add(overrideDeny);
+                    stack.Children.Add(overrideActions);
+                }
+            }
+            catch (Exception) { /* The request remains actionable if policy evaluation is unavailable. */ }
+        }
+
         var actions = new FlexLayout { Wrap = FlexWrap.Wrap, Direction = FlexDirection.Row };
         foreach (var action in ActionsFor(request.Status, _showQueue))
         {
@@ -845,6 +890,16 @@ public sealed class RequestsPage : ContentPage
                     updatedRequest = await _api.RunActionAsync(id, action);
                 await _api.CreateConditionAsync(id, name.Trim(), description.Trim(), logicGroup);
             }
+            else if (action is "override-approve" or "override-deny")
+            {
+                var approve = action == "override-approve";
+                var reason = await DisplayPromptAsync("Owner policy override",
+                    approve ? "Optional reason for approving this request." : "Why is this request being denied?",
+                    "Continue", "Cancel", maxLength: 500);
+                if (reason is null) return;
+                updatedRequest = await _api.OverridePolicyAsync(id, approve,
+                    string.IsNullOrWhiteSpace(reason) ? null : reason.Trim());
+            }
             else if (action == "deny")
             {
                 var reason = await DisplayPromptAsync("Reject request", "Why is this request not approved?",
@@ -864,6 +919,8 @@ public sealed class RequestsPage : ContentPage
                 "conditional-approve" => "ConditionallyApproved",
                 "deny" => "Denied",
                 "cancel" => "Cancelled",
+                "override-approve" => "Approved",
+                "override-deny" => "Denied",
                 _ => null
             };
             if (expectedStatus is not null &&
