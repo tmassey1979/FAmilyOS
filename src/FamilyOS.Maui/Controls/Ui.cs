@@ -169,28 +169,28 @@ public static class Ui
         if (!string.IsNullOrWhiteSpace(subtitle))
             left.Children.Add(Caption(subtitle!));
 
-        var row = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Auto)
-            },
-            ColumnSpacing = 12
-        };
-        row.Children.Add(left);
+        var header = new VerticalStackLayout { Spacing = 8, Children = { left } };
         if (trailing.Length > 0)
         {
-            var trail = new HorizontalStackLayout { Spacing = 8, VerticalOptions = LayoutOptions.Center };
-            foreach (var v in trailing) trail.Children.Add(v);
-            Grid.SetColumn(trail, 1);
-            row.Children.Add(trail);
+            var trail = new FlexLayout
+            {
+                Direction = FlexDirection.Row,
+                Wrap = FlexWrap.Wrap,
+                AlignItems = FlexAlignItems.Center
+            };
+            foreach (var v in trailing)
+            {
+                v.Margin = new Thickness(0, 0, 8, 4);
+                trail.Children.Add(v);
+            }
+            header.Children.Add(trail);
         }
 
-        var accent = new BoxView { HeightRequest = 1.5, Opacity = 0.55, Margin = new Thickness(0, 10, 0, 0) };
+        var accent = new BoxView { HeightRequest = 1.5, Opacity = 0.55, Margin = new Thickness(0, 4, 0, 0) };
         accent.SetDynamicResource(BoxView.ColorProperty, "AccentPrimary");
 
-        return new VerticalStackLayout { Spacing = 0, Children = { row, accent } };
+        header.Children.Add(accent);
+        return header;
     }
 
     public static Button Action(string text, bool primary = false)
