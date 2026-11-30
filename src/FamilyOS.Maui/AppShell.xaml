@@ -7,13 +7,13 @@
        Shell.NavBarIsVisible="True"
        Shell.TabBarIsVisible="True"
        Shell.NavBarHasShadow="False"
-       Shell.BackgroundColor="{StaticResource BgPage}"
-       Shell.ForegroundColor="{StaticResource TextPrimary}"
-       Shell.TitleColor="{StaticResource TextPrimary}"
-       Shell.TabBarBackgroundColor="#050914"
-       Shell.TabBarForegroundColor="#45F3FF"
-       Shell.TabBarUnselectedColor="#68809E"
-       Shell.TabBarTitleColor="#45F3FF">
+       Shell.BackgroundColor="{DynamicResource BgPage}"
+       Shell.ForegroundColor="{DynamicResource TextPrimary}"
+       Shell.TitleColor="{DynamicResource TextPrimary}"
+       Shell.TabBarBackgroundColor="#22344A"
+       Shell.TabBarForegroundColor="#70C9C3"
+       Shell.TabBarUnselectedColor="#A8B8C8"
+       Shell.TabBarTitleColor="#70C9C3">
 
     <!-- Keep a fixed dark tab surface so the generated white PNG tab icons
          remain visible in both light and dark app themes. Raster tab icons
