@@ -1,4 +1,5 @@
 using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Controls;
 
 namespace FamilyOS.Maui.Pages;
 
@@ -59,9 +60,13 @@ public sealed class CalendarPage : ContentPage
         _events = new VerticalStackLayout { Spacing = 12 };
         var content = new VerticalStackLayout
         {
-            Padding = new Thickness(16, 12),
+            Padding = new Thickness(16, 12, 16, 28),
             Spacing = 14,
-            Children = { _add, toolbar, _today, _status, _events }
+            Children =
+            {
+                Ui.PageHeader("Calendar", "Your family, on the same page", _add),
+                toolbar, _today, _status, _events
+            }
         };
         Content = new RefreshView
         {
@@ -185,9 +190,7 @@ public sealed class CalendarPage : ContentPage
         actions.Children.Add(cancel);
         stack.Children.Add(actions);
 
-        var card = new Border { Padding = 14, Content = stack };
-        card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        _events.Children.Add(card);
+        _events.Children.Add(Ui.ListCard(stack, "info"));
     }
 
     private async Task CreateEventAsync()
@@ -303,16 +306,7 @@ public sealed class CalendarPage : ContentPage
 
     private void AddInfoCard(string title, string detail)
     {
-        var stack = new VerticalStackLayout { Spacing = 5 };
-        var heading = new Label { Text = title, FontSize = 16, FontAttributes = FontAttributes.Bold };
-        heading.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
-        var body = new Label { Text = detail, FontSize = 14 };
-        body.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
-        stack.Children.Add(heading);
-        stack.Children.Add(body);
-        var card = new Border { Padding = 14, Content = stack };
-        card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        _events.Children.Add(card);
+        _events.Children.Add(Ui.Empty(title, detail));
     }
 
     private void SetBusy(bool busy)
