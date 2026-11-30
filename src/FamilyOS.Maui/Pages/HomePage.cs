@@ -31,11 +31,15 @@ public sealed class HomePage : ContentPage
         ColumnDefinitions =
         {
             new ColumnDefinition(GridLength.Star),
-            new ColumnDefinition(GridLength.Star),
-            new ColumnDefinition(GridLength.Star),
             new ColumnDefinition(GridLength.Star)
         },
-        ColumnSpacing = 8
+        RowDefinitions =
+        {
+            new RowDefinition(GridLength.Auto),
+            new RowDefinition(GridLength.Auto)
+        },
+        ColumnSpacing = 10,
+        RowSpacing = 10
     };
     private readonly Grid _moduleGrid = new()
     {
@@ -179,16 +183,17 @@ public sealed class HomePage : ContentPage
 
         var pageBody = new VerticalStackLayout
         {
-            Padding = new Thickness(16, 8, 16, 28),
-            Spacing = 14,
+            Padding = new Thickness(18, 10, 18, 30),
+            Spacing = 16,
             Children =
             {
                 scan,
+                SectionLabel("YOUR FAMILY"),
                 membersScroll,
                 BuildStatusPanel(),
+                SectionLabel("TODAY AT A GLANCE"),
                 _statsGrid,
                 SectionLabel("EXPLORE FAMILYOS"),
-
                 _moduleGrid
             }
         };
@@ -230,11 +235,11 @@ public sealed class HomePage : ContentPage
 
         var border = new Border
         {
-            Padding = new Thickness(14, 14),
+            Padding = new Thickness(18, 18),
             StrokeThickness = 1,
             Content = inner
         };
-        border.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
+        border.SetDynamicResource(Border.BackgroundColorProperty, "BgGlow");
         border.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
         border.StrokeShape = new RoundRectangle { CornerRadius = 16 };
         return border;
@@ -312,7 +317,14 @@ public sealed class HomePage : ContentPage
     private void BindMembers(FamilyDto? family)
     {
         _members.Children.Clear();
-        if (family is null) return;
+        if (family is null || family.Members.All(m => !m.IsActive))
+        {
+            var empty = new Label { Text = "Your household members will appear here.", FontSize = 12, VerticalTextAlignment = TextAlignment.Center };
+            empty.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+            _members.Children.Add(empty);
+            return;
+        }
+
         foreach (var member in family.Members.Where(m => m.IsActive).OrderBy(m => m.DisplayName))
             _members.Children.Add(BuildMemberChip(member, family.CurrentMemberId == member.Id));
     }
@@ -362,7 +374,18 @@ public sealed class HomePage : ContentPage
     private void BindNextUp(PulseDto pulse)
     {
         _nextUpHost.Children.Clear();
-        if (pulse.NextAction is null) return;
+        if (pulse.NextAction is null)
+        {
+            var quiet = new Label
+            {
+                Text = "You’re all caught up. New family activity will show here.",
+                FontSize = 13,
+                LineBreakMode = LineBreakMode.WordWrap
+            };
+            quiet.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+            _nextUpHost.Children.Add(quiet);
+            return;
+        }
 
         var title = new Label
         {
@@ -399,7 +422,7 @@ public sealed class HomePage : ContentPage
             FontSize = 10,
             FontAttributes = FontAttributes.Bold,
             CharacterSpacing = 1.2,
-            TextColor = Color.FromArgb("#22D3EE")
+            TextColor = Color.FromArgb("#168F91")
         });
         _nextUpHost.Children.Add(title);
         _nextUpHost.Children.Add(sub);
@@ -410,28 +433,46 @@ public sealed class HomePage : ContentPage
     {
         _statsGrid.Children.Clear();
         var h = pulse.Household;
-        AddStat(0, "Approvals", h.RequestsAwaitingApproval.ToString());
-        AddStat(1, "Due today", h.TasksDueToday.ToString());
-        AddStat(2, "Accept", h.TasksNeedingAcceptance.ToString());
-        AddStat(3, "Up next", pulse.ComingUp.Count.ToString());
+        AddStat(0, 0, "Awaiting approval", h.RequestsAwaitingApproval.ToString());
+        AddStat(1, 0, "Due today", h.TasksDueToday.ToString());
+        AddStat(0, 1, "Need acceptance", h.TasksNeedingAcceptance.ToString());
+        AddStat(1, 1, "Coming up", pulse.ComingUp.Count.ToString());
     }
 
-    private void AddStat(int col, string label, string value)
+    private void AddStat(int col, int row, string label, string value)
     {
-        var v = new Label { Text = value, FontSize = 18, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center };
+        var v = new Label
+        {
+            Text = value,
+            FontSize = 25,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalTextAlignment = TextAlignment.Start
+        };
         v.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-        var l = new Label { Text = label, FontSize = 10, HorizontalTextAlignment = TextAlignment.Center };
+
+        var l = new Label
+        {
+            Text = label,
+            FontSize = 12,
+            HorizontalTextAlignment = TextAlignment.Start
+        };
         l.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+
+        var content = new VerticalStackLayout
+        {
+            Spacing = 4,
+            Children = { v, l }
+        };
         var box = new Border
         {
-            Padding = new Thickness(6, 10),
+            Padding = new Thickness(14, 12),
             StrokeThickness = 1,
-            Content = new VerticalStackLayout { Spacing = 2, Children = { v, l } }
+            Content = content
         };
         box.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
         box.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
-        box.StrokeShape = new RoundRectangle { CornerRadius = 12 };
-        _statsGrid.Add(box, col, 0);
+        box.StrokeShape = new RoundRectangle { CornerRadius = 16 };
+        _statsGrid.Add(box, col, row);
     }
 
     private void BindModules()
