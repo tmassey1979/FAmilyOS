@@ -67,7 +67,6 @@ public sealed class MealsPage : ContentPage
         var recipeHeading = Ui.Section("Recipe market");
         var recipeSubheading = new Label { Text = "Browse family favorites, find something new, and add ideas to this week’s vote.", FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
         recipeSubheading.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
-        recipeHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
         var newRecipe = new Button { Text = "＋ Create a recipe" };
         newRecipe.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         newRecipe.Clicked += async (_, _) => await CreateRecipeAsync();
