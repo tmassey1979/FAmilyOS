@@ -3,22 +3,22 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
-    <!-- Cool modern light: clean panels + electric cyan -->
-    <Color x:Key="BgPage">#EEF2F7</Color>
+    <!-- FamilyOS Aurora: warm, bright surfaces with confident blue and teal accents -->
+    <Color x:Key="BgPage">#F5F7FA</Color>
     <Color x:Key="BgSurface">#FFFFFF</Color>
-    <Color x:Key="BgGlow">#E0F2FE</Color>
-    <Color x:Key="BgSurfaceAlt">#E2E8F0</Color>
-    <Color x:Key="BorderSubtle">#CBD5E1</Color>
-    <Color x:Key="BorderAccent">#22D3EE55</Color>
-    <Color x:Key="TextPrimary">#0B1220</Color>
-    <Color x:Key="TextMuted">#64748B</Color>
-    <Color x:Key="TextOnAccent">#041018</Color>
-    <Color x:Key="AccentPrimary">#0891B2</Color>
-    <Color x:Key="AccentSecondary">#7C3AED</Color>
-    <Color x:Key="AccentGlow">#22D3EE</Color>
-    <Color x:Key="AccentDanger">#E11D48</Color>
-    <Color x:Key="AccentSuccess">#059669</Color>
-    <Color x:Key="AccentWarning">#D97706</Color>
-    <Color x:Key="OverlayScrim">#00000066</Color>
+    <Color x:Key="BgGlow">#EAF3FA</Color>
+    <Color x:Key="BgSurfaceAlt">#EEF2F6</Color>
+    <Color x:Key="BorderSubtle">#DFE6ED</Color>
+    <Color x:Key="BorderAccent">#3979B833</Color>
+    <Color x:Key="TextPrimary">#182638</Color>
+    <Color x:Key="TextMuted">#718096</Color>
+    <Color x:Key="TextOnAccent">#FFFFFF</Color>
+    <Color x:Key="AccentPrimary">#3979B8</Color>
+    <Color x:Key="AccentSecondary">#7867B7</Color>
+    <Color x:Key="AccentGlow">#168F91</Color>
+    <Color x:Key="AccentDanger">#D65C67</Color>
+    <Color x:Key="AccentSuccess">#26866C</Color>
+    <Color x:Key="AccentWarning">#C58A36</Color>
+    <Color x:Key="OverlayScrim">#18263866</Color>
 
 </ResourceDictionary>
