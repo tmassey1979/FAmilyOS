@@ -1,4 +1,5 @@
 using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Controls;
 
 namespace FamilyOS.Maui.Pages;
 
@@ -45,8 +46,7 @@ public sealed class MealsPage : ContentPage
         _today.Clicked += async (_, _) => { _weekStart = MealMonday(DateTime.UtcNow); await LoadAsync(); };
         _shopping.Clicked += async (_, _) => await AddWeekToShoppingAsync();
 
-        var heading = new Label { Text = "Meal plan", FontSize = 26, FontAttributes = FontAttributes.Bold };
-        heading.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
+        var heading = Ui.PageHeader("Meals", "Plan the week together");
         var range = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
@@ -60,12 +60,11 @@ public sealed class MealsPage : ContentPage
         _next.Clicked += (_, _) => weekLabel.Text = WeekLabel();
         _today.Clicked += (_, _) => weekLabel.Text = WeekLabel();
 
-        var nominationHeading = new Label { Text = "Family meal vote", FontSize = 22, FontAttributes = FontAttributes.Bold };
-        nominationHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
+        var nominationHeading = Ui.Section("Family meal vote");
         var nominateMeal = new Button { Text = "＋ Suggest a meal for this week" };
         nominateMeal.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         nominateMeal.Clicked += async (_, _) => await NominateMealAsync(null);
-        var recipeHeading = new Label { Text = "Recipe market", FontSize = 24, FontAttributes = FontAttributes.Bold };
+        var recipeHeading = Ui.Section("Recipe market");
         var recipeSubheading = new Label { Text = "Browse family favorites, find something new, and add ideas to this week’s vote.", FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
         recipeSubheading.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         recipeHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
@@ -111,9 +110,10 @@ public sealed class MealsPage : ContentPage
             Spacing = 14,
             Children =
             {
-                heading, range, browse, _today, _shopping, _status, _planItems,
-                new BoxView { HeightRequest = 1, Opacity = 0.25 },
+                heading, range, browse, _today, _shopping, _status,
+                Ui.Section("This week's plan"), _planItems,
                 nominationHeading, new Label { Text = "Everyone can suggest and vote. Parents make the final plan.", FontSize = 12 }, nominateMeal, _nominationItems,
+                recipeHeading, recipeSubheading, newRecipe, _recipeSearch, _recipeFilters, _recipeSort, _recipeItems, _recipeLoadMore
             }
         };
         Content = new RefreshView
@@ -193,10 +193,8 @@ public sealed class MealsPage : ContentPage
                     addDish.Clicked += async (_, _) => await EditMealAsync(day, slot, null);
                     stack.Children.Add(addDish);
                 }
-                var card = new Border { Padding = 0, StrokeThickness = 1, Content = stack };
-        stack.Padding = new Thickness(14);
-                card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-                _planItems.Children.Add(card);
+                stack.Padding = new Thickness(14);
+                _planItems.Children.Add(Ui.ListCard(stack, "info"));
             }
 
             _status.Text = $"{plan.Entries.Count} planned dish{(plan.Entries.Count == 1 ? "" : "es")} this week";
@@ -273,9 +271,7 @@ public sealed class MealsPage : ContentPage
                 actions.Children.Add(decide);
                 stack.Children.Add(actions);
             }
-            var card = new Border { Padding = 12, Content = stack };
-            card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-            _nominationItems.Children.Add(card);
+            _nominationItems.Children.Add(Ui.ListCard(stack, "violet"));
         }
     }
 
@@ -467,9 +463,7 @@ public sealed class MealsPage : ContentPage
             actions.Children.Add(delete);
         }
         stack.Children.Add(actions);
-        var card = new Border { Padding = 14, Content = stack };
-        card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        _recipeItems.Children.Add(card);
+        _recipeItems.Children.Add(Ui.ListCard(stack, "muted"));
     }
 
     private void RenderRecipes()
@@ -717,15 +711,6 @@ public sealed class MealsPage : ContentPage
 
     private static void AddInfo(VerticalStackLayout target, string title, string detail)
     {
-        var stack = new VerticalStackLayout { Spacing = 5 };
-        var heading = new Label { Text = title, FontSize = 15, FontAttributes = FontAttributes.Bold };
-        heading.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
-        var body = new Label { Text = detail, FontSize = 13 };
-        body.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
-        stack.Children.Add(heading);
-        stack.Children.Add(body);
-        var card = new Border { Padding = 14, Content = stack };
-        card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        target.Children.Add(card);
+        target.Children.Add(Ui.Empty(title, detail));
     }
 }
