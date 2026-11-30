@@ -1,4 +1,5 @@
 using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Controls;
 
 namespace FamilyOS.Maui.Pages;
 
@@ -242,10 +243,5 @@ public sealed partial class BudgetPage
         return track;
     }
 
-    private static Border Card(View content)
-    {
-        var border = new Border { Padding = 14, Content = content };
-        border.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        return border;
-    }
+    private static Border Card(View content) => Ui.Card(content);
 }
