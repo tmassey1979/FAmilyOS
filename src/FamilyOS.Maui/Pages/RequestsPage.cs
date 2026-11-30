@@ -724,7 +724,7 @@ public sealed class RequestsPage : ContentPage
             }
         }
 
-        if (!_showQueue && request.Status == "Draft")
+        if (!_showQueue && request.Status is "Draft" or "WaitingForInformation")
         {
             var editDraft = new Button { Text = "Edit draft", FontSize = 13, HorizontalOptions = LayoutOptions.Start };
             editDraft.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
@@ -893,8 +893,8 @@ public sealed class RequestsPage : ContentPage
             return new[] { ("approve", "Approve", true), ("conditional-approve", "Approve with condition", false), ("deny", "Deny", false) };
         if (queue && status == "ConditionallyApproved")
             return new[] { ("add-condition", "Add condition", false), ("deny", "Reject request", false) };
-        if (!queue && status == "Draft")
-            return new[] { ("submit", "Submit", true), ("cancel", "Withdraw", false) };
+        if (!queue && status is "Draft" or "WaitingForInformation")
+            return new[] { ("submit", "Submit / resubmit", true), ("cancel", "Withdraw", false) };
         if (!queue && status is "Submitted" or "PendingApproval" or "UnderReview" or "WaitingForInformation")
             return new[] { ("cancel", "Withdraw", false) };
         return Array.Empty<(string, string, bool)>();
