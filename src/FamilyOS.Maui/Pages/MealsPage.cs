@@ -15,7 +15,7 @@ public sealed class MealsPage : ContentPage
     private const int RecipeBatchSize = 24;
     private int _recipeTotalCount;
     private readonly SearchBar _recipeSearch = new() { Placeholder = "Search meals, ingredients, or cuisine…", FontSize = 14 };
-    private readonly HorizontalStackLayout _recipeFilters = new() { Spacing = 8 };
+    private readonly FlexLayout _recipeFilters = new() { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
     private readonly Picker _recipeSort = new() { Title = "Sort recipes", WidthRequest = 170 };
     private List<RecipeDto> _allRecipes = new();
     private List<RecipeMemberPreferenceDto> _recipePreferences = new();
@@ -93,7 +93,7 @@ public sealed class MealsPage : ContentPage
             _recipeFilters.Children.Add(chip);
         }
 
-        var browse = new HorizontalStackLayout { Spacing = 8 };
+        var browse = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
         var recipesLink = new Button { Text = "Recipe library", FontSize = 12 };
         recipesLink.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         recipesLink.Clicked += async (_, _) => await Shell.Current.GoToAsync(nameof(RecipesPage));
@@ -255,7 +255,7 @@ public sealed class MealsPage : ContentPage
 
             if (nomination.Status == "Open")
             {
-                var actions = new HorizontalStackLayout { Spacing = 8 };
+                var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
                 var vote = new Button { Text = nomination.HasVoted ? "♥ Voted" : "♡ Vote", FontSize = 12 };
                 vote.SetDynamicResource(VisualElement.StyleProperty, nomination.HasVoted ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
                 vote.Clicked += async (_, _) =>
@@ -426,7 +426,7 @@ public sealed class MealsPage : ContentPage
         }
 
         var myPreference = familyPreferences.FirstOrDefault(x => x.IsCurrentMember);
-        var feedbackActions = new HorizontalStackLayout { Spacing = 6 };
+        var feedbackActions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
         var favorite = new Button { Text = myPreference?.IsFavorite == true ? "♥ Saved" : "♡ Favorite", FontSize = 11 };
         favorite.SetDynamicResource(VisualElement.StyleProperty, myPreference?.IsFavorite == true ? "FoPrimaryButtonStyle" : "FoGhostButtonStyle");
         favorite.Clicked += async (_, _) => await SaveRecipePreferenceAsync(recipe, myPreference?.Preference, !(myPreference?.IsFavorite ?? false));
