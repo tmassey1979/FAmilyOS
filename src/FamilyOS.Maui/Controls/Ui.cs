@@ -4,8 +4,8 @@ using Microsoft.Maui.Layouts;
 namespace FamilyOS.Maui.Controls;
 
 /// <summary>
-/// Shared Merge-2 command-center UI language for all MAUI pages.
-/// Deep charcoal panels, cyan brackets, pills, compact actions, module tiles.
+/// Shared Aurora design system for all MAUI pages.
+/// Light-first surfaces, calm contrast, teal accents, flexible cards and touch-friendly controls.
 /// </summary>
 public static class Ui
 {
@@ -224,8 +224,14 @@ public static class Ui
         return btn;
     }
 
-    public static HorizontalStackLayout ActionRow() =>
-        new() { Spacing = 0 };
+    public static FlexLayout ActionRow() =>
+        new()
+        {
+            Direction = FlexDirection.Row,
+            Wrap = FlexWrap.Wrap,
+            AlignItems = FlexAlignItems.Center,
+            JustifyContent = FlexJustify.Start
+        };
 
     public static Button PrimaryCta(string text)
     {
