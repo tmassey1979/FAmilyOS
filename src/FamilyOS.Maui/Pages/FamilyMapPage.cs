@@ -500,13 +500,13 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            var choices = trips.Select(trip =>
+            var choices = trips.Select((trip, index) =>
             {
                 var start = DateTime.SpecifyKind(trip.StartedAtUtc, DateTimeKind.Utc).ToLocalTime();
                 var distance = trip.DistanceMeters >= 1000
                     ? $"{trip.DistanceMeters / 1000:0.0} km"
                     : $"{trip.DistanceMeters:0} m";
-                return $"{start:g} · {distance} · {trip.DurationMinutes:0} min";
+                return $"{start:g} · {distance} · {trip.DurationMinutes:0} min · #{index + 1}";
             }).ToArray();
 
             _historyStatus.Text = $"{member.DisplayName}: {trips.Count} trip(s) in the last 30 days.";
@@ -519,6 +519,8 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
             var tripEnd = new DateTimeOffset(DateTime.SpecifyKind(chosen.EndedAtUtc, DateTimeKind.Utc));
             var routeFrom = tripStart.AddMinutes(-2);
             var routeTo = tripEnd.AddMinutes(2);
+            var oldestAllowed = DateTimeOffset.UtcNow.AddDays(-30);
+            if (routeFrom < oldestAllowed) routeFrom = oldestAllowed;
             if (routeTo - routeFrom > TimeSpan.FromDays(7))
                 routeFrom = routeTo.AddDays(-7);
 
