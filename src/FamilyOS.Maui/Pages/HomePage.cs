@@ -526,7 +526,7 @@ public sealed class HomePage : ContentPage
                 {
                     Text = "›   " + feature.Title, FontSize = 13, HeightRequest = 44,
                     Padding = new Thickness(18, 0), HorizontalOptions = LayoutOptions.Fill,
-                    HorizontalTextAlignment = TextAlignment.Start, BackgroundColor = Colors.Transparent, CornerRadius = 0
+                    BackgroundColor = Colors.Transparent, CornerRadius = 0
                 };
                 action.SetDynamicResource(Button.TextColorProperty, "TextPrimary");
                 action.Clicked += async (_, _) =>
