@@ -1,13 +1,14 @@
 # Design principles
 
-FamilyOS is a **sci-fi modern household command center** — sharp, colorful, and easy to use.
+FamilyOS is a **modern family companion** with a subtle futuristic edge: welcoming, clear and capable without feeling like an admin console.
 
-- **Dark-first command UI**: deep space backgrounds (`#0A0E14`), navy panels, electric cyan accents
-- **Clear hierarchy**: what needs attention now vs background context
-- **High-energy accents**: cyan primary (`#22D3EE`), violet secondary (`#A78BFA`), punchy status colors
-- **Modern controls**: 52dp touch targets, 14–18 radius, accent-edged secondary buttons
-- **Semantic color only for meaning** (success / warning / danger) — never decoration that confuses status
-- Strong readability and WCAG AA contrast on dark surfaces
-- Respect reduced-motion and dynamic type
+- **Light-first, calm surfaces**: warm near-white page backgrounds, crisp white cards and a softened blue-charcoal dark alternative.
+- **Clear hierarchy**: show what needs attention now; keep secondary tools behind understandable categories.
+- **Confident accents**: blue for primary actions, teal for positive emphasis, violet for occasional distinction.
+- **Progressive disclosure**: prefer a small number of meaningful destinations over large grids of equally weighted feature shortcuts.
+- **Modern controls**: comfortable 48–52dp touch targets, generous spacing, rounded surfaces and restrained elevation.
+- **Semantic color only for meaning** (success / warning / danger) — never decoration that confuses status.
+- Strong readability and WCAG AA contrast in both themes.
+- Respect reduced-motion and dynamic type.
 
-Avoid: flat gray utility UI, tiny hit targets, muddy borders, pure black without hierarchy, decorative noise that obscures actions.
+Avoid: dark dashboards as the default, flat gray utility UI, tiny hit targets, muddy borders, pure black without hierarchy, and decorative noise that obscures actions.

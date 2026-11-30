@@ -39,37 +39,27 @@ public sealed class HomePage : ContentPage
     };
     private readonly Grid _moduleGrid = new()
     {
-        ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
-        ColumnSpacing = 10,
+        ColumnDefinitions = { new ColumnDefinition(GridLength.Star) },
         RowSpacing = 10
     };
     private readonly HorizontalStackLayout _members = new() { Spacing = 12 };
     private readonly Button _editToggle = new()
     {
-        Text = "Edit",
+        Text = "All features",
         FontSize = 14,
         Padding = new Thickness(14, 6),
         HeightRequest = 36,
         VerticalOptions = LayoutOptions.Center,
         HorizontalOptions = LayoutOptions.End,
         BackgroundColor = Colors.Transparent,
-        TextColor = Color.FromArgb("#45F3FF")
-    };
-    private readonly Label _editHint = new()
-    {
-        Text = "Drag modules to reorder. Your layout is saved on this device.",
-        FontSize = 12,
-        IsVisible = false,
-        LineBreakMode = LineBreakMode.WordWrap
+
     };
 
-    private bool _editMode;
     private bool _loading;
     private bool _headerApplied;
     private FamilyDto? _family;
     private List<ModuleDef> _modules = [];
-    private string? _dragKey;
-
+    private string? _expandedGroupKey;
     private static readonly ModuleDef[] DefaultModules =
     [
         new("tasks", "Tasks", "Assigned work", nameof(TasksPage), "☑"),
@@ -107,8 +97,9 @@ public sealed class HomePage : ContentPage
         Title = "Home";
         _greeting.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         _roleHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        _editHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        _editToggle.Clicked += (_, _) => ToggleEditMode();
+
+        _editToggle.SetDynamicResource(Button.TextColorProperty, "AccentPrimary");
+        _editToggle.Clicked += async (_, _) => await OpenFeaturePickerAsync();
 
         _modules = LoadModuleOrder();
         Content = BuildShell();
@@ -122,7 +113,7 @@ public sealed class HomePage : ContentPage
             // Re-adding the same Button instance throws (already has a parent).
             if (_headerApplied && Shell.GetTitleView(this) is not null && _editToggle.Parent is not null)
             {
-                _editToggle.Text = _editMode ? "Done" : "Edit";
+                _editToggle.Text = "All features";
                 return;
             }
 
@@ -149,7 +140,7 @@ public sealed class HomePage : ContentPage
             {
                 Padding = new Thickness(8, 0, 8, 0),
                 HeightRequest = 52,
-                BackgroundColor = Color.FromArgb("#070B14"),
+                
                 ColumnDefinitions =
                 {
                     new ColumnDefinition(GridLength.Star),
@@ -158,12 +149,13 @@ public sealed class HomePage : ContentPage
                 HorizontalOptions = LayoutOptions.Fill,
                 VerticalOptions = LayoutOptions.Center
             };
+            header.SetDynamicResource(Grid.BackgroundColorProperty, "BgSurface");
             header.Add(logo, 0, 0);
             header.Add(_editToggle, 1, 0);
 
             Shell.SetTitleView(this, header);
             _headerApplied = true;
-            _editToggle.Text = _editMode ? "Done" : "Edit";
+            _editToggle.Text = "All features";
         }
         catch
         {
@@ -195,8 +187,8 @@ public sealed class HomePage : ContentPage
                 membersScroll,
                 BuildStatusPanel(),
                 _statsGrid,
-                SectionLabel("COMMAND MODULES"),
-                _editHint,
+                SectionLabel("EXPLORE FAMILYOS"),
+
                 _moduleGrid
             }
         };
@@ -271,16 +263,6 @@ public sealed class HomePage : ContentPage
         ApplyShellHeader();
         if (!_loading)
             await LoadAsync();
-    }
-
-    private void ToggleEditMode()
-    {
-        _editMode = !_editMode;
-        _editToggle.Text = _editMode ? "Done" : "Edit";
-        _editHint.IsVisible = _editMode;
-        if (!_editMode)
-            SaveModuleOrder();
-        BindModules();
     }
 
     private async Task LoadAsync()
@@ -405,8 +387,8 @@ public sealed class HomePage : ContentPage
             Padding = new Thickness(14, 0),
             HorizontalOptions = LayoutOptions.Start
         };
-        cta.BackgroundColor = Color.FromArgb("#22D3EE");
-        cta.TextColor = Color.FromArgb("#0A0E14");
+        cta.SetDynamicResource(Button.BackgroundColorProperty, "AccentPrimary");
+        cta.SetDynamicResource(Button.TextColorProperty, "TextOnAccent");
         cta.CornerRadius = 18;
         var action = pulse.NextAction;
         cta.Clicked += async (_, _) => await OpenNextActionAsync(action);
@@ -457,162 +439,122 @@ public sealed class HomePage : ContentPage
         _moduleGrid.Children.Clear();
         _moduleGrid.RowDefinitions.Clear();
 
-        var rows = (_modules.Count + 1) / 2;
-        for (var r = 0; r < rows; r++)
-            _moduleGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-
-        for (var i = 0; i < _modules.Count; i++)
+        // Keep the home screen focused on five understandable destinations.
+        // Individual features remain available inside each category and through All features.
+        var groups = new[]
         {
-            var col = i % 2;
-            var row = i / 2;
-            _moduleGrid.Add(BuildModuleCard(_modules[i], i), col, row);
+            new ModuleGroup("daily", "Daily life", "Tasks, requests & calendar", "☑",
+                new[] { "tasks", "requests", "calendar" }),
+            new ModuleGroup("family", "Family", "People, conversations & check-ins", "♧",
+                new[] { "family", "chat", "checkins", "outcomes" }),
+            new ModuleGroup("home", "Home & meals", "Meals, recipes & shopping", "⌂",
+                new[] { "meals", "recipes", "ingredients", "shopping" }),
+            new ModuleGroup("places", "Places", "Map, location & saved places", "⌖",
+                new[] { "map", "location", "places" }),
+            new ModuleGroup("safety", "Alerts & safety", "Notifications & emergency help", "♡",
+                new[] { "notifications", "sos" })
+        };
+
+        for (var i = 0; i < groups.Length; i++)
+        {
+            var row = i;
+            if (row >= _moduleGrid.RowDefinitions.Count)
+                _moduleGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            _moduleGrid.Add(BuildCategoryCard(groups[i]), 0, row);
         }
     }
 
-    private View BuildModuleCard(ModuleDef mod, int index)
+    private View BuildCategoryCard(ModuleGroup group)
     {
-        var t = new Label { Text = mod.Title, FontSize = 15, FontAttributes = FontAttributes.Bold };
-        t.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-        var s = new Label { Text = mod.Subtitle, FontSize = 11 };
-        s.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+        var features = _modules.Where(m => group.ModuleKeys.Contains(m.Key, StringComparer.OrdinalIgnoreCase)).ToList();
+        var expanded = string.Equals(_expandedGroupKey, group.Key, StringComparison.OrdinalIgnoreCase);
 
         var icon = new Label
         {
-            Text = mod.Glyph,
-            FontSize = 25,
-            FontAttributes = FontAttributes.Bold,
-            HorizontalTextAlignment = TextAlignment.Center,
-            VerticalTextAlignment = TextAlignment.Center,
-            WidthRequest = 42,
-            HeightRequest = 42
+            Text = group.Glyph, FontSize = 25, WidthRequest = 44, HeightRequest = 44,
+            VerticalTextAlignment = TextAlignment.Center, HorizontalTextAlignment = TextAlignment.Center
         };
-        icon.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
+        icon.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
 
-        var titleRow = new HorizontalStackLayout
+        var title = new Label { Text = group.Title, FontSize = 15, FontAttributes = FontAttributes.Bold };
+        title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        var subtitle = new Label { Text = group.Subtitle, FontSize = 11, LineBreakMode = LineBreakMode.WordWrap };
+        subtitle.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+        var count = new Label
         {
-            Spacing = 10,
-            Children =
+            Text = expanded ? "⌃" : features.Count.ToString() + "  ›",
+            FontSize = 13, VerticalTextAlignment = TextAlignment.Center
+        };
+        count.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
+
+        var header = new Grid
+        {
+            Padding = new Thickness(14, 10),
+            ColumnDefinitions =
             {
-                icon,
-                new VerticalStackLayout
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto)
+            },
+            ColumnSpacing = 12
+        };
+        header.Add(icon, 0, 0);
+        header.Add(new VerticalStackLayout
+        {
+            Spacing = 3, VerticalOptions = LayoutOptions.Center, Children = { title, subtitle }
+        }, 1, 0);
+        header.Add(count, 2, 0);
+
+        var body = new VerticalStackLayout { Spacing = 0 };
+        body.Children.Add(header);
+        var headerTap = new TapGestureRecognizer();
+        headerTap.Tapped += (_, _) =>
+        {
+            _expandedGroupKey = expanded ? null : group.Key;
+            BindModules();
+        };
+        header.GestureRecognizers.Add(headerTap);
+
+        if (expanded)
+        {
+            var divider = new BoxView { HeightRequest = 1, Opacity = 0.65 };
+            divider.SetDynamicResource(BoxView.ColorProperty, "BorderSubtle");
+            body.Children.Add(divider);
+            foreach (var feature in features)
+            {
+                var action = new Button
                 {
-                    Spacing = 4,
-                    Children = { t, s },
-                    VerticalOptions = LayoutOptions.Center
-                }
+                    Text = "›   " + feature.Title, FontSize = 13, HeightRequest = 44,
+                    Padding = new Thickness(18, 0), HorizontalOptions = LayoutOptions.Fill,
+                    HorizontalTextAlignment = TextAlignment.Start, BackgroundColor = Colors.Transparent, CornerRadius = 0
+                };
+                action.SetDynamicResource(Button.TextColorProperty, "TextPrimary");
+                action.Clicked += async (_, _) =>
+                {
+                    try { await Shell.Current.GoToAsync(feature.Route); }
+                    catch { /* Route registration is handled by the shell. */ }
+                };
+                body.Children.Add(action);
             }
-        };
-
-        var body = new VerticalStackLayout { Spacing = 6, Padding = new Thickness(14) };
-        body.Children.Add(titleRow);
-
-        if (_editMode)
-        {
-            var handle = new Label
-            {
-                Text = "⠿  Drag to move",
-                FontSize = 11,
-                HorizontalTextAlignment = TextAlignment.Center
-            };
-            handle.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
-
-            var up = new Button
-            {
-                Text = "↑",
-                FontSize = 14,
-                WidthRequest = 40,
-                HeightRequest = 32,
-                Padding = 0,
-                IsEnabled = index > 0,
-                BackgroundColor = Colors.Transparent,
-                TextColor = Color.FromArgb("#45F3FF")
-            };
-            up.Clicked += (_, _) => MoveModule(index, index - 1);
-
-            var down = new Button
-            {
-                Text = "↓",
-                FontSize = 14,
-                WidthRequest = 40,
-                HeightRequest = 32,
-                Padding = 0,
-                IsEnabled = index < _modules.Count - 1,
-                BackgroundColor = Colors.Transparent,
-                TextColor = Color.FromArgb("#45F3FF")
-            };
-            down.Clicked += (_, _) => MoveModule(index, index + 1);
-
-            var controls = new HorizontalStackLayout
-            {
-                Spacing = 6,
-                HorizontalOptions = LayoutOptions.Center,
-                Children = { up, down }
-            };
-            body.Children.Add(handle);
-            body.Children.Add(controls);
         }
 
-        var border = new Border
-        {
-            StrokeThickness = _editMode ? 2 : 1,
-            Content = body
-        };
-        border.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
-        border.SetDynamicResource(Border.StrokeProperty, _editMode ? "AccentPrimary" : "BorderSubtle");
-        border.StrokeShape = new RoundRectangle { CornerRadius = 14 };
-
-        if (_editMode)
-        {
-            var drag = new DragGestureRecognizer { CanDrag = true };
-            drag.DragStarting += (_, e) =>
-            {
-                _dragKey = mod.Key;
-                e.Data.Text = mod.Key;
-                e.Data.Properties["moduleKey"] = mod.Key;
-            };
-            border.GestureRecognizers.Add(drag);
-
-            var drop = new DropGestureRecognizer { AllowDrop = true };
-            drop.DragOver += (_, e) => e.AcceptedOperation = DataPackageOperation.Move;
-            drop.Drop += (_, e) =>
-            {
-                e.Handled = true;
-                var fromKey = _dragKey;
-                if (string.IsNullOrEmpty(fromKey) && e.Data.Properties.TryGetValue("moduleKey", out var prop))
-                    fromKey = prop?.ToString();
-                if (string.IsNullOrEmpty(fromKey) || fromKey == mod.Key)
-                    return;
-
-                var from = _modules.FindIndex(m => m.Key == fromKey);
-                var to = _modules.FindIndex(m => m.Key == mod.Key);
-                if (from < 0 || to < 0) return;
-                MoveModule(from, to);
-            };
-            border.GestureRecognizers.Add(drop);
-        }
-        else
-        {
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += async (_, _) =>
-            {
-                try { await Shell.Current.GoToAsync(mod.Route); }
-                catch { /* ignore */ }
-            };
-            border.GestureRecognizers.Add(tap);
-        }
-
-        return border;
+        var card = new Border { StrokeThickness = 1, Content = body };
+        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
+        card.SetDynamicResource(Border.StrokeProperty, expanded ? "AccentPrimary" : "BorderSubtle");
+        card.StrokeShape = new RoundRectangle { CornerRadius = 18 };
+        return card;
     }
 
-    private void MoveModule(int from, int to)
+    private async Task OpenFeaturePickerAsync()
     {
-        if (from < 0 || to < 0 || from >= _modules.Count || to >= _modules.Count || from == to)
-            return;
-        var item = _modules[from];
-        _modules.RemoveAt(from);
-        _modules.Insert(to, item);
-        SaveModuleOrder();
-        BindModules();
+        var options = _modules.Select(m => m.Title).ToArray();
+        var selected = await DisplayActionSheet("All features", "Cancel", null, options);
+        var module = _modules.FirstOrDefault(m => string.Equals(m.Title, selected, StringComparison.Ordinal));
+        if (module is not null)
+        {
+            try { await Shell.Current.GoToAsync(module.Route); }
+            catch { /* Route registration is handled by the shell. */ }
+        }
     }
 
     private List<ModuleDef> LoadModuleOrder()
@@ -642,17 +584,7 @@ public sealed class HomePage : ContentPage
         return DefaultModules.ToList();
     }
 
-    private void SaveModuleOrder()
-    {
-        try
-        {
-            var keys = _modules.Select(m => m.Key).ToList();
-            Preferences.Default.Set(ModuleOrderPrefsKey, JsonSerializer.Serialize(keys));
-        }
-        catch { /* non-fatal */ }
-    }
-
-    private async Task OpenNextActionAsync(PulseNextActionDto action)
+private async Task OpenNextActionAsync(PulseNextActionDto action)
     {
         try
         {
@@ -700,4 +632,5 @@ public sealed class HomePage : ContentPage
     }
 
     private sealed record ModuleDef(string Key, string Title, string Subtitle, string Route, string Glyph);
+    private sealed record ModuleGroup(string Key, string Title, string Subtitle, string Glyph, string[] ModuleKeys);
 }

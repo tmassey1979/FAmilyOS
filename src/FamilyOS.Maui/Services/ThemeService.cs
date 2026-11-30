@@ -1,9 +1,9 @@
 namespace FamilyOS.Maui.Services;
 
 /// <summary>
-/// Runtime theme preference. Updates Application.UserAppTheme and overlays semantic
-/// color keys so pages using {StaticResource BgPage} etc. reflect the active theme.
-/// Sci-fi / command-center palette: deep space + electric cyan.
+/// Runtime theme preference. Applies the semantic palette without requiring a restart.
+/// FamilyOS Aurora uses a light-first, warm-neutral interface and a softened blue-charcoal
+/// dark alternative. Existing explicit user preferences are preserved.
 /// </summary>
 public enum AppThemePreference
 {
@@ -25,42 +25,44 @@ public sealed class ThemeService : IThemeService
 
     private static readonly Dictionary<string, Color> Light = new(StringComparer.Ordinal)
     {
-        ["BgPage"] = Color.FromArgb("#EEF2F7"),
+        ["BgPage"] = Color.FromArgb("#F5F7FA"),
         ["BgSurface"] = Color.FromArgb("#FFFFFF"),
-        ["BgSurfaceAlt"] = Color.FromArgb("#E2E8F0"),
-        ["BgGlow"] = Color.FromArgb("#E0F2FE"),
-        ["BorderSubtle"] = Color.FromArgb("#CBD5E1"),
-        ["BorderAccent"] = Color.FromArgb("#22D3EE55"),
-        ["TextPrimary"] = Color.FromArgb("#0B1220"),
-        ["TextMuted"] = Color.FromArgb("#64748B"),
-        ["TextOnAccent"] = Color.FromArgb("#041018"),
-        ["AccentPrimary"] = Color.FromArgb("#0891B2"),
-        ["AccentSecondary"] = Color.FromArgb("#7C3AED"),
-        ["AccentGlow"] = Color.FromArgb("#22D3EE"),
-        ["AccentDanger"] = Color.FromArgb("#E11D48"),
-        ["AccentSuccess"] = Color.FromArgb("#059669"),
-        ["AccentWarning"] = Color.FromArgb("#D97706"),
-        ["OverlayScrim"] = Color.FromArgb("#00000066"),
+        ["BgSurfaceAlt"] = Color.FromArgb("#EEF2F6"),
+        ["BgGlow"] = Color.FromArgb("#EAF3FA"),
+        ["BorderSubtle"] = Color.FromArgb("#DFE6ED"),
+        ["BorderAccent"] = Color.FromArgb("#3979B833"),
+        ["TextPrimary"] = Color.FromArgb("#182638"),
+        ["TextMuted"] = Color.FromArgb("#718096"),
+        ["TextSecondary"] = Color.FromArgb("#596B7F"),
+        ["TextOnAccent"] = Color.FromArgb("#FFFFFF"),
+        ["AccentPrimary"] = Color.FromArgb("#3979B8"),
+        ["AccentSecondary"] = Color.FromArgb("#7867B7"),
+        ["AccentGlow"] = Color.FromArgb("#168F91"),
+        ["AccentDanger"] = Color.FromArgb("#D65C67"),
+        ["AccentSuccess"] = Color.FromArgb("#26866C"),
+        ["AccentWarning"] = Color.FromArgb("#C58A36"),
+        ["OverlayScrim"] = Color.FromArgb("#18263866"),
     };
 
     private static readonly Dictionary<string, Color> Dark = new(StringComparer.Ordinal)
     {
-        ["BgPage"] = Color.FromArgb("#0A0E14"),
-        ["BgSurface"] = Color.FromArgb("#121A2B"),
-        ["BgSurfaceAlt"] = Color.FromArgb("#1A2438"),
-        ["BgGlow"] = Color.FromArgb("#152033"),
-        ["BorderSubtle"] = Color.FromArgb("#2A3A55"),
-        ["BorderAccent"] = Color.FromArgb("#22D3EE40"),
-        ["TextPrimary"] = Color.FromArgb("#F1F5F9"),
-        ["TextMuted"] = Color.FromArgb("#94A3B8"),
-        ["TextOnAccent"] = Color.FromArgb("#041018"),
-        ["AccentPrimary"] = Color.FromArgb("#22D3EE"),
-        ["AccentSecondary"] = Color.FromArgb("#A78BFA"),
-        ["AccentGlow"] = Color.FromArgb("#67E8F9"),
-        ["AccentDanger"] = Color.FromArgb("#FB7185"),
-        ["AccentSuccess"] = Color.FromArgb("#34D399"),
-        ["AccentWarning"] = Color.FromArgb("#FBBF24"),
-        ["OverlayScrim"] = Color.FromArgb("#000000B3"),
+        ["BgPage"] = Color.FromArgb("#172333"),
+        ["BgSurface"] = Color.FromArgb("#202F42"),
+        ["BgSurfaceAlt"] = Color.FromArgb("#2B3B50"),
+        ["BgGlow"] = Color.FromArgb("#263B50"),
+        ["BorderSubtle"] = Color.FromArgb("#3B5068"),
+        ["BorderAccent"] = Color.FromArgb("#63A7D944"),
+        ["TextPrimary"] = Color.FromArgb("#F2F6FA"),
+        ["TextMuted"] = Color.FromArgb("#A8B8C8"),
+        ["TextSecondary"] = Color.FromArgb("#C0CCD8"),
+        ["TextOnAccent"] = Color.FromArgb("#102033"),
+        ["AccentPrimary"] = Color.FromArgb("#78B5E5"),
+        ["AccentSecondary"] = Color.FromArgb("#B2A5E5"),
+        ["AccentGlow"] = Color.FromArgb("#70C9C3"),
+        ["AccentDanger"] = Color.FromArgb("#F18A91"),
+        ["AccentSuccess"] = Color.FromArgb("#70C6A5"),
+        ["AccentWarning"] = Color.FromArgb("#E8BB70"),
+        ["OverlayScrim"] = Color.FromArgb("#08132199"),
     };
 
     public AppThemePreference Preference { get; private set; }
@@ -69,10 +71,11 @@ public sealed class ThemeService : IThemeService
 
     public ThemeService()
     {
-        var stored = Preferences.Default.Get(PreferenceKey, nameof(AppThemePreference.Dark));
-        Preference = Enum.TryParse<AppThemePreference>(stored, out var p)
-            ? p
-            : AppThemePreference.Dark;
+        // Light is the first-run default. Keep an explicit preference chosen by the user.
+        var stored = Preferences.Default.Get(PreferenceKey, nameof(AppThemePreference.Light));
+        Preference = Enum.TryParse<AppThemePreference>(stored, out var preference)
+            ? preference
+            : AppThemePreference.Light;
         Apply(Preference);
     }
 
