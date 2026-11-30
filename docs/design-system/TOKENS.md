@@ -2,24 +2,25 @@
 
 All values live in MAUI resource dictionaries under `src/FamilyOS.Maui/Resources/`.
 
-## Semantic colors (theme-aware) — sci-fi command palette
+## Semantic colors (theme-aware) — Aurora
 
 | Resource | Light | Dark |
 |----------|-------|------|
-| `BgPage` | `#EEF2F7` | `#0A0E14` |
-| `BgSurface` | `#FFFFFF` | `#121A2B` |
-| `BgSurfaceAlt` | `#E2E8F0` | `#1A2438` |
-| `BorderSubtle` | `#CBD5E1` | `#2A3A55` |
-| `BorderAccent` | `#22D3EE55` | `#22D3EE40` |
-| `TextPrimary` | `#0B1220` | `#F1F5F9` |
-| `TextMuted` | `#64748B` | `#94A3B8` |
-| `TextOnAccent` | `#041018` | `#041018` |
-| `AccentPrimary` | `#0891B2` | `#22D3EE` |
-| `AccentSecondary` | `#7C3AED` | `#A78BFA` |
-| `AccentGlow` | `#22D3EE` | `#67E8F9` |
-| `AccentDanger` | `#E11D48` | `#FB7185` |
-| `AccentSuccess` | `#059669` | `#34D399` |
-| `AccentWarning` | `#D97706` | `#FBBF24` |
+| `BgPage` | `#F5F7FA` | `#172333` |
+| `BgSurface` | `#FFFFFF` | `#202F42` |
+| `BgSurfaceAlt` | `#EEF2F6` | `#2B3B50` |
+| `BorderSubtle` | `#DFE6ED` | `#3B5068` |
+| `BorderAccent` | `#3979B833` | `#63A7D944` |
+| `TextPrimary` | `#182638` | `#F2F6FA` |
+| `TextSecondary` | `#596B7F` | `#C0CCD8` |
+| `TextMuted` | `#718096` | `#A8B8C8` |
+| `TextOnAccent` | `#FFFFFF` | `#102033` |
+| `AccentPrimary` | `#3979B8` | `#78B5E5` |
+| `AccentSecondary` | `#7867B7` | `#B2A5E5` |
+| `AccentGlow` | `#168F91` | `#70C9C3` |
+| `AccentDanger` | `#D65C67` | `#F18A91` |
+| `AccentSuccess` | `#26866C` | `#70C6A5` |
+| `AccentWarning` | `#C58A36` | `#E8BB70` |
 
 ## Spacing & radii
 
@@ -30,15 +31,15 @@ All values live in MAUI resource dictionaries under `src/FamilyOS.Maui/Resources
 
 | Style | Role |
 |-------|------|
-| `FoPrimaryButtonStyle` | Solid cyan CTA |
-| `FoSecondaryButtonStyle` | Surface + cyan border |
-| `FoAccentButtonStyle` | Violet secondary CTA |
-| `FoDangerButtonStyle` | Rose destructive |
-| `FoGhostButtonStyle` | Transparent + cyan text |
+| `FoPrimaryButtonStyle` | Solid primary action |
+| `FoSecondaryButtonStyle` | Surface + subtle accent border |
+| `FoAccentButtonStyle` | Violet secondary action |
+| `FoDangerButtonStyle` | Destructive action |
+| `FoGhostButtonStyle` | Transparent secondary action |
 
 ## Card styles
 
 | Style | Role |
 |-------|------|
 | `FoCardFrameStyle` | Default panel |
-| `FoCardAccentFrameStyle` | Highlight / next-up (cyan edge) |
+| `FoCardAccentFrameStyle` | Highlight / next-up panel |
