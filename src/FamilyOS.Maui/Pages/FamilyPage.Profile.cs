@@ -39,22 +39,24 @@ public sealed partial class FamilyPage
             };
         }
 
-        return new Border
+        var initialsLabel = new Label
+        {
+            Text = initials.Length > 2 ? initials[..2] : initials,
+            HorizontalTextAlignment = TextAlignment.Center,
+            VerticalTextAlignment = TextAlignment.Center,
+            FontAttributes = FontAttributes.Bold
+        };
+        initialsLabel.SetDynamicResource(Label.TextColorProperty, isYou ? "TextOnAccent" : "TextPrimary");
+        var avatar = new Border
         {
             WidthRequest = 44,
             HeightRequest = 44,
             StrokeThickness = 0,
-            BackgroundColor = Color.FromArgb(isYou ? "#29466F" : "#E8EEF9"),
             StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 22 },
-            Content = new Label
-            {
-                Text = initials.Length > 2 ? initials[..2] : initials,
-                HorizontalTextAlignment = TextAlignment.Center,
-                VerticalTextAlignment = TextAlignment.Center,
-                TextColor = Color.FromArgb(isYou ? "#FFFFFF" : "#29466F"),
-                FontAttributes = FontAttributes.Bold
-            }
+            Content = initialsLabel
         };
+        avatar.SetDynamicResource(VisualElement.BackgroundColorProperty, isYou ? "AccentPrimary" : "BgSurfaceAlt");
+        return avatar;
     }
 
     private View BuildSelfProfileActions(FamilyMemberDto member)
