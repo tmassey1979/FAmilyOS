@@ -39,8 +39,7 @@ public sealed class HomePage : ContentPage
     };
     private readonly Grid _moduleGrid = new()
     {
-        ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
-        ColumnSpacing = 10,
+        ColumnDefinitions = { new ColumnDefinition(GridLength.Star) },
         RowSpacing = 10
     };
     private readonly HorizontalStackLayout _members = new() { Spacing = 12 };
@@ -68,7 +67,7 @@ public sealed class HomePage : ContentPage
     private bool _headerApplied;
     private FamilyDto? _family;
     private List<ModuleDef> _modules = [];
-    private string? _dragKey;
+    private string? _dragKey;\n    private string? _expandedGroupKey;
 
     private static readonly ModuleDef[] DefaultModules =
     [
@@ -476,91 +475,92 @@ public sealed class HomePage : ContentPage
 
         for (var i = 0; i < groups.Length; i++)
         {
-            var row = i / 2;
-            var col = i % 2;
+            var row = i;
             if (row >= _moduleGrid.RowDefinitions.Count)
                 _moduleGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            _moduleGrid.Add(BuildCategoryCard(groups[i]), col, row);
+            _moduleGrid.Add(BuildCategoryCard(groups[i]), 0, row);
         }
     }
 
     private View BuildCategoryCard(ModuleGroup group)
     {
+        var features = _modules.Where(m => group.ModuleKeys.Contains(m.Key, StringComparer.OrdinalIgnoreCase)).ToList();
+        var expanded = string.Equals(_expandedGroupKey, group.Key, StringComparison.OrdinalIgnoreCase);
+
         var icon = new Label
         {
-            Text = group.Glyph,
-            FontSize = 26,
-            HorizontalTextAlignment = TextAlignment.Center,
-            VerticalTextAlignment = TextAlignment.Center,
-            WidthRequest = 44,
-            HeightRequest = 44
+            Text = group.Glyph, FontSize = 25, WidthRequest = 44, HeightRequest = 44,
+            VerticalTextAlignment = TextAlignment.Center, HorizontalTextAlignment = TextAlignment.Center
         };
         icon.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
 
-        var title = new Label
-        {
-            Text = group.Title,
-            FontSize = 15,
-            FontAttributes = FontAttributes.Bold
-        };
+        var title = new Label { Text = group.Title, FontSize = 15, FontAttributes = FontAttributes.Bold };
         title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-
-        var subtitle = new Label
-        {
-            Text = group.Subtitle,
-            FontSize = 11,
-            LineBreakMode = LineBreakMode.WordWrap
-        };
+        var subtitle = new Label { Text = group.Subtitle, FontSize = 11, LineBreakMode = LineBreakMode.WordWrap };
         subtitle.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-
-        var content = new VerticalStackLayout
+        var count = new Label
         {
-            Padding = new Thickness(14),
-            Spacing = 8,
-            Children =
+            Text = expanded ? "⌃" : features.Count.ToString() + "  ›",
+            FontSize = 13, VerticalTextAlignment = TextAlignment.Center
+        };
+        count.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
+
+        var header = new Grid
+        {
+            Padding = new Thickness(14, 10),
+            ColumnDefinitions =
             {
-                icon,
-                title,
-                subtitle,
-                new Label
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto)
+            },
+            ColumnSpacing = 12
+        };
+        header.Add(icon, 0, 0);
+        header.Add(new VerticalStackLayout
+        {
+            Spacing = 3, VerticalOptions = LayoutOptions.Center, Children = { title, subtitle }
+        }, 1, 0);
+        header.Add(count, 2, 0);
+
+        var body = new VerticalStackLayout { Spacing = 0 };
+        body.Children.Add(header);
+        var headerTap = new TapGestureRecognizer();
+        headerTap.Tapped += (_, _) =>
+        {
+            _expandedGroupKey = expanded ? null : group.Key;
+            BindModules();
+        };
+        header.GestureRecognizers.Add(headerTap);
+
+        if (expanded)
+        {
+            var divider = new BoxView { HeightRequest = 1, Opacity = 0.65 };
+            divider.SetDynamicResource(BoxView.ColorProperty, "BorderSubtle");
+            body.Children.Add(divider);
+            foreach (var feature in features)
+            {
+                var action = new Button
                 {
-                    Text = "Explore  ›",
-                    FontSize = 12,
-                    FontAttributes = FontAttributes.Bold,
-                    HorizontalOptions = LayoutOptions.End
-                }
+                    Text = "›   " + feature.Title, FontSize = 13, HeightRequest = 44,
+                    Padding = new Thickness(18, 0), HorizontalOptions = LayoutOptions.Fill,
+                    HorizontalTextAlignment = TextAlignment.Start, BackgroundColor = Colors.Transparent, CornerRadius = 0
+                };
+                action.SetDynamicResource(Button.TextColorProperty, "TextPrimary");
+                action.Clicked += async (_, _) =>
+                {
+                    try { await Shell.Current.GoToAsync(feature.Route); }
+                    catch { /* Route registration is handled by the shell. */ }
+                };
+                body.Children.Add(action);
             }
-        };
-        ((Label)content.Children[^1]).SetDynamicResource(Label.TextColorProperty, "AccentGlow");
-
-        var card = new Border
-        {
-            StrokeThickness = 1,
-            Content = content
-        };
-        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
-        card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
-        card.StrokeShape = new RoundRectangle { CornerRadius = 18 };
-
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += async (_, _) => await OpenCategoryAsync(group);
-        card.GestureRecognizers.Add(tap);
-        return card;
-    }
-
-    private async Task OpenCategoryAsync(ModuleGroup group)
-    {
-        var features = _modules.Where(m => group.ModuleKeys.Contains(m.Key, StringComparer.OrdinalIgnoreCase)).ToList();
-        if (features.Count == 0) return;
-
-        var options = features.Select(m => m.Title).ToArray();
-        var selected = await DisplayActionSheet(group.Title, "Cancel", null, options);
-        var module = features.FirstOrDefault(m => string.Equals(m.Title, selected, StringComparison.Ordinal));
-        if (module is not null)
-        {
-            try { await Shell.Current.GoToAsync(module.Route); }
-            catch { /* Route registration is handled by the shell. */ }
         }
+
+        var card = new Border { StrokeThickness = 1, Content = body };
+        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
+        card.SetDynamicResource(Border.StrokeProperty, expanded ? "AccentPrimary" : "BorderSubtle");
+        card.StrokeShape = new RoundRectangle { CornerRadius = 18 };
+        return card;
     }
 
     private async Task OpenFeaturePickerAsync()
