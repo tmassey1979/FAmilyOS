@@ -34,9 +34,14 @@ public sealed class ChatPage : ContentPage
         _composer.Completed += async (_, _) => await SendAsync();
 
         _scroll.Content = _messages;
-        var heading = new Label { Text = "Family chat", FontSize = 26, FontAttributes = FontAttributes.Bold };
-        heading.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
-        var toolbar = new HorizontalStackLayout { Spacing = 8, Children = { _refresh, _older } };
+        var heading = Ui.PageHeader("Family chat", "A shared space for the whole household");
+        var toolbar = new FlexLayout
+        {
+            Direction = FlexDirection.Row,
+            Wrap = FlexWrap.Wrap,
+            AlignItems = FlexAlignItems.Center,
+            Children = { _refresh, _older }
+        };
         var composer = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
