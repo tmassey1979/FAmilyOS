@@ -18,11 +18,6 @@ public sealed class ShoppingPage : ContentPage
         Title = "Shopping";
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
 
-        var heading = new Label { Text = "Shopping", FontSize = 28, FontAttributes = FontAttributes.Bold };
-        heading.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
-        var subtitle = new Label { Text = "One shared list for the household. Add what you need, group a trip by store, and check things off as you buy them.", FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
-        subtitle.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
-
         var add = new Button { Text = "＋ Add an item" };
         add.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         add.Clicked += async (_, _) => await AddItemAsync();
@@ -46,7 +41,18 @@ public sealed class ShoppingPage : ContentPage
                 {
                     Padding = new Thickness(18, 14, 18, 28),
                     Spacing = 13,
-                    Children = { heading, subtitle, add, refresh, _status, queueTitle, _queue, cartTitle, createCart, _carts }
+                    Children =
+                    {
+                        Ui.PageHeader("Shopping", "One shared list for the household. Add what you need, group a trip by store, and check things off as you buy them.", refresh),
+                        new FlexLayout
+                        {
+                            Direction = FlexDirection.Row,
+                            Wrap = FlexWrap.Wrap,
+                            AlignItems = FlexAlignItems.Center,
+                            Children = { add }
+                        },
+                        _status, queueTitle, _queue, cartTitle, createCart, _carts
+                    }
                 }
             }
         };
