@@ -102,7 +102,7 @@ public sealed class HomePage : ContentPage
         _greeting.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         _roleHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
 
-        _editToggle.SetDynamicResource(Button.TextColorProperty, "AccentPrimary");
+        _editToggle.TextColor = Color.FromArgb("#70C9C3");
         _editToggle.Clicked += async (_, _) => await OpenFeaturePickerAsync();
 
         _modules = LoadModuleOrder();
@@ -153,7 +153,7 @@ public sealed class HomePage : ContentPage
                 HorizontalOptions = LayoutOptions.Fill,
                 VerticalOptions = LayoutOptions.Center
             };
-            header.SetDynamicResource(Grid.BackgroundColorProperty, "BgSurface");
+            header.BackgroundColor = Color.FromArgb("#22344A");
             header.Add(logo, 0, 0);
             header.Add(_editToggle, 1, 0);
 
