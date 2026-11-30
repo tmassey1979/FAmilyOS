@@ -55,16 +55,16 @@ public class ThemeTokenTests
     [Fact]
     public void Aurora_dark_palette_maps_1_to_1_onto_maui_dark_semantics()
     {
-        Assert.Equal(ExpoDarkColors["bg"], MauiDarkSemantic["BgPage"]);
-        Assert.Equal(ExpoDarkColors["surface"], MauiDarkSemantic["BgSurface"]);
-        Assert.Equal(ExpoDarkColors["surfaceAlt"], MauiDarkSemantic["BgSurfaceAlt"]);
-        Assert.Equal(ExpoDarkColors["border"], MauiDarkSemantic["BorderSubtle"]);
-        Assert.Equal(ExpoDarkColors["primary"], MauiDarkSemantic["AccentPrimary"]);
-        Assert.Equal(ExpoDarkColors["text"], MauiDarkSemantic["TextPrimary"]);
-        Assert.Equal(ExpoDarkColors["textMuted"], MauiDarkSemantic["TextMuted"]);
-        Assert.Equal(ExpoDarkColors["danger"], MauiDarkSemantic["AccentDanger"]);
-        Assert.Equal(ExpoDarkColors["success"], MauiDarkSemantic["AccentSuccess"]);
-        Assert.Equal(ExpoDarkColors["warning"], MauiDarkSemantic["AccentWarning"]);
+        Assert.Equal(AuroraDarkColors["bg"], MauiDarkSemantic["BgPage"]);
+        Assert.Equal(AuroraDarkColors["surface"], MauiDarkSemantic["BgSurface"]);
+        Assert.Equal(AuroraDarkColors["surfaceAlt"], MauiDarkSemantic["BgSurfaceAlt"]);
+        Assert.Equal(AuroraDarkColors["border"], MauiDarkSemantic["BorderSubtle"]);
+        Assert.Equal(AuroraDarkColors["primary"], MauiDarkSemantic["AccentPrimary"]);
+        Assert.Equal(AuroraDarkColors["text"], MauiDarkSemantic["TextPrimary"]);
+        Assert.Equal(AuroraDarkColors["textMuted"], MauiDarkSemantic["TextMuted"]);
+        Assert.Equal(AuroraDarkColors["danger"], MauiDarkSemantic["AccentDanger"]);
+        Assert.Equal(AuroraDarkColors["success"], MauiDarkSemantic["AccentSuccess"]);
+        Assert.Equal(AuroraDarkColors["warning"], MauiDarkSemantic["AccentWarning"]);
     }
 
     [Fact]
