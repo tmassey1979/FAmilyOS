@@ -219,7 +219,7 @@ public sealed class RequestsPage : ContentPage
             if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(label)) continue;
 
             var required = ReadBool(question, "required");
-            var kind = ReadInt(question, "type");
+            var kind = ReadQuestionType(question, "type");
             var placeholder = ReadString(question, "placeholder");
             View control;
             TimePicker? time = null;
@@ -420,8 +420,55 @@ public sealed class RequestsPage : ContentPage
             && value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;
 
     private static int ReadInt(JsonElement element, string property)
-        => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value)
-            && value.TryGetInt32(out var number) ? number : 0;
+    {
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(property, out var value))
+            return 0;
+
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number))
+            return number;
+
+        // Be tolerant of numeric strings in older/custom API payloads.
+        if (value.ValueKind == JsonValueKind.String &&
+            int.TryParse(value.GetString(), System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out number))
+            return number;
+
+        return 0;
+    }
+
+    private static int ReadQuestionType(JsonElement element, string property)
+    {
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(property, out var value))
+            return 0;
+
+        // The API serializes QuestionType as its enum name (e.g. "MoneyAmount"),
+        // while older clients may still receive the underlying numeric value.
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var numeric))
+            return numeric;
+
+        if (value.ValueKind != JsonValueKind.String)
+            return 0;
+
+        var typeName = new string((value.GetString() ?? string.Empty)
+            .Where(char.IsLetterOrDigit).ToArray())
+            .ToLowerInvariant();
+
+        return typeName switch
+        {
+            "text" => 0,
+            "number" => 1,
+            "boolean" => 2,
+            "choice" => 3,
+            "datetime" => 4,
+            "multiline" => 5,
+            "personselection" => 6,
+            "location" => 7,
+            "yesno" => 8,
+            "moneyamount" => 9,
+            "date" => 10,
+            _ => 0
+        };
+    }
 
     private static bool ReadBool(JsonElement element, string property)
         => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value)
