@@ -12,6 +12,7 @@
     <Color x:Key="BorderAccent">#3979B833</Color>
     <Color x:Key="TextPrimary">#182638</Color>
     <Color x:Key="TextMuted">#718096</Color>
+    <Color x:Key="TextSecondary">#596B7F</Color>
     <Color x:Key="TextOnAccent">#FFFFFF</Color>
     <Color x:Key="AccentPrimary">#3979B8</Color>
     <Color x:Key="AccentSecondary">#7867B7</Color>
