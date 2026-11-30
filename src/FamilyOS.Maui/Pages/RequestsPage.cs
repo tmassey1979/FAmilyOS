@@ -21,6 +21,7 @@ public sealed class RequestsPage : ContentPage
     private readonly Button _createButton = new() { Text = "New request" };
     private bool _showQueue;
     private bool _loading;
+    private string? _currentRole;
     private string? _lastErrorDetails;
     private readonly Button _copyErrorButton = new() { Text = "Copy error details", IsVisible = false, FontSize = 12 };
 
@@ -90,6 +91,13 @@ public sealed class RequestsPage : ContentPage
         _copyErrorButton.IsVisible = false;
         try
         {
+            try
+            {
+                var family = await _familyApi.GetMyFamilyAsync();
+                _currentRole = family.Members.FirstOrDefault(m => m.Id == family.CurrentMemberId)?.Role;
+            }
+            catch { _currentRole = null; }
+
             var rows = _showQueue
                 ? await _api.GetApprovalQueueAsync()
                 : await _api.GetMineAsync();
@@ -818,7 +826,7 @@ public sealed class RequestsPage : ContentPage
                 };
                 policyLabel.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
                 stack.Children.Add(policyLabel);
-                if (!policy.IsAllowed || policy.RequiresOwner)
+                if ((!policy.IsAllowed || policy.RequiresOwner) && string.Equals(_currentRole, "Owner", StringComparison.OrdinalIgnoreCase))
                 {
                     var overrideActions = new FlexLayout { Wrap = FlexWrap.Wrap, Direction = FlexDirection.Row };
                     var overrideApprove = new Button { Text = "Owner override · approve", FontSize = 12 };
