@@ -1,5 +1,6 @@
 using System.Net;
 using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Controls;
 
 namespace FamilyOS.Maui.Pages;
 
@@ -53,26 +54,19 @@ public sealed partial class FamilyPage : ContentPage
         _createInvite.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         _createInvite.Clicked += async (_, _) => await CreateInviteAsync();
 
-        Content = new ScrollView
-        {
-            Content = new VerticalStackLayout
-            {
-                Padding = new Thickness(16),
-                Spacing = 16,
-                Children =
-                {
-                    header,
-                    _details,
-                    _status,
-                    _editSettings,
-                    new Label { Text = "Members", FontAttributes = FontAttributes.Bold, FontSize = 16 },
-                    _members,
-                    new Label { Text = "Invites", FontAttributes = FontAttributes.Bold, FontSize = 16 },
-                    _invites,
-                    _createInvite
-                }
-            }
-        };
+        var accentRule = new BoxView { HeightRequest = 1.5, Opacity = 0.55 };
+        accentRule.SetDynamicResource(BoxView.ColorProperty, "AccentPrimary");
+        Content = Ui.PageScroll(
+            header,
+            accentRule,
+            _details,
+            _status,
+            _editSettings,
+            Ui.Section("Members"),
+            _members,
+            Ui.Section("Invites"),
+            _invites,
+            _createInvite);
     }
 
     protected override async void OnAppearing()
@@ -138,8 +132,8 @@ public sealed partial class FamilyPage : ContentPage
             Spacing = 2,
             Children =
             {
-                new Label { Text = isYou ? $"{member.DisplayName} (you)" : member.DisplayName, FontAttributes = FontAttributes.Bold },
-                new Label { Text = member.Role + (member.IsActive ? "" : " · inactive"), FontSize = 12, TextColor = Colors.Gray }
+                Ui.Heading(isYou ? $"{member.DisplayName} (you)" : member.DisplayName),
+                Ui.Caption(member.Role + (member.IsActive ? "" : " · inactive"))
             }
         };
 
@@ -148,9 +142,10 @@ public sealed partial class FamilyPage : ContentPage
             actions.Children.Add(BuildSelfProfileActions(member));
         else if (_isOwner && member.IsActive)
         {
-            var roleButton = new Button { Text = "Role", FontSize = 12, Padding = new Thickness(8, 4) };
+            var roleButton = Ui.Action("Role");
             roleButton.Clicked += async (_, _) => await ChangeMemberRoleAsync(member);
-            var deactivateButton = new Button { Text = "Remove", FontSize = 12, Padding = new Thickness(8, 4) };
+            var deactivateButton = Ui.Action("Remove");
+            deactivateButton.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
             deactivateButton.Clicked += async (_, _) => await DeactivateMemberAsync(member);
             actions.Children.Add(roleButton);
             actions.Children.Add(deactivateButton);
@@ -162,8 +157,7 @@ public sealed partial class FamilyPage : ContentPage
         Grid.SetColumn(actions, 2);
         row.Children.Add(actions);
 
-        var frame = new Border { StrokeThickness = 1, Padding = 0, Content = row };
-        _members.Children.Add(frame);
+        _members.Children.Add(Ui.ListCard(row, isYou ? "info" : "muted", accent: isYou));
     }
 
     private async Task EditHouseholdAsync()
@@ -234,11 +228,11 @@ public sealed partial class FamilyPage : ContentPage
                     Spacing = 4,
                     Children =
                     {
-                        new Label { Text = $"{invite.Role} · {invite.Code}", FontAttributes = FontAttributes.Bold },
-                        new Label { Text = $"Expires {invite.ExpiresAtUtc:u}", FontSize = 12, TextColor = Colors.Gray }
+                        Ui.Heading($"{invite.Role} · {invite.Code}"),
+                        Ui.Caption($"Expires {invite.ExpiresAtUtc:u}")
                     }
                 };
-                var share = new Button { Text = "Share", FontSize = 12 };
+                var share = Ui.Action("Share", primary: true);
                 share.Clicked += async (_, _) =>
                 {
                     var household = _familyDto?.Name ?? "our family";
@@ -248,13 +242,13 @@ public sealed partial class FamilyPage : ContentPage
                         Text = $"Join {household} on FamilyOS with code {invite.Code}"
                     });
                 };
-                var revoke = new Button { Text = "Revoke", FontSize = 12 };
+                var revoke = Ui.Action("Revoke");
                 revoke.Clicked += async (_, _) => await RevokeInviteAsync(invite);
                 row.Children.Add(new HorizontalStackLayout { Spacing = 8, Children = { share, revoke } });
-                _invites.Children.Add(row);
+                _invites.Children.Add(Ui.ListCard(row, "violet"));
             }
             if (_invites.Children.Count == 0)
-                _invites.Children.Add(new Label { Text = "No open invites", FontSize = 13, TextColor = Colors.Gray });
+                _invites.Children.Add(Ui.Empty("No open invites", "Create an invite when someone needs to join your household."));
         }
         catch (Exception ex)
         {
