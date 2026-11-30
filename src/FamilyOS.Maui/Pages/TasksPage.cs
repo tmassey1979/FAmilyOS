@@ -1,4 +1,5 @@
 using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Controls;
 using System.Globalization;
 
 namespace FamilyOS.Maui.Pages;
@@ -274,20 +275,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
 
     private void AddEmptyCard(VerticalStackLayout host, string title, string body)
     {
-        var t = new Label { Text = title, FontSize = 16, FontAttributes = FontAttributes.Bold };
-        t.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-        var b = new Label { Text = body, FontSize = 13 };
-        b.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        var card = new Border
-        {
-            Padding = new Thickness(16),
-            StrokeThickness = 1,
-            Content = new VerticalStackLayout { Spacing = 6, Children = { t, b } }
-        };
-        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
-        card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
-        card.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 16 };
-        host.Children.Add(card);
+        host.Children.Add(Ui.Empty(title, body));
     }
 
     private void AddTask(FamilyTaskDto task)
@@ -369,17 +357,9 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         actions.Children.Add(MakeMoreButton(task));
         content.Children.Add(actions);
 
-        var card = new Border
-        {
-            Padding = new Thickness(16, 14),
-            StrokeThickness = 1,
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 16 },
-            Content = content
-        };
-        card.SetDynamicResource(Border.BackgroundColorProperty, isInProgress ? "BgGlow" : "BgSurface");
-        card.SetDynamicResource(Border.StrokeProperty, isInProgress ? "AccentPrimary" : "BorderSubtle");
-        if (isInProgress)
-            card.StrokeThickness = 2;
+        var card = Ui.ListCard(content, isInProgress ? "info" : "muted", accent: isInProgress);
+        if (card is Border border && isInProgress)
+            border.SetDynamicResource(VisualElement.BackgroundColorProperty, "BgGlow");
         _items.Children.Add(card);
     }
 
@@ -389,15 +369,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         var meta = new Label { Text = recurrence.Frequency ?? "Recurring", FontSize = 12 };
         meta.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        var card = new Border
-        {
-            Padding = new Thickness(14),
-            StrokeThickness = 1,
-            Content = new VerticalStackLayout { Spacing = 4, Children = { title, meta } }
-        };
-        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
-        card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
-        card.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 14 };
+        var card = Ui.ListCard(new VerticalStackLayout { Spacing = 4, Children = { title, meta } }, "muted");
         _recurrences.Children.Add(card);
     }
 
