@@ -60,6 +60,17 @@ public sealed class RequestsApiClient
             new StringContent(body, Encoding.UTF8, "application/json"), ct);
     }
 
+    public Task<PolicyEvaluationDto> GetPolicyAsync(Guid id, CancellationToken ct = default)
+        => SendAsync<PolicyEvaluationDto>(HttpMethod.Get, $"api/requests/{id:D}/policy", null, ct);
+
+    public Task<FamilyRequestDto> OverridePolicyAsync(Guid id, bool approve, string? reason = null,
+        bool conditional = false, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(new { approve, reason, conditional }, JsonOptions);
+        return SendAsync<FamilyRequestDto>(HttpMethod.Post, $"api/requests/{id:D}/override-policy",
+            new StringContent(body, Encoding.UTF8, "application/json"), ct);
+    }
+
     public Task<List<RequestConditionDto>> GetConditionsAsync(Guid id, CancellationToken ct = default)
         => SendAsync<List<RequestConditionDto>>(HttpMethod.Get, $"api/conditions/by-request/{id:D}", null, ct);
 
@@ -178,6 +189,6 @@ public sealed record ExecutionPlanDto(Guid Id, Guid RequestId, string Status, Li
 public sealed record ExecutionItemDto(Guid Id, string Type, string Title, Guid? AssigneeMemberId, bool IsSelected, Guid? ResultingEntityId);
 
 public sealed record RequestHistoryEntryDto(Guid Id, string Status, Guid ActorMemberId, string ActorName, string Detail, DateTime TimestampUtc);
-public sealed record RequestConditionDto(Guid Id, Guid? RequestId, Guid? TaskId, string Name, string? Description,
+public sealed record PolicyEvaluationDto(bool IsAllowed, bool RequiresOwner, bool AutoApproved, string Explanation);\n\npublic sealed record RequestConditionDto(Guid Id, Guid? RequestId, Guid? TaskId, string Name, string? Description,
     string Type, string Status, string LogicGroup, int GroupOrder, DateTime? DeadlineUtc,
     Guid? SatisfiedByMemberId, DateTime? SatisfiedAtUtc);
