@@ -111,10 +111,11 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         };
         titleRow.Add(_heading, 0, 0);
 
-        var actions = new HorizontalStackLayout
+        var actions = new FlexLayout
         {
-            Spacing = 6,
-            VerticalOptions = LayoutOptions.Center,
+            Direction = FlexDirection.Row,
+            Wrap = FlexWrap.Wrap,
+            AlignItems = FlexAlignItems.Center,
             Children = { _scope, _create, _refresh }
         };
         titleRow.Add(actions, 1, 0);
