@@ -54,13 +54,12 @@ public sealed class HomePage : ContentPage
         BackgroundColor = Colors.Transparent,
 
     };
-private bool _editMode;
+
     private bool _loading;
     private bool _headerApplied;
     private FamilyDto? _family;
     private List<ModuleDef> _modules = [];
-private string? _expandedGroupKey;
-
+    private string? _expandedGroupKey;
     private static readonly ModuleDef[] DefaultModules =
     [
         new("tasks", "Tasks", "Assigned work", nameof(TasksPage), "☑"),
@@ -98,7 +97,7 @@ private string? _expandedGroupKey;
         Title = "Home";
         _greeting.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         _roleHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        _editHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+
         _editToggle.SetDynamicResource(Button.TextColorProperty, "AccentPrimary");
         _editToggle.Clicked += async (_, _) => await OpenFeaturePickerAsync();
 
@@ -189,7 +188,7 @@ private string? _expandedGroupKey;
                 BuildStatusPanel(),
                 _statsGrid,
                 SectionLabel("EXPLORE FAMILYOS"),
-                _editHint,
+
                 _moduleGrid
             }
         };
