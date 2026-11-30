@@ -91,12 +91,13 @@ public partial class AppShell : Shell
         {
             Padding = new Thickness(8, 0, 12, 0),
             HeightRequest = 52,
-            BackgroundColor = Color.FromArgb("#070B14"),
+
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Center,
             Children = { logo }
         };
 
+        header.SetDynamicResource(Grid.BackgroundColorProperty, "BgSurface");
         Shell.SetTitleView(page, header);
     }
 }
