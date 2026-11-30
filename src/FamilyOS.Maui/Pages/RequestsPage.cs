@@ -408,7 +408,7 @@ public sealed class RequestsPage : ContentPage
             }
         };
 
-        form.Children.Add(new HorizontalStackLayout { Spacing = 10, Children = { cancel, submit } });
+        form.Children.Add(new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center, Children = { cancel, submit } });
         page.Content = new ScrollView { Content = form };
         await Navigation.PushModalAsync(new NavigationPage(page));
         var created = await completion.Task;
