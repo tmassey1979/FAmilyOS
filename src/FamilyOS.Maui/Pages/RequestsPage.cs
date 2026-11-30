@@ -738,12 +738,18 @@ public sealed class RequestsPage : ContentPage
             stack.Children.Add(editDraft);
         }
 
-        foreach (var question in request.PendingQuestions?.Where(q => !q.IsAnswered) ?? Enumerable.Empty<PendingRequestQuestionDto>())
+        foreach (var question in request.PendingQuestions ?? Enumerable.Empty<PendingRequestQuestionDto>())
         {
             var prompt = new Label { Text = $"Question: {question.QuestionText}", FontSize = 14 };
             prompt.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
             stack.Children.Add(prompt);
-            if (!_showQueue)
+            if (question.IsAnswered)
+            {
+                var answer = new Label { Text = $"Answer: {question.Answer}", FontSize = 13 };
+                answer.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+                stack.Children.Add(answer);
+            }
+            else if (!_showQueue)
             {
                 var answerButton = new Button { Text = "Answer question", FontSize = 13, HorizontalOptions = LayoutOptions.Start };
                 answerButton.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
