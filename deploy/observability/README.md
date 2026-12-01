@@ -1,8 +1,8 @@
 # FamilyOS observability
 
 The API exposes Prometheus metrics on its internal `/metrics` endpoint.
-The optional Compose `observability` profile adds Prometheus, Loki, Grafana
-Alloy, and Grafana. Grafana is the only observability service exposed through
+The optional Compose `observability` profile adds Prometheus, Alertmanager, Loki,
+Grafana Alloy, and Grafana. Grafana is the only observability service exposed through
 Traefik.
 
 ## Portainer deployment
@@ -62,6 +62,23 @@ The log dashboards depend on Alloy's `job="docker"` and `container` labels.
 Client diagnostics use the bounded `level` and `platform` labels emitted by
 `familyos_client_log_events_total`. Metrics panels may be empty until the API
 has received traffic and client log batches.
+
+## Alerting
+
+Prometheus evaluates the rules in `alerts/familyos.yml` every 30 seconds and
+sends firing/resolved alerts to the internal Alertmanager service. Rules cover
+API availability, metrics exporter availability, PostgreSQL exporter
+availability, low host disk space, high host memory, PostgreSQL connection
+saturation, and elevated API 5xx error rate.
+
+Alertmanager groups and deduplicates alerts. Its current receiver is deliberately
+a no-op: alerts are visible in Prometheus and Alertmanager, but no email, SMS,
+or webhook is sent until an operator configures an approved destination and
+credentials. This avoids sending operational metadata to an unapproved
+third-party endpoint. Add a real receiver after choosing the notification
+destination and storing credentials through Portainer's secret-management
+process; never commit SMTP passwords or webhook tokens to Git. Alertmanager
+is internal-only and is not exposed through Traefik.
 
 ## Traefik and DNS
 
