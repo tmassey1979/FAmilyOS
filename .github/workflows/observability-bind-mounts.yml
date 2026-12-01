@@ -1,0 +1,27 @@
+name: Observability bind-mount validation
+
+on:
+  pull_request:
+    paths:
+      - "deploy/familyos/docker-compose.yml"
+      - "deploy/observability/**"
+      - "scripts/validate-observability-mounts.sh"
+      - ".github/workflows/observability-bind-mounts.yml"
+  push:
+    branches: [main]
+    paths:
+      - "deploy/familyos/docker-compose.yml"
+      - "deploy/observability/**"
+      - "scripts/validate-observability-mounts.sh"
+      - ".github/workflows/observability-bind-mounts.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-bind-mounts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate repository bind-mount source types
+        run: bash scripts/validate-observability-mounts.sh
