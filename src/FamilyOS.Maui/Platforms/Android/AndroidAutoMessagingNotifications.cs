@@ -89,7 +89,7 @@ public static class AndroidAutoMessagingNotifications
             .SetContentText(body)
             .SetCategory(NotificationCompat.CategoryMessage)
             .SetPriority((int)NotificationPriority.High)
-            .SetVisibility((int)NotificationVisibility.Private)
+            .SetVisibility(NotificationCompat.VisibilityPrivate)
             .SetAutoCancel(true)
             .SetStyle(style)
             .AddAction(replyAction)
