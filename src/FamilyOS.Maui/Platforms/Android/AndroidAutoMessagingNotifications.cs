@@ -35,10 +35,10 @@ public static class AndroidAutoMessagingNotifications
     public static void RequestNotificationPermission(Activity activity)
     {
         if (Build.VERSION.SdkInt < BuildVersionCodes.Tiramisu) return;
-        if (ContextCompat.CheckSelfPermission(activity, global::Android.Manifest.Permission.PostNotifications)
-            == global::Android.Content.PM.Permission.Granted) return;
+        if (ContextCompat.CheckSelfPermission(activity, global::global::Android.Manifest.Permission.PostNotifications)
+            == global::global::Android.Content.PM.Permission.Granted) return;
         ActivityCompat.RequestPermissions(activity,
-            new[] { Android.Manifest.Permission.PostNotifications }, PermissionRequestCode);
+            new[] { global::Android.Manifest.Permission.PostNotifications }, PermissionRequestCode);
     }
 
     public static void ShowIncomingMessage(
@@ -51,14 +51,14 @@ public static class AndroidAutoMessagingNotifications
         DateTime sentAtUtc)
     {
         if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu
-            && ContextCompat.CheckSelfPermission(context, Android.Manifest.Permission.PostNotifications)
-                != Android.Content.PM.Permission.Granted)
+            && ContextCompat.CheckSelfPermission(context, global::Android.Manifest.Permission.PostNotifications)
+                != global::Android.Content.PM.Permission.Granted)
             return;
 
         EnsureChannel(context);
 
         var me = new AndroidX.Core.App.Person.Builder().SetName("You").Build();
-        var sender = new Person.Builder().SetName(senderName).Build();
+        var sender = new AndroidX.Core.App.Person.Builder().SetName(senderName).Build();
         var style = new NotificationCompat.MessagingStyle(me)
             .AddMessage(body, new DateTimeOffset(sentAtUtc.ToUniversalTime()).ToUnixTimeMilliseconds(), sender)
             .SetConversationTitle(conversationName)
