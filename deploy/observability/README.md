@@ -1,8 +1,8 @@
 # FamilyOS observability
 
 The API exposes Prometheus metrics on its internal `/metrics` endpoint.
-The optional Compose `observability` profile adds Prometheus, Alertmanager, Loki,
-Grafana Alloy, and Grafana. Grafana is the only observability service exposed through
+The optional Compose `observability` profile adds Prometheus, Loki, Grafana Alloy,
+and Grafana. Grafana is the only observability service exposed through
 Traefik.
 
 ## Portainer deployment
@@ -41,14 +41,13 @@ deployment.
 
 The source paths are now vendored beside the Portainer Compose file under
 `deploy/familyos/observability/`. For example,
-`./observability/alertmanager.yml` resolves within the stack checkout itself.
 This avoids relying on Portainer resolving sibling repository directories when
 it checks out a Git stack. The CI workflow runs
 `scripts/validate-observability-mounts.sh` to confirm every repository-backed
 observability source exists and is the expected file or directory type.
 
 If a previous deployment already created a directory named
-`alertmanager.yml` (or another config filename) in Portainer's Git checkout,
+`(or another config filename) in Portainer's Git checkout,
 the new strict bind will correctly refuse to mount it. In Portainer, force-pull
 the stack repository to refresh the checkout. If the bad directory remains,
 remove only that incorrectly typed path from the stack's generated checkout,
@@ -87,22 +86,9 @@ Client diagnostics use the bounded `level` and `platform` labels emitted by
 `familyos_client_log_events_total`. Metrics panels may be empty until the API
 has received traffic and client log batches.
 
-## Alerting
+## Alert rules
 
-Prometheus evaluates the rules in `alerts/familyos.yml` every 30 seconds and
-sends firing/resolved alerts to the internal Alertmanager service. Rules cover
-API availability, metrics exporter availability, PostgreSQL exporter
-availability, low host disk space, high host memory, PostgreSQL connection
-saturation, and elevated API 5xx error rate.
-
-Alertmanager groups and deduplicates alerts. Its current receiver is deliberately
-a no-op: alerts are visible in Prometheus and Alertmanager, but no email, SMS,
-or webhook is sent until an operator configures an approved destination and
-credentials. This avoids sending operational metadata to an unapproved
-third-party endpoint. Add a real receiver after choosing the notification
-destination and storing credentials through Portainer's secret-management
-process; never commit SMTP passwords or webhook tokens to Git. Alertmanager
-is internal-only and is not exposed through Traefik.
+Prometheus evaluates the rules in `alerts/familyos.yml` and exposes their state in its Rules and Alerts views. Alertmanager has been removed from this deployment, so no email, SMS, or webhook notifications are sent. The rules remain available for dashboarding and manual inspection; a notification service can be added later if needed.
 
 ## Traefik and DNS
 
