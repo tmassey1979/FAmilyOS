@@ -46,6 +46,17 @@ deployment:
 - **FamilyOS — Container Logs**: live Loki log views for all collected
   containers, errors/exceptions, the FamilyOS API, and infrastructure
   services (Postgres, Keycloak, Traefik, and RabbitMQ).
+- **FamilyOS — Infrastructure Health**: host CPU, memory, filesystem, disk I/O,
+  and network; top container CPU/memory; PostgreSQL connections and transaction rates.
+
+The infrastructure dashboard adds Node Exporter (host metrics), cAdvisor
+(container metrics), PostgreSQL Exporter (database metrics), and Keycloak's
+management metrics endpoint. These exporters are internal-only and are included
+when the `observability` Compose profile is enabled. cAdvisor requires broad
+read access to Docker host filesystem and kernel paths; treat it as privileged
+infrastructure and review the mounts before enabling it. PostgreSQL Exporter
+uses the configured PostgreSQL application credentials; for hardened production
+use, replace these with a dedicated least-privilege monitoring role.
 
 The log dashboards depend on Alloy's `job="docker"` and `container` labels.
 Client diagnostics use the bounded `level` and `platform` labels emitted by
