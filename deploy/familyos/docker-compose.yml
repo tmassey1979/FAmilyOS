@@ -168,28 +168,9 @@ services:
       - internal
     depends_on:
       - api
-      - alertmanager
       - node-exporter
       - cadvisor
       - postgres-exporter
-
-  alertmanager:
-    profiles: ["observability"]
-    image: prom/alertmanager:v0.27.0
-    restart: unless-stopped
-    command:
-      - --config.file=/etc/alertmanager/alertmanager.yml
-      - --storage.path=/alertmanager
-    volumes:
-      - type: bind
-        source: ./observability/alertmanager.yml
-        target: /etc/alertmanager/alertmanager.yml
-        read_only: true
-        bind:
-          create_host_path: false
-      - alertmanager_data:/alertmanager
-    networks:
-      - internal
 
   loki:
     profiles: ["observability"]
@@ -356,7 +337,6 @@ volumes:
   postgres_data_fresh:
   rabbitmq_data:
   prometheus_data:
-  alertmanager_data:
   grafana_data:
   loki_data:
   alloy_data:
