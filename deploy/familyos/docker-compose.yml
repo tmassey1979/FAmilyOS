@@ -152,11 +152,26 @@ services:
       - --web.enable-lifecycle
     volumes:
       - ../observability/prometheus.yml:/etc/prometheus/config/prometheus.yml:ro
+      - ../observability/alerts/familyos.yml:/etc/prometheus/alerts/familyos.yml:ro
       - prometheus_data:/prometheus
     networks:
       - internal
     depends_on:
       - api
+      - alertmanager
+
+  alertmanager:
+    profiles: ["observability"]
+    image: prom/alertmanager:v0.27.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ../observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    networks:
+      - internal
 
   loki:
     profiles: ["observability"]
@@ -214,6 +229,7 @@ volumes:
   postgres_data_fresh:
   rabbitmq_data:
   prometheus_data:
+  alertmanager_data:
   grafana_data:
   loki_data:
   alloy_data:
