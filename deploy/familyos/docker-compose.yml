@@ -267,8 +267,6 @@ services:
     image: gcr.io/cadvisor/cadvisor:v0.49.1
     restart: unless-stopped
     privileged: true
-    devices:
-      - /dev/kmsg
     volumes:
       - type: bind
         source: /
