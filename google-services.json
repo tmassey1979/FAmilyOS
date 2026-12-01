@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "809751255894",
+    "project_id": "familyos-65edf",
+    "storage_bucket": "familyos-65edf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:809751255894:android:e87aa2e42f4131baa5d4f7",
+        "android_client_info": {
+          "package_name": "com.familyos.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAC0vWpLcGxSZVUd3o1QwmanWJVdYqSP28"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
