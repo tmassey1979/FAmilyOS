@@ -180,6 +180,9 @@ try
     fwd.KnownProxies.Clear();
     app.UseForwardedHeaders(fwd);
 
+    // Catch application exceptions and emit structured diagnostics before request logging.
+    // Keep this outermost so the request logger records the mapped HTTP status.
+    app.UseMiddleware<ExceptionHandlingMiddleware>();
     app.UseSerilogRequestLogging();
     app.UseCors();
     app.UseAuthentication();
