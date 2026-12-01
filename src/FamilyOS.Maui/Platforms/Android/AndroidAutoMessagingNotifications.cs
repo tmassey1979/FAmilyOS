@@ -35,8 +35,8 @@ public static class AndroidAutoMessagingNotifications
     public static void RequestNotificationPermission(Activity activity)
     {
         if (Build.VERSION.SdkInt < BuildVersionCodes.Tiramisu) return;
-        if (ContextCompat.CheckSelfPermission(activity, Android.Manifest.Permission.PostNotifications)
-            == Android.Content.PM.Permission.Granted) return;
+        if (ContextCompat.CheckSelfPermission(activity, global::Android.Manifest.Permission.PostNotifications)
+            == global::Android.Content.PM.Permission.Granted) return;
         ActivityCompat.RequestPermissions(activity,
             new[] { Android.Manifest.Permission.PostNotifications }, PermissionRequestCode);
     }
@@ -57,7 +57,7 @@ public static class AndroidAutoMessagingNotifications
 
         EnsureChannel(context);
 
-        var me = new Person.Builder().SetName("You").Build();
+        var me = new AndroidX.Core.App.Person.Builder().SetName("You").Build();
         var sender = new Person.Builder().SetName(senderName).Build();
         var style = new NotificationCompat.MessagingStyle(me)
             .AddMessage(body, new DateTimeOffset(sentAtUtc.ToUniversalTime()).ToUnixTimeMilliseconds(), sender)
@@ -75,16 +75,16 @@ public static class AndroidAutoMessagingNotifications
             PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Mutable);
 
         var remoteInput = new AndroidX.Core.App.RemoteInput.Builder(ReplyTextKey)
-            .SetLabel("Reply to your family")
+            .SetLabel(new Java.Lang.String("Reply to your family"))
             .Build();
         var replyAction = new NotificationCompat.Action.Builder(
-                Android.Resource.Drawable.IcMenuSend, "Reply", pendingIntent)
+                global::Android.Resource.Drawable.IcMenuSend, "Reply", pendingIntent)
             .AddRemoteInput(remoteInput)
             .SetAllowGeneratedReplies(true)
             .Build();
 
         var notification = new NotificationCompat.Builder(context, ChannelId)
-            .SetSmallIcon(Android.Resource.Drawable.IcDialogInfo)
+            .SetSmallIcon(global::Android.Resource.Drawable.IcDialogInfo)
             .SetContentTitle(senderName)
             .SetContentText(body)
             .SetCategory(NotificationCompat.CategoryMessage)
