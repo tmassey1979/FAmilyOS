@@ -174,7 +174,7 @@ services:
     restart: unless-stopped
     command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
     volumes:
-      - ../observability/alloy.alloy:/etc/alloy/config.alloy:ro
+      - ../observability:/etc/alloy/config:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy_data:/var/lib/alloy/data
     networks:
