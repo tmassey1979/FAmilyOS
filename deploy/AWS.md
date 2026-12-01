@@ -29,6 +29,7 @@ Free tier still covers the **account** (12 months / always-free limits); paying 
    - `A` `@` or host → Elastic IP  
    - `A` `api` → same IP  
    - `A` `auth` → same IP  
+   - `A` `grafana` → same IP (only when observability is enabled)  
    - `A` `portainer` → same IP  
    - `A` `traefik` → same IP (optional dashboard)
 

@@ -8,6 +8,7 @@ Backend runs on EC2 behind Traefik; Portainer manages the **familyos** Git stack
 |---------|-----|
 | API health | https://api.18.226.226.118.sslip.io/health |
 | Keycloak | https://auth.18.226.226.118.sslip.io |
+| Grafana (observability profile) | https://grafana.18.226.226.118.sslip.io |
 | Portainer | https://portainer.18.226.226.118.sslip.io |
 
 ## Free HTTPS certificates (Let's Encrypt)
@@ -31,6 +32,19 @@ Then redeploy the edge stack from the directory containing the compose file so i
 ```bash
 docker compose --env-file deploy/traefik/.env -f deploy/traefik/docker-compose.yml up -d
 ```
+
+## Optional observability stack
+
+To deploy Prometheus, Loki, Alloy, and Grafana, add `GRAFANA_ADMIN_USER` and
+a strong `GRAFANA_ADMIN_PASSWORD` under the Portainer stack environment
+variables, then enable the `observability` Compose profile. Portainer Git
+stacks do not automatically read `deploy/familyos/.env`. The Compose
+placeholder is only there to prevent a missing variable from blocking the
+core stack; replace it before exposing Grafana.
+
+The static Traefik file includes the Grafana host route to
+`familyos-grafana-1:3000`. Create the `grafana` DNS record to the same
+server IP. Do not expose Loki, Prometheus, or Alloy ports publicly.
 
 ## Stack identity
 
