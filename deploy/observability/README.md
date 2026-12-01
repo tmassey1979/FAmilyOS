@@ -31,6 +31,27 @@ docker compose --env-file deploy/familyos/.env \
   --profile observability up -d
 ```
 
+## Provisioned Grafana dashboards
+
+Grafana automatically loads the JSON dashboards from
+`deploy/observability/grafana/dashboards` into the **FamilyOS** folder.
+The dashboards refresh every 30 seconds and are version-controlled with the
+deployment:
+
+- **FamilyOS — API Operations**: scrape health, request throughput, 5xx rate,
+  client error-event rate, HTTP latency percentiles, response codes, and API
+  process working-set memory.
+- **FamilyOS — Client Diagnostics**: client log-event rates by severity and
+  platform, including warning and error trends.
+- **FamilyOS — Container Logs**: live Loki log views for all collected
+  containers, errors/exceptions, the FamilyOS API, and infrastructure
+  services (Postgres, Keycloak, Traefik, and RabbitMQ).
+
+The log dashboards depend on Alloy's `job="docker"` and `container` labels.
+Client diagnostics use the bounded `level` and `platform` labels emitted by
+`familyos_client_log_events_total`. Metrics panels may be empty until the API
+has received traffic and client log batches.
+
 ## Traefik and DNS
 
 For the existing sslip.io host, the static Traefik file now includes:
