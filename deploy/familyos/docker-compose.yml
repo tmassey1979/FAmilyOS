@@ -146,11 +146,11 @@ services:
     image: prom/prometheus:v2.54.1
     restart: unless-stopped
     command:
-      - --config.file=/etc/prometheus/prometheus.yml
+      - --config.file=/etc/prometheus/config/prometheus.yml
       - --storage.tsdb.retention.time=15d
       - --web.enable-lifecycle
     volumes:
-      - ../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../observability:/etc/prometheus/config:ro
       - prometheus_data:/prometheus
     networks:
       - internal
@@ -161,9 +161,9 @@ services:
     profiles: ["observability"]
     image: grafana/loki:3.7.11
     restart: unless-stopped
-    command: ["-config.file=/etc/loki/config.yml"]
+    command: ["-config.file=/etc/loki/config/loki.yml"]
     volumes:
-      - ../observability/loki.yml:/etc/loki/config.yml:ro
+      - ../observability:/etc/loki/config:ro
       - loki_data:/loki
     networks:
       - internal
@@ -172,7 +172,7 @@ services:
     profiles: ["observability"]
     image: grafana/alloy:v1.22.0
     restart: unless-stopped
-    command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
+    command: ["run", "/etc/alloy/config/alloy.alloy", "--storage.path=/var/lib/alloy/data"]
     volumes:
       - ../observability:/etc/alloy/config:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
