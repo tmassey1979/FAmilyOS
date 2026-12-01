@@ -17,7 +17,7 @@ public sealed class FamilyMessageReplyReceiver : BroadcastReceiver
             || intent.Action != AndroidAutoMessagingNotifications.ReplyAction)
             return;
 
-        var results = RemoteInput.GetResultsFromIntent(intent);
+        var results = AndroidX.Core.App.RemoteInput.GetResultsFromIntent(intent);
         var reply = results?.GetCharSequence(AndroidAutoMessagingNotifications.ReplyTextKey)?.ToString()?.Trim();
         if (string.IsNullOrWhiteSpace(reply)) return;
 
