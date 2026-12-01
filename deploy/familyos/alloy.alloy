@@ -1,0 +1,37 @@
+// Collect only FamilyOS-related Docker container logs.
+// The Docker socket is mounted read-only and Loki is reachable only on the
+// internal Compose network; neither endpoint is published through Traefik.
+
+discovery.docker "host" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "familyos" {
+  targets = discovery.docker.host.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(familyos|keycloak|postgres|rabbitmq|traefik).*"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+    replacement   = "$1"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.familyos.output
+  labels     = { job = "docker" }
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
