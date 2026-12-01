@@ -159,7 +159,7 @@ services:
 
   loki:
     profiles: ["observability"]
-    image: grafana/loki:3.2.1
+    image: grafana/loki:3.7.11
     restart: unless-stopped
     command: ["-config.file=/etc/loki/config.yml"]
     volumes:
@@ -170,7 +170,7 @@ services:
 
   alloy:
     profiles: ["observability"]
-    image: grafana/alloy:v1.5.1
+    image: grafana/alloy:v1.22.0
     restart: unless-stopped
     command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
     volumes:
