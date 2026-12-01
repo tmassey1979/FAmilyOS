@@ -150,7 +150,7 @@ services:
       - --storage.tsdb.retention.time=15d
       - --web.enable-lifecycle
     volumes:
-      - .:/etc/prometheus/config:ro
+      - ../observability/prometheus.yml:/etc/prometheus/config/prometheus.yml:ro
       - prometheus_data:/prometheus
     networks:
       - internal
@@ -163,7 +163,7 @@ services:
     restart: unless-stopped
     command: ["-config.file=/etc/loki/config/loki.yml"]
     volumes:
-      - .:/etc/loki/config:ro
+      - ../observability/loki.yml:/etc/loki/config/loki.yml:ro
       - loki_data:/loki
     networks:
       - internal
@@ -174,7 +174,7 @@ services:
     restart: unless-stopped
     command: ["run", "/etc/alloy/config/alloy.alloy", "--storage.path=/var/lib/alloy/data"]
     volumes:
-      - .:/etc/alloy/config:ro
+      - ../observability/alloy.alloy:/etc/alloy/config/alloy.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy_data:/var/lib/alloy/data
     networks:
