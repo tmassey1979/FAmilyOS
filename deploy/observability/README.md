@@ -39,10 +39,11 @@ from silently creating a directory when a configuration file is missing, which
 otherwise produces the confusing "not a directory" OCI mount error on the next
 deployment.
 
-The source paths are resolved relative to
-`deploy/familyos/docker-compose.yml`; for example,
-`../observability/alertmanager.yml` resolves to
-`deploy/observability/alertmanager.yml`. The CI workflow runs
+The source paths are now vendored beside the Portainer Compose file under
+`deploy/familyos/observability/`. For example,
+`./observability/alertmanager.yml` resolves within the stack checkout itself.
+This avoids relying on Portainer resolving sibling repository directories when
+it checks out a Git stack. The CI workflow runs
 `scripts/validate-observability-mounts.sh` to confirm every repository-backed
 observability source exists and is the expected file or directory type.
 
