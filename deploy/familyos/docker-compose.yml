@@ -157,13 +157,38 @@ services:
     depends_on:
       - api
 
+  loki:
+    profiles: ["observability"]
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/config.yml"]
+    volumes:
+      - ../observability/loki.yml:/etc/loki/config.yml:ro
+      - loki_data:/loki
+    networks:
+      - internal
+
+  alloy:
+    profiles: ["observability"]
+    image: grafana/alloy:v1.22.0
+    restart: unless-stopped
+    command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
+    volumes:
+      - ../observability/alloy.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy_data:/var/lib/alloy/data
+    networks:
+      - internal
+    depends_on:
+      - loki
+
   grafana:
     profiles: ["observability"]
     image: grafana/grafana:11.2.0
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-familyos-change-me}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_SERVER_ROOT_URL: https://grafana.${DOMAIN}
     volumes:
@@ -175,6 +200,7 @@ services:
       - proxy
     depends_on:
       - prometheus
+      - loki
     labels:
       - traefik.enable=true
       - traefik.docker.network=proxy
@@ -188,6 +214,8 @@ volumes:
   rabbitmq_data:
   prometheus_data:
   grafana_data:
+  loki_data:
+  alloy_data:
 
 networks:
   proxy:
