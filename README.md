@@ -2,7 +2,7 @@
 
 **Make the next meaningful action obvious.**
 
-Household management app: ASP.NET Core API + React Native (Expo) mobile, Postgres, RabbitMQ, Keycloak.
+Household management app: ASP.NET Core API + .NET MAUI mobile, PostgreSQL, optional RabbitMQ, Keycloak, and optional observability.
 
 ## Quick start (local Docker)
 
@@ -38,6 +38,7 @@ Dev auth: send header `X-Dev-User: terry.owner` (or `michelle.adult`, `mia.teen`
 | Keycloak | https://auth.18.226.226.118.sslip.io |
 | Portainer | https://portainer.18.226.226.118.sslip.io |
 | Traefik | https://traefik.18.226.226.118.sslip.io |
+| Grafana (observability profile) | https://grafana.18.226.226.118.sslip.io |
 
 EC2: `ec2-18-226-226-118.us-east-2.compute.amazonaws.com` · private `172.31.3.91`  
 App path on server: `/opt/familyos`
@@ -50,6 +51,17 @@ sudo bash /tmp/setup.sh --domain 18.226.226.118.sslip.io --email you@example.com
 ```
 
 See `deploy/AWS.md` for security groups (22, 80, 443), swap, and DNS.
+
+### Observability (optional)
+
+The `observability` Compose profile adds Prometheus, Loki, Alloy, and Grafana.
+Only Grafana is exposed through Traefik; Loki, Prometheus, and Alloy remain
+internal. For Portainer, set `GRAFANA_ADMIN_PASSWORD` as a stack environment
+variable before enabling the profile. Portainer Git stacks do not automatically
+load `deploy/familyos/.env`. A placeholder fallback prevents a missing
+variable from blocking the core stack, but it must be replaced with a strong
+unique password before Grafana is enabled. See
+[`deploy/observability/README.md`](deploy/observability/README.md).
 
 ### Compose layouts
 
