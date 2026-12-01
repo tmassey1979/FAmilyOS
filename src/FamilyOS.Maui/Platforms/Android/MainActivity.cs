@@ -2,6 +2,7 @@ using Android.App;
 using Android.Content.PM;
 using Android.Views;
 using Android.Widget;
+using FamilyOS.Maui.Platforms.Android;
 using NativeView = Android.Views.View;
 
 namespace FamilyOS.Maui;
@@ -22,6 +23,9 @@ public class MainActivity : MauiAppCompatActivity
     protected override void OnCreate(Android.OS.Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+
+        AndroidAutoMessagingNotifications.EnsureChannel(this);
+        AndroidAutoMessagingNotifications.RequestNotificationPermission(this);
 
         // Shell creates its native bottom navigation after Activity.OnCreate.
         // Observe layout until it exists instead of making a one-shot lookup too early.
