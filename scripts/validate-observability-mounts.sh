@@ -33,7 +33,6 @@ require_dir() {
 # These paths are resolved relative to deploy/familyos/docker-compose.yml.
 require_file "$COMPOSE_DIR/observability/prometheus.yml"
 require_file "$COMPOSE_DIR/observability/alerts/familyos.yml"
-require_file "$COMPOSE_DIR/observability/alertmanager.yml"
 require_file "$COMPOSE_DIR/observability/loki.yml"
 require_file "$COMPOSE_DIR/observability/alloy.alloy"
 require_dir  "$COMPOSE_DIR/observability/grafana/provisioning"
