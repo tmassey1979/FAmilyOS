@@ -111,12 +111,14 @@ public class RequestCommandHandlers :
         await _current.EnsureLoadedAsync(ct);
         EnsureAuth();
         var request = await GetRequest(cmd.RequestId, ct);
+        var historyBefore = request.History.Count;
         request.UpdateDraft(
             _current.MemberId!.Value,
             title: cmd.Title,
             answers: cmd.Answers,
             amount: cmd.Amount,
             neededBy: cmd.NeededBy);
+        TrackNewRequestHistory(request, historyBefore);
         await _db.SaveChangesAsync(ct);
         return await ToDto(request, ct);
     }
@@ -125,7 +127,9 @@ public class RequestCommandHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         var request = await GetRequest(cmd.RequestId, ct);
+        var historyBefore = request.History.Count;
         request.Submit(_current.MemberId!.Value);
+        TrackNewRequestHistory(request, historyBefore);
 
         var approvers = await _db.FamilyMembers.AsNoTracking()
             .Where(m => m.FamilyId == _current.FamilyId
@@ -156,7 +160,11 @@ public class RequestCommandHandlers :
         await _current.EnsureLoadedAsync(ct);
         EnsureAdult();
         var request = await GetRequest(cmd.RequestId, ct);
+        var historyBefore = request.History.Count;
+        var questionsBefore = request.PendingQuestions.Count;
         request.AskQuestion(_current.MemberId!.Value, cmd.QuestionText);
+        TrackNewRequestHistory(request, historyBefore);
+        TrackNewRequestQuestions(request, questionsBefore);
 
         if (request.RequesterMemberId != _current.MemberId)
         {
@@ -178,7 +186,9 @@ public class RequestCommandHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         var request = await GetRequest(cmd.RequestId, ct);
+        var historyBefore = request.History.Count;
         request.AnswerQuestion(_current.MemberId!.Value, cmd.QuestionId, cmd.Answer);
+        TrackNewRequestHistory(request, historyBefore);
         await _db.SaveChangesAsync(ct);
         return await ToDto(request, ct);
     }
@@ -188,7 +198,9 @@ public class RequestCommandHandlers :
         await _current.EnsureLoadedAsync(ct);
         EnsureAdult();
         var request = await GetRequest(cmd.RequestId, ct);
+        var historyBefore = request.History.Count;
         request.Approve(_current.MemberId!.Value, cmd.Conditional);
+        TrackNewRequestHistory(request, historyBefore);
 
         if (request.RequesterMemberId != _current.MemberId)
         {
@@ -220,7 +232,9 @@ public class RequestCommandHandlers :
         await _current.EnsureLoadedAsync(ct);
         EnsureAdult();
         var request = await GetRequest(cmd.RequestId, ct);
+        var historyBefore = request.History.Count;
         request.Deny(_current.MemberId!.Value, cmd.Reason);
+        TrackNewRequestHistory(request, historyBefore);
 
         if (request.RequesterMemberId != _current.MemberId)
         {
@@ -243,8 +257,10 @@ public class RequestCommandHandlers :
         await _current.EnsureLoadedAsync(ct);
         EnsureAuth();
         var request = await GetRequest(cmd.RequestId, ct);
+        var historyBefore = request.History.Count;
         var isOwner = _current.Role == FamilyRole.Owner;
         request.Cancel(_current.MemberId!.Value, isOwner, cmd.Reason);
+        TrackNewRequestHistory(request, historyBefore);
         await _db.SaveChangesAsync(ct);
         return await ToDto(request, ct);
     }
@@ -391,6 +407,7 @@ public class RequestCommandHandlers :
             decision,
             cmd.Reason));
 
+        var historyBefore = request.History.Count;
         if (cmd.Approve)
         {
             request.Approve(_current.MemberId!.Value, cmd.Conditional);
@@ -402,6 +419,8 @@ public class RequestCommandHandlers :
         }
         else
             request.Deny(_current.MemberId!.Value, cmd.Reason ?? "Owner policy override — denied");
+
+        TrackNewRequestHistory(request, historyBefore);
 
         if (request.RequesterMemberId != _current.MemberId)
         {
@@ -437,7 +456,9 @@ public class RequestCommandHandlers :
         plan.AddItem(ExecutionItemType.Task, $"Execute: {request.Title}", _current.MemberId);
 
         _db.ExecutionPlans.Add(plan);
+        var historyBefore = request.History.Count;
         request.LinkExecutionPlan(plan.Id);
+        TrackNewRequestHistory(request, historyBefore);
         await _db.SaveChangesAsync(ct);
         return ToPlanDto(plan);
     }
@@ -639,6 +660,38 @@ public class RequestCommandHandlers :
                 $"{itemNames.Count} item(s) added to the family procurement queue.",
                 request.Id,
                 "Procurement"));
+        }
+    }
+
+    /// <summary>
+    /// Domain methods append history rows to a private aggregate collection.
+    /// Explicitly mark those new rows Added before SaveChanges; otherwise EF
+    /// relationship fix-up can infer Modified and issue an UPDATE for a row
+    /// that has never existed in the database (zero rows affected).
+    /// </summary>
+    private void TrackNewRequestHistory(Request request, int historyBefore)
+    {
+        foreach (var entry in request.History.Skip(historyBefore))
+        {
+            var tracked = _db.RequestHistory.Local.FirstOrDefault(h => h.Id == entry.Id);
+            if (tracked is not null)
+                _db.RequestHistory.Remove(tracked);
+            _db.RequestHistory.Add(entry);
+        }
+    }
+
+    /// <summary>
+    /// New question rows are also appended to a private navigation collection.
+    /// Register them explicitly as Added for the same change-tracking reason.
+    /// </summary>
+    private void TrackNewRequestQuestions(Request request, int questionsBefore)
+    {
+        foreach (var question in request.PendingQuestions.Skip(questionsBefore))
+        {
+            var tracked = _db.RequestQuestions.Local.FirstOrDefault(q => q.Id == question.Id);
+            if (tracked is not null)
+                _db.RequestQuestions.Remove(tracked);
+            _db.RequestQuestions.Add(question);
         }
     }
 
