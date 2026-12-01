@@ -29,6 +29,20 @@ http:
       entryPoints:
         - web
       service: keycloak
+    grafana:
+      rule: "Host(`grafana.18.226.226.118.sslip.io`)"
+      entryPoints:
+        - websecure
+      service: grafana
+      tls:
+        certResolver: le
+      middlewares:
+        - sec-headers@file
+    grafana-http:
+      rule: "Host(`grafana.18.226.226.118.sslip.io`)"
+      entryPoints:
+        - web
+      service: grafana
     portainer:
       rule: "Host(`portainer.18.226.226.118.sslip.io`)"
       entryPoints:
@@ -52,6 +66,10 @@ http:
       loadBalancer:
         servers:
           - url: "http://familyos-keycloak-1:8080"
+    grafana:
+      loadBalancer:
+        servers:
+          - url: "http://familyos-grafana-1:3000"
     portainer:
       loadBalancer:
         servers:
