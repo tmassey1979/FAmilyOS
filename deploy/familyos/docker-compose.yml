@@ -83,6 +83,7 @@ services:
       KC_HOSTNAME_STRICT: "true"
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
       KC_HTTP_MANAGEMENT_PORT: 9000
       JAVA_OPTS_APPEND: "-Xms64m -Xmx384m"
     depends_on:
