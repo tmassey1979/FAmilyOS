@@ -31,6 +31,29 @@ docker compose --env-file deploy/familyos/.env \
   --profile observability up -d
 ```
 
+## Bind-mount validation and Portainer recovery
+
+All repository-backed file and directory mounts in the production Compose file use
+long bind syntax with `bind.create_host_path: false`. This prevents Docker Compose
+from silently creating a directory when a configuration file is missing, which
+otherwise produces the confusing "not a directory" OCI mount error on the next
+deployment.
+
+The source paths are resolved relative to
+`deploy/familyos/docker-compose.yml`; for example,
+`../observability/alertmanager.yml` resolves to
+`deploy/observability/alertmanager.yml`. The CI workflow runs
+`scripts/validate-observability-mounts.sh` to confirm every repository-backed
+observability source exists and is the expected file or directory type.
+
+If a previous deployment already created a directory named
+`alertmanager.yml` (or another config filename) in Portainer's Git checkout,
+the new strict bind will correctly refuse to mount it. In Portainer, force-pull
+the stack repository to refresh the checkout. If the bad directory remains,
+remove only that incorrectly typed path from the stack's generated checkout,
+then redeploy. Do not remove the named Docker volumes; they contain persistent
+metrics, logs, and Grafana state.
+
 ## Provisioned Grafana dashboards
 
 Grafana automatically loads the JSON dashboards from
