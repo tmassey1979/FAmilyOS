@@ -65,7 +65,18 @@ public class FamilyMember : Entity
 
     public void Deactivate()
     {
+        if (!IsActive) return;
         IsActive = false;
+        MarkUpdated();
+    }
+
+    public void Reactivate(FamilyRole role, string displayName)
+    {
+        if (string.IsNullOrWhiteSpace(displayName))
+            throw new ArgumentException("Display name required.", nameof(displayName));
+        IsActive = true;
+        Role = role;
+        DisplayName = displayName.Trim();
         MarkUpdated();
     }
 
