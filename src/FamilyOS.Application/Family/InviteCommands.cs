@@ -131,8 +131,11 @@ public class InviteCommandHandlers :
         if (invite.ExpiresAtUtc <= DateTime.UtcNow)
             throw new DomainException("This invitation has expired. Ask a family administrator for a new invite.");
 
+        // Load the family independently from its membership collection. The aggregate
+        // navigation can contain stale membership state in long-lived contexts; invite
+        // acceptance must reconcile against the membership table itself.
         var family = await _db.Families
-            .Include(f => f.Members)
+            .AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == invite.FamilyId, ct)
             ?? throw new NotFoundException("Family", invite.FamilyId);
 
@@ -158,27 +161,34 @@ public class InviteCommandHandlers :
             ? user.DisplayName
             : cmd.DisplayName.Trim();
 
-        var existingMember = family.Members.FirstOrDefault(m => m.UserId == user.Id && !m.IsDeleted);
-        if (existingMember?.IsActive == true)
+        // Do not make membership decisions from Family.Members. Query the table directly,
+        // including soft-deleted rows, because the unique (FamilyId, UserId) index also
+        // includes soft-deleted memberships. Reusing that row avoids both duplicate-key
+        // failures and stale aggregate tracking during reactivation.
+        var member = await _db.FamilyMembers
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(m => m.FamilyId == family.Id && m.UserId == user.Id, ct);
+
+        if (member is not null && member.IsActive && !member.IsDeleted)
         {
             throw new DomainException(
                 "This account is already an active member of this family. Return to the family instead of accepting the invite again.");
         }
 
-        FamilyMember member;
-        try
+        if (member is null)
         {
-            // Reuse an inactive membership; otherwise create a new membership.
-            member = family.AddMember(user, invite.Role, display);
-            user.AssignToFamily(family.Id, member.Id);
-            invite.Accept(member.Id);
+            member = FamilyMember.Create(family.Id, user.Id, invite.Role, display);
+            _db.FamilyMembers.Add(member);
         }
-        catch (InvalidOperationException)
+        else
         {
-            // Convert known domain-state failures into an actionable conflict.
-            throw new DomainException(
-                "The account or membership changed while this invitation was being accepted. Refresh the invitation and try again. If the problem continues, contact support with the error reference shown in the app.");
+            // Restore soft-deleted memberships as well as reactivating inactive ones.
+            member.Restore();
+            member.Reactivate(invite.Role, display);
         }
+
+        user.AssignToFamily(family.Id, member.Id);
+        invite.Accept(member.Id);
 
         await _db.SaveChangesAsync(ct);
         return new MemberDto(member.Id, user.Id, member.DisplayName, member.Role, member.IsActive);
