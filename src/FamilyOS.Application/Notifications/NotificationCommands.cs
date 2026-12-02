@@ -119,7 +119,7 @@ public class NotificationHandlers :
         _db.Notifications.Add(n);
         await _db.SaveChangesAsync(ct);
 
-        // Best-effort Expo push (no-op for local-* tokens)
+        // Best-effort native push delivery
         var data = new Dictionary<string, string>();
         if (cmd.RelatedEntityId.HasValue)
             data["relatedEntityId"] = cmd.RelatedEntityId.Value.ToString();
