@@ -129,10 +129,10 @@ Endpoints:
 
 ## 7. Mobile / API URL
 
-Point the app at the public API:
+Set the .NET MAUI app's API base URL to the public API:
 
 ```text
-EXPO_PUBLIC_API_URL=https://api.yourdomain.com
+https://api.yourdomain.com
 ```
 
 Keycloak authority becomes `https://auth.yourdomain.com/realms/familyos` (already set in compose).
