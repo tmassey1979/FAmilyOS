@@ -226,6 +226,13 @@ public class FamilyCommandHandlers :
             throw new DomainException("Cannot deactivate the Owner.");
 
         member.Deactivate();
+
+        // A deactivated member must be able to accept a future invitation.
+        // Clear only the association that points at this exact membership.
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == member.UserId, ct);
+        if (user?.FamilyId == familyId && user.FamilyMemberId == member.Id)
+            user.ClearFamilyAssociation();
+
         await _db.SaveChangesAsync(ct);
         return new MemberDto(member.Id, member.UserId, member.DisplayName, member.Role, member.IsActive);
     }
