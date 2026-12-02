@@ -152,13 +152,13 @@ services:
       - --web.enable-lifecycle
     volumes:
       - type: bind
-        source: ./observability/prometheus.yml
+        source: ./prometheus.yml
         target: /etc/prometheus/config/prometheus.yml
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./observability/alerts/familyos.yml
+        source: ./alerts/familyos.yml
         target: /etc/prometheus/alerts/familyos.yml
         read_only: true
         bind:
@@ -179,7 +179,7 @@ services:
     command: ["-config.file=/etc/loki/config/loki.yml"]
     volumes:
       - type: bind
-        source: ./observability/loki.yml
+        source: ./loki.yml
         target: /etc/loki/config/loki.yml
         read_only: true
         bind:
@@ -195,7 +195,7 @@ services:
     command: ["run", "/etc/alloy/config/alloy.alloy", "--storage.path=/var/lib/alloy/data"]
     volumes:
       - type: bind
-        source: ./observability/alloy.alloy
+        source: ./alloy.alloy
         target: /etc/alloy/config/alloy.alloy
         read_only: true
         bind:
