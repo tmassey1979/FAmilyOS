@@ -143,7 +143,6 @@ public class InviteCommandHandlers :
                 "This account is linked to another family. Sign in with the intended account, or leave the other family before accepting this invitation.");
         }
 
-        var isNewUser = user is null;
         if (user is null)
         {
             // Do not persist a partial user before membership and invite acceptance succeed.
@@ -181,17 +180,7 @@ public class InviteCommandHandlers :
                 $"The invitation could not be applied because the account or membership changed: {ex.Message}");
         }
 
-        try
-        {
-            await _db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException)
-        {
-            // The exception middleware logs the underlying database exception and trace ID.
-            // Keep database/schema/constraint details out of the public response.
-            throw new DomainException(
-                "The invitation was validated, but FamilyOS could not save the new membership. No success was recorded. Try again; if it keeps happening, contact support with the error reference shown in the app.");
-        }
+        await _db.SaveChangesAsync(ct);
         return new MemberDto(member.Id, user.Id, member.DisplayName, member.Role, member.IsActive);
     }
 
