@@ -433,15 +433,15 @@ public sealed class LocationPage : ContentPage
                 var accessSwitch = new Switch
                 {
                     IsToggled = viewer.CanView,
-                    IsEnabled = !_updatingViewerGrants.Contains(viewer.MemberId),
+                    IsEnabled = true,
                     HorizontalOptions = LayoutOptions.End,
                     VerticalOptions = LayoutOptions.Center
                 };
                 accessSwitch.Toggled += async (_, e) =>
                 {
-                    state.Text = e.Value ? "Saving…" : "Saving…";
-                    if (!_loadingViewerSwitches)
-                        await ChangeViewerGrantAsync(viewer.MemberId, e.Value, viewer.DisplayName, accessSwitch, state);
+                    if (_loadingViewerSwitches) return;
+                    state.Text = "Saving…";
+                    await ChangeViewerGrantAsync(viewer.MemberId, e.Value, viewer.DisplayName, accessSwitch, state);
                 };
                 row.Children.Add(name);
                 row.Children.Add(state);
@@ -489,7 +489,6 @@ public sealed class LocationPage : ContentPage
             accessSwitch.IsToggled = !enabled;
             _loadingViewerSwitches = false;
             state.Text = !enabled ? "Allowed" : "Not allowed";
-            state.TextColor = Colors.Red;
             accessSwitch.IsEnabled = true;
             _viewerStatus.Text = $"Could not save access for {displayName}. The previous setting has been restored. {ex.Message}";
         }
