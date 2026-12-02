@@ -8,9 +8,11 @@ namespace FamilyOS.Maui.Pages;
 public sealed partial class FamilyPage : ContentPage
 {
     private readonly FamilyApiClient _family;
+    private readonly IAuthSessionService _auth;
     private readonly VerticalStackLayout _members;
     private readonly VerticalStackLayout _invites;
     private readonly Button _createInvite;
+    private readonly Button _switchTestAccount;
     private readonly Button _editSettings;
     private readonly Label _name;
     private readonly Label _details;
@@ -22,9 +24,10 @@ public sealed partial class FamilyPage : ContentPage
     private bool _isAdultOrOwner;
     private FamilyDto? _familyDto;
 
-    public FamilyPage(FamilyApiClient family, MeApiClient me)
+    public FamilyPage(FamilyApiClient family, MeApiClient me, IAuthSessionService auth)
     {
         _family = family;
+        _auth = auth;
         WireProfile(me);
         Title = "Family";
 
@@ -53,6 +56,9 @@ public sealed partial class FamilyPage : ContentPage
         _createInvite = new Button { Text = "Create invite" };
         _createInvite.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         _createInvite.Clicked += async (_, _) => await CreateInviteAsync();
+        _switchTestAccount = new Button { Text = "Switch test account", FontSize = 13 };
+        _switchTestAccount.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+        _switchTestAccount.Clicked += async (_, _) => await SwitchTestAccountAsync();
 
         var accentRule = new BoxView { HeightRequest = 1.5, Opacity = 0.55 };
         accentRule.SetDynamicResource(BoxView.ColorProperty, "AccentPrimary");
@@ -65,6 +71,7 @@ public sealed partial class FamilyPage : ContentPage
             Ui.Section("Members"),
             _members,
             Ui.Section("Invites"),
+            _switchTestAccount,
             _invites,
             _createInvite);
     }
@@ -127,14 +134,33 @@ public sealed partial class FamilyPage : ContentPage
         };
 
         var avatar = BuildMemberAvatar(member, isYou, initials);
+        var displayName = new Label
+        {
+            Text = isYou ? $"{member.DisplayName}  ·  YOU" : member.DisplayName,
+            FontSize = 16,
+            FontAttributes = FontAttributes.Bold,
+            LineBreakMode = LineBreakMode.WordWrap,
+            VerticalTextAlignment = TextAlignment.Center
+        };
+        displayName.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
+        var role = new Label
+        {
+            Text = member.Role,
+            FontSize = 12,
+            FontAttributes = FontAttributes.Bold
+        };
+        role.SetDynamicResource(VisualElement.TextColorProperty, "AccentGlow");
+        var memberState = new Label
+        {
+            Text = member.IsActive ? "Active member" : "Inactive",
+            FontSize = 11
+        };
+        memberState.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         var info = new VerticalStackLayout
         {
-            Spacing = 2,
-            Children =
-            {
-                Ui.Heading(isYou ? $"{member.DisplayName} (you)" : member.DisplayName),
-                Ui.Caption(member.Role + (member.IsActive ? "" : " · inactive"))
-            }
+            Spacing = 3,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { displayName, role, memberState }
         };
 
         var actions = new VerticalStackLayout { Spacing = 4 };
@@ -253,6 +279,29 @@ public sealed partial class FamilyPage : ContentPage
         catch (Exception ex)
         {
             _invites.Children.Add(new Label { Text = ex.Message, FontSize = 12, TextColor = Colors.OrangeRed });
+        }
+    }
+
+    private async Task SwitchTestAccountAsync()
+    {
+        var confirmed = await DisplayAlert(
+            "Switch test account",
+            "This will sign out of FamilyOS and Keycloak so you can sign in as another test user. Your household data and invitations will not be changed.",
+            "Sign out",
+            "Cancel");
+        if (!confirmed) return;
+
+        _switchTestAccount.IsEnabled = false;
+        _status.Text = "Signing out…";
+        try
+        {
+            await _auth.SignOutAsync();
+            await Shell.Current.GoToAsync(nameof(OnboardingPage));
+        }
+        catch (Exception ex)
+        {
+            _status.Text = $"Could not complete sign-out: {ex.Message}";
+            _switchTestAccount.IsEnabled = true;
         }
     }
 
