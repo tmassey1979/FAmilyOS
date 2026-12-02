@@ -72,7 +72,7 @@ unique password before Grafana is enabled. See
 | `deploy/familyos/.env` | Secrets on server only (not in git) |
 | `deploy/traefik/dynamic/routes.yml` | File routes (Docker Engine 29 + Traefik) |
 
-Mobile points at production API via `EXPO_PUBLIC_API_URL` (see `mobile/eas.json`).
+The .NET MAUI client lives in `src/FamilyOS.Maui/`. Configure its API base URL through the MAUI app configuration; the server does not depend on a JavaScript mobile build toolchain.
 
 ---
 
@@ -105,41 +105,21 @@ Workflow: `.github/workflows/deploy-stack.yml` · details: `deploy/PORTAINER_CD.
 | `DEPLOY_SSH_HOST` | `ubuntu@18.226.226.118` |
 | `DEPLOY_SSH_KEY` | PEM private key |
 
-**Mobile / EAS**
 
-| Secret | Value |
-|--------|--------|
-| `EXPO_TOKEN` | Expo access token (https://expo.dev/settings/access-tokens) |
 
 Until Portainer/SSH secrets exist, the deploy job **warns and skips** (does not fail CI).
 
 ---
 
-## Mobile (Expo / EAS)
+## Mobile application (.NET MAUI)
 
-- Project: `@tmassey1979/familyos` · projectId in `mobile/app.json` → `extra.eas.projectId`
-- Profiles: `development`, `preview`, `production` (AAB), `production-apk` (APK)
-- Production env embeds API: `https://api.18.226.226.118.sslip.io` + `EXPO_PUBLIC_DEV_USER=terry.owner`
-
-```bash
-cd mobile
-npm ci
-# one-time: ensure EXPO_TOKEN in GH secrets, then run Actions → "Generate mobile build config"
-npx eas-cli build --profile production-apk --platform android
-```
-
-See `mobile/EAS.md`.
-
-**Generate mobile build JSON (one-time / on-demand):** Actions → **Generate mobile build config** → Run workflow.  
-Produces artifact `mobile-build-config` (`expo-config.*.json`, `eas.json`, `mobile-build-summary.json`).
-
----
+The supported FamilyOS client is the .NET MAUI application in `src/FamilyOS.Maui/`. Android builds are produced by the MAUI Android workflows. There is no JavaScript mobile app, Expo project, or EAS build dependency.
 
 ## Versioning & CI
 
-- **CI** (`ci.yml`): restore, build, test, coverage; mobile typecheck; on `main` → Portainer redeploy
-- **Release** (`release.yml`): version bump, API zip, EAS Android AAB+APK when `EXPO_TOKEN` set, Portainer redeploy
+- **CI** (`ci.yml`): restore, build, test, coverage, MAUI design-system tests and Android APK validation; on `main` → Portainer redeploy
+- **Coordinated Release** (`familyos-release.yml`): API/Keycloak images, MAUI Android APK, deployment and health checks
 - **Deploy stack**: manual or called from CI/Release
-- **Generate mobile build config**: Expo resolved config + EAS configure
+
 
 Docs: `ROADMAP.md`, `FEATURE_STORIES.md`, `deploy/AWS.md`, `deploy/PORTAINER_CD.md`
