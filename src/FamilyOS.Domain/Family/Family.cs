@@ -34,8 +34,16 @@ public class Family : Entity
 
     public FamilyMember AddMember(User user, FamilyRole role, string displayName)
     {
-        if (_members.Any(m => m.UserId == user.Id && !m.IsDeleted))
-            throw new InvalidOperationException("User is already a member of this family.");
+        var existing = _members.FirstOrDefault(m => m.UserId == user.Id && !m.IsDeleted);
+        if (existing is not null)
+        {
+            if (existing.IsActive)
+                throw new InvalidOperationException("User is already an active member of this family.");
+
+            existing.Reactivate(role, displayName);
+            MarkUpdated();
+            return existing;
+        }
 
         var member = FamilyMember.Create(this.Id, user.Id, role, displayName);
         _members.Add(member);
