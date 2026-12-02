@@ -3,14 +3,14 @@ using FamilyOS.Maui.Services;
 
 namespace FamilyOS.Maui.Pages;
 
-/// <summary>Sign in, choose a test subscription, then create or join a household.</summary>
+/// <summary>Guided post-sign-in flow: join an existing family or configure a new family and plan.</summary>
 public sealed class OnboardingPage : ContentPage
 {
     private readonly IAuthSessionService _auth;
     private readonly OnboardingApiClient _api;
     private readonly StartupDiagnosticsService _diagnostics;
     private readonly ISubscriptionPurchaseService _subscriptions;
-    private readonly Entry _familyName = new() { Placeholder = "Household name" };
+    private readonly Entry _familyName = new() { Placeholder = "Family name" };
     private readonly Entry _displayName = new() { Placeholder = "Your display name (optional)" };
     private readonly Entry _email = new() { Placeholder = "Email (optional)", Keyboard = Keyboard.Email };
     private readonly Entry _inviteCode = new() { Placeholder = "Invite code", CharacterSpacing = 1 };
@@ -217,7 +217,7 @@ public sealed class OnboardingPage : ContentPage
         }
         if (string.IsNullOrWhiteSpace(_familyName.Text))
         {
-            _status.Text = "Enter a name for your household.";
+            _status.Text = "Enter a name for your family.";
             return;
         }
 
@@ -241,7 +241,7 @@ public sealed class OnboardingPage : ContentPage
                 _email.Text,
                 TimeZoneInfo.Local.Id);
             _diagnostics.RecordCheckpoint("AUTH household creation API succeeded");
-            await FinishAsync("Your household is ready.");
+            await FinishAsync("Your family is ready.");
         }
         catch (FamilyApiException ex)
         {
