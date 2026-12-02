@@ -62,16 +62,38 @@ public sealed partial class FamilyPage : ContentPage
 
         var accentRule = new BoxView { HeightRequest = 1.5, Opacity = 0.55 };
         accentRule.SetDynamicResource(BoxView.ColorProperty, "AccentPrimary");
+        var accountPanel = new Border
+        {
+            Padding = new Thickness(14),
+            StrokeThickness = 1,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 16 },
+            Content = new VerticalStackLayout
+            {
+                Spacing = 8,
+                Children =
+                {
+                    Ui.Heading("Testing & account"),
+                    Ui.Caption("Sign out to test another FamilyOS user or invitation role."),
+                    _switchTestAccount
+                }
+            }
+        };
+        accountPanel.SetDynamicResource(Border.BackgroundColorProperty, "BgSurfaceAlt");
+        accountPanel.SetDynamicResource(Border.StrokeProperty, "AccentSecondary");
+        _switchTestAccount.Text = "Sign out & switch account";
+        _switchTestAccount.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        _switchTestAccount.HorizontalOptions = LayoutOptions.Fill;
+
         Content = Ui.PageScroll(
             header,
             accentRule,
             _details,
             _status,
             _editSettings,
-            Ui.Section("Members"),
+            accountPanel,
+            Ui.Section("HOUSEHOLD MEMBERS"),
             _members,
-            Ui.Section("Invites"),
-            _switchTestAccount,
+            Ui.Section("INVITATIONS"),
             _invites,
             _createInvite);
     }
@@ -118,72 +140,118 @@ public sealed partial class FamilyPage : ContentPage
     private void AddMember(FamilyMemberDto member)
     {
         var isYou = member.Id == _currentMemberId;
-        var initials = string.Concat(member.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => p[0])).ToUpperInvariant();
+        var initials = string.Concat(member.DisplayName
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => part[0]))
+            .ToUpperInvariant();
         if (initials.Length > 2) initials = initials[..2];
-
-        var row = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Auto),
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Auto)
-            },
-            ColumnSpacing = 12,
-            Padding = new Thickness(12),
-        };
 
         var avatar = BuildMemberAvatar(member, isYou, initials);
         var displayName = new Label
         {
-            Text = isYou ? $"{member.DisplayName}  ·  YOU" : member.DisplayName,
-            FontSize = 16,
+            Text = member.DisplayName,
+            FontSize = 18,
             FontAttributes = FontAttributes.Bold,
             LineBreakMode = LineBreakMode.WordWrap,
             VerticalTextAlignment = TextAlignment.Center
         };
-        displayName.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
-        var role = new Label
-        {
-            Text = member.Role,
-            FontSize = 12,
-            FontAttributes = FontAttributes.Bold
-        };
-        role.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
-        var memberState = new Label
-        {
-            Text = member.IsActive ? "Active member" : "Inactive",
-            FontSize = 11
-        };
-        memberState.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
-        var info = new VerticalStackLayout
-        {
-            Spacing = 3,
-            VerticalOptions = LayoutOptions.Center,
-            Children = { displayName, role, memberState }
-        };
+        displayName.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
 
-        var actions = new VerticalStackLayout { Spacing = 4 };
-        if (isYou)
-            actions.Children.Add(BuildSelfProfileActions(member));
-        else if (_isOwner && member.IsActive)
+        var identity = new FlexLayout
         {
-            var roleButton = Ui.Action("Role");
-            roleButton.Clicked += async (_, _) => await ChangeMemberRoleAsync(member);
-            var deactivateButton = Ui.Action("Remove");
-            deactivateButton.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
-            deactivateButton.Clicked += async (_, _) => await DeactivateMemberAsync(member);
-            actions.Children.Add(roleButton);
-            actions.Children.Add(deactivateButton);
+            Direction = FlexDirection.Row,
+            Wrap = FlexWrap.Wrap,
+            AlignItems = FlexAlignItems.Center,
+            Children = { displayName }
+        };
+        if (isYou)
+        {
+            var you = Ui.Pill("YOU", "info");
+            you.Margin = new Thickness(8, 2, 0, 2);
+            identity.Children.Add(you);
         }
 
-        row.Children.Add(avatar);
-        Grid.SetColumn(info, 1);
-        row.Children.Add(info);
-        Grid.SetColumn(actions, 2);
-        row.Children.Add(actions);
+        var roleTone = member.Role.ToLowerInvariant() switch
+        {
+            "owner" => "violet",
+            "adult" => "info",
+            "teen" => "warning",
+            "child" => "success",
+            _ => "muted"
+        };
+        var metadata = new FlexLayout
+        {
+            Direction = FlexDirection.Row,
+            Wrap = FlexWrap.Wrap,
+            AlignItems = FlexAlignItems.Center
+        };
+        var rolePill = Ui.Pill(member.Role, roleTone);
+        rolePill.Margin = new Thickness(0, 0, 6, 4);
+        metadata.Children.Add(rolePill);
+        var statePill = Ui.Pill(member.IsActive ? "ACTIVE" : "INACTIVE", member.IsActive ? "success" : "muted");
+        statePill.Margin = new Thickness(0, 0, 6, 4);
+        metadata.Children.Add(statePill);
 
-        _members.Children.Add(Ui.ListCard(row, isYou ? "info" : "muted", accent: isYou));
+        var info = new VerticalStackLayout
+        {
+            Spacing = 8,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { identity, metadata }
+        };
+
+        var top = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star)
+            },
+            ColumnSpacing = 14,
+            Children = { avatar, info }
+        };
+        Grid.SetColumn(info, 1);
+
+        var content = new VerticalStackLayout { Spacing = 12, Children = { top } };
+        var actions = new FlexLayout
+        {
+            Direction = FlexDirection.Row,
+            Wrap = FlexWrap.Wrap,
+            AlignItems = FlexAlignItems.Center
+        };
+
+        if (isYou)
+        {
+            actions.Children.Add(BuildSelfProfileActions(member));
+        }
+        else if (_isOwner && member.IsActive)
+        {
+            var roleButton = Ui.Action("Change role");
+            roleButton.Clicked += async (_, _) => await ChangeMemberRoleAsync(member);
+            var removeButton = Ui.Action("Remove member");
+            removeButton.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+            removeButton.Clicked += async (_, _) => await DeactivateMemberAsync(member);
+            actions.Children.Add(roleButton);
+            actions.Children.Add(removeButton);
+        }
+
+        if (actions.Children.Count > 0)
+        {
+            var separator = new BoxView { HeightRequest = 1, Opacity = 0.7 };
+            separator.SetDynamicResource(BoxView.ColorProperty, "BorderSubtle");
+            content.Children.Add(separator);
+            content.Children.Add(actions);
+        }
+
+        var card = new Border
+        {
+            Padding = new Thickness(14),
+            StrokeThickness = isYou ? 1.8 : 1,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 18 },
+            Content = content
+        };
+        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
+        card.SetDynamicResource(Border.StrokeProperty, isYou ? "AccentPrimary" : "BorderSubtle");
+        _members.Children.Add(card);
     }
 
     private async Task EditHouseholdAsync()
