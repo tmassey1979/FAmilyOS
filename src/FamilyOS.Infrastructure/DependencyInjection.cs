@@ -38,8 +38,8 @@ public static class DependencyInjection
         // Default no-op; API host replaces with SignalRFamilyChatNotifier after AddSignalR.
         services.AddSingleton<IFamilyChatNotifier, NullFamilyChatNotifier>();
 
-        services.AddHttpClient("ExpoPush");
-        services.AddScoped<IPushNotificationSender, ExpoPushNotificationSender>();
+        // Native push delivery is intentionally a no-op until the MAUI FCM/APNs provider is configured.
+        services.AddScoped<IPushNotificationSender, NullPushNotificationSender>();
 
         services.AddHttpClient<IGoogleCalendarClient, GoogleCalendarClient>();
         services.AddHostedService<GoogleCalendarSyncWorker>();
