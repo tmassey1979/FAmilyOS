@@ -177,7 +177,7 @@ public class InviteCommandHandlers :
         {
             // Convert known domain-state failures into an actionable conflict.
             throw new DomainException(
-                $"The invitation could not be applied because the account or membership changed: {ex.Message}");
+                "The account or membership changed while this invitation was being accepted. Refresh the invitation and try again. If the problem continues, contact support with the error reference shown in the app.");
         }
 
         await _db.SaveChangesAsync(ct);
