@@ -88,7 +88,7 @@ server IP. Do not expose Loki, Prometheus, or Alloy ports publicly.
 A push to `main` starts one **FamilyOS Coordinated Release**:
 
 1. Restore, build, and test the .NET 8 API/domain projects.
-2. Run the MAUI design-system tests and Expo mobile TypeScript check.
+2. Run the MAUI design-system tests.
 3. Build and publish the API and Keycloak images to GHCR, tagged with the app version, source commit, and `latest`.
 4. Build the versioned MAUI Android Release APK and calculate its SHA-256 checksum.
 5. Deploy the Portainer stack only after all validation, image publishing, and APK creation succeed.
