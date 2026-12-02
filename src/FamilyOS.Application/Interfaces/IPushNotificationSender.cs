@@ -1,6 +1,6 @@
 namespace FamilyOS.Application.Interfaces;
 
-/// <summary>Best-effort push to a member's registered devices (Expo Push API).</summary>
+/// <summary>Best-effort push to a member's registered native devices.</summary>
 public interface IPushNotificationSender
 {
     Task SendToMemberAsync(
