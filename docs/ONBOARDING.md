@@ -23,11 +23,7 @@ Without registration enabled, Create account shows Keycloak’s login-only page.
 
 - Scheme: `familyos`
 - Invite: `familyos://invite/{CODE}`
-- Android intent filters are set in `mobile/app.json`
-
-## EAS / Release notes
-
-Android EAS builds on the Expo **Free** plan have a monthly quota. If Release fails with “used its Android builds from the Free plan”, wait for the monthly reset or upgrade the Expo account — this is not an app code failure.
+- Android intent filters are declared in `src/FamilyOS.Maui/Platforms/Android/AndroidManifest.xml`
 
 ## API
 
