@@ -116,14 +116,19 @@ public sealed class OnboardingApiClient
             _diagnostics.RecordCheckpoint($"AUTH onboarding API response headers received; http_status={(int)response.StatusCode}; elapsed_ms={elapsed.ElapsedMilliseconds}");
         if (!response.IsSuccessStatusCode)
         {
-            var message = response.StatusCode switch
-            {
-                HttpStatusCode.Unauthorized => "Your sign-in has expired. Sign in again.",
-                HttpStatusCode.Forbidden => "This account cannot complete that onboarding action.",
-                HttpStatusCode.NotFound => "That invitation could not be found.",
-                HttpStatusCode.Conflict => "This account already belongs to a family.",
-                _ => $"FamilyOS could not complete onboarding (HTTP {(int)response.StatusCode})."
-            };
+            var responseBody = await response.Content.ReadAsStringAsync(timeout.Token);
+            var serverMessage = TryGetApiErrorMessage(responseBody);
+            var message = !string.IsNullOrWhiteSpace(serverMessage)
+                ? serverMessage
+                : response.StatusCode switch
+                {
+                    HttpStatusCode.Unauthorized => "Your sign-in has expired. Sign in again.",
+                    HttpStatusCode.Forbidden => "This account cannot complete that onboarding action.",
+                    HttpStatusCode.NotFound => "That invitation could not be found.",
+                    HttpStatusCode.Conflict => "FamilyOS rejected this request because of a conflict. The server did not provide details.",
+                    _ => $"FamilyOS could not complete onboarding (HTTP {(int)response.StatusCode})."
+                };
+            _diagnostics.RecordCheckpoint($"AUTH onboarding API rejected; http_status={(int)response.StatusCode}; server_detail_available={!string.IsNullOrWhiteSpace(serverMessage)}");
             throw new FamilyApiException(response.StatusCode, message);
         }
 
@@ -154,6 +159,33 @@ public sealed class OnboardingApiClient
                 $"elapsed_ms={elapsed.ElapsedMilliseconds}");
             throw;
         }
+    }
+
+    private static string? TryGetApiErrorMessage(string responseBody)
+    {
+        if (string.IsNullOrWhiteSpace(responseBody)) return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(responseBody);
+            var root = document.RootElement;
+            foreach (var property in new[] { "detail", "message", "error", "title" })
+            {
+                if (root.ValueKind == JsonValueKind.Object
+                    && root.TryGetProperty(property, out var value)
+                    && value.ValueKind == JsonValueKind.String)
+                {
+                    var message = value.GetString();
+                    if (!string.IsNullOrWhiteSpace(message)) return message;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Some API errors are plain text rather than ProblemDetails JSON.
+        }
+
+        return responseBody.Length <= 500 ? responseBody : responseBody[..500];
     }
 
     private static TException? FindException<TException>(Exception exception)
