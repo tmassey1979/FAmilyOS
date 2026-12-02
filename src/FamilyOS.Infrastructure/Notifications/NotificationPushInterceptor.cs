@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace FamilyOS.Infrastructure.Notifications;
 
 /// <summary>
-/// After SaveChanges, best-effort Expo push for every newly inserted Notification.
+/// After SaveChanges, best-effort native push for every newly inserted Notification.
 /// Covers Request/Task handlers that Add(Notification) directly without CreateNotificationCommand.
 /// </summary>
 public sealed class NotificationPushInterceptor : SaveChangesInterceptor
