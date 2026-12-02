@@ -66,24 +66,24 @@ public sealed class HomePage : ContentPage
     private string? _expandedGroupKey;
     private static readonly ModuleDef[] DefaultModules =
     [
-        new("tasks", "Tasks", "Assigned work", nameof(TasksPage), "☑"),
-        new("requests", "Requests", "Approvals", nameof(RequestsPage), "▤"),
-        new("budget", "Budget", "Accounts & bills", nameof(BudgetPage), "$"),
-        new("calendar", "Calendar", "Coming up", nameof(CalendarPage), "▦"),
-        new("family", "Family", "Household", "//family", "♧"),
-        new("meals", "Meals", "Plan & shop", nameof(MealsPage), "◉"),
-        new("map", "Map", "Locations", "//map", "⌖"),
-        new("recipes", "Recipes", "Family recipes", nameof(RecipesPage), "♨"),
-        new("ingredients", "Ingredients", "Pantry & ingredients", nameof(IngredientsPage), "✿"),
-        new("shopping", "Shopping", "Shopping lists", nameof(ShoppingPage), "🛒"),
-        new("chat", "Chat", "Family conversations", nameof(ChatPage), "☏"),
-        new("notifications", "Notifications", "Updates & alerts", nameof(NotificationsPage), "◉"),
-        new("outcomes", "Outcomes", "Goals & progress", nameof(OutcomesPage), "✧"),
-        new("location", "Location", "Location sharing", nameof(LocationPage), "⌖"),
-        new("checkins", "Check-ins", "Family check-ins", nameof(CheckInsPage), "✓"),
-        new("sos", "Emergency SOS", "Urgent help", nameof(EmergencySosPage), "⚕"),
-        new("places", "Saved Places", "Important places", nameof(SavedPlacesPage), "⚑"),
-        new("settings", "Settings", "FamilyOS preferences", nameof(SettingsPage), "⚙")
+        new("tasks", "Tasks", "Finish what's assigned", nameof(TasksPage), "✓"),
+        new("requests", "Requests", "Approve or ask", nameof(RequestsPage), "◉"),
+        new("budget", "Budget", "Move money with purpose", nameof(BudgetPage), "$"),
+        new("calendar", "Calendar", "See what's next", nameof(CalendarPage), "▦"),
+        new("family", "Family", "Manage the household", "//family", "♧"),
+        new("meals", "Meals", "Plan the week", nameof(MealsPage), "◎"),
+        new("map", "Map", "Find everyone", "//map", "⌖"),
+        new("recipes", "Recipes", "Cook from favorites", nameof(RecipesPage), "♨"),
+        new("ingredients", "Ingredients", "Stock the pantry", nameof(IngredientsPage), "✿"),
+        new("shopping", "Shopping", "Run the list", nameof(ShoppingPage), "▣"),
+        new("chat", "Chat", "Message the family", nameof(ChatPage), "💬"),
+        new("notifications", "Notifications", "Catch up on alerts", nameof(NotificationsPage), "🔔"),
+        new("outcomes", "Outcomes", "Track progress", nameof(OutcomesPage), "✧"),
+        new("location", "Location", "Share where you are", nameof(LocationPage), "📍"),
+        new("checkins", "Check-ins", "Confirm you're safe", nameof(CheckInsPage), "✓"),
+        new("sos", "Emergency SOS", "Get help now", nameof(EmergencySosPage), "SOS"),
+        new("places", "Saved Places", "Jump to key spots", nameof(SavedPlacesPage), "⚑"),
+        new("settings", "Settings", "Tune FamilyOS", nameof(SettingsPage), "⚙")
     ];
 
     public HomePage(
@@ -193,7 +193,7 @@ public sealed class HomePage : ContentPage
                 BuildStatusPanel(),
                 SectionLabel("TODAY AT A GLANCE"),
                 _statsGrid,
-                SectionLabel("EXPLORE FAMILYOS"),
+                SectionLabel("JUMP IN"),
                 _moduleGrid
             }
         };
@@ -378,7 +378,7 @@ public sealed class HomePage : ContentPage
         {
             var quiet = new Label
             {
-                Text = "You’re all caught up. New family activity will show here.",
+                Text = "You're all caught up. New family activity will show here.",
                 FontSize = 13,
                 LineBreakMode = LineBreakMode.WordWrap
             };
@@ -484,15 +484,15 @@ public sealed class HomePage : ContentPage
         // Individual features remain available inside each category and through All features.
         var groups = new[]
         {
-            new ModuleGroup("daily", "Daily life", "Tasks, requests & calendar", "☑",
+            new ModuleGroup("daily", "Daily life", "Work the queue · approve · plan", "✓",
                 new[] { "tasks", "requests", "calendar" }),
-            new ModuleGroup("family", "Family", "People, conversations & check-ins", "♧",
+            new ModuleGroup("family", "Family", "People · chat · check-ins", "♧",
                 new[] { "family", "chat", "checkins", "outcomes" }),
-            new ModuleGroup("home", "Home & meals", "Meals, recipes & shopping", "⌂",
+            new ModuleGroup("home", "Home & meals", "Cook · shop · stock up", "◎",
                 new[] { "meals", "recipes", "ingredients", "shopping" }),
-            new ModuleGroup("places", "Places", "Map, location & saved places", "⌖",
+            new ModuleGroup("places", "Places", "Map · share · go", "⌖",
                 new[] { "map", "location", "places" }),
-            new ModuleGroup("safety", "Alerts & safety", "Notifications & emergency help", "♡",
+            new ModuleGroup("safety", "Alerts & safety", "Stay informed · get help", "!",
                 new[] { "notifications", "sos" })
         };
 
@@ -510,44 +510,72 @@ public sealed class HomePage : ContentPage
         var features = _modules.Where(m => group.ModuleKeys.Contains(m.Key, StringComparer.OrdinalIgnoreCase)).ToList();
         var expanded = string.Equals(_expandedGroupKey, group.Key, StringComparison.OrdinalIgnoreCase);
 
-        var icon = new Label
+        // Leading icon badge — solid surface so the glyph pops
+        var glyph = new Label
         {
-            Text = group.Glyph, FontSize = 25, WidthRequest = 44, HeightRequest = 44,
-            VerticalTextAlignment = TextAlignment.Center, HorizontalTextAlignment = TextAlignment.Center
+            Text = group.Glyph,
+            FontSize = 18,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalTextAlignment = TextAlignment.Center,
+            VerticalTextAlignment = TextAlignment.Center
         };
-        icon.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+        glyph.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
 
-        var title = new Label { Text = group.Title, FontSize = 15, FontAttributes = FontAttributes.Bold };
-        title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-        var subtitle = new Label { Text = group.Subtitle, FontSize = 11, LineBreakMode = LineBreakMode.WordWrap };
-        subtitle.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        var count = new Label
+        var badge = new Border
         {
-            Text = expanded ? "⌃" : features.Count.ToString() + "  ›",
-            FontSize = 13, VerticalTextAlignment = TextAlignment.Center
+            WidthRequest = 44,
+            HeightRequest = 44,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = 14 },
+            Content = glyph,
+            VerticalOptions = LayoutOptions.Center
         };
-        count.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
+        badge.SetDynamicResource(Border.BackgroundColorProperty, "BgSurfaceAlt");
+
+        var title = new Label { Text = group.Title, FontSize = 16, FontAttributes = FontAttributes.Bold };
+        title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        var subtitle = new Label
+        {
+            Text = group.Subtitle,
+            FontSize = 12,
+            LineBreakMode = LineBreakMode.WordWrap
+        };
+        subtitle.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+
+        var chevron = new Label
+        {
+            Text = expanded ? "⌃" : "›",
+            FontSize = 20,
+            FontAttributes = FontAttributes.Bold,
+            VerticalTextAlignment = TextAlignment.Center,
+            HorizontalTextAlignment = TextAlignment.Center,
+            WidthRequest = 28
+        };
+        chevron.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
 
         var header = new Grid
         {
-            Padding = new Thickness(14, 10),
+            Padding = new Thickness(14, 12),
             ColumnDefinitions =
             {
                 new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Star),
                 new ColumnDefinition(GridLength.Auto)
             },
-            ColumnSpacing = 12
+            ColumnSpacing = 14
         };
-        header.Add(icon, 0, 0);
+        header.Add(badge, 0, 0);
         header.Add(new VerticalStackLayout
         {
-            Spacing = 3, VerticalOptions = LayoutOptions.Center, Children = { title, subtitle }
+            Spacing = 2,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { title, subtitle }
         }, 1, 0);
-        header.Add(count, 2, 0);
+        header.Add(chevron, 2, 0);
 
         var body = new VerticalStackLayout { Spacing = 0 };
         body.Children.Add(header);
+
         var headerTap = new TapGestureRecognizer();
         headerTap.Tapped += (_, _) =>
         {
@@ -558,118 +586,178 @@ public sealed class HomePage : ContentPage
 
         if (expanded)
         {
-            var divider = new BoxView { HeightRequest = 1, Opacity = 0.65 };
+            var divider = new BoxView { HeightRequest = 1, Opacity = 0.55, Margin = new Thickness(14, 0) };
             divider.SetDynamicResource(BoxView.ColorProperty, "BorderSubtle");
             body.Children.Add(divider);
+
             foreach (var feature in features)
             {
-                var action = new Button
-                {
-                    Text = "›   " + feature.Title, FontSize = 13, HeightRequest = 44,
-                    Padding = new Thickness(18, 0), HorizontalOptions = LayoutOptions.Fill,
-                    BackgroundColor = Colors.Transparent, CornerRadius = 0
-                };
-                action.SetDynamicResource(Button.TextColorProperty, "TextPrimary");
-                action.Clicked += async (_, _) =>
-                {
-                    try { await Shell.Current.GoToAsync(feature.Route); }
-                    catch { /* Route registration is handled by the shell. */ }
-                };
-                body.Children.Add(action);
+                body.Children.Add(BuildFeatureActionRow(feature));
             }
         }
 
-        var card = new Border { StrokeThickness = 1, Content = body };
+        var card = new Border { StrokeThickness = expanded ? 1.5 : 1, Content = body };
         card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
         card.SetDynamicResource(Border.StrokeProperty, expanded ? "AccentPrimary" : "BorderSubtle");
         card.StrokeShape = new RoundRectangle { CornerRadius = 18 };
         return card;
     }
 
+    /// <summary>Single feature CTA row: icon badge + verb subtitle + chevron.</summary>
+    private View BuildFeatureActionRow(ModuleDef feature)
+    {
+        var icon = new Label
+        {
+            Text = feature.Glyph,
+            FontSize = 16,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalTextAlignment = TextAlignment.Center,
+            VerticalTextAlignment = TextAlignment.Center
+        };
+        icon.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+
+        var iconBadge = new Border
+        {
+            WidthRequest = 36,
+            HeightRequest = 36,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = 11 },
+            Content = icon,
+            VerticalOptions = LayoutOptions.Center
+        };
+        iconBadge.SetDynamicResource(Border.BackgroundColorProperty, "BgSurfaceAlt");
+
+        var name = new Label
+        {
+            Text = feature.Title,
+            FontSize = 15,
+            FontAttributes = FontAttributes.Bold,
+            VerticalTextAlignment = TextAlignment.Center
+        };
+        name.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+
+        var cue = new Label
+        {
+            Text = feature.Subtitle,
+            FontSize = 12,
+            LineBreakMode = LineBreakMode.TailTruncation
+        };
+        cue.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+
+        var go = new Label
+        {
+            Text = "›",
+            FontSize = 20,
+            FontAttributes = FontAttributes.Bold,
+            VerticalTextAlignment = TextAlignment.Center
+        };
+        go.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+
+        var row = new Grid
+        {
+            Padding = new Thickness(14, 10),
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto)
+            },
+            ColumnSpacing = 12,
+            MinimumHeightRequest = 52
+        };
+        row.Add(iconBadge, 0, 0);
+        row.Add(new VerticalStackLayout
+        {
+            Spacing = 1,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { name, cue }
+        }, 1, 0);
+        row.Add(go, 2, 0);
+
+        var route = feature.Route;
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += async (_, _) =>
+        {
+            try { await Shell.Current.GoToAsync(route); }
+            catch { /* Route registration is handled by the shell. */ }
+        };
+        row.GestureRecognizers.Add(tap);
+        return row;
+    }
+
     private async Task OpenFeaturePickerAsync()
     {
         var options = _modules.Select(m => m.Title).ToArray();
         var selected = await DisplayActionSheet("All features", "Cancel", null, options);
-        var module = _modules.FirstOrDefault(m => string.Equals(m.Title, selected, StringComparison.Ordinal));
-        if (module is not null)
-        {
-            try { await Shell.Current.GoToAsync(module.Route); }
-            catch { /* Route registration is handled by the shell. */ }
-        }
+        if (selected is null or "Cancel") return;
+        var match = _modules.FirstOrDefault(m => m.Title == selected);
+        if (match is null) return;
+        try { await Shell.Current.GoToAsync(match.Route); }
+        catch { }
     }
 
     private List<ModuleDef> LoadModuleOrder()
     {
-        var byKey = DefaultModules.ToDictionary(m => m.Key, StringComparer.OrdinalIgnoreCase);
         try
         {
-            var json = Preferences.Default.Get(ModuleOrderPrefsKey, string.Empty);
-            if (!string.IsNullOrWhiteSpace(json))
+            var raw = Preferences.Default.Get(ModuleOrderPrefsKey, string.Empty);
+            if (!string.IsNullOrWhiteSpace(raw))
             {
-                var keys = JsonSerializer.Deserialize<List<string>>(json);
+                var keys = JsonSerializer.Deserialize<List<string>>(raw);
                 if (keys is { Count: > 0 })
                 {
                     var ordered = new List<ModuleDef>();
                     foreach (var key in keys)
                     {
-                        if (byKey.Remove(key, out var mod))
-                            ordered.Add(mod);
+                        var hit = DefaultModules.FirstOrDefault(m => m.Key == key);
+                        if (hit is not null && ordered.All(o => o.Key != hit.Key))
+                            ordered.Add(hit);
                     }
-                    ordered.AddRange(byKey.Values);
+                    foreach (var m in DefaultModules)
+                        if (ordered.All(o => o.Key != m.Key))
+                            ordered.Add(m);
                     return ordered;
                 }
             }
         }
-        catch { /* fall through */ }
-
+        catch { }
         return DefaultModules.ToList();
     }
 
-private async Task OpenNextActionAsync(PulseNextActionDto action)
+    private async Task OpenNextActionAsync(PulseNextActionDto action)
     {
         try
         {
-            var route = action.Kind.ToLowerInvariant() switch
+            var route = action.Kind?.ToLowerInvariant() switch
             {
-                "task" => "//tasks",
-                "request" => "//requests",
-                _ => "//home"
+                "task" => nameof(TasksPage),
+                "request" => nameof(RequestsPage),
+                "calendar" or "event" => nameof(CalendarPage),
+                "meal" => nameof(MealsPage),
+                _ => action.Route ?? nameof(TasksPage)
             };
             await Shell.Current.GoToAsync(route);
         }
-        catch { /* ignore */ }
+        catch { }
+    }
+
+    private static string LocalGreeting(string? serverGreeting)
+    {
+        if (!string.IsNullOrWhiteSpace(serverGreeting))
+            return serverGreeting!;
+        var hour = DateTime.Now.Hour;
+        return hour switch
+        {
+            < 12 => "Good morning",
+            < 17 => "Good afternoon",
+            _ => "Good evening"
+        };
     }
 
     private static string FirstName(string displayName)
     {
         var part = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         return string.IsNullOrWhiteSpace(part) ? displayName : part;
-    }
-
-    private static string LocalGreeting(string? pulseGreeting)
-    {
-        var name = "there";
-        if (!string.IsNullOrWhiteSpace(pulseGreeting))
-        {
-            var parts = pulseGreeting.Split(',', 2, StringSplitOptions.TrimEntries);
-            if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[1]))
-                name = parts[1];
-            else
-            {
-                var tokens = pulseGreeting.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (tokens.Length > 0)
-                    name = tokens[^1].TrimEnd('.');
-            }
-        }
-
-        var hour = DateTime.Now.Hour;
-        var part = hour switch
-        {
-            < 12 => "Good morning",
-            < 17 => "Good afternoon",
-            _ => "Good evening"
-        };
-        return $"{part}, {name}";
     }
 
     private sealed record ModuleDef(string Key, string Title, string Subtitle, string Route, string Glyph);
