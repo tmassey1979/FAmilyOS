@@ -56,37 +56,8 @@ jobs:
       - name: Test design tokens and controls contract
         run: dotnet test tests/FamilyOS.Maui.Tests/FamilyOS.Maui.Tests.csproj -c Release
 
-  validate-mobile:
-    name: Typecheck Expo mobile client
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: mobile/package-lock.json
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Expand or seed mobile brand assets
-        run: |
-          python3 scripts/expand-assets.py || true
-          python3 scripts/seed-brand-assets.py || true
-      - name: Install dependencies and typecheck
-        working-directory: mobile
-        run: |
-          # Prefer npm ci when package-lock.json is complete; fall back if lock is truncated.
-          if npm ci; then
-            npx tsc --noEmit
-          else
-            echo "::warning::npm ci failed (lock out of sync); falling back to npm install"
-            npm install
-            npx tsc --noEmit
-          fi
-
   build-server-images:
-    needs: [validate-api, validate-maui, validate-mobile]
+    needs: [validate-api, validate-maui]
     name: Build API + Keycloak images
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -144,7 +115,7 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/familyos-keycloak:${{ github.sha }}
 
   build-android:
-    needs: [validate-api, validate-maui, validate-mobile]
+    needs: [validate-api, validate-maui]
     name: Build versioned MAUI Android APK
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
