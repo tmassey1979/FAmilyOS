@@ -122,8 +122,14 @@ public class InviteCommandHandlers :
             .FirstOrDefaultAsync(i => i.Code == code, ct)
             ?? throw new NotFoundException("Invite", code);
 
-        if (!invite.IsOpen)
-            throw new DomainException("This invite is expired, revoked, or already used.");
+        // Give the caller one clear reason instead of collapsing every closed
+        // invite into the same generic conflict.
+        if (invite.IsRevoked)
+            throw new DomainException("This invitation was revoked by the family. Ask a family administrator for a new invite.");
+        if (invite.AcceptedAtUtc.HasValue)
+            throw new DomainException("This invitation has already been used. Ask a family administrator for a new invite.");
+        if (invite.ExpiresAtUtc <= DateTime.UtcNow)
+            throw new DomainException("This invitation has expired. Ask a family administrator for a new invite.");
 
         var family = await _db.Families
             .Include(f => f.Members)
@@ -131,20 +137,22 @@ public class InviteCommandHandlers :
             ?? throw new NotFoundException("Family", invite.FamilyId);
 
         var user = await _db.Users.FirstOrDefaultAsync(u => u.ExternalIdentityId == externalId, ct);
+        if (user is not null && user.FamilyId.HasValue && user.FamilyId != invite.FamilyId)
+        {
+            throw new DomainException(
+                "This account is linked to another family. Sign in with the intended account, or leave the other family before accepting this invitation.");
+        }
+
+        var isNewUser = user is null;
         if (user is null)
         {
-            // Claims may not be fully available; create a stub user
+            // Do not persist a partial user before membership and invite acceptance succeed.
             user = User.Create(
                 externalId,
                 invite.EmailHint ?? $"{externalId}@familyos.local",
                 cmd.DisplayName?.Split(' ').FirstOrDefault() ?? "Member",
                 "");
             _db.Users.Add(user);
-            await _db.SaveChangesAsync(ct);
-        }
-        else if (user.FamilyId.HasValue && user.FamilyId != invite.FamilyId)
-        {
-            throw new DomainException("This account already belongs to a different family. Leave that family before accepting this invitation.");
         }
 
         var display = string.IsNullOrWhiteSpace(cmd.DisplayName)
@@ -153,15 +161,37 @@ public class InviteCommandHandlers :
 
         var existingMember = family.Members.FirstOrDefault(m => m.UserId == user.Id && !m.IsDeleted);
         if (existingMember?.IsActive == true)
-            throw new DomainException("This account is already an active member of this family.");
+        {
+            throw new DomainException(
+                "This account is already an active member of this family. Return to the family instead of accepting the invite again.");
+        }
 
-        // Reuse and reactivate an inactive membership rather than inserting a
-        // duplicate row. This also repairs stale same-family user associations.
-        var member = family.AddMember(user, invite.Role, display);
-        user.AssignToFamily(family.Id, member.Id);
-        invite.Accept(member.Id);
-        await _db.SaveChangesAsync(ct);
+        FamilyMember member;
+        try
+        {
+            // Reuse an inactive membership; otherwise create a new membership.
+            member = family.AddMember(user, invite.Role, display);
+            user.AssignToFamily(family.Id, member.Id);
+            invite.Accept(member.Id);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Convert known domain-state failures into an actionable conflict.
+            throw new DomainException(
+                $"The invitation could not be applied because the account or membership changed: {ex.Message}");
+        }
 
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // The exception middleware logs the underlying database exception and trace ID.
+            // Keep database/schema/constraint details out of the public response.
+            throw new DomainException(
+                "The invitation was validated, but FamilyOS could not save the new membership. No success was recorded. Try again; if it keeps happening, contact support with the error reference shown in the app.");
+        }
         return new MemberDto(member.Id, user.Id, member.DisplayName, member.Role, member.IsActive);
     }
 
