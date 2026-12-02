@@ -158,17 +158,16 @@ public sealed partial class FamilyPage : ContentPage
         };
         displayName.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
 
-        var identity = new FlexLayout
+        var identity = new HorizontalStackLayout
         {
-            Direction = FlexDirection.Row,
-            Wrap = FlexWrap.Wrap,
-            AlignItems = FlexAlignItems.Center,
+            Spacing = 8,
+            VerticalOptions = LayoutOptions.Center,
             Children = { displayName }
         };
         if (isYou)
         {
             var you = Ui.Pill("YOU", "info");
-            you.Margin = new Thickness(8, 2, 0, 2);
+            you.Margin = new Thickness(0, 2, 0, 2);
             identity.Children.Add(you);
         }
 
@@ -180,17 +179,16 @@ public sealed partial class FamilyPage : ContentPage
             "child" => "success",
             _ => "muted"
         };
-        var metadata = new FlexLayout
+        var metadata = new HorizontalStackLayout
         {
-            Direction = FlexDirection.Row,
-            Wrap = FlexWrap.Wrap,
-            AlignItems = FlexAlignItems.Center
+            Spacing = 6,
+            VerticalOptions = LayoutOptions.Center
         };
         var rolePill = Ui.Pill(member.Role, roleTone);
-        rolePill.Margin = new Thickness(0, 0, 6, 4);
+        rolePill.Margin = new Thickness(0);
         metadata.Children.Add(rolePill);
         var statePill = Ui.Pill(member.IsActive ? "ACTIVE" : "INACTIVE", member.IsActive ? "success" : "muted");
-        statePill.Margin = new Thickness(0, 0, 6, 4);
+        statePill.Margin = new Thickness(0);
         metadata.Children.Add(statePill);
 
         var info = new VerticalStackLayout
@@ -213,12 +211,7 @@ public sealed partial class FamilyPage : ContentPage
         Grid.SetColumn(info, 1);
 
         var content = new VerticalStackLayout { Spacing = 12, Children = { top } };
-        var actions = new FlexLayout
-        {
-            Direction = FlexDirection.Row,
-            Wrap = FlexWrap.Wrap,
-            AlignItems = FlexAlignItems.Center
-        };
+        var actions = new VerticalStackLayout { Spacing = 6 };
 
         if (isYou)
         {
