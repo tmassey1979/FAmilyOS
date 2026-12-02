@@ -99,7 +99,7 @@ Repo: https://github.com/tmassey1979/FamilyOS
 |------|-------|
 | CI / release auto-version | #15 |
 | Domain unit tests ≥90% | #19 |
-| Expo app shell | #20 |
+| MAUI app shell | #20 |
 | Push full source to main | #21 |
 
 ## Count
