@@ -1,1 +1,758 @@
-PLACEHOLDER_WILL_REPLACE
+using System.Text.Json;
+using FamilyOS.Maui.Services;
+using Microsoft.Maui.Controls.Shapes;
+using Microsoft.Maui.Storage;
+
+namespace FamilyOS.Maui.Pages;
+
+/// <summary>
+/// Home command center: crest header (logo + Edit), presence, STATUS, module grid.
+/// Edit mode lets the user drag modules into a preferred order (saved on device).
+/// </summary>
+public sealed class HomePage : ContentPage
+{
+    private const string ModuleOrderPrefsKey = "home.moduleOrder.v1";
+
+    private readonly PulseApiClient _pulseApi;
+    private readonly FamilyApiClient _familyApi;
+    private readonly KeycloakAuthService _auth;
+    private readonly PulseRefreshSignal _pulseRefresh;
+
+    private readonly Label _greeting = new()
+    {
+        FontSize = 26,
+        FontAttributes = FontAttributes.Bold,
+        LineBreakMode = LineBreakMode.WordWrap
+    };
+    private readonly Label _roleHint = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
+    private readonly VerticalStackLayout _nextUpHost = new() { Spacing = 8 };
+    private readonly Grid _statsGrid = new()
+    {
+        ColumnDefinitions =
+        {
+            new ColumnDefinition(GridLength.Star),
+            new ColumnDefinition(GridLength.Star)
+        },
+        RowDefinitions =
+        {
+            new RowDefinition(GridLength.Auto),
+            new RowDefinition(GridLength.Auto)
+        },
+        ColumnSpacing = 10,
+        RowSpacing = 10
+    };
+    private readonly Grid _moduleGrid = new()
+    {
+        ColumnDefinitions = { new ColumnDefinition(GridLength.Star) },
+        RowSpacing = 10
+    };
+    private readonly HorizontalStackLayout _members = new() { Spacing = 12 };
+    private readonly Button _editToggle = new()
+    {
+        Text = "All features",
+        FontSize = 14,
+        Padding = new Thickness(14, 6),
+        HeightRequest = 36,
+        VerticalOptions = LayoutOptions.Center,
+        HorizontalOptions = LayoutOptions.End,
+        BackgroundColor = Colors.Transparent,
+
+    };
+
+    private bool _loading;
+    private bool _headerApplied;
+    private FamilyDto? _family;
+    private List<ModuleDef> _modules = [];
+    private string? _expandedGroupKey;
+    private static readonly ModuleDef[] DefaultModules =
+    [
+        new("tasks", "Tasks", "Finish what's assigned", nameof(TasksPage), "✓"),
+        new("requests", "Requests", "Approve or ask", nameof(RequestsPage), "◉"),
+        new("budget", "Budget", "Move money with purpose", nameof(BudgetPage), "$"),
+        new("calendar", "Calendar", "See what's next", nameof(CalendarPage), "▦"),
+        new("family", "Family", "Manage the household", "//family", "♧"),
+        new("meals", "Meals", "Plan the week", nameof(MealsPage), "◎"),
+        new("map", "Map", "Find everyone", "//map", "⌖"),
+        new("recipes", "Recipes", "Cook from favorites", nameof(RecipesPage), "♨"),
+        new("ingredients", "Ingredients", "Stock the pantry", nameof(IngredientsPage), "✿"),
+        new("shopping", "Shopping", "Run the list", nameof(ShoppingPage), "▣"),
+        new("chat", "Chat", "Message the family", nameof(ChatPage), "💬"),
+        new("notifications", "Notifications", "Catch up on alerts", nameof(NotificationsPage), "🔔"),
+        new("outcomes", "Outcomes", "Track progress", nameof(OutcomesPage), "✧"),
+        new("location", "Location", "Share where you are", nameof(LocationPage), "📍"),
+        new("checkins", "Check-ins", "Confirm you're safe", nameof(CheckInsPage), "✓"),
+        new("sos", "Emergency SOS", "Get help now", nameof(EmergencySosPage), "SOS"),
+        new("places", "Saved Places", "Jump to key spots", nameof(SavedPlacesPage), "⚑"),
+        new("settings", "Settings", "Tune FamilyOS", nameof(SettingsPage), "⚙")
+    ];
+
+    public HomePage(
+        PulseApiClient pulseApi,
+        FamilyApiClient familyApi,
+        KeycloakAuthService auth,
+        PulseRefreshSignal pulseRefresh)
+    {
+        _pulseApi = pulseApi;
+        _familyApi = familyApi;
+        _auth = auth;
+        _pulseRefresh = pulseRefresh;
+        _pulseRefresh.RefreshRequested += OnPulseRefreshRequested;
+
+        Title = "Home";
+        _greeting.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        _roleHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+
+        _editToggle.TextColor = Color.FromArgb("#70C9C3");
+        _editToggle.Clicked += async (_, _) => await OpenFeaturePickerAsync();
+
+        _modules = LoadModuleOrder();
+        Content = BuildShell();
+    }
+
+    /// <summary>Logo left + Edit right in the Shell nav bar. Safe to call repeatedly.</summary>
+    public void ApplyShellHeader()
+    {
+        try
+        {
+            if (_headerApplied && Shell.GetTitleView(this) is not null && _editToggle.Parent is not null)
+            {
+                _editToggle.Text = "All features";
+                return;
+            }
+
+            if (_editToggle.Parent is Layout existingParent)
+            {
+                existingParent.Children.Remove(_editToggle);
+            }
+            else if (_editToggle.Parent is Grid g)
+            {
+                g.Children.Remove(_editToggle);
+            }
+
+            var logo = new Image
+            {
+                Source = ImageSource.FromFile("familyos_wordmark.png"),
+                Aspect = Aspect.AspectFit,
+                WidthRequest = 180,
+                HeightRequest = 40,
+                HorizontalOptions = LayoutOptions.Start,
+                VerticalOptions = LayoutOptions.Center
+            };
+
+            var header = new Grid
+            {
+                Padding = new Thickness(8, 0, 8, 0),
+                HeightRequest = 52,
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition(GridLength.Star),
+                    new ColumnDefinition(GridLength.Auto)
+                },
+                HorizontalOptions = LayoutOptions.Fill,
+                VerticalOptions = LayoutOptions.Center
+            };
+            header.BackgroundColor = Color.FromArgb("#22344A");
+            header.Add(logo, 0, 0);
+            header.Add(_editToggle, 1, 0);
+
+            Shell.SetTitleView(this, header);
+            _headerApplied = true;
+            _editToggle.Text = "All features";
+        }
+        catch
+        {
+            _headerApplied = false;
+        }
+    }
+
+    private View BuildShell()
+    {
+        var scan = new BoxView { HeightRequest = 2, Opacity = 0.9, Margin = new Thickness(0, 2, 0, 0) };
+        scan.SetDynamicResource(BoxView.ColorProperty, "AccentPrimary");
+
+        var membersScroll = new ScrollView
+        {
+            Orientation = ScrollOrientation.Horizontal,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
+            HeightRequest = 76,
+            Content = _members
+        };
+
+        var pageBody = new VerticalStackLayout
+        {
+            Padding = new Thickness(18, 10, 18, 30),
+            Spacing = 16,
+            Children =
+            {
+                scan,
+                SectionLabel("YOUR FAMILY"),
+                membersScroll,
+                BuildStatusPanel(),
+                SectionLabel("TODAY AT A GLANCE"),
+                _statsGrid,
+                SectionLabel("JUMP IN"),
+                _moduleGrid
+            }
+        };
+
+        return new RefreshView
+        {
+            Content = new ScrollView { Content = pageBody },
+            Command = new Command(async () => await LoadAsync())
+        };
+    }
+
+    private View BuildStatusPanel()
+    {
+        var eyebrow = new Label
+        {
+            Text = "STATUS",
+            FontSize = 11,
+            FontAttributes = FontAttributes.Bold,
+            CharacterSpacing = 1.6
+        };
+        eyebrow.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
+
+        var body = new VerticalStackLayout
+        {
+            Spacing = 8,
+            Children = { eyebrow, _greeting, _roleHint, _nextUpHost }
+        };
+
+        var rail = new BoxView { WidthRequest = 4 };
+        rail.SetDynamicResource(BoxView.ColorProperty, "AccentPrimary");
+
+        var inner = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 12
+        };
+        inner.Add(rail, 0, 0);
+        inner.Add(body, 1, 0);
+
+        var border = new Border
+        {
+            Padding = new Thickness(18, 18),
+            StrokeThickness = 1,
+            Content = inner
+        };
+        border.SetDynamicResource(Border.BackgroundColorProperty, "BgGlow");
+        border.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
+        border.StrokeShape = new RoundRectangle { CornerRadius = 16 };
+        return border;
+    }
+
+    private static Label SectionLabel(string text)
+    {
+        var label = new Label
+        {
+            Text = text,
+            FontSize = 11,
+            FontAttributes = FontAttributes.Bold,
+            CharacterSpacing = 1.4,
+            Margin = new Thickness(2, 4, 0, 0)
+        };
+        label.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
+        return label;
+    }
+
+    private void OnPulseRefreshRequested(object? sender, EventArgs e) =>
+        MainThread.BeginInvokeOnMainThread(async () => await LoadAsync());
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        ApplyShellHeader();
+        if (!_loading)
+            await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_loading) return;
+        _loading = true;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(await _auth.GetAccessTokenAsync()))
+            {
+                ShowSignedOut();
+                return;
+            }
+
+            var pulse = await _pulseApi.GetPulseAsync();
+            try { _family = await _familyApi.GetMyFamilyAsync(); }
+            catch { _family = null; }
+
+            BindMembers(_family);
+            _greeting.Text = LocalGreeting(pulse.Greeting);
+            _roleHint.Text = pulse.RoleHint ?? "Your household at a glance.";
+            BindNextUp(pulse);
+            BindStats(pulse);
+            BindModules();
+        }
+        catch (Exception ex)
+        {
+            _greeting.Text = "Could not load pulse";
+            _roleHint.Text = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void ShowSignedOut()
+    {
+        _greeting.Text = "Sign in to open Family OS";
+        _roleHint.Text = "Your household command center.";
+        _nextUpHost.Children.Clear();
+        _statsGrid.Children.Clear();
+        _moduleGrid.Children.Clear();
+        _members.Children.Clear();
+    }
+
+    private void BindMembers(FamilyDto? family)
+    {
+        _members.Children.Clear();
+        if (family is null || family.Members.All(m => !m.IsActive))
+        {
+            var empty = new Label { Text = "Your household members will appear here.", FontSize = 12, VerticalTextAlignment = TextAlignment.Center };
+            empty.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+            _members.Children.Add(empty);
+            return;
+        }
+
+        foreach (var member in family.Members.Where(m => m.IsActive).OrderBy(m => m.DisplayName))
+            _members.Children.Add(BuildMemberChip(member, family.CurrentMemberId == member.Id));
+    }
+
+    private View BuildMemberChip(FamilyMemberDto member, bool isSelf)
+    {
+        var initials = string.Join("", member.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p[0]).Take(2)).ToUpperInvariant();
+        if (string.IsNullOrEmpty(initials)) initials = "?";
+
+        var avatar = new Border
+        {
+            WidthRequest = 40,
+            HeightRequest = 40,
+            StrokeThickness = isSelf ? 2 : 1,
+            Content = new Label
+            {
+                Text = initials,
+                FontSize = 13,
+                FontAttributes = FontAttributes.Bold,
+                HorizontalTextAlignment = TextAlignment.Center,
+                VerticalTextAlignment = TextAlignment.Center
+            }
+        };
+        avatar.SetDynamicResource(Border.BackgroundColorProperty, "BgElevated");
+        avatar.SetDynamicResource(Border.StrokeProperty, isSelf ? "AccentPrimary" : "BorderSubtle");
+        avatar.StrokeShape = new RoundRectangle { CornerRadius = 20 };
+
+        var name = new Label
+        {
+            Text = isSelf ? "You" : FirstName(member.DisplayName),
+            FontSize = 11,
+            HorizontalTextAlignment = TextAlignment.Center,
+            LineBreakMode = LineBreakMode.TailTruncation,
+            WidthRequest = 56
+        };
+        name.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+
+        return new VerticalStackLayout
+        {
+            Spacing = 4,
+            HorizontalOptions = LayoutOptions.Center,
+            Children = { avatar, name }
+        };
+    }
+
+    private void BindNextUp(PulseDto pulse)
+    {
+        _nextUpHost.Children.Clear();
+        if (pulse.NextAction is null)
+        {
+            var quiet = new Label
+            {
+                Text = "You're all caught up. New family activity will show here.",
+                FontSize = 13,
+                LineBreakMode = LineBreakMode.WordWrap
+            };
+            quiet.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+            _nextUpHost.Children.Add(quiet);
+            return;
+        }
+
+        var title = new Label
+        {
+            Text = pulse.NextAction.Title,
+            FontSize = 16,
+            FontAttributes = FontAttributes.Bold
+        };
+        title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+
+        var sub = new Label
+        {
+            Text = pulse.NextAction.Subtitle ?? pulse.NextAction.DueLabel ?? pulse.NextAction.Kind,
+            FontSize = 12
+        };
+        sub.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+
+        var cta = new Button
+        {
+            Text = pulse.NextAction.PrimaryAction,
+            FontSize = 13,
+            HeightRequest = 36,
+            Padding = new Thickness(14, 0),
+            HorizontalOptions = LayoutOptions.Start
+        };
+        cta.SetDynamicResource(Button.BackgroundColorProperty, "AccentPrimary");
+        cta.SetDynamicResource(Button.TextColorProperty, "TextOnAccent");
+        cta.CornerRadius = 18;
+        var action = pulse.NextAction;
+        cta.Clicked += async (_, _) => await OpenNextActionAsync(action);
+
+        _nextUpHost.Children.Add(new Label
+        {
+            Text = "NEXT UP",
+            FontSize = 10,
+            FontAttributes = FontAttributes.Bold,
+            CharacterSpacing = 1.2,
+            TextColor = Color.FromArgb("#168F91")
+        });
+        _nextUpHost.Children.Add(title);
+        _nextUpHost.Children.Add(sub);
+        _nextUpHost.Children.Add(cta);
+    }
+
+    private void BindStats(PulseDto pulse)
+    {
+        _statsGrid.Children.Clear();
+        var h = pulse.Household;
+        AddStat(0, 0, "Awaiting approval", h.RequestsAwaitingApproval.ToString());
+        AddStat(1, 0, "Due today", h.TasksDueToday.ToString());
+        AddStat(0, 1, "Need acceptance", h.TasksNeedingAcceptance.ToString());
+        AddStat(1, 1, "Coming up", pulse.ComingUp.Count.ToString());
+    }
+
+    private void AddStat(int col, int row, string label, string value)
+    {
+        var v = new Label
+        {
+            Text = value,
+            FontSize = 25,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalTextAlignment = TextAlignment.Start
+        };
+        v.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+
+        var l = new Label
+        {
+            Text = label,
+            FontSize = 12,
+            HorizontalTextAlignment = TextAlignment.Start
+        };
+        l.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+
+        var content = new VerticalStackLayout
+        {
+            Spacing = 4,
+            Children = { v, l }
+        };
+        var box = new Border
+        {
+            Padding = new Thickness(14, 12),
+            StrokeThickness = 1,
+            Content = content
+        };
+        box.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
+        box.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
+        box.StrokeShape = new RoundRectangle { CornerRadius = 16 };
+        _statsGrid.Add(box, col, row);
+    }
+
+    private void BindModules()
+    {
+        _moduleGrid.Children.Clear();
+        _moduleGrid.RowDefinitions.Clear();
+
+        var groups = new[]
+        {
+            new ModuleGroup("daily", "Daily life", "Work the queue · approve · plan", "✓",
+                new[] { "tasks", "requests", "calendar" }),
+            new ModuleGroup("family", "Family", "People · chat · check-ins", "♧",
+                new[] { "family", "chat", "checkins", "outcomes" }),
+            new ModuleGroup("home", "Home & meals", "Cook · shop · stock up", "◎",
+                new[] { "meals", "recipes", "ingredients", "shopping" }),
+            new ModuleGroup("places", "Places", "Map · share · go", "⌖",
+                new[] { "map", "location", "places" }),
+            new ModuleGroup("safety", "Alerts & safety", "Stay informed · get help", "!",
+                new[] { "notifications", "sos" })
+        };
+
+        for (var i = 0; i < groups.Length; i++)
+        {
+            var row = i;
+            if (row >= _moduleGrid.RowDefinitions.Count)
+                _moduleGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            _moduleGrid.Add(BuildCategoryCard(groups[i]), 0, row);
+        }
+    }
+
+    private View BuildCategoryCard(ModuleGroup group)
+    {
+        var features = _modules.Where(m => group.ModuleKeys.Contains(m.Key, StringComparer.OrdinalIgnoreCase)).ToList();
+        var expanded = string.Equals(_expandedGroupKey, group.Key, StringComparison.OrdinalIgnoreCase);
+
+        var glyph = new Label
+        {
+            Text = group.Glyph,
+            FontSize = 18,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalTextAlignment = TextAlignment.Center,
+            VerticalTextAlignment = TextAlignment.Center
+        };
+        glyph.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+
+        var badge = new Border
+        {
+            WidthRequest = 44,
+            HeightRequest = 44,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = 14 },
+            Content = glyph,
+            VerticalOptions = LayoutOptions.Center
+        };
+        badge.SetDynamicResource(Border.BackgroundColorProperty, "BgSurfaceAlt");
+
+        var title = new Label { Text = group.Title, FontSize = 16, FontAttributes = FontAttributes.Bold };
+        title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        var subtitle = new Label
+        {
+            Text = group.Subtitle,
+            FontSize = 12,
+            LineBreakMode = LineBreakMode.WordWrap
+        };
+        subtitle.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+
+        var chevron = new Label
+        {
+            Text = expanded ? "⌃" : "›",
+            FontSize = 20,
+            FontAttributes = FontAttributes.Bold,
+            VerticalTextAlignment = TextAlignment.Center,
+            HorizontalTextAlignment = TextAlignment.Center,
+            WidthRequest = 28
+        };
+        chevron.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+
+        var header = new Grid
+        {
+            Padding = new Thickness(14, 12),
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto)
+            },
+            ColumnSpacing = 14
+        };
+        header.Add(badge, 0, 0);
+        header.Add(new VerticalStackLayout
+        {
+            Spacing = 2,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { title, subtitle }
+        }, 1, 0);
+        header.Add(chevron, 2, 0);
+
+        var body = new VerticalStackLayout { Spacing = 0 };
+        body.Children.Add(header);
+
+        var headerTap = new TapGestureRecognizer();
+        headerTap.Tapped += (_, _) =>
+        {
+            _expandedGroupKey = expanded ? null : group.Key;
+            BindModules();
+        };
+        header.GestureRecognizers.Add(headerTap);
+
+        if (expanded)
+        {
+            var divider = new BoxView { HeightRequest = 1, Opacity = 0.55, Margin = new Thickness(14, 0) };
+            divider.SetDynamicResource(BoxView.ColorProperty, "BorderSubtle");
+            body.Children.Add(divider);
+
+            foreach (var feature in features)
+            {
+                body.Children.Add(BuildFeatureActionRow(feature));
+            }
+        }
+
+        var card = new Border { StrokeThickness = expanded ? 1.5 : 1, Content = body };
+        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
+        card.SetDynamicResource(Border.StrokeProperty, expanded ? "AccentPrimary" : "BorderSubtle");
+        card.StrokeShape = new RoundRectangle { CornerRadius = 18 };
+        return card;
+    }
+
+    private View BuildFeatureActionRow(ModuleDef feature)
+    {
+        var icon = new Label
+        {
+            Text = feature.Glyph,
+            FontSize = 16,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalTextAlignment = TextAlignment.Center,
+            VerticalTextAlignment = TextAlignment.Center
+        };
+        icon.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+
+        var iconBadge = new Border
+        {
+            WidthRequest = 36,
+            HeightRequest = 36,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = 11 },
+            Content = icon,
+            VerticalOptions = LayoutOptions.Center
+        };
+        iconBadge.SetDynamicResource(Border.BackgroundColorProperty, "BgSurfaceAlt");
+
+        var name = new Label
+        {
+            Text = feature.Title,
+            FontSize = 15,
+            FontAttributes = FontAttributes.Bold,
+            VerticalTextAlignment = TextAlignment.Center
+        };
+        name.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+
+        var cue = new Label
+        {
+            Text = feature.Subtitle,
+            FontSize = 12,
+            LineBreakMode = LineBreakMode.TailTruncation
+        };
+        cue.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+
+        var go = new Label
+        {
+            Text = "›",
+            FontSize = 20,
+            FontAttributes = FontAttributes.Bold,
+            VerticalTextAlignment = TextAlignment.Center
+        };
+        go.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+
+        var row = new Grid
+        {
+            Padding = new Thickness(14, 10),
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto)
+            },
+            ColumnSpacing = 12,
+            MinimumHeightRequest = 52
+        };
+        row.Add(iconBadge, 0, 0);
+        row.Add(new VerticalStackLayout
+        {
+            Spacing = 1,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { name, cue }
+        }, 1, 0);
+        row.Add(go, 2, 0);
+
+        var route = feature.Route;
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += async (_, _) =>
+        {
+            try { await Shell.Current.GoToAsync(route); }
+            catch { }
+        };
+        row.GestureRecognizers.Add(tap);
+        return row;
+    }
+
+    private async Task OpenFeaturePickerAsync()
+    {
+        var options = _modules.Select(m => m.Title).ToArray();
+        var selected = await DisplayActionSheet("All features", "Cancel", null, options);
+        if (selected is null or "Cancel") return;
+        var match = _modules.FirstOrDefault(m => m.Title == selected);
+        if (match is null) return;
+        try { await Shell.Current.GoToAsync(match.Route); }
+        catch { }
+    }
+
+    private List<ModuleDef> LoadModuleOrder()
+    {
+        try
+        {
+            var raw = Preferences.Default.Get(ModuleOrderPrefsKey, string.Empty);
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                var keys = JsonSerializer.Deserialize<List<string>>(raw);
+                if (keys is { Count: > 0 })
+                {
+                    var ordered = new List<ModuleDef>();
+                    foreach (var key in keys)
+                    {
+                        var hit = DefaultModules.FirstOrDefault(m => m.Key == key);
+                        if (hit is not null && ordered.All(o => o.Key != hit.Key))
+                            ordered.Add(hit);
+                    }
+                    foreach (var m in DefaultModules)
+                        if (ordered.All(o => o.Key != m.Key))
+                            ordered.Add(m);
+                    return ordered;
+                }
+            }
+        }
+        catch { }
+        return DefaultModules.ToList();
+    }
+
+    private async Task OpenNextActionAsync(PulseNextActionDto action)
+    {
+        try
+        {
+            var route = action.Kind.ToLowerInvariant() switch
+            {
+                "task" => "//tasks",
+                "request" => "//requests",
+                "calendar" or "event" => "//calendar",
+                "meal" => nameof(MealsPage),
+                _ => "//home"
+            };
+            await Shell.Current.GoToAsync(route);
+        }
+        catch { /* ignore */ }
+    }
+
+    private static string LocalGreeting(string? serverGreeting)
+    {
+        if (!string.IsNullOrWhiteSpace(serverGreeting))
+            return serverGreeting!;
+        var hour = DateTime.Now.Hour;
+        return hour switch
+        {
+            < 12 => "Good morning",
+            < 17 => "Good afternoon",
+            _ => "Good evening"
+        };
+    }
+
+    private static string FirstName(string displayName)
+    {
+        var part = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return string.IsNullOrWhiteSpace(part) ? displayName : part;
+    }
+
+    private sealed record ModuleDef(string Key, string Title, string Subtitle, string Route, string Glyph);
+    private sealed record ModuleGroup(string Key, string Title, string Subtitle, string Glyph, string[] ModuleKeys);
+}
