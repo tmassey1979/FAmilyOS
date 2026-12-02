@@ -149,7 +149,7 @@ public sealed partial class FamilyPage : ContentPage
             FontSize = 12,
             FontAttributes = FontAttributes.Bold
         };
-        role.SetDynamicResource(VisualElement.TextColorProperty, "AccentGlow");
+        role.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
         var memberState = new Label
         {
             Text = member.IsActive ? "Active member" : "Inactive",
