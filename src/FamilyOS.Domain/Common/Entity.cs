@@ -19,4 +19,12 @@ public abstract class Entity
         IsDeleted = true;
         MarkUpdated();
     }
+
+    /// <summary>Restores a soft-deleted entity without changing its identity or creation timestamp.</summary>
+    public void Restore()
+    {
+        if (!IsDeleted) return;
+        IsDeleted = false;
+        MarkUpdated();
+    }
 }
