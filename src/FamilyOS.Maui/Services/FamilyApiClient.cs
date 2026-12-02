@@ -30,7 +30,7 @@ public sealed class FamilyApiClient
             JsonContent.Create(new { role, emailHint }, options: JsonOptions), ct);
 
     public Task RevokeInviteAsync(Guid inviteId, CancellationToken ct = default)
-        => SendNoContentAsync(HttpMethod.Delete, $"api/invites/{inviteId:D}", null, ct);
+        => SendNoContentAsync(HttpMethod.Post, $"api/invites/{inviteId:D}/revoke", null, ct);
 
     public Task ResetFamilyAsync(string confirmation, CancellationToken ct = default)
         => SendNoContentAsync(HttpMethod.Post, "api/family/reset", JsonContent.Create(new { confirmation }, options: JsonOptions), ct);
@@ -43,7 +43,7 @@ public sealed class FamilyApiClient
             JsonContent.Create(new { role }, options: JsonOptions), ct);
 
     public Task RemoveMemberAsync(Guid memberId, CancellationToken ct = default)
-        => SendNoContentAsync(HttpMethod.Delete, $"api/family/members/{memberId:D}", null, ct);
+        => SendNoContentAsync(HttpMethod.Post, $"api/family/members/{memberId:D}/deactivate", null, ct);
 
     public Task<LocationConsentDto> SetLocationSharingAsync(bool enabled, CancellationToken ct = default)
         => SetLocationConsentAsync(enabled, ct);
