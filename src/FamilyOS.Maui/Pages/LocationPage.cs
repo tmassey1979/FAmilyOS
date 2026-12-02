@@ -39,6 +39,8 @@ public sealed class LocationPage : ContentPage
     private readonly Button _refreshFamily;
     private Location? _lastLocation;
     private bool _busy;
+    private bool _loadingViewerSwitches;
+    private readonly HashSet<Guid> _updatingViewerGrants = new();
 
     public LocationPage(DeviceLocationService location, FamilyApiClient api)
     {
@@ -382,15 +384,17 @@ public sealed class LocationPage : ContentPage
         }
     }
 
-    private async Task LoadViewerGrantsAsync()
+    private async Task<bool> LoadViewerGrantsAsync()
     {
         _viewerControls.Children.Clear();
         if (!_sharingEnabled)
         {
             _hasViewerGrant = false;
-            _viewerStatus.Text = "Enable household sharing before granting anyone access to your location.";
-            return;
+            _viewerStatus.Text = "Enable household sharing before choosing who can see your location.";
+            RefreshState();
+            return true;
         }
+
         try
         {
             var viewers = await _api.GetLocationViewersAsync();
@@ -398,18 +402,18 @@ public sealed class LocationPage : ContentPage
             _hasViewerGrant = viewers.Any(x => x.CanView);
             if (viewers.Count == 0)
             {
-                _viewerStatus.Text = "There are no other active household members to grant access to.";
+                _viewerStatus.Text = "There are no other active household members to share with.";
                 RefreshState();
-                return;
+                return true;
             }
 
-            _viewerStatus.Text = "Location access is private until you explicitly allow a person below.";
+            _viewerStatus.Text = "Choose who can see your location. Each switch shows the saved access state.";
             RefreshState();
             foreach (var viewer in viewers)
             {
                 var row = new HorizontalStackLayout
                 {
-                    Spacing = 10,
+                    Spacing = 12,
                     VerticalOptions = LayoutOptions.Center
                 };
                 var name = new Label
@@ -419,47 +423,80 @@ public sealed class LocationPage : ContentPage
                     HorizontalOptions = LayoutOptions.FillAndExpand
                 };
                 name.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
-                var action = new Button
+                var state = new Label
                 {
-                    Text = viewer.CanView ? "Revoke access" : "Allow access",
+                    Text = viewer.CanView ? "Allowed" : "Not allowed",
                     FontSize = 12,
-                    Padding = new Thickness(10, 6),
-                    CommandParameter = viewer.MemberId
+                    VerticalOptions = LayoutOptions.Center
                 };
-                action.Clicked += async (_, _) => await ChangeViewerGrantAsync(
-                    viewer.MemberId, !viewer.CanView, viewer.DisplayName);
+                state.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+                var accessSwitch = new Switch
+                {
+                    IsToggled = viewer.CanView,
+                    IsEnabled = !_updatingViewerGrants.Contains(viewer.MemberId),
+                    HorizontalOptions = LayoutOptions.End,
+                    VerticalOptions = LayoutOptions.Center
+                };
+                accessSwitch.Toggled += async (_, e) =>
+                {
+                    state.Text = e.Value ? "Saving…" : "Saving…";
+                    if (!_loadingViewerSwitches)
+                        await ChangeViewerGrantAsync(viewer.MemberId, e.Value, viewer.DisplayName, accessSwitch, state);
+                };
                 row.Children.Add(name);
-                row.Children.Add(action);
+                row.Children.Add(state);
+                row.Children.Add(accessSwitch);
                 _viewerControls.Children.Add(row);
             }
+            return true;
         }
         catch (Exception ex)
         {
             _hasViewerGrant = false;
             _viewerStatus.Text = $"Could not load location access list: {ex.Message}";
             RefreshState();
+            return false;
         }
     }
 
-    private async Task ChangeViewerGrantAsync(Guid viewerMemberId, bool enabled, string displayName)
+    private async Task ChangeViewerGrantAsync(
+        Guid viewerMemberId, bool enabled, string displayName, Switch accessSwitch, Label state)
     {
-        if (enabled && !await DisplayAlertAsync("Allow location access?",
-            $"{displayName} will be able to see the latest location you share. This does not enable tracking or share your current coordinates by itself.",
-            "Allow", "Cancel")) return;
-        if (!enabled && !await DisplayAlertAsync("Revoke location access?",
-            $"{displayName} will no longer be able to see your shared location.",
-            "Revoke", "Cancel")) return;
+        if (!_updatingViewerGrants.Add(viewerMemberId)) return;
+        accessSwitch.IsEnabled = false;
+        _viewerStatus.Text = $"Saving location access for {displayName}…";
 
         try
         {
             await _api.SetLocationViewerAsync(viewerMemberId, enabled);
-            await LoadViewerGrantsAsync();
+            var refreshed = await LoadViewerGrantsAsync();
             await LoadHistoryConsentAsync();
             await RefreshFamilyLocationsAsync();
+            if (refreshed)
+            {
+                _viewerStatus.Text = enabled
+                    ? $"{displayName} is allowed to see the locations you share."
+                    : $"{displayName} can no longer see your location.";
+            }
+            else
+            {
+                _viewerStatus.Text = $"The access change for {displayName} was saved, but the list could not be refreshed. Tap refresh or reopen Location settings to verify.";
+            }
         }
         catch (Exception ex)
         {
-            _viewerStatus.Text = $"Could not update access for {displayName}: {ex.Message}";
+            _loadingViewerSwitches = true;
+            accessSwitch.IsToggled = !enabled;
+            _loadingViewerSwitches = false;
+            state.Text = !enabled ? "Allowed" : "Not allowed";
+            state.TextColor = Colors.Red;
+            accessSwitch.IsEnabled = true;
+            _viewerStatus.Text = $"Could not save access for {displayName}. The previous setting has been restored. {ex.Message}";
+        }
+        finally
+        {
+            _updatingViewerGrants.Remove(viewerMemberId);
+            accessSwitch.IsEnabled = true;
         }
     }
 
