@@ -29,4 +29,4 @@ git push -u origin main --force-with-lease
 - #2 Phase 2 — Tasks
 - #3 Phase 3–6 — Requests, Approvals, Execution, Procurement
 - #4 Phase 9 — Family Pulse
-- #5 Phase 12 — Mobile Expo & hardening
+- #5 Phase 12 — MAUI client & hardening
