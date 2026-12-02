@@ -117,9 +117,6 @@ public class InviteCommandHandlers :
         var externalId = _current.ExternalIdentityId
             ?? throw new ForbiddenException("Sign in before accepting an invite.");
 
-        if (_current.FamilyId.HasValue)
-            throw new DomainException("You already belong to a family.");
-
         var code = NormalizeCode(cmd.Code);
         var invite = await _db.FamilyInvites
             .FirstOrDefaultAsync(i => i.Code == code, ct)
@@ -145,18 +142,21 @@ public class InviteCommandHandlers :
             _db.Users.Add(user);
             await _db.SaveChangesAsync(ct);
         }
-        else if (user.FamilyId.HasValue)
+        else if (user.FamilyId.HasValue && user.FamilyId != invite.FamilyId)
         {
-            throw new DomainException("This account is already linked to a family.");
+            throw new DomainException("This account already belongs to a different family. Leave that family before accepting this invitation.");
         }
 
         var display = string.IsNullOrWhiteSpace(cmd.DisplayName)
             ? user.DisplayName
             : cmd.DisplayName.Trim();
 
-        if (family.Members.Any(m => m.UserId == user.Id && m.IsActive))
-            throw new DomainException("Already a member of this family.");
+        var existingMember = family.Members.FirstOrDefault(m => m.UserId == user.Id && !m.IsDeleted);
+        if (existingMember?.IsActive == true)
+            throw new DomainException("This account is already an active member of this family.");
 
+        // Reuse and reactivate an inactive membership rather than inserting a
+        // duplicate row. This also repairs stale same-family user associations.
         var member = family.AddMember(user, invite.Role, display);
         user.AssignToFamily(family.Id, member.Id);
         invite.Accept(member.Id);
