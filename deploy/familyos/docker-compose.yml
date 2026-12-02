@@ -183,10 +183,10 @@ services:
     image: grafana/alloy:v1.22.0
     restart: unless-stopped
     command: ["run", "/etc/alloy/config/alloy.alloy", "--storage.path=/var/lib/alloy/data"]
-    volumes:
     configs:
       - source: alloy_config
         target: /etc/alloy/config/alloy.alloy
+    volumes:
       - type: bind
         source: /var/run/docker.sock
         target: /var/run/docker.sock
