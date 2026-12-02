@@ -22,10 +22,16 @@ public sealed class OnboardingPage : ContentPage
     private readonly Switch _locationModule = new();
     private readonly Switch _financeModule = new();
     private readonly FoButton _signIn = new() { Title = "Sign in with FamilyOS" };
+    private readonly FoButton _haveInvite = new() { Title = "I have an invite code" };
+    private readonly FoButton _createNew = new() { Title = "Create a new family", Variant = FoButtonVariant.Secondary };
+    private readonly FoButton _continueToSubscription = new() { Title = "Continue to subscriptions" };
     private readonly FoButton _activateTestPlan = new() { Title = "Activate test plan — no charge" };
     private readonly FoButton _create = new() { Title = "Create household" };
     private readonly FoButton _preview = new() { Title = "Check invite", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _join = new() { Title = "Join household" };
+    private Border? _signInCard;
+    private Border? _choiceCard;
+    private Border? _joinCard;
     private Border? _subscriptionCard;
     private Border? _createCard;
     private bool _signedIn;
@@ -47,6 +53,9 @@ public sealed class OnboardingPage : ContentPage
         Title = "Get started";
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         _signIn.Clicked += async (_, _) => await SignInAsync();
+        _haveInvite.Clicked += (_, _) => ShowInviteStep();
+        _createNew.Clicked += (_, _) => ShowCreateStep();
+        _continueToSubscription.Clicked += (_, _) => ShowSubscriptionStep();
         _activateTestPlan.Clicked += async (_, _) => await ActivateTestPlanAsync();
         _create.Clicked += async (_, _) => await CreateHouseholdAsync();
         _preview.Clicked += async (_, _) => await PreviewInviteAsync();
@@ -55,17 +64,25 @@ public sealed class OnboardingPage : ContentPage
         _locationModule.Toggled += (_, _) => UpdatePlanSummary();
         _financeModule.Toggled += (_, _) => UpdatePlanSummary();
 
-        var heading = new Label { Text = "Welcome to FamilyOS", FontSize = 26, FontAttributes = FontAttributes.Bold };
+        var heading = new Label { Text = "Let’s get your family set up", FontSize = 26, FontAttributes = FontAttributes.Bold };
         heading.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
         var intro = new Label
         {
-            Text = "One place to organize your household. Sign in, choose a plan for a new household, or join an existing one by invitation.",
+            Text = "A couple of quick steps and you’ll be in FamilyOS.",
             FontSize = 14,
             LineBreakMode = LineBreakMode.WordWrap
         };
         intro.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
 
-        var signInCard = Card("Your account", new View[] { _signIn });
+        _signInCard = Card("Your account", new View[] { _signIn });
+        _choiceCard = Card("Are you joining an existing family?", new View[]
+        {
+            new Label { Text = "If someone invited you, use their code. Otherwise, set up a new family.", FontSize = 13 },
+            _haveInvite,
+            _createNew
+        });
+        _choiceCard.IsVisible = false;
+
         var annualRow = ToggleRow("Pay yearly (save on annual plans)", _annualBilling);
         var locationRow = ToggleRow("Location & Safety  ·  optional", _locationModule);
         var financeRow = ToggleRow("Family Finance  ·  optional", _financeModule);
@@ -77,14 +94,22 @@ public sealed class OnboardingPage : ContentPage
             locationRow,
             financeRow,
             _planSummary,
-            new Label { Text = "30-day free trial applies to Core only. Optional modules are billed when selected. Trial eligibility and final terms will be confirmed by the store in the production billing flow.", FontSize = 12 },
+            new Label { Text = "30 days free, cancel anytime. The 30-day free trial applies to Core. Optional modules are billed when selected. Final price and billing period are shown before confirmation in the production Google Play flow.", FontSize = 12 },
             new Label { Text = "TEST MODE · No payment is collected. This local simulator does not create a real subscription or server entitlement.", FontSize = 12, TextColor = (Color)Application.Current!.Resources["AccentWarning"] },
-            _activateTestPlan
+            _activateTestPlan,
+            _create
         });
-        _createCard = Card("Create a household", new View[] { _familyName, _displayName, _email, _create });
+        _subscriptionCard.IsVisible = false;
+
+        _createCard = Card("Set up your new family", new View[]
+        {
+            _familyName, _displayName, _email, _continueToSubscription
+        });
         _createCard.IsVisible = false;
-        var joinCard = Card("Join an existing household",
+
+        _joinCard = Card("Join with an invite code",
             new View[] { _inviteCode, _preview, _invitePreview, _joinName, _join });
+        _joinCard.IsVisible = false;
 
         Content = new ScrollView
         {
@@ -92,7 +117,7 @@ public sealed class OnboardingPage : ContentPage
             {
                 Padding = new Thickness(20, 24),
                 Spacing = 16,
-                Children = { heading, intro, _status, signInCard, _subscriptionCard, _createCard, joinCard }
+                Children = { heading, intro, _status, _signInCard, _choiceCard, _joinCard, _createCard, _subscriptionCard }
             }
         };
         UpdatePlanSummary();
@@ -114,10 +139,8 @@ public sealed class OnboardingPage : ContentPage
                 _financeModule.IsToggled = _activePlan.FinanceEnabled;
             }
             _diagnostics.RecordCheckpoint($"AUTH onboarding session check completed; signed_in={_signedIn}; demo_plan_active={_activePlan is not null}");
-            _status.Text = _signedIn
-                ? _activePlan is null ? "You're signed in. Choose a test plan to create a household, or join one with an invitation."
-                    : "You're signed in. Your local test plan is active; you can create a household or join one."
-                : "Sign in to get started.";
+            _status.Text = _signedIn ? "You're signed in. Choose how you want to get started." : "Sign in to get started.";
+            if (_signedIn) ShowChoiceStep();
         }
         catch (Exception ex)
         {
@@ -140,9 +163,8 @@ public sealed class OnboardingPage : ContentPage
             _signedIn = true;
             _activePlan = await _subscriptions.GetCurrentPlanAsync();
             _diagnostics.RecordCheckpoint("AUTH onboarding sign-in succeeded; UI state updated to signed_in=true");
-            _status.Text = _activePlan is null
-                ? "You're signed in. Choose a test plan to create a household, or join one with an invitation."
-                : "You're signed in. Your local test plan is active.";
+            _status.Text = "You're signed in. Choose how you want to get started.";
+            ShowChoiceStep();
         }
         catch (OperationCanceledException)
         {
@@ -170,8 +192,9 @@ public sealed class OnboardingPage : ContentPage
             _activePlan = await _subscriptions.ActivateTestPlanAsync(plan);
             _diagnostics.RecordCheckpoint($"BILLING demo plan activated; annual={plan.IsAnnual}; location={plan.LocationEnabled}; finance={plan.FinanceEnabled}; no_store_purchase=true");
             _status.Text = "Test plan saved on this device. No payment was made and no server entitlement was granted.";
-            _createCard!.IsVisible = true;
             _activateTestPlan.Title = "Update test plan — no charge";
+            _create.IsVisible = true;
+            _create.IsEnabled = true;
         }
         catch (Exception ex)
         {
@@ -189,7 +212,7 @@ public sealed class OnboardingPage : ContentPage
         if (_busy || !_signedIn) return;
         if (_activePlan is null || await _subscriptions.GetCurrentPlanAsync() is null)
         {
-            _status.Text = "Activate a test plan before creating a household. Joining an existing household does not require a plan here.";
+            _status.Text = "Activate your selected plan before creating the family.";
             return;
         }
         if (string.IsNullOrWhiteSpace(_familyName.Text))
@@ -296,7 +319,7 @@ public sealed class OnboardingPage : ContentPage
         {
             await _api.AcceptInviteAsync(_inviteCode.Text, _joinName.Text);
             _diagnostics.RecordCheckpoint("AUTH accept-invitation API succeeded");
-            await FinishAsync($"You've joined {_currentInvite.FamilyName}.");
+            await FinishAsync($"You've joined {_currentInvite.FamilyName}.", "//family");
         }
         catch (FamilyApiException ex)
         {
@@ -338,11 +361,56 @@ public sealed class OnboardingPage : ContentPage
         return grid;
     }
 
-    private async Task FinishAsync(string message)
+    private async Task FinishAsync(string message, string destination = "//family")
     {
         _status.Text = message;
         await DisplayAlertAsync("FamilyOS", message, "Continue");
-        await Shell.Current.GoToAsync("//home");
+        await Shell.Current.GoToAsync(destination);
+    }
+
+    private void ShowChoiceStep()
+    {
+        _signInCard!.IsVisible = false;
+        _choiceCard!.IsVisible = true;
+        _joinCard!.IsVisible = false;
+        _createCard!.IsVisible = false;
+        _subscriptionCard!.IsVisible = false;
+        _status.Text = "Do you have an invitation code?";
+        UpdateEnabledState();
+    }
+
+    private void ShowInviteStep()
+    {
+        _choiceCard!.IsVisible = false;
+        _joinCard!.IsVisible = true;
+        _createCard!.IsVisible = false;
+        _subscriptionCard!.IsVisible = false;
+        _status.Text = "Enter the code you received to join your family. No subscription is needed to join.";
+        UpdateEnabledState();
+    }
+
+    private void ShowCreateStep()
+    {
+        _choiceCard!.IsVisible = false;
+        _joinCard!.IsVisible = false;
+        _createCard!.IsVisible = true;
+        _subscriptionCard!.IsVisible = false;
+        _status.Text = "First, tell us what to call your family.";
+        UpdateEnabledState();
+    }
+
+    private void ShowSubscriptionStep()
+    {
+        if (string.IsNullOrWhiteSpace(_familyName.Text))
+        {
+            _status.Text = "Enter a name for your family first.";
+            return;
+        }
+
+        _createCard!.IsVisible = false;
+        _subscriptionCard!.IsVisible = true;
+        _status.Text = "Now choose the FamilyOS subscription for your new family.";
+        UpdateEnabledState();
     }
 
     private void SetBusy(bool busy, string? message = null, FoButton? activeButton = null)
@@ -367,15 +435,18 @@ public sealed class OnboardingPage : ContentPage
     private void UpdateEnabledState()
     {
         _signIn.IsEnabled = !_busy && !_signedIn;
+        _haveInvite.IsEnabled = !_busy && _signedIn;
+        _createNew.IsEnabled = !_busy && _signedIn;
+        _continueToSubscription.IsEnabled = !_busy && _signedIn;
         _annualBilling.IsEnabled = !_busy && _signedIn;
         _locationModule.IsEnabled = !_busy && _signedIn;
         _financeModule.IsEnabled = !_busy && _signedIn;
         _activateTestPlan.IsEnabled = !_busy && _signedIn;
         _create.IsEnabled = !_busy && _signedIn && _activePlan is not null;
+        _create.IsVisible = _activePlan is not null;
         _preview.IsEnabled = !_busy;
         _join.IsEnabled = !_busy && _signedIn && _currentInvite?.IsOpen == true;
-        if (_subscriptionCard is not null) _subscriptionCard.IsVisible = _signedIn;
-        if (_createCard is not null) _createCard.IsVisible = _signedIn && _activePlan is not null;
+        if (_signInCard is not null && _signedIn) _signInCard.IsVisible = false;
     }
 
     private static Border Card(string title, IEnumerable<View> children)
