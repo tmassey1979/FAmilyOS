@@ -62,11 +62,10 @@ public sealed partial class FamilyPage
 
     private View BuildSelfProfileActions(FamilyMemberDto member)
     {
-        var profileActions = new FlexLayout
+        var profileActions = new VerticalStackLayout
         {
-            Direction = FlexDirection.Row,
-            Wrap = FlexWrap.Wrap,
-            AlignItems = FlexAlignItems.Center
+            Spacing = 4,
+            HorizontalOptions = LayoutOptions.Start
         };
         var changePhoto = new Button { Text = "Change photo", FontSize = 12 };
         changePhoto.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
