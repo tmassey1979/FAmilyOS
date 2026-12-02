@@ -19,21 +19,21 @@ public sealed partial class FamilyPage
                 : "https://api.18.226.226.118.sslip.io/" + path.TrimStart('/');
             return new Border
             {
-                WidthRequest = 44,
-                HeightRequest = 44,
+                WidthRequest = 56,
+                HeightRequest = 56,
                 StrokeThickness = 0,
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 22 },
                 Content = new Image
                 {
                     Source = ImageSource.FromUri(new Uri(abs)),
                     Aspect = Aspect.AspectFill,
-                    WidthRequest = 44,
-                    HeightRequest = 44,
+                    WidthRequest = 56,
+                    HeightRequest = 56,
                     Clip = new Microsoft.Maui.Controls.Shapes.EllipseGeometry
                     {
-                        Center = new Point(22, 22),
-                        RadiusX = 22,
-                        RadiusY = 22
+                        Center = new Point(28, 28),
+                        RadiusX = 28,
+                        RadiusY = 28
                     }
                 }
             };
@@ -49,8 +49,8 @@ public sealed partial class FamilyPage
         initialsLabel.SetDynamicResource(Label.TextColorProperty, isYou ? "TextOnAccent" : "TextPrimary");
         var avatar = new Border
         {
-            WidthRequest = 44,
-            HeightRequest = 44,
+            WidthRequest = 56,
+            HeightRequest = 56,
             StrokeThickness = 0,
             StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 22 },
             Content = initialsLabel
@@ -61,7 +61,12 @@ public sealed partial class FamilyPage
 
     private View BuildSelfProfileActions(FamilyMemberDto member)
     {
-        var profileActions = new HorizontalStackLayout { Spacing = 8 };
+        var profileActions = new FlexLayout
+        {
+            Direction = FlexDirection.Row,
+            Wrap = FlexWrap.Wrap,
+            AlignItems = FlexAlignItems.Center
+        };
         var changePhoto = new Button { Text = "Change photo", FontSize = 12 };
         changePhoto.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         changePhoto.Clicked += async (_, _) => await ChangeMyPhotoAsync();
