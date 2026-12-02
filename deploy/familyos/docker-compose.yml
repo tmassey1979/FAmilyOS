@@ -427,7 +427,7 @@ configs:
                 service: observability
               annotations:
                 summary: An infrastructure metrics exporter is unavailable
-                description: The {{ $labels.job }} exporter at {{ $labels.instance }} has been unreachable for 5 minutes.
+                description: The {{ $$labels.job }} exporter at {{ $$labels.instance }} has been unreachable for 5 minutes.
       
             - alert: FamilyOSPostgresExporterDown
               expr: absent(up{job="postgres"}) or up{job="postgres"} == 0
@@ -450,7 +450,7 @@ configs:
                 service: host
               annotations:
                 summary: Host root filesystem has less than 15% free
-                description: Root filesystem free space is {{ $value | humanizePercentage }}.
+                description: Root filesystem free space is {{ $$value | humanizePercentage }}.
       
             - alert: FamilyOSHostMemoryHigh
               expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.90
@@ -470,7 +470,7 @@ configs:
                 service: postgres
               annotations:
                 summary: PostgreSQL connection usage is above 80%
-                description: PostgreSQL is using {{ $value | humanizePercentage }} of its configured connection limit.
+                description: PostgreSQL is using {{ $$value | humanizePercentage }} of its configured connection limit.
       
             - alert: FamilyOSApiHighServerErrorRate
               expr: |
