@@ -2,7 +2,7 @@ using FamilyOS.Domain.Common;
 
 namespace FamilyOS.Domain.Notifications;
 
-/// <summary>Expo/FCM device token for a family member — foundation for push (#27).</summary>
+/// <summary>Native platform push token for a family member.</summary>
 public class DeviceRegistration : Entity
 {
     public Guid FamilyId { get; private set; }
