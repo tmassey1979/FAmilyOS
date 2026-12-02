@@ -151,6 +151,184 @@ services:
       - --storage.tsdb.retention.time=15d
       - --web.enable-lifecycle
     configs:
+      - source: prometheus_config
+        target: /etc/prometheus/config/prometheus.yml
+      - source: prometheus_alerts
+        target: /etc/prometheus/alerts/familyos.yml
+    volumes:
+      - prometheus_data:/prometheus
+    networks:
+      - internal
+    depends_on:
+      - api
+      - node-exporter
+      - cadvisor
+      - postgres-exporter
+
+  loki:
+    profiles: ["observability"]
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/config/loki.yml"]
+    configs:
+      - source: loki_config
+        target: /etc/loki/config/loki.yml
+    volumes:
+      - loki_data:/loki
+    networks:
+      - internal
+
+  alloy:
+    profiles: ["observability"]
+    image: grafana/alloy:v1.22.0
+    restart: unless-stopped
+    command: ["run", "/etc/alloy/config/alloy.alloy", "--storage.path=/var/lib/alloy/data"]
+    volumes:
+    configs:
+      - source: alloy_config
+        target: /etc/alloy/config/alloy.alloy
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        read_only: true
+        bind:
+          create_host_path: false
+      - alloy_data:/var/lib/alloy/data
+    networks:
+      - internal
+    depends_on:
+      - loki
+
+  node-exporter:
+    profiles: ["observability"]
+    image: prom/node-exporter:v1.8.2
+    restart: unless-stopped
+    command:
+      - --path.procfs=/host/proc
+      - --path.rootfs=/host/root
+      - --path.sysfs=/host/sys
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($|/)
+    volumes:
+      - type: bind
+        source: /proc
+        target: /host/proc
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /sys
+        target: /host/sys
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /
+        target: /host/root
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - internal
+
+  cadvisor:
+    profiles: ["observability"]
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - type: bind
+        source: /
+        target: /rootfs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/run
+        target: /var/run
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /sys
+        target: /sys
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/docker
+        target: /var/lib/docker
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /dev/disk
+        target: /dev/disk
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - internal
+
+  postgres-exporter:
+    profiles: ["observability"]
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-familyos}?sslmode=disable
+      DATA_SOURCE_USER: ${POSTGRES_USER:-familyos}
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:11.2.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-CHANGE_ME_GRAFANA}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: https://grafana.${DOMAIN}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - type: bind
+        source: ./observability/grafana/provisioning
+        target: /etc/grafana/provisioning
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./observability/grafana/dashboards
+        target: /var/lib/grafana/dashboards
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - internal
+      - proxy
+    depends_on:
+      - prometheus
+      - loki
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.familyos-grafana.rule=Host(`grafana.${DOMAIN}`)
+      - traefik.http.routers.familyos-grafana.entrypoints=websecure
+      - traefik.http.routers.familyos-grafana.tls.certresolver=le
+      - traefik.http.services.familyos-grafana.loadbalancer.server.port=3000
+
+volumes:
+  postgres_data_fresh:
+  rabbitmq_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+  alloy_data:
+
+configs:
   loki_config:
     content: |
       auth_enabled: false
