@@ -173,7 +173,7 @@ public class InviteCommandHandlers :
             user.AssignToFamily(family.Id, member.Id);
             invite.Accept(member.Id);
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException)
         {
             // Convert known domain-state failures into an actionable conflict.
             throw new DomainException(
