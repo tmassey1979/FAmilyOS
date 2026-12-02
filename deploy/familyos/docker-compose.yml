@@ -150,235 +150,248 @@ services:
       - --config.file=/etc/prometheus/config/prometheus.yml
       - --storage.tsdb.retention.time=15d
       - --web.enable-lifecycle
-    volumes:
-      - type: bind
-        source: ./prometheus.yml
-        target: /etc/prometheus/config/prometheus.yml
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./alerts/familyos.yml
-        target: /etc/prometheus/alerts/familyos.yml
-        read_only: true
-        bind:
-          create_host_path: false
-      - prometheus_data:/prometheus
-    networks:
-      - internal
-    depends_on:
-      - api
-      - node-exporter
-      - cadvisor
-      - postgres-exporter
-
-  loki:
-    profiles: ["observability"]
-    image: grafana/loki:3.7.11
-    restart: unless-stopped
-    command: ["-config.file=/etc/loki/config/loki.yml"]
     configs:
-      - source: loki_config
-        target: /etc/loki/config/loki.yml
-    volumes:
-      - loki_data:/loki
-    networks:
-      - internal
-
-  alloy:
-    profiles: ["observability"]
-    image: grafana/alloy:v1.22.0
-    restart: unless-stopped
-    command: ["run", "/etc/alloy/config/alloy.alloy", "--storage.path=/var/lib/alloy/data"]
-    volumes:
-      - type: bind
-        source: ./alloy.alloy
-        target: /etc/alloy/config/alloy.alloy
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /var/run/docker.sock
-        target: /var/run/docker.sock
-        read_only: true
-        bind:
-          create_host_path: false
-      - alloy_data:/var/lib/alloy/data
-    networks:
-      - internal
-    depends_on:
-      - loki
-
-  node-exporter:
-    profiles: ["observability"]
-    image: prom/node-exporter:v1.8.2
-    restart: unless-stopped
-    command:
-      - --path.procfs=/host/proc
-      - --path.rootfs=/host/root
-      - --path.sysfs=/host/sys
-      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($|/)
-    volumes:
-      - type: bind
-        source: /proc
-        target: /host/proc
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /sys
-        target: /host/sys
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /
-        target: /host/root
-        read_only: true
-        bind:
-          create_host_path: false
-    networks:
-      - internal
-
-  cadvisor:
-    profiles: ["observability"]
-    image: gcr.io/cadvisor/cadvisor:v0.49.1
-    restart: unless-stopped
-    privileged: true
-    volumes:
-      - type: bind
-        source: /
-        target: /rootfs
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /var/run
-        target: /var/run
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /sys
-        target: /sys
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /var/lib/docker
-        target: /var/lib/docker
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /dev/disk
-        target: /dev/disk
-        read_only: true
-        bind:
-          create_host_path: false
-    networks:
-      - internal
-
-  postgres-exporter:
-    profiles: ["observability"]
-    image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
-    restart: unless-stopped
-    environment:
-      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-familyos}?sslmode=disable
-      DATA_SOURCE_USER: ${POSTGRES_USER:-familyos}
-      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - internal
-
-  grafana:
-    profiles: ["observability"]
-    image: grafana/grafana:11.2.0
-    restart: unless-stopped
-    environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-CHANGE_ME_GRAFANA}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_SERVER_ROOT_URL: https://grafana.${DOMAIN}
-    volumes:
-      - grafana_data:/var/lib/grafana
-      - type: bind
-        source: ./observability/grafana/provisioning
-        target: /etc/grafana/provisioning
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./observability/grafana/dashboards
-        target: /var/lib/grafana/dashboards
-        read_only: true
-        bind:
-          create_host_path: false
-    networks:
-      - internal
-      - proxy
-    depends_on:
-      - prometheus
-      - loki
-    labels:
-      - traefik.enable=true
-      - traefik.docker.network=proxy
-      - traefik.http.routers.familyos-grafana.rule=Host(`grafana.${DOMAIN}`)
-      - traefik.http.routers.familyos-grafana.entrypoints=websecure
-      - traefik.http.routers.familyos-grafana.tls.certresolver=le
-      - traefik.http.services.familyos-grafana.loadbalancer.server.port=3000
-
-volumes:
-  postgres_data_fresh:
-  rabbitmq_data:
-  prometheus_data:
-  grafana_data:
-  loki_data:
-  alloy_data:
-
-configs:
   loki_config:
     content: |
-      auth_enabled: false
+      global:
+        scrape_interval: 15s
+        evaluation_interval: 15s
       
-      server:
-        http_listen_port: 3100
-        grpc_listen_port: 9096
+      rule_files:
+        - /etc/prometheus/alerts/familyos.yml
       
-      common:
-        path_prefix: /loki
-        storage:
-          filesystem:
-            chunks_directory: /loki/chunks
-            rules_directory: /loki/rules
-        replication_factor: 1
-        ring:
-          kvstore:
-            store: inmemory
+      scrape_configs:
+        - job_name: familyos-api
+          metrics_path: /metrics
+          static_configs:
+            - targets: ["api:5080"]
+              labels:
+                service: familyos-api
       
-      schema_config:
-        configs:
-          - from: 2024-01-01
-            store: tsdb
-            object_store: filesystem
-            schema: v13
-            index:
-              prefix: index_
-              period: 24h
+        - job_name: node-exporter
+          static_configs:
+            - targets: ["node-exporter:9100"]
       
-      limits_config:
-        retention_period: 336h
+        - job_name: cadvisor
+          static_configs:
+            - targets: ["cadvisor:8080"]
       
-      compactor:
-        working_directory: /loki/compactor
-        compaction_interval: 10m
-        retention_enabled: true
-        delete_request_store: filesystem
+        - job_name: postgres
+          static_configs:
+            - targets: ["postgres-exporter:9187"]
       
-      analytics:
-        reporting_enabled: false
+        - job_name: keycloak
+          metrics_path: /metrics
+          static_configs:
+            - targets: ["keycloak:9000"]
+      
+  prometheus_config:
+    content: |
+      groups:
+        - name: familyos-availability
+          interval: 30s
+          rules:
+            - alert: FamilyOSApiDown
+              expr: up{job="familyos-api"} == 0
+              for: 2m
+              labels:
+                severity: critical
+                service: api
+              annotations:
+                summary: FamilyOS API is unreachable
+                description: Prometheus has failed to scrape the FamilyOS API for at least 2 minutes.
+      
+            - alert: FamilyOSInfrastructureExporterDown
+              expr: up{job=~"node-exporter|cadvisor|postgres|keycloak"} == 0
+              for: 5m
+              labels:
+                severity: warning
+                service: observability
+              annotations:
+                summary: An infrastructure metrics exporter is unavailable
+                description: The {{ $labels.job }} exporter at {{ $labels.instance }} has been unreachable for 5 minutes.
+      
+            - alert: FamilyOSPostgresExporterDown
+              expr: absent(up{job="postgres"}) or up{job="postgres"} == 0
+              for: 2m
+              labels:
+                severity: critical
+                service: postgres
+              annotations:
+                summary: PostgreSQL metrics are unavailable
+                description: Prometheus cannot scrape PostgreSQL Exporter.
+      
+        - name: familyos-capacity
+          interval: 30s
+          rules:
+            - alert: FamilyOSHostDiskSpaceLow
+              expr: (node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}) < 0.15
+              for: 5m
+              labels:
+                severity: critical
+                service: host
+              annotations:
+                summary: Host root filesystem has less than 15% free
+                description: Root filesystem free space is {{ $value | humanizePercentage }}.
+      
+            - alert: FamilyOSHostMemoryHigh
+              expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.90
+              for: 10m
+              labels:
+                severity: warning
+                service: host
+              annotations:
+                summary: Host memory usage is above 90%
+                description: Host memory utilization has remained above 90% for 10 minutes.
+      
+            - alert: FamilyOSPostgresConnectionsHigh
+              expr: pg_settings_max_connections > 0 and pg_stat_activity_count / pg_settings_max_connections > 0.80
+              for: 5m
+              labels:
+                severity: warning
+                service: postgres
+              annotations:
+                summary: PostgreSQL connection usage is above 80%
+                description: PostgreSQL is using {{ $value | humanizePercentage }} of its configured connection limit.
+      
+            - alert: FamilyOSApiHighServerErrorRate
+              expr: |
+                (
+                  sum(rate(http_requests_received_total{job="familyos-api",code=~"5.."}[5m]))
+                  /
+                  clamp_min(sum(rate(http_requests_received_total{job="familyos-api"}[5m])), 0.001)
+                ) > 0.05
+              for: 5m
+              labels:
+                severity: warning
+                service: api
+              annotations:
+                summary: FamilyOS API 5xx rate is above 5%
+                description: More than 5% of API requests have returned server errors for 5 minutes.
+      
+  prometheus_alerts:
+    content: |
+      groups:
+        - name: familyos-availability
+          interval: 30s
+          rules:
+            - alert: FamilyOSApiDown
+              expr: up{job="familyos-api"} == 0
+              for: 2m
+              labels:
+                severity: critical
+                service: api
+              annotations:
+                summary: FamilyOS API is unreachable
+                description: Prometheus has failed to scrape the FamilyOS API for at least 2 minutes.
+      
+            - alert: FamilyOSInfrastructureExporterDown
+              expr: up{job=~"node-exporter|cadvisor|postgres|keycloak"} == 0
+              for: 5m
+              labels:
+                severity: warning
+                service: observability
+              annotations:
+                summary: An infrastructure metrics exporter is unavailable
+                description: The {{ $labels.job }} exporter at {{ $labels.instance }} has been unreachable for 5 minutes.
+      
+            - alert: FamilyOSPostgresExporterDown
+              expr: absent(up{job="postgres"}) or up{job="postgres"} == 0
+              for: 2m
+              labels:
+                severity: critical
+                service: postgres
+              annotations:
+                summary: PostgreSQL metrics are unavailable
+                description: Prometheus cannot scrape PostgreSQL Exporter.
+      
+        - name: familyos-capacity
+          interval: 30s
+          rules:
+            - alert: FamilyOSHostDiskSpaceLow
+              expr: (node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}) < 0.15
+              for: 5m
+              labels:
+                severity: critical
+                service: host
+              annotations:
+                summary: Host root filesystem has less than 15% free
+                description: Root filesystem free space is {{ $value | humanizePercentage }}.
+      
+            - alert: FamilyOSHostMemoryHigh
+              expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.90
+              for: 10m
+              labels:
+                severity: warning
+                service: host
+              annotations:
+                summary: Host memory usage is above 90%
+                description: Host memory utilization has remained above 90% for 10 minutes.
+      
+            - alert: FamilyOSPostgresConnectionsHigh
+              expr: pg_settings_max_connections > 0 and pg_stat_activity_count / pg_settings_max_connections > 0.80
+              for: 5m
+              labels:
+                severity: warning
+                service: postgres
+              annotations:
+                summary: PostgreSQL connection usage is above 80%
+                description: PostgreSQL is using {{ $value | humanizePercentage }} of its configured connection limit.
+      
+            - alert: FamilyOSApiHighServerErrorRate
+              expr: |
+                (
+                  sum(rate(http_requests_received_total{job="familyos-api",code=~"5.."}[5m]))
+                  /
+                  clamp_min(sum(rate(http_requests_received_total{job="familyos-api"}[5m])), 0.001)
+                ) > 0.05
+              for: 5m
+              labels:
+                severity: warning
+                service: api
+              annotations:
+                summary: FamilyOS API 5xx rate is above 5%
+                description: More than 5% of API requests have returned server errors for 5 minutes.
+      
+  alloy_config:
+    content: |
+      // Collect only FamilyOS-related Docker container logs.
+      // The Docker socket is mounted read-only and Loki is reachable only on the
+      // internal Compose network; neither endpoint is published through Traefik.
+      
+      discovery.docker "host" {
+        host = "unix:///var/run/docker.sock"
+      }
+      
+      discovery.relabel "familyos" {
+        targets = discovery.docker.host.targets
+      
+        rule {
+          source_labels = ["__meta_docker_container_name"]
+          regex         = "/(familyos|keycloak|postgres|rabbitmq|traefik).*"
+          action        = "keep"
+        }
+      
+        rule {
+          source_labels = ["__meta_docker_container_name"]
+          regex         = "/(.*)"
+          target_label  = "container"
+          replacement   = "$1"
+        }
+      }
+      
+      loki.source.docker "containers" {
+        host       = "unix:///var/run/docker.sock"
+        targets    = discovery.relabel.familyos.output
+        labels     = { job = "docker" }
+        forward_to = [loki.write.local.receiver]
+      }
+      
+      loki.write "local" {
+        endpoint {
+          url = "http://loki:3100/loki/api/v1/push"
+        }
+      }
       
 
 networks:
