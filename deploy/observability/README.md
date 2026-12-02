@@ -39,15 +39,17 @@ from silently creating a directory when a configuration file is missing, which
 otherwise produces the confusing "not a directory" OCI mount error on the next
 deployment.
 
-The source paths are now vendored beside the Portainer Compose file under
-`deploy/familyos/observability/`. For example,
-This avoids relying on Portainer resolving sibling repository directories when
-it checks out a Git stack. The CI workflow runs
+The Prometheus, Loki, Alloy, and alert-rule files are mounted from the
+`deploy/familyos/` directory directly beside the Portainer Compose file.
+Grafana provisioning and dashboard directories remain under
+`deploy/familyos/observability/grafana/`. Keeping the individual service
+configuration files beside the Compose file avoids nested-path resolution
+problems in Portainer Git stacks. The CI workflow runs
 `scripts/validate-observability-mounts.sh` to confirm every repository-backed
 observability source exists and is the expected file or directory type.
 
-If a previous deployment already created a directory named
-`(or another config filename) in Portainer's Git checkout,
+If a previous deployment already created a directory instead of a required
+configuration file in Portainer's Git checkout,
 the new strict bind will correctly refuse to mount it. In Portainer, force-pull
 the stack repository to refresh the checkout. If the bad directory remains,
 remove only that incorrectly typed path from the stack's generated checkout,
