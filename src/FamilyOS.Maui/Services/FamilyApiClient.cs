@@ -55,7 +55,7 @@ public sealed class FamilyApiClient
         => ReportBatteryAsync(batteryPercent, isCharging, ct);
 
     public Task ShareLocationAsync(double latitude, double longitude, double accuracyMeters, DateTime recordedAtUtc, CancellationToken ct = default)
-        => ReportLocationAsync(latitude, longitude, accuracyMeters, ct);
+        => ReportLocationAsync(latitude, longitude, accuracyMeters, recordedAtUtc, ct);
 
     public Task<SosResultDto> SendSosAsync(string? message, double? latitude = null, double? longitude = null, CancellationToken ct = default)
         => TriggerSosAsync(latitude, longitude, null, ct);
@@ -104,8 +104,9 @@ public sealed class FamilyApiClient
     public Task<LocationConsentDto> SetLocationConsentAsync(bool enabled, CancellationToken ct = default)
         => SendAsync<LocationConsentDto>(HttpMethod.Put, "api/location/consent", JsonContent.Create(new { enabled }, options: JsonOptions), ct);
 
-    public Task ReportLocationAsync(double latitude, double longitude, double? accuracyMeters = null, CancellationToken ct = default)
-        => SendNoContentAsync(HttpMethod.Post, "api/location", JsonContent.Create(new { latitude, longitude, accuracyMeters }, options: JsonOptions), ct);
+    public Task ReportLocationAsync(double latitude, double longitude, double accuracyMeters, DateTime recordedAtUtc, CancellationToken ct = default)
+        => SendNoContentAsync(HttpMethod.Post, "api/location/current",
+            JsonContent.Create(new { latitude, longitude, accuracyMeters, measuredAtUtc = recordedAtUtc }, options: JsonOptions), ct);
 
     public Task<List<FamilyLocationDto>> GetFamilyLocationsAsync(CancellationToken ct = default)
         => SendAsync<List<FamilyLocationDto>>(HttpMethod.Get, "api/location/family", null, ct);
