@@ -1,7 +1,7 @@
 # Bootstrap: Traefik reverse proxy + Portainer
 # Run this FIRST on a fresh Docker host.
 # Usage:
-#   export DOMAIN=example.com
+#   export DOMAIN=18.226.226.118.sslip.io
 #   export ACME_EMAIL=you@example.com
 #   docker network create proxy 2>/dev/null || true
 #   docker compose -f deploy/traefik/docker-compose.yml up -d
@@ -35,7 +35,8 @@ services:
     labels:
       - traefik.enable=true
       # Dashboard (optional — protect with auth middleware in dynamic/ if public)
-      - traefik.http.routers.traefik.rule=Host(`traefik.${DOMAIN}`)
+      # Default matches the existing FamilyOS sslip.io deployment if DOMAIN is unset in Portainer.
+      - traefik.http.routers.traefik.rule=Host(`traefik.${DOMAIN:-18.226.226.118.sslip.io}`)
       - traefik.http.routers.traefik.entrypoints=websecure
       - traefik.http.routers.traefik.tls.certresolver=le
       - traefik.http.routers.traefik.service=api@internal
@@ -54,7 +55,7 @@ services:
       - proxy
     labels:
       - traefik.enable=true
-      - traefik.http.routers.portainer.rule=Host(`portainer.${DOMAIN}`)
+      - traefik.http.routers.portainer.rule=Host(`portainer.${DOMAIN:-18.226.226.118.sslip.io}`)
       - traefik.http.routers.portainer.entrypoints=websecure
       - traefik.http.routers.portainer.tls.certresolver=le
       - traefik.http.services.portainer.loadbalancer.server.port=9000
