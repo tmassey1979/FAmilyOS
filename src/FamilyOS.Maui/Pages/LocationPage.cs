@@ -124,28 +124,113 @@ public sealed class LocationPage : ContentPage
         };
         privacy.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
 
-        var card = new Border
+        var deviceActions = new HorizontalStackLayout
         {
-            Padding = 16,
-            Content = new VerticalStackLayout
+            Spacing = 8,
+            Children = { _update, _disable }
+        };
+
+        var historyRow = new HorizontalStackLayout
+        {
+            Spacing = 12,
+            VerticalOptions = LayoutOptions.Center,
+            Children =
             {
-                Spacing = 12,
-                Children = { heading, explanation, _consentStatus, _enable, _update, _disable, _sharingStatus, _enableSharing, _viewerStatus, _viewerControls, _shareNow, _trackingStatus, _startTracking, _stopTracking, new Label { Text = "Location history (separate opt-in)", FontSize = 15, FontAttributes = FontAttributes.Bold }, _historySwitch, _historyStatus, _clearHistory, new Label { Text = "Battery status sharing (separate opt-in)", FontSize = 15, FontAttributes = FontAttributes.Bold }, _batterySwitch, _batteryStatus, _stopSharing, _familyStatus, _refreshFamily, _fixStatus, privacy }
+                new Label { Text = "Save location history", VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.FillAndExpand },
+                _historySwitch
             }
         };
-        card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
+        var batteryRow = new HorizontalStackLayout
+        {
+            Spacing = 12,
+            VerticalOptions = LayoutOptions.Center,
+            Children =
+            {
+                new Label { Text = "Share battery status", VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.FillAndExpand },
+                _batterySwitch
+            }
+        };
+
+        var deviceCard = BuildSection(
+            "Device location",
+            "Controls whether this device can provide a location fix.",
+            _consentStatus, _enable, deviceActions, _fixStatus);
+
+        var sharingCard = BuildSection(
+            "Household sharing",
+            "Choose who can see your shared location. Sharing does not start tracking.",
+            _sharingStatus, _enableSharing, _viewerStatus, _viewerControls,
+            _shareNow, _stopSharing);
+
+        var trackingCard = BuildSection(
+            "Live tracking",
+            "Updates your location while the Android tracking service is running.",
+            _trackingStatus, _startTracking, _stopTracking);
+
+        var privacyCard = BuildSection(
+            "History & battery",
+            "Optional details. These settings are separate from live location access.",
+            historyRow, _historyStatus, _clearHistory, batteryRow, _batteryStatus);
+
+        var householdCard = BuildSection(
+            "Household locations",
+            "Recent locations shared with you by other members.",
+            _familyStatus, _refreshFamily);
 
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(20, 16),
-                Spacing = 14,
-                Children = { card }
+                Padding = new Thickness(16, 12),
+                Spacing = 12,
+                Children =
+                {
+                    heading,
+                    explanation,
+                    deviceCard,
+                    sharingCard,
+                    trackingCard,
+                    privacyCard,
+                    householdCard,
+                    privacy
+                }
             }
         };
 
         RefreshState();
+    }
+
+    private static Border BuildSection(string title, string description, params View[] content)
+    {
+        var heading = new Label
+        {
+            Text = title,
+            FontSize = 17,
+            FontAttributes = FontAttributes.Bold
+        };
+        heading.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
+
+        var caption = new Label
+        {
+            Text = description,
+            FontSize = 12,
+            LineBreakMode = LineBreakMode.WordWrap
+        };
+        caption.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+
+        var stack = new VerticalStackLayout { Spacing = 9 };
+        stack.Children.Add(heading);
+        stack.Children.Add(caption);
+        foreach (var view in content)
+            stack.Children.Add(view);
+
+        var card = new Border
+        {
+            Padding = new Thickness(14),
+            Content = stack
+        };
+        card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
+        return card;
     }
 
     protected override async void OnAppearing()
