@@ -134,15 +134,41 @@ public sealed class KeycloakAuthService : IAuthSessionService
         return await RefreshAccessTokenAsync(cancellationToken);
     }
 
-    public Task SignOutAsync()
+    public async Task SignOutAsync()
     {
-        _diagnostics.RecordCheckpoint("AUTH sign-out started; clearing secure token keys");
-        // ISecureStorage in .NET 11 exposes synchronous Remove(string), not RemoveAsync.
-        SecureStorage.Default.Remove(AccessTokenKey);
-        SecureStorage.Default.Remove(RefreshTokenKey);
-        SecureStorage.Default.Remove(ExpiresAtKey);
-        _diagnostics.RecordCheckpoint("AUTH sign-out completed; local token keys cleared");
-        return Task.CompletedTask;
+        _diagnostics.RecordCheckpoint("AUTH sign-out started; requesting Keycloak browser-session logout");
+        try
+        {
+            // End the Keycloak SSO browser session as well as clearing local tokens.
+            // client_id is required by Keycloak when no id_token_hint is supplied.
+            var logoutQuery = string.Join("&", new[]
+            {
+                $"client_id={Uri.EscapeDataString(ClientId)}",
+                $"post_logout_redirect_uri={Uri.EscapeDataString(RedirectUri)}"
+            });
+            await WebAuthenticator.Default.AuthenticateAsync(
+                new Uri($"{Authority}/protocol/openid-connect/logout?{logoutQuery}"),
+                new Uri(RedirectUri));
+            _diagnostics.RecordCheckpoint("AUTH Keycloak browser-session logout completed");
+        }
+        catch (OperationCanceledException)
+        {
+            // A cancelled browser flow must never leave this device's tokens active.
+            _diagnostics.RecordCheckpoint("AUTH Keycloak browser-session logout cancelled; clearing local tokens");
+        }
+        catch (Exception ex)
+        {
+            // Local sign-out remains available if the identity provider cannot be reached.
+            _diagnostics.RecordCheckpoint($"AUTH Keycloak browser-session logout failed; exception={ex.GetType().Name}; local tokens will still be cleared");
+        }
+        finally
+        {
+            // ISecureStorage in .NET 11 exposes synchronous Remove(string), not RemoveAsync.
+            SecureStorage.Default.Remove(AccessTokenKey);
+            SecureStorage.Default.Remove(RefreshTokenKey);
+            SecureStorage.Default.Remove(ExpiresAtKey);
+            _diagnostics.RecordCheckpoint("AUTH sign-out completed; local token keys cleared");
+        }
     }
 
     private async Task<string?> RefreshAccessTokenAsync(CancellationToken cancellationToken)
