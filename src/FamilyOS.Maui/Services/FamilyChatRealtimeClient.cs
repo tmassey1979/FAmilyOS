@@ -14,7 +14,7 @@ public sealed class FamilyChatRealtimeClient : IAsyncDisposable
     public FamilyChatRealtimeClient(IAuthSessionService auth)
     {
         _auth = auth;
-        _hubUri = new Uri(FamilyOsEndpointConfiguration.Current.ApiBaseUri, "hubs/chat");
+        _hubUri = FamilyChatHubEndpoint.Create(FamilyOsEndpointConfiguration.Current.ApiBaseUri);
     }
 
     public event Action<ChatMessageDto>? MessageReceived;
