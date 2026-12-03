@@ -24,7 +24,7 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
             currency = "USD",
             ownerDisplayName = "Household A"
         });
-        Assert.Equal(HttpStatusCode.OK, createFamilyA.StatusCode);
+        Assert.True(createFamilyA.StatusCode == HttpStatusCode.OK, await createFamilyA.Content.ReadAsStringAsync());
 
         var createFamilyB = await householdB.PostAsJsonAsync("/api/family", new
         {
@@ -33,7 +33,7 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
             currency = "USD",
             ownerDisplayName = "Household B"
         });
-        Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
+        Assert.True(createFamilyB.StatusCode == HttpStatusCode.OK, await createFamilyB.Content.ReadAsStringAsync());
 
         var createTask = await householdB.PostAsJsonAsync("/api/tasks", new
         {
