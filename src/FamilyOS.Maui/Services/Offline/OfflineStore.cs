@@ -147,9 +147,8 @@ public sealed class OfflineStore
             Attempts = 0
         };
         var q = GetQueue();
+        OfflineQueuePolicy.EnsureCapacity(q.Count);
         q.Add(item);
-        if (q.Count > 100)
-            q = q.Skip(q.Count - 100).ToList();
         SaveQueue(q);
         return item;
     }
