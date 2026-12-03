@@ -1,4 +1,5 @@
 using FamilyOS.Maui.Controls;
+using Microsoft.AspNetCore.SignalR.Client;
 using FamilyOS.Maui.Services;
 using Microsoft.Maui.Layouts;
 
@@ -8,6 +9,7 @@ namespace FamilyOS.Maui.Pages;
 public sealed class ChatPage : ContentPage
 {
     private readonly ChatApiClient _api;
+    private readonly FamilyChatRealtimeClient _realtime;
     private readonly VerticalStackLayout _messages = new() { Spacing = 10 };
     private readonly Label _status = new() { FontSize = 12 };
     private readonly Entry _composer = new() { Placeholder = "Message your family…", MaxLength = 2000, ReturnType = ReturnType.Send };
@@ -20,11 +22,11 @@ public sealed class ChatPage : ContentPage
     private DateTime? _oldestMessage;
     private bool _loading;
     private bool _sending;
-    private CancellationTokenSource? _polling;
 
-    public ChatPage(ChatApiClient api)
+    public ChatPage(ChatApiClient api, FamilyChatRealtimeClient realtime)
     {
         _api = api;
+        _realtime = realtime;
         Title = "Chat";
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         _send.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
@@ -74,55 +76,72 @@ public sealed class ChatPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (_channel is null && !_loading) await LoadAsync();
-        StartPolling();
+        _realtime.MessageReceived -= OnMessageReceived;
+        _realtime.MessageReceived += OnMessageReceived;
+        _realtime.ConnectionStateChanged -= OnConnectionStateChanged;
+        _realtime.ConnectionStateChanged += OnConnectionStateChanged;
+
+        if (_channel is null && !_loading)
+            await LoadAsync();
+
+        if (_channel is not null)
+            await StartRealtimeAsync();
     }
 
     protected override void OnDisappearing()
     {
-        StopPolling();
+        _realtime.MessageReceived -= OnMessageReceived;
+        _realtime.ConnectionStateChanged -= OnConnectionStateChanged;
+        _ = _realtime.StopAsync();
         base.OnDisappearing();
     }
 
-    private void StartPolling()
+    private async Task StartRealtimeAsync()
     {
-        if (_polling is not null || _channel is null) return;
-        _polling = new CancellationTokenSource();
-        _ = PollAsync(_polling.Token);
-    }
-
-    private void StopPolling()
-    {
-        _polling?.Cancel();
-        _polling?.Dispose();
-        _polling = null;
-    }
-
-    private async Task PollAsync(CancellationToken cancellationToken)
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
         try
         {
-            while (await timer.WaitForNextTickAsync(cancellationToken))
-            {
-                if (_channel is null || _loading || _sending) continue;
-                var latest = await _api.GetMessagesAsync(_channel.Id, 30, ct: cancellationToken);
-                var added = 0;
-                foreach (var message in latest)
-                {
-                    if (!_knownMessageIds.Add(message.Id)) continue;
-                    AddMessage(message);
-                    added++;
-                }
-                if (added > 0)
-                {
-                    _status.Text = $"{_channel.Name} · {added} new message(s)";
-                    await ScrollToLatestAsync();
-                }
-            }
+            await _realtime.StartAsync();
+            if (_channel is not null)
+                _status.Text = $"{_channel.Name} · Live";
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
-        catch (Exception) { /* Manual refresh remains available if polling fails. */ }
+        catch (FamilyApiException ex)
+        {
+            _status.Text = ex.Message;
+        }
+        catch (Exception)
+        {
+            if (_channel is not null)
+                _status.Text = $"{_channel.Name} · Live updates unavailable. Refresh to check for messages.";
+        }
+    }
+
+    private void OnMessageReceived(ChatMessageDto message)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (_channel is null || message.ChannelId != _channel.Id || !_knownMessageIds.Add(message.Id))
+                return;
+
+            AddMessage(message);
+            _status.Text = $"{_channel.Name} · New message";
+            _ = ScrollToLatestAsync();
+        });
+    }
+
+    private void OnConnectionStateChanged(HubConnectionState state)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (_channel is null)
+                return;
+
+            _status.Text = state switch
+            {
+                HubConnectionState.Connected => $"{_channel.Name} · Live",
+                HubConnectionState.Reconnecting => $"{_channel.Name} · Reconnecting…",
+                _ => $"{_channel.Name} · Offline. Refresh to check for messages."
+            };
+        });
     }
 
     private async Task LoadAsync()
@@ -212,7 +231,6 @@ public sealed class ChatPage : ContentPage
             if (_knownMessageIds.Add(sent.Id)) AddMessage(sent);
             _status.Text = $"Sent · {sent.SentAtUtc.ToLocalTime():t}";
             await ScrollToLatestAsync();
-            StartPolling();
         }
         catch (Exception ex)
         {
