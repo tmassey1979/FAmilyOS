@@ -1,3 +1,5 @@
+<!-- Historical Expo-era feature/story index. Current MAUI implementation gaps are tracked in https://github.com/tmassey1979/FAmilyOS/issues/125. Do not use this older mapping as the live backlog. -->
+
 # Family OS — Feature → Story Index
 
 Every product feature maps to a GitHub **story** (vertical slice: backend + frontend where applicable).
