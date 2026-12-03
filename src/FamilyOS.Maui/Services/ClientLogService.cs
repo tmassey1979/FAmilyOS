@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Configuration;
 using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Text;
@@ -10,7 +11,7 @@ namespace FamilyOS.Maui.Services;
 /// </summary>
 public sealed class ClientLogService : IDisposable
 {
-    private static readonly Uri ApiBaseUri = new("https://api.18.226.226.118.sslip.io/");
+    private static readonly Uri ApiBaseUri = FamilyOsEndpointConfiguration.Current.ApiBaseUri;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly HttpClient _http;
