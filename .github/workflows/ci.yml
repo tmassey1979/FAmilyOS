@@ -91,7 +91,8 @@ jobs:
             src/FamilyOS.Application/FamilyOS.Application.csproj \
             src/FamilyOS.Infrastructure/FamilyOS.Infrastructure.csproj \
             src/FamilyOS.Api/FamilyOS.Api.csproj \
-            tests/FamilyOS.Domain.Tests/FamilyOS.Domain.Tests.csproj
+            tests/FamilyOS.Domain.Tests/FamilyOS.Domain.Tests.csproj \\
+            tests/FamilyOS.Infrastructure.Tests/FamilyOS.Infrastructure.Tests.csproj
           do
             dotnet build "$proj" --configuration Release --no-restore \
               -p:Version="$VER" -p:InformationalVersion="$INFO"
