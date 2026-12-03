@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <Compile Include="../../src/FamilyOS.Maui/Configuration/FamilyOsEndpointOptions.cs" Link="Configuration/FamilyOsEndpointOptions.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/FamilyChatHubEndpoint.cs" Link="Services/FamilyChatHubEndpoint.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Pkce.cs" Link="Services/Pkce.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/StartupRouteResolver.cs" Link="Services/StartupRouteResolver.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineQueuePolicy.cs" Link="Services/Offline/OfflineQueuePolicy.cs" />
