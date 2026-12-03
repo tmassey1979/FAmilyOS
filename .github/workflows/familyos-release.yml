@@ -183,10 +183,11 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
         run: |
           set -euo pipefail
           KEYSTORE_PATH="$RUNNER_TEMP/familyos-release.jks"
-          if [[ -n "${ANDROID_KEYSTORE_BASE64:-}" && -n "${ANDROID_KEYSTORE_PASSWORD:-}" && -n "${ANDROID_KEY_ALIAS:-}" && -n "${ANDROID_KEY_PASSWORD:-}" ]]; then
+          if [[ -n "${ANDROID_KEYSTORE_BASE64:-}" && -n "${ANDROID_KEYSTORE_PASSWORD:-}" && -n "${ANDROID_KEY_ALIAS:-}" && -n "${ANDROID_KEY_PASSWORD:-}" && -n "${ANDROID_CERT_SHA256:-}" ]]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
             ls -la "$KEYSTORE_PATH"
             echo "KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
@@ -197,7 +198,7 @@ jobs:
             echo "Using repository release keystore (upgrade-compatible)."
           else
             echo "::error::Release signing secrets are required. Refusing to publish an APK signed with an ephemeral key."
-            echo "::error::Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD."
+            echo "::error::Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD, and ANDROID_CERT_SHA256."
             exit 1
           fi
 
@@ -217,6 +218,23 @@ jobs:
             -p:AndroidSigningStorePass="$STORE_PASS" \
             -p:AndroidSigningKeyAlias="$KEY_ALIAS" \
             -p:AndroidSigningKeyPass="$KEY_PASS"
+
+      - name: Verify approved Android release signer
+        env:
+          ANDROID_CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find src/FamilyOS.Maui/bin/Release/net11.0-android -type f -name '*Signed.apk' -print -quit)
+          test -n "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          ACTUAL=$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print tolower($2); exit}' | tr -d ':[:space:]')
+          EXPECTED=$(printf '%s' "$ANDROID_CERT_SHA256" | tr '[:upper:]' '[:lower:]' | tr -d ':[:space:]')
+          if [[ -z "$EXPECTED" || "$ACTUAL" != "$EXPECTED" ]]; then
+            echo "::error::APK signer fingerprint does not match the approved production certificate."
+            exit 1
+          fi
+          echo "Verified approved production signer fingerprint."
 
       - name: Stage versioned APK
         id: apk
@@ -260,7 +278,7 @@ jobs:
   publish-coordinated-release:
     name: Publish release with installable MAUI APK
     needs: [build-android, deploy-server]
-    if: github.ref == 'refs/heads/main' && needs.build-android.result == 'success' && needs.deploy-server.result == 'success'
+    if: github.ref == 'refs/heads/main' && needs.build-android.result == 'success' && needs.build-android.outputs.signing_mode == 'release' && needs.deploy-server.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
