@@ -14,8 +14,9 @@ concurrency:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  DOMAIN_COVERAGE_ENFORCE: "false"
-  DOMAIN_COVERAGE_MIN: "70"
+  # Measured baseline is 65.9%; enforce a 65% floor and raise it as coverage improves.
+  DOMAIN_COVERAGE_ENFORCE: "true"
+  DOMAIN_COVERAGE_MIN: "65"
 
 jobs:
   build-and-test:
@@ -109,34 +110,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          COV=$(find coverage -name 'coverage.cobertura.xml' | head -1 || true)
-          if [[ -z "${COV}" ]]; then
-            echo "::warning::No cobertura file found"
-            exit 0
-          fi
-          python3 - <<'PY'
-          import os, xml.etree.ElementTree as ET, pathlib, sys
-          paths = list(pathlib.Path('coverage').rglob('coverage.cobertura.xml'))
-          if not paths:
-              print('No cobertura'); sys.exit(0)
-          root = ET.parse(paths[0]).getroot()
-          rates = []
-          for pkg in root.findall('.//package'):
-              name = pkg.get('name') or ''
-              if 'FamilyOS.Domain' in name or name.endswith('Domain'):
-                  lr = pkg.get('line-rate')
-                  if lr:
-                      rates.append(float(lr))
-          if not rates:
-              lr = root.get('line-rate')
-              rates = [float(lr)] if lr else [0.0]
-          pct = max(rates) * 100.0
-          min_pct = float(os.environ.get('DOMAIN_COVERAGE_MIN', '70'))
-          enforce = os.environ.get('DOMAIN_COVERAGE_ENFORCE', 'false').lower() in ('1', 'true', 'yes')
-          print(f'Domain line coverage: {pct:.1f}%')
-          if pct + 1e-6 < min_pct and enforce:
-              sys.exit(1)
-          PY
+          COV=$(find coverage -name 'coverage.cobertura.xml' -print -quit || true)
+          python3 tests/ci/check_domain_coverage.py \
+            --report "${COV:-coverage/coverage.cobertura.xml}" \
+            --minimum "$DOMAIN_COVERAGE_MIN"
 
       - name: Upload coverage
         uses: actions/upload-artifact@v4
