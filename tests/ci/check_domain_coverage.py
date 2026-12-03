@@ -18,20 +18,41 @@ def calculate_domain_coverage(report_path):
     if not domain_packages:
         raise ValueError("No FamilyOS.Domain coverage packages found")
 
-    covered = 0
-    valid = 0
+    weighted_coverage = 0.0
+    total_weight = 0
     for package in domain_packages:
+        line_rate = package.get("line-rate")
+        if line_rate is None:
+            raise ValueError(
+                f"Missing line-rate for {package.get('name', '<unnamed>')}"
+            )
         try:
-            covered += int(package.attrib["lines-covered"])
-            valid += int(package.attrib["lines-valid"])
-        except (KeyError, TypeError, ValueError) as error:
+            rate = float(line_rate)
+            weight = int(package.get("lines-valid", "0"))
+        except (TypeError, ValueError) as error:
             raise ValueError(
                 f"Invalid line coverage counters for {package.get('name', '<unnamed>')}"
             ) from error
 
-    if valid <= 0:
+        # Coverlet's Cobertura output records line-rate at package level.
+        # Use lines-valid as the weight when available; otherwise count
+        # instrumented class lines to avoid an unweighted package average.
+        if weight <= 0:
+            weight = len(package.findall(".//class/lines/line"))
+        if weight <= 0:
+            raise ValueError(
+                f"No instrumented lines for {package.get('name', '<unnamed>')}"
+            )
+        if not 0.0 <= rate <= 1.0:
+            raise ValueError(
+                f"Invalid line-rate for {package.get('name', '<unnamed>')}"
+            )
+        weighted_coverage += rate * weight
+        total_weight += weight
+
+    if total_weight <= 0:
         raise ValueError("FamilyOS.Domain coverage report contains no valid lines")
-    return covered * 100.0 / valid
+    return weighted_coverage * 100.0 / total_weight
 
 
 def main(argv=None):
