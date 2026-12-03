@@ -12,6 +12,7 @@ public partial class App : Application
     private readonly IAuthSessionService _auth;
     private readonly MeApiClient _meApi;
     private readonly OnboardingPage _onboarding;
+    private Window? _startupWindow;
 
     public App(
         IServiceProvider services,
@@ -24,6 +25,11 @@ public partial class App : Application
         _auth = auth;
         _meApi = meApi;
         _onboarding = onboarding;
+        _onboarding.HouseholdReady += (_, _) =>
+        {
+            if (_startupWindow is { } startupWindow)
+                MainThread.BeginInvokeOnMainThread(() => startupWindow.Page = _shell);
+        };
         _diagnostics.RecordCheckpoint("App constructor entered");
 
         try
@@ -81,6 +87,7 @@ public partial class App : Application
             };
 
             var window = new Window(gate);
+            _startupWindow = window;
             var checkGate = new SemaphoreSlim(1, 1);
 
             async Task RouteFromStartupAsync()
