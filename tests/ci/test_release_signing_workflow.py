@@ -16,6 +16,7 @@ class ReleaseSigningWorkflowTests(unittest.TestCase):
         self.assertIn("Release signing secrets are required", self.workflow)
         self.assertNotIn("keytool -genkeypair", self.workflow)
         self.assertNotIn("ci-ephemeral", self.workflow)
+        self.assertNotIn("validate-mobile", self.workflow)
 
     def test_release_path_requires_approved_certificate_fingerprint(self):
         self.assertIn("ANDROID_CERT_SHA256", self.workflow)
