@@ -14,6 +14,18 @@ public sealed class SavedPlacesPage : ContentPage
     private readonly Button _copyErrorButton = new() { Text = "Copy error details", IsVisible = false, FontSize = 12 };
     private string? _lastErrorDetails;
     private bool _busy;
+    private readonly Entry _nameInput = new() { Placeholder = "Home, School, Work", MaxLength = 120 };
+    private readonly Slider _radiusSlider = new() { Minimum = 50, Maximum = 5000, Value = 150 };
+    private readonly Label _radiusValue = new() { Text = "150 m", FontSize = 13 };
+    private readonly Switch _arrivalSwitch = new() { IsToggled = true };
+    private readonly Switch _departureSwitch = new() { IsToggled = true };
+    private readonly Switch _useCurrentLocation = new();
+    private readonly Label _editorHeading = new() { Text = "New place", FontSize = 17, FontAttributes = FontAttributes.Bold };
+    private readonly Border _editorCard;
+    private readonly Button _savePlace = new() { Text = "Save place" };
+    private readonly Button _cancelEditor = new() { Text = "Cancel" };
+    private Guid? _editingPlaceId;
+    private SavedPlaceDto? _editingPlace;
 
     public SavedPlacesPage(FamilyApiClient api, DeviceLocationService location)
     {
@@ -39,10 +51,47 @@ public sealed class SavedPlacesPage : ContentPage
             var copied = await ErrorClipboard.TryCopyTextAsync(_lastErrorDetails);
             _status.Text = copied ? "Full error details copied to clipboard." : "Android still could not access the clipboard.";
         };
-        _add = new Button { Text = "Add place at my current location" };
-        _add.Clicked += async (_, _) => await AddPlaceAsync();
-        var refresh = new Button { Text = "Refresh places", FontSize = 13 };
-        refresh.Clicked += async (_, _) => await LoadAsync();
+        _add = new Button { Text = "Add place" };
+        _add.Clicked += (_, _) => ShowNewPlaceEditor();
+        _savePlace.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
+        _cancelEditor.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+        _savePlace.Clicked += async (_, _) => await SavePlaceAsync();
+        _cancelEditor.Clicked += (_, _) => HideEditor();
+        _radiusSlider.ValueChanged += (_, e) =>
+        {
+            var snapped = Math.Clamp(Math.Round(e.NewValue / 50) * 50, 50, 5000);
+            if (Math.Abs(snapped - _radiusSlider.Value) > 0.5)
+                _radiusSlider.Value = snapped;
+            _radiusValue.Text = $"{snapped:0} m";
+        };
+        var arrivalRow = SwitchRow("Notify on arrival", _arrivalSwitch);
+        var departureRow = SwitchRow("Notify on departure", _departureSwitch);
+        var currentLocationRow = SwitchRow("Move this place to my current location", _useCurrentLocation);
+        var editorActions = new HorizontalStackLayout { Spacing = 8, Children = { _savePlace, _cancelEditor } };
+        _editorCard = new Border
+        {
+            Padding = 16,
+            IsVisible = false,
+            Content = new VerticalStackLayout
+            {
+                Spacing = 10,
+                Children =
+                {
+                    _editorHeading,
+                    _nameInput,
+                    new Label { Text = "Geofence radius", FontSize = 13 },
+                    _radiusSlider,
+                    _radiusValue,
+                    arrivalRow,
+                    departureRow,
+                    currentLocationRow,
+                    editorActions
+                }
+            }
+        };
+        _editorCard.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
+        _useCurrentLocation.IsVisible = false;
+        currentLocationRow.IsVisible = false;
         _places = new VerticalStackLayout { Spacing = 10 };
 
         var card = new Border
@@ -51,7 +100,7 @@ public sealed class SavedPlacesPage : ContentPage
             Content = new VerticalStackLayout
             {
                 Spacing = 12,
-                Children = { heading, explanation, _status, _copyErrorButton, _add, refresh, _places }
+                Children = { heading, explanation, _status, _copyErrorButton, _add, _editorCard, _places }
             }
         };
         card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
@@ -92,7 +141,7 @@ public sealed class SavedPlacesPage : ContentPage
             {
                 var details = new Label
                 {
-                    Text = $"{place.Name}\nRadius: {place.RadiusMeters:0} m · Arrival alerts: {(place.AlertOnArrival ? "On" : "Off")} · Departure alerts: {(place.AlertOnDeparture ? "On" : "Off")}",
+                    Text = $"{place.Name}\nRadius: {place.RadiusMeters:0} m · Arrival: {(place.AlertOnArrival ? "On" : "Off")} · Departure: {(place.AlertOnDeparture ? "On" : "Off")}",
                     FontSize = 13,
                     LineBreakMode = LineBreakMode.WordWrap
                 };
@@ -110,7 +159,7 @@ public sealed class SavedPlacesPage : ContentPage
                 {
                     var actions = new VerticalStackLayout { Spacing = 6, VerticalOptions = LayoutOptions.Center };
                     var edit = new Button { Text = "Edit", FontSize = 12, Padding = new Thickness(10, 6) };
-                    edit.Clicked += async (_, _) => await EditPlaceAsync(place);
+                    edit.Clicked += (_, _) => ShowEditPlaceEditor(place);
                     var delete = new Button { Text = "Delete", FontSize = 12, Padding = new Thickness(10, 6) };
                     delete.Clicked += async (_, _) => await DeletePlaceAsync(place);
                     actions.Children.Add(edit);
@@ -137,144 +186,149 @@ public sealed class SavedPlacesPage : ContentPage
         }
     }
 
-    private async Task AddPlaceAsync()
+    private static HorizontalStackLayout SwitchRow(string label, Switch control)
     {
-        if (_busy) return;
+        return new HorizontalStackLayout
+        {
+            Spacing = 12,
+            VerticalOptions = LayoutOptions.Center,
+            Children =
+            {
+                new Label { Text = label, VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.FillAndExpand },
+                control
+            }
+        };
+    }
+
+    private void ShowNewPlaceEditor()
+    {
         if (!_location.IsEnabled)
         {
-            await DisplayAlertAsync("Location is off",
-                "Enable device location on the Location page before adding a place at your current position.",
+            _ = DisplayAlertAsync("Location is off",
+                "Enable device location on the Location page before adding a place at your current location.",
                 "OK");
             return;
         }
 
-        var name = await DisplayPromptAsync("New family place", "Enter a name such as Home, School, or Work.",
-            "Continue", "Cancel", "Place name", 120);
-        if (string.IsNullOrWhiteSpace(name)) return;
+        _editingPlaceId = null;
+        _editingPlace = null;
+        _editorHeading.Text = "Add a family place";
+        _nameInput.Text = string.Empty;
+        _radiusSlider.Value = 150;
+        _arrivalSwitch.IsToggled = true;
+        _departureSwitch.IsToggled = true;
+        _useCurrentLocation.IsToggled = true;
+        _useCurrentLocation.IsVisible = false;
+        _editorCard.Content.As<Layout>()?.Children.LastOrDefault()?.GetType();
+        _editorCard.IsVisible = true;
+        _savePlace.Text = "Save place";
+        _editorStatusReset();
+    }
 
-        var radiusText = await DisplayPromptAsync("Geofence radius",
-            "Choose a boundary radius in meters (50–5,000).", "Continue", "Cancel",
-            "150", 5, Keyboard.Numeric, "150");
-        if (radiusText is null) return;
-        if (!double.TryParse(radiusText, NumberStyles.Float, CultureInfo.InvariantCulture, out var radius)
-            || !double.IsFinite(radius) || radius is < 50 or > 5000)
+    private void _editorStatusReset()
+    {
+        _status.Text = "Set the radius and notification preferences, then save.";
+    }
+
+    private void HideEditor()
+    {
+        _editorCard.IsVisible = false;
+        _editingPlaceId = null;
+        _editingPlace = null;
+    }
+
+    private void ShowEditPlaceEditor(SavedPlaceDto place)
+    {
+        _editingPlace = place;
+        _editingPlaceId = place.Id;
+        _editorHeading.Text = $"Edit {place.Name}";
+        _nameInput.Text = place.Name;
+        _radiusSlider.Value = Math.Clamp(place.RadiusMeters, 50, 5000);
+        _arrivalSwitch.IsToggled = place.AlertOnArrival;
+        _departureSwitch.IsToggled = place.AlertOnDeparture;
+        _useCurrentLocation.IsToggled = false;
+        _useCurrentLocation.IsVisible = true;
+        _editorCard.IsVisible = true;
+        _savePlace.Text = "Save changes";
+        _status.Text = "Adjust the settings and save your changes.";
+    }
+
+    private async Task SavePlaceAsync()
+    {
+        if (_busy) return;
+        var name = _nameInput.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(name))
         {
-            await DisplayAlertAsync("Invalid radius", "Enter a number between 50 and 5,000 meters.", "OK");
+            _status.Text = "Enter a name for this place.";
             return;
         }
 
-        var arrival = await DisplayAlertAsync("Arrival notifications",
-            "Notify household members who have permission to view a member's location when that member arrives here?",
-            "Yes", "No");
-        var departure = await DisplayAlertAsync("Departure notifications",
-            "Notify permitted household viewers when that member leaves this place?",
-            "Yes", "No");
-
-        _busy = true;
-        _add.IsEnabled = false;
-        _status.Text = "Getting your current location…";
-        try
+        var radius = Math.Clamp(Math.Round(_radiusSlider.Value / 50) * 50, 50, 5000);
+        var latitude = _editingPlace?.Latitude ?? 0;
+        var longitude = _editingPlace?.Longitude ?? 0;
+        var needsCurrentLocation = _editingPlace is null || _useCurrentLocation.IsToggled;
+        if (needsCurrentLocation)
         {
-            var fix = await _location.GetCurrentLocationAsync();
-            if (fix is null)
+            if (!_location.IsEnabled)
             {
-                _status.Text = "Android could not determine your current location.";
+                _status.Text = "Enable device location before saving this place at your current position.";
                 return;
             }
-            await _api.CreateSavedPlaceAsync(name.Trim(), fix.Latitude, fix.Longitude,
-                radius, arrival, departure);
-            _status.Text = $"Saved {name.Trim()}.";
-            _busy = false;
-            _add.IsEnabled = true;
-            await LoadAsync();
+        }
+
+        _busy = true;
+        _savePlace.IsEnabled = false;
+        _add.IsEnabled = false;
+        _status.Text = needsCurrentLocation ? "Getting your current location…" : "Saving place settings…";
+        var saved = false;
+        try
+        {
+            if (needsCurrentLocation)
+            {
+                var fix = await _location.GetCurrentLocationAsync();
+                if (fix is null)
+                {
+                    _status.Text = "Android could not determine your current location.";
+                    return;
+                }
+                latitude = fix.Latitude;
+                longitude = fix.Longitude;
+            }
+
+            if (_editingPlaceId is Guid placeId)
+            {
+                await _api.UpdateSavedPlaceAsync(placeId, name, latitude, longitude,
+                    radius, _arrivalSwitch.IsToggled, _departureSwitch.IsToggled);
+                _status.Text = $"Updated {name}.";
+            }
+            else
+            {
+                await _api.CreateSavedPlaceAsync(name, latitude, longitude,
+                    radius, _arrivalSwitch.IsToggled, _departureSwitch.IsToggled);
+                _status.Text = $"Saved {name}.";
+            }
+
+            saved = true;
+            HideEditor();
         }
         catch (Exception ex)
         {
-            await ShowErrorAsync($"Could not create saved place: {ex.Message}", ex);
+            await ShowErrorAsync($"Could not save {name}: {ex.Message}", ex);
         }
         finally
         {
             _busy = false;
+            _savePlace.IsEnabled = true;
             _add.IsEnabled = true;
         }
+
+        if (saved) await LoadAsync();
     }
 
     private async Task EditPlaceAsync(SavedPlaceDto place)
     {
         if (_busy || !place.CanEdit) return;
-
-        var name = await DisplayPromptAsync("Edit place", "Place name", "Save", "Cancel",
-            "Up to 120 characters", 120, Keyboard.Text, place.Name);
-        if (name is null) return;
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            await DisplayAlertAsync("Invalid name", "Enter a name for this place.", "OK");
-            return;
-        }
-
-        var radiusText = await DisplayPromptAsync("Geofence radius",
-            "Choose a boundary radius in meters (50–5,000).", "Continue", "Cancel",
-            "150", 5, Keyboard.Numeric, place.RadiusMeters.ToString("0", CultureInfo.InvariantCulture));
-        if (radiusText is null) return;
-        if (!double.TryParse(radiusText, NumberStyles.Float, CultureInfo.InvariantCulture, out var radius)
-            || !double.IsFinite(radius) || radius is < 50 or > 5000)
-        {
-            await DisplayAlertAsync("Invalid radius", "Enter a number between 50 and 5,000 meters.", "OK");
-            return;
-        }
-
-        var arrival = await DisplayAlertAsync("Arrival notifications",
-            $"Arrival alerts are currently {(place.AlertOnArrival ? "on" : "off")}. Turn them on?",
-            "On", "Off");
-        var departure = await DisplayAlertAsync("Departure notifications",
-            $"Departure alerts are currently {(place.AlertOnDeparture ? "on" : "off")}. Turn them on?",
-            "On", "Off");
-
-        var latitude = place.Latitude;
-        var longitude = place.Longitude;
-        var locationChoice = await DisplayActionSheetAsync("Saved location",
-            "Keep current location", null, "Use my current location");
-        if (locationChoice == "Use my current location")
-        {
-            if (!_location.IsEnabled)
-            {
-                await DisplayAlertAsync("Location is off",
-                    "Enable device location before updating this place's coordinates.", "OK");
-                return;
-            }
-
-            var fix = await _location.GetCurrentLocationAsync();
-            if (fix is null)
-            {
-                await DisplayAlertAsync("Location unavailable",
-                    "Android could not determine your current location. The saved coordinates were left unchanged.", "OK");
-                return;
-            }
-            latitude = fix.Latitude;
-            longitude = fix.Longitude;
-        }
-
-        _busy = true;
-        _add.IsEnabled = false;
-        _status.Text = $"Updating {place.Name}…";
-        try
-        {
-            await _api.UpdateSavedPlaceAsync(place.Id, name.Trim(), latitude, longitude,
-                radius, arrival, departure);
-            _status.Text = $"Updated {name.Trim()}.";
-            _busy = false;
-            _add.IsEnabled = true;
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            await ShowErrorAsync($"Could not update {place.Name}: {ex.Message}", ex);
-        }
-        finally
-        {
-            _busy = false;
-            _add.IsEnabled = true;
-        }
+        ShowEditPlaceEditor(place);
     }
 
     private async Task ShowErrorAsync(string message, Exception exception)
