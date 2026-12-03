@@ -20,6 +20,7 @@ public sealed class SavedPlacesPage : ContentPage
     private readonly Switch _arrivalSwitch = new() { IsToggled = true };
     private readonly Switch _departureSwitch = new() { IsToggled = true };
     private readonly Switch _useCurrentLocation = new();
+    private readonly HorizontalStackLayout _currentLocationRow;
     private readonly Label _editorHeading = new() { Text = "New place", FontSize = 17, FontAttributes = FontAttributes.Bold };
     private readonly Border _editorCard;
     private readonly Button _savePlace = new() { Text = "Save place" };
@@ -66,7 +67,7 @@ public sealed class SavedPlacesPage : ContentPage
         };
         var arrivalRow = SwitchRow("Notify on arrival", _arrivalSwitch);
         var departureRow = SwitchRow("Notify on departure", _departureSwitch);
-        var currentLocationRow = SwitchRow("Move this place to my current location", _useCurrentLocation);
+        _currentLocationRow = SwitchRow("Move this place to my current location", _useCurrentLocation);
         var editorActions = new HorizontalStackLayout { Spacing = 8, Children = { _savePlace, _cancelEditor } };
         _editorCard = new Border
         {
@@ -84,14 +85,13 @@ public sealed class SavedPlacesPage : ContentPage
                     _radiusValue,
                     arrivalRow,
                     departureRow,
-                    currentLocationRow,
+                    _currentLocationRow,
                     editorActions
                 }
             }
         };
         _editorCard.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        _useCurrentLocation.IsVisible = false;
-        currentLocationRow.IsVisible = false;
+        _currentLocationRow.IsVisible = false;
         _places = new VerticalStackLayout { Spacing = 10 };
 
         var card = new Border
@@ -218,8 +218,7 @@ public sealed class SavedPlacesPage : ContentPage
         _arrivalSwitch.IsToggled = true;
         _departureSwitch.IsToggled = true;
         _useCurrentLocation.IsToggled = true;
-        _useCurrentLocation.IsVisible = false;
-        _editorCard.Content.As<Layout>()?.Children.LastOrDefault()?.GetType();
+        _currentLocationRow.IsVisible = false;
         _editorCard.IsVisible = true;
         _savePlace.Text = "Save place";
         _editorStatusReset();
@@ -247,7 +246,7 @@ public sealed class SavedPlacesPage : ContentPage
         _arrivalSwitch.IsToggled = place.AlertOnArrival;
         _departureSwitch.IsToggled = place.AlertOnDeparture;
         _useCurrentLocation.IsToggled = false;
-        _useCurrentLocation.IsVisible = true;
+        _currentLocationRow.IsVisible = true;
         _editorCard.IsVisible = true;
         _savePlace.Text = "Save changes";
         _status.Text = "Adjust the settings and save your changes.";
