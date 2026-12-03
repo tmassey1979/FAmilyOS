@@ -36,7 +36,6 @@ public sealed class LocationPage : ContentPage
     private readonly Switch _sharingSwitch = new() { HorizontalOptions = LayoutOptions.End };
     private bool _loadingSharingSwitch;
     private readonly Button _shareNow;
-    private readonly Button _stopSharing;
     private readonly Button _refreshFamily;
     private Location? _lastLocation;
     private bool _busy;
