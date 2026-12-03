@@ -20,6 +20,7 @@ using FamilyOS.Infrastructure.Persistence;
 using FamilyOS.Infrastructure.Seed;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
@@ -210,16 +211,16 @@ try
 
     app.MapControllers();
     app.MapHub<FamilyChatHub>("/hubs/chat");
-    app.MapMetrics();
+    app.MapMetrics().AllowAnonymous();
 
     app.MapHealthChecks("/health", new HealthCheckOptions
     {
         ResponseWriter = WriteMinimalHealth
-    });
+    }).AllowAnonymous();
     app.MapHealthChecks("/health/ready", new HealthCheckOptions
     {
         ResponseWriter = WriteDetailedHealth
-    });
+    }).AllowAnonymous();
 
     app.MapGet("/api/me", async (ICurrentUserService current, CancellationToken ct) =>
     {
