@@ -308,8 +308,7 @@ try
         return Results.Ok(new { ok = true, status });
     }).AllowAnonymous();
 
-    var seedEnabled = app.Environment.IsDevelopment()
-        || string.Equals(app.Configuration["Seed:Enabled"], "true", StringComparison.OrdinalIgnoreCase);
+    var seedEnabled = DevelopmentSeedPolicy.IsEnabled(app.Environment, app.Configuration);
     if (seedEnabled)
         await SeedData.InitializeAsync(app.Services);
 
