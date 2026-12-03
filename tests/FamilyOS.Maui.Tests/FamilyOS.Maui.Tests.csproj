@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <Compile Include="../../src/FamilyOS.Maui/Services/Pkce.cs" Link="Services/Pkce.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/StartupRouteResolver.cs" Link="Services/StartupRouteResolver.cs" />
   </ItemGroup>
 
   <ItemGroup>
