@@ -34,6 +34,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Test release signing workflow guards
+        run: python3 -m unittest discover -s tests/ci -v
+
       - name: Expand EF migrations
         run: python3 scripts/expand-migrations.py
 
