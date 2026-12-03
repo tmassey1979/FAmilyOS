@@ -103,8 +103,7 @@ try
         });
     });
 
-    var keycloakAuthority = builder.Configuration["Keycloak:Authority"]
-        ?? "http://localhost:8080/realms/familyos";
+    var keycloakAuthority = KeycloakConfiguration.ResolveAuthority(builder.Environment, builder.Configuration);
 
     var useDevBypass = DevelopmentAuthenticationPolicy.IsEnabled(builder.Environment, builder.Configuration);
 
@@ -126,9 +125,9 @@ try
     {
         options.MapInboundClaims = false;
         options.Authority = keycloakAuthority;
-        options.RequireHttpsMetadata = false;
-        var metadata = builder.Configuration["Keycloak:MetadataAddress"];
-        if (!string.IsNullOrWhiteSpace(metadata))
+        options.RequireHttpsMetadata = KeycloakConfiguration.RequiresHttpsMetadata(builder.Environment);
+        var metadata = KeycloakConfiguration.ResolveMetadataAddress(builder.Environment, builder.Configuration);
+        if (metadata is not null)
             options.MetadataAddress = metadata;
         options.TokenValidationParameters = new TokenValidationParameters
         {
