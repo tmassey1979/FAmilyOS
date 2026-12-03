@@ -1,4 +1,5 @@
 using FamilyOS.Maui.Configuration;
+using Xunit;
 
 namespace FamilyOS.Maui.Tests.Configuration;
 
