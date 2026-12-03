@@ -53,21 +53,6 @@ public sealed class FamilyOsApiFactory : WebApplicationFactory<Program>, IAsyncL
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.ConfigureAppConfiguration((_, configuration) =>
-        {
-            configuration.Sources.Clear();
-            configuration.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:DefaultConnection"] = _postgres.GetConnectionString(),
-                ["Keycloak:Authority"] = "https://identity.test/realms/familyos",
-                ["Auth:UseDevBypass"] = "false",
-                ["Database:MigrateOnStartup"] = "true",
-                ["Swagger:Enabled"] = "false",
-                ["Seed:Enabled"] = "false",
-                ["RabbitMQ:Enabled"] = "false"
-            });
-        });
-
         builder.ConfigureTestServices(services =>
         {
             services.AddAuthentication(options =>
