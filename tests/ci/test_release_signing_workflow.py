@@ -24,12 +24,12 @@ class ReleaseSigningWorkflowTests(unittest.TestCase):
 
     def test_publish_job_requires_release_signing_mode(self):
         match = re.search(
-            r"publish-coordinated-release:\\n(?P<body>.*?)(?=\\n  [a-zA-Z0-9_-]+:|\\Z)",
+            r"publish-coordinated-release:\n(?P<body>.*?)(?=\n  [a-zA-Z0-9_-]+:|\Z)",
             self.workflow,
             re.DOTALL,
         )
         self.assertIsNotNone(match, "coordinated release job must exist")
-        self.assertRegex(match.group("body"), r"needs\\.build-android\\.outputs\\.signing_mode == 'release'")
+        self.assertRegex(match.group("body"), r"needs\.build-android\.outputs\.signing_mode == 'release'")
 
 
 if __name__ == "__main__":
