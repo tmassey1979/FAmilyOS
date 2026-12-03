@@ -75,7 +75,8 @@ jobs:
             src/FamilyOS.Infrastructure/FamilyOS.Infrastructure.csproj \
             src/FamilyOS.Api/FamilyOS.Api.csproj \
             tests/FamilyOS.Domain.Tests/FamilyOS.Domain.Tests.csproj \
-            tests/FamilyOS.Infrastructure.Tests/FamilyOS.Infrastructure.Tests.csproj
+            tests/FamilyOS.Infrastructure.Tests/FamilyOS.Infrastructure.Tests.csproj \
+            tests/FamilyOS.Api.Tests/FamilyOS.Api.Tests.csproj
           do
             dotnet restore "$proj"
           done
@@ -92,7 +93,8 @@ jobs:
             src/FamilyOS.Infrastructure/FamilyOS.Infrastructure.csproj \
             src/FamilyOS.Api/FamilyOS.Api.csproj \
             tests/FamilyOS.Domain.Tests/FamilyOS.Domain.Tests.csproj \
-            tests/FamilyOS.Infrastructure.Tests/FamilyOS.Infrastructure.Tests.csproj
+            tests/FamilyOS.Infrastructure.Tests/FamilyOS.Infrastructure.Tests.csproj \
+            tests/FamilyOS.Api.Tests/FamilyOS.Api.Tests.csproj
           do
             dotnet build "$proj" --configuration Release --no-restore \
               -p:Version="$VER" -p:InformationalVersion="$INFO"
@@ -109,6 +111,9 @@ jobs:
 
       - name: Test infrastructure security policies
         run: dotnet test tests/FamilyOS.Infrastructure.Tests/FamilyOS.Infrastructure.Tests.csproj --configuration Release
+
+      - name: Test API security configuration
+        run: dotnet test tests/FamilyOS.Api.Tests/FamilyOS.Api.Tests.csproj --configuration Release
 
       - name: Domain coverage gate
         if: always()
