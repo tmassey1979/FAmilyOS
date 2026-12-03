@@ -1,4 +1,3 @@
-using System.Globalization;
 using FamilyOS.Maui.Services;
 
 namespace FamilyOS.Maui.Pages;
@@ -322,12 +321,6 @@ public sealed class SavedPlacesPage : ContentPage
         }
 
         if (saved) await LoadAsync();
-    }
-
-    private async Task EditPlaceAsync(SavedPlaceDto place)
-    {
-        if (_busy || !place.CanEdit) return;
-        ShowEditPlaceEditor(place);
     }
 
     private async Task ShowErrorAsync(string message, Exception exception)
