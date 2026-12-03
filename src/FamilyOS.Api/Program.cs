@@ -7,6 +7,7 @@ using JwtRegisteredClaimNames = System.IdentityModel.Tokens.Jwt.JwtRegisteredCla
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using FamilyOS.Api.Hubs;
+using FamilyOS.Api.Configuration;
 using FamilyOS.Api.Middleware;
 using FamilyOS.Api.Observability;
 using FamilyOS.Application.Calendar;
@@ -105,8 +106,7 @@ try
     var keycloakAuthority = builder.Configuration["Keycloak:Authority"]
         ?? "http://localhost:8080/realms/familyos";
 
-    var useDevBypass = builder.Environment.IsDevelopment()
-        || string.Equals(builder.Configuration["Auth:UseDevBypass"], "true", StringComparison.OrdinalIgnoreCase);
+    var useDevBypass = DevelopmentAuthenticationPolicy.IsEnabled(builder.Environment, builder.Configuration);
 
     var authBuilder = builder.Services.AddAuthentication(options =>
     {
