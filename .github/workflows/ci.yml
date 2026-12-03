@@ -74,7 +74,8 @@ jobs:
             src/FamilyOS.Application/FamilyOS.Application.csproj \
             src/FamilyOS.Infrastructure/FamilyOS.Infrastructure.csproj \
             src/FamilyOS.Api/FamilyOS.Api.csproj \
-            tests/FamilyOS.Domain.Tests/FamilyOS.Domain.Tests.csproj
+            tests/FamilyOS.Domain.Tests/FamilyOS.Domain.Tests.csproj \\
+            tests/FamilyOS.Infrastructure.Tests/FamilyOS.Infrastructure.Tests.csproj
           do
             dotnet restore "$proj"
           done
@@ -104,6 +105,9 @@ jobs:
           --collect:"XPlat Code Coverage"
           --results-directory coverage
           -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
+      - name: Test infrastructure security policies
+        run: dotnet test tests/FamilyOS.Infrastructure.Tests/FamilyOS.Infrastructure.Tests.csproj --configuration Release
 
       - name: Domain coverage gate
         if: always()
