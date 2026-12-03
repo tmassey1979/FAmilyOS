@@ -223,7 +223,6 @@ public sealed class LocationPage : ContentPage
             FontSize = 16,
             FontAttributes = FontAttributes.Bold,
             HorizontalOptions = LayoutOptions.Fill,
-            HorizontalTextAlignment = TextAlignment.Start,
             Padding = new Thickness(8, 6)
         };
         toggle.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
