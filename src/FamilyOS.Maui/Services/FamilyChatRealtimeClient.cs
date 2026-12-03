@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Configuration;
 using Microsoft.AspNetCore.SignalR.Client;
 
 namespace FamilyOS.Maui.Services;
