@@ -1,6 +1,8 @@
 # FamilyOS — Product delivery roadmap
 
-Canonical tracking hub: [Issue #123 — FamilyOS roadmap and feature coverage](https://github.com/tmassey1979/FamilyOS/issues/123)
+Canonical implementation-gap backlog: [Issue #125 — MAUI implementation-gap backlog](https://github.com/tmassey1979/FAmilyOS/issues/125)
+
+> Backlog status was reconciled on 2026-12-02. This roadmap remains useful for product sequencing, but issue #125 is the authoritative index of currently incomplete MAUI implementation work. Older issue references below may be historical, superseded, or optional; use the live issue state and #125 links before starting work.
 
 This roadmap is ordered by dependencies and release risk. Detailed requirements and acceptance criteria belong in linked issues. A feature is complete only after acceptance criteria, tests, CI and required Android/device validation pass.
 
