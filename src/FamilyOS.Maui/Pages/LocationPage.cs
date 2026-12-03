@@ -33,7 +33,8 @@ public sealed class LocationPage : ContentPage
     private readonly Button _enable;
     private readonly Button _update;
     private readonly Button _disable;
-    private readonly Button _enableSharing;
+    private readonly Switch _sharingSwitch = new() { HorizontalOptions = LayoutOptions.End };
+    private bool _loadingSharingSwitch;
     private readonly Button _shareNow;
     private readonly Button _stopSharing;
     private readonly Button _refreshFamily;
@@ -83,8 +84,10 @@ public sealed class LocationPage : ContentPage
 
         _sharingStatus = new Label { FontSize = 13 };
         _sharingStatus.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
-        _enableSharing = new Button { Text = "Enable household sharing", IsEnabled = false };
-        _enableSharing.Clicked += async (_, _) => await SetSharingAsync(true);
+        _sharingSwitch.Toggled += async (_, e) =>
+        {
+            if (!_loadingSharingSwitch) await SetSharingAsync(e.Value);
+        };
         _shareNow = new Button { Text = "Share this location with my household", IsEnabled = false };
         _trackingStatus = new Label { Text = "Continuous tracking is off.", FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
         _trackingStatus.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
@@ -106,8 +109,6 @@ public sealed class LocationPage : ContentPage
         _clearHistory = new Button { Text = "Delete my saved location history", FontSize = 12 };
         _clearHistory.Clicked += async (_, _) => await ClearHistoryAsync();
         _shareNow.Clicked += async (_, _) => await ShareCurrentLocationAsync();
-        _stopSharing = new Button { Text = "Stop household sharing", IsEnabled = false };
-        _stopSharing.Clicked += async (_, _) => await SetSharingAsync(false);
         _viewerStatus = new Label { Text = "Choose exactly who can view your shared location.", FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
         _viewerStatus.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
         _viewerControls = new VerticalStackLayout { Spacing = 8 };
@@ -159,8 +160,18 @@ public sealed class LocationPage : ContentPage
         var sharingCard = BuildSection(
             "Household sharing",
             "Choose who can see your shared location. Sharing does not start tracking.",
-            _sharingStatus, _enableSharing, _viewerStatus, _viewerControls,
-            _shareNow, _stopSharing);
+            _sharingStatus,
+            new HorizontalStackLayout
+            {
+                Spacing = 12,
+                VerticalOptions = LayoutOptions.Center,
+                Children =
+                {
+                    new Label { Text = "Allow household location sharing", VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.FillAndExpand },
+                    _sharingSwitch
+                }
+            },
+            _viewerStatus, _viewerControls, _shareNow);
 
         var trackingCard = BuildSection(
             "Live tracking",
@@ -249,9 +260,11 @@ public sealed class LocationPage : ContentPage
         _enable.IsVisible = !enabled;
         _update.IsEnabled = enabled && !_busy;
         _disable.IsEnabled = enabled && !_busy;
-        _enableSharing.IsEnabled = !_busy && enabled && !_sharingEnabled;
+        _sharingSwitch.IsEnabled = !_busy;
+        _loadingSharingSwitch = true;
+        _sharingSwitch.IsToggled = _sharingEnabled;
+        _loadingSharingSwitch = false;
         _shareNow.IsEnabled = !_busy && enabled && _sharingEnabled && _hasViewerGrant && _lastLocation is not null;
-        _stopSharing.IsEnabled = !_busy && _sharingEnabled;
         _startTracking.IsEnabled = !_busy && enabled && _sharingEnabled && (_hasViewerGrant || _historyEnabled);
         _batterySwitch.IsEnabled = !_busy && _sharingEnabled;
 #if ANDROID
@@ -291,12 +304,21 @@ public sealed class LocationPage : ContentPage
     {
         if (enabled && !await DisplayAlertAsync("Enable household location sharing?",
             "Only household members you explicitly allow in the access list below can see the latest location you share. This does not enable background tracking.",
-            "Enable sharing", "Cancel")) return;
+            "Enable sharing", "Cancel"))
+        {
+            _loadingSharingSwitch = true;
+            _sharingSwitch.IsToggled = _sharingEnabled;
+            _loadingSharingSwitch = false;
+            return;
+        }
         try
         {
             if (!enabled) StopTracking();
             var result = await _api.SetLocationSharingAsync(enabled);
             _sharingEnabled = result.SharingEnabled;
+            _loadingSharingSwitch = true;
+            _sharingSwitch.IsToggled = _sharingEnabled;
+            _loadingSharingSwitch = false;
             if (!enabled) _lastLocation = null;
             _sharingStatus.Text = enabled
                 ? "Household sharing is on. Only people you explicitly allow can see a reading, and nothing is sent until you start tracking or manually share a reading."
@@ -309,7 +331,11 @@ public sealed class LocationPage : ContentPage
         }
         catch (Exception ex)
         {
+            _loadingSharingSwitch = true;
+            _sharingSwitch.IsToggled = _sharingEnabled;
+            _loadingSharingSwitch = false;
             _sharingStatus.Text = $"Could not update household sharing: {ex.Message}";
+            RefreshState();
         }
     }
 
