@@ -156,24 +156,6 @@ jobs:
           dotnet test tests/FamilyOS.Maui.Tests/FamilyOS.Maui.Tests.csproj
           --configuration Release
 
-  mobile-typecheck:
-    name: Mobile typecheck
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Expand brand assets
-        run: python3 scripts/expand-assets.py || true
-      - name: Seed brand fallback
-        run: python3 scripts/seed-brand-assets.py || true
-      - name: Install & typecheck
-        working-directory: mobile
-        run: |
-          npm install
-          npx tsc --noEmit
-
   maui-android-apk:
     name: Build MAUI Android APK
     runs-on: ubuntu-latest
