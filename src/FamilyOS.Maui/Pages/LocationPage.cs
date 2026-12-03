@@ -154,11 +154,13 @@ public sealed class LocationPage : ContentPage
         var deviceCard = BuildSection(
             "Device location",
             "Controls whether this device can provide a location fix.",
+            false,
             _consentStatus, _enable, deviceActions, _fixStatus);
 
         var sharingCard = BuildSection(
             "Household sharing",
             "Choose who can see your shared location. Sharing does not start tracking.",
+            true,
             _sharingStatus,
             new HorizontalStackLayout
             {
@@ -175,16 +177,19 @@ public sealed class LocationPage : ContentPage
         var trackingCard = BuildSection(
             "Live tracking",
             "Updates your location while the Android tracking service is running.",
+            false,
             _trackingStatus, _startTracking, _stopTracking);
 
         var privacyCard = BuildSection(
             "History & battery",
             "Optional details. These settings are separate from live location access.",
+            false,
             historyRow, _historyStatus, _clearHistory, batteryRow, _batteryStatus);
 
         var householdCard = BuildSection(
             "Household locations",
             "Recent locations shared with you by other members.",
+            false,
             _familyStatus, _refreshFamily);
 
         Content = new ScrollView
@@ -210,15 +215,18 @@ public sealed class LocationPage : ContentPage
         RefreshState();
     }
 
-    private static Border BuildSection(string title, string description, params View[] content)
+    private static Border BuildSection(string title, string description, bool expanded, params View[] content)
     {
-        var heading = new Label
+        var toggle = new Button
         {
-            Text = title,
-            FontSize = 17,
-            FontAttributes = FontAttributes.Bold
+            Text = $"{title}  {(expanded ? "−" : "+")}",
+            FontSize = 16,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalOptions = LayoutOptions.Fill,
+            HorizontalTextAlignment = TextAlignment.Start,
+            Padding = new Thickness(8, 6)
         };
-        heading.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
+        toggle.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
 
         var caption = new Label
         {
@@ -228,15 +236,21 @@ public sealed class LocationPage : ContentPage
         };
         caption.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
 
-        var stack = new VerticalStackLayout { Spacing = 9 };
-        stack.Children.Add(heading);
-        stack.Children.Add(caption);
+        var body = new VerticalStackLayout { Spacing = 9, IsVisible = expanded };
+        body.Children.Add(caption);
         foreach (var view in content)
-            stack.Children.Add(view);
+            body.Children.Add(view);
 
+        toggle.Clicked += (_, _) =>
+        {
+            body.IsVisible = !body.IsVisible;
+            toggle.Text = $"{title}  {(body.IsVisible ? "−" : "+")}";
+        };
+
+        var stack = new VerticalStackLayout { Spacing = 8, Children = { toggle, body } };
         var card = new Border
         {
-            Padding = new Thickness(14),
+            Padding = new Thickness(12),
             Content = stack
         };
         card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
