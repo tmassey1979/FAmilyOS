@@ -124,6 +124,10 @@ try
     authBuilder.AddJwtBearer(options =>
     {
         options.MapInboundClaims = false;
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = SignalRJwtBearerEvents.HandleMessageReceived
+        };
         options.Authority = keycloakAuthority;
         options.RequireHttpsMetadata = KeycloakConfiguration.RequiresHttpsMetadata(builder.Environment);
         var metadata = KeycloakConfiguration.ResolveMetadataAddress(builder.Environment, builder.Configuration);
