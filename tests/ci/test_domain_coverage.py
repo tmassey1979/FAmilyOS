@@ -18,9 +18,9 @@ class DomainCoverageGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             report = self.write_report(
                 directory,
-                '<package name="FamilyOS.Domain.Core" lines-covered="8" lines-valid="10"/>'
-                '<package name="FamilyOS.Domain.Tasks" lines-covered="2" lines-valid="10"/>'
-                '<package name="FamilyOS.Api" lines-covered="100" lines-valid="100"/>',
+                '<package name="FamilyOS.Domain.Core" line-rate="0.8" lines-valid="10"/>'
+                '<package name="FamilyOS.Domain.Tasks" line-rate="0.2" lines-valid="10"/>'
+                '<package name="FamilyOS.Api" line-rate="1" lines-valid="100"/>',
             )
             self.assertAlmostEqual(calculate_domain_coverage(report), 50.0)
 
@@ -42,7 +42,7 @@ class DomainCoverageGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             report = self.write_report(
                 directory,
-                '<package name="FamilyOS.Domain.Core" lines-covered="65" lines-valid="100"/>',
+                '<package name="FamilyOS.Domain.Core" line-rate="0.65" lines-valid="100"/>',
             )
             self.assertEqual(main(["--report", str(report), "--minimum", "65.9"]), 1)
 
@@ -50,7 +50,7 @@ class DomainCoverageGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             report = self.write_report(
                 directory,
-                '<package name="FamilyOS.Domain.Core" lines-covered="66" lines-valid="100"/>',
+                '<package name="FamilyOS.Domain.Core" line-rate="0.66" lines-valid="100"/>',
             )
             self.assertEqual(main(["--report", str(report), "--minimum", "65"]), 0)
 
