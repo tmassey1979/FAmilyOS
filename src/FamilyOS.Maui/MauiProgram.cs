@@ -1,4 +1,5 @@
 using FamilyOS.Maui.Pages;
+using FamilyOS.Maui.Configuration;
 using FamilyOS.Maui.Services;
 using FamilyOS.Maui.Services.Offline;
 using Microsoft.Extensions.Logging;
@@ -10,6 +11,18 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
+#if DEBUG
+        const bool isReleaseBuild = false;
+#else
+        const bool isReleaseBuild = true;
+#endif
+        var endpointOptions = FamilyOsEndpointOptions.Create(
+            builder.Configuration["FamilyOS:ApiBaseUrl"] ?? Environment.GetEnvironmentVariable("FAMILYOS_API_BASE_URL"),
+            builder.Configuration["FamilyOS:KeycloakAuthority"] ?? Environment.GetEnvironmentVariable("FAMILYOS_KEYCLOAK_AUTHORITY"),
+            isReleaseBuild);
+        FamilyOsEndpointConfiguration.Initialize(endpointOptions);
+        builder.Services.AddSingleton(endpointOptions);
+
         var diagnostics = new StartupDiagnosticsService();
         diagnostics.BeginLaunch();
         diagnostics.RecordCheckpoint("MauiProgram.CreateMauiApp entered");
