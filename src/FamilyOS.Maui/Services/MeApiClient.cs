@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -8,7 +9,7 @@ namespace FamilyOS.Maui.Services;
 /// <summary>Authenticated account, profile, and quiet-hours preferences.</summary>
 public sealed class MeApiClient
 {
-    private static readonly Uri ApiBaseUri = new("https://api.18.226.226.118.sslip.io/");
+    private static readonly Uri ApiBaseUri = FamilyOsEndpointConfiguration.Current.ApiBaseUri;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
     private readonly IAuthSessionService _auth;
