@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="../../src/FamilyOS.Maui/Services/Pkce.cs" Link="Services/Pkce.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/StartupRouteResolver.cs" Link="Services/StartupRouteResolver.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineQueuePolicy.cs" Link="Services/Offline/OfflineQueuePolicy.cs" />
   </ItemGroup>
 
   <ItemGroup>
