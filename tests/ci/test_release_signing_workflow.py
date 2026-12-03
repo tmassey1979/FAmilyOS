@@ -19,7 +19,7 @@ class ReleaseSigningWorkflowTests(unittest.TestCase):
 
     def test_release_path_requires_approved_certificate_fingerprint(self):
         self.assertIn("ANDROID_CERT_SHA256", self.workflow)
-        self.assertIn("apksigner verify --print-certs", self.workflow)
+        self.assertIn('verify --print-certs "$APK"', self.workflow)
         self.assertIn("Signer #1 certificate SHA-256 digest", self.workflow)
 
     def test_publish_job_requires_release_signing_mode(self):
