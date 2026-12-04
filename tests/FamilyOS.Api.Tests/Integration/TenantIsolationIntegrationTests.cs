@@ -358,6 +358,66 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
     }
 
     [Fact]
+    public async Task Household_cannot_read_or_remove_meal_entries_owned_by_another_household()
+    {
+        using var householdA = _factory.CreateAuthenticatedClient("meal-user-a");
+        using var householdB = _factory.CreateAuthenticatedClient("meal-user-b");
+
+        var createFamilyA = await householdA.PostAsJsonAsync("/api/family", new
+        {
+            name = "Meal Household A",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Meal A"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyA.StatusCode);
+
+        var createFamilyB = await householdB.PostAsJsonAsync("/api/family", new
+        {
+            name = "Meal Household B",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Meal B"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
+
+        var dayUtc = DateTime.UtcNow.Date.AddDays(2);
+        var weekStartUtc = dayUtc.AddDays(-(((int)dayUtc.DayOfWeek + 6) % 7));
+        var createMeal = await householdB.PutAsJsonAsync(
+            "/api/meals/entries",
+            new
+            {
+                dayUtc,
+                slot = "Dinner",
+                dishName = "Household B private dinner",
+                notes = "Private meal notes",
+                ingredientsCsv = "private ingredient",
+                weekStartUtc,
+                recipeId = (Guid?)null,
+                entryId = (Guid?)null
+            });
+        Assert.Equal(HttpStatusCode.OK, createMeal.StatusCode);
+        using var mealJson = JsonDocument.Parse(await createMeal.Content.ReadAsStringAsync());
+        var mealEntryId = mealJson.RootElement.GetProperty("id").GetGuid();
+
+        var weekQuery = $"?weekStart={Uri.EscapeDataString(weekStartUtc.ToString("O"))}";
+        var householdAWeek = await householdA.GetAsync($"/api/meals/week{weekQuery}");
+        Assert.Equal(HttpStatusCode.OK, householdAWeek.StatusCode);
+        var householdAWeekJson = await householdAWeek.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(mealEntryId.ToString("D"), householdAWeekJson, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Household B private dinner", householdAWeekJson, StringComparison.Ordinal);
+
+        var crossHouseholdRemove = await householdA.DeleteAsync($"/api/meals/entries/{mealEntryId:D}");
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdRemove.StatusCode);
+
+        var householdBWeek = await householdB.GetAsync($"/api/meals/week{weekQuery}");
+        Assert.Equal(HttpStatusCode.OK, householdBWeek.StatusCode);
+        var householdBWeekJson = await householdBWeek.Content.ReadAsStringAsync();
+        Assert.Contains(mealEntryId.ToString("D"), householdBWeekJson, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Household B private dinner", householdBWeekJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Anonymous_requests_cannot_access_family_task_routes()
     {
         using var anonymous = _factory.CreateClient();
