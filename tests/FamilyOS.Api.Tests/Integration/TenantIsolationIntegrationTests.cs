@@ -191,6 +191,89 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
     }
 
     [Fact]
+    public async Task Household_cannot_read_or_mutate_procurement_items_and_carts_owned_by_another_household()
+    {
+        using var householdA = _factory.CreateAuthenticatedClient("procurement-user-a");
+        using var householdB = _factory.CreateAuthenticatedClient("procurement-user-b");
+
+        var createFamilyA = await householdA.PostAsJsonAsync("/api/family", new
+        {
+            name = "Procurement Household A",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Procurement A"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyA.StatusCode);
+
+        var createFamilyB = await householdB.PostAsJsonAsync("/api/family", new
+        {
+            name = "Procurement Household B",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Procurement B"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
+
+        var createCartA = await householdA.PostAsJsonAsync(
+            "/api/procurement/carts",
+            new { storeName = "Household A Market" });
+        Assert.Equal(HttpStatusCode.OK, createCartA.StatusCode);
+        using var cartAJson = JsonDocument.Parse(await createCartA.Content.ReadAsStringAsync());
+        var cartAId = cartAJson.RootElement.GetProperty("id").GetGuid();
+
+        var createCartB = await householdB.PostAsJsonAsync(
+            "/api/procurement/carts",
+            new { storeName = "Household B Market" });
+        Assert.Equal(HttpStatusCode.OK, createCartB.StatusCode);
+        using var cartBJson = JsonDocument.Parse(await createCartB.Content.ReadAsStringAsync());
+        var cartBId = cartBJson.RootElement.GetProperty("id").GetGuid();
+
+        var createItemB = await householdB.PostAsJsonAsync(
+            "/api/procurement/items",
+            new
+            {
+                name = "Household B private grocery item",
+                quantity = 2,
+                estimatedPrice = 12.50m,
+                preferredStore = "Household B Market"
+            });
+        Assert.Equal(HttpStatusCode.OK, createItemB.StatusCode);
+        using var itemBJson = JsonDocument.Parse(await createItemB.Content.ReadAsStringAsync());
+        var itemBId = itemBJson.RootElement.GetProperty("id").GetGuid();
+
+        var queueA = await householdA.GetAsync("/api/procurement/queue");
+        Assert.Equal(HttpStatusCode.OK, queueA.StatusCode);
+        var queueJson = await queueA.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(itemBId.ToString("D"), queueJson, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Household B private grocery item", queueJson, StringComparison.Ordinal);
+
+        var cartsA = await householdA.GetAsync("/api/procurement/carts");
+        Assert.Equal(HttpStatusCode.OK, cartsA.StatusCode);
+        var cartsJson = await cartsA.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(cartBId.ToString("D"), cartsJson, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Household B Market", cartsJson, StringComparison.Ordinal);
+
+        var crossHouseholdHold = await householdA.PostAsync(
+            $"/api/procurement/items/{itemBId:D}/hold",
+            content: null);
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdHold.StatusCode);
+
+        var crossHouseholdAddToCart = await householdA.PostAsJsonAsync(
+            $"/api/procurement/items/{itemBId:D}/add-to-cart",
+            new { cartId = cartAId });
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdAddToCart.StatusCode);
+
+        var crossHouseholdAbandonCart = await householdA.PostAsync(
+            $"/api/procurement/carts/{cartBId:D}/abandon",
+            content: null);
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdAbandonCart.StatusCode);
+
+        var householdBQueue = await householdB.GetAsync("/api/procurement/queue");
+        Assert.Equal(HttpStatusCode.OK, householdBQueue.StatusCode);
+        Assert.Contains(itemBId.ToString("D"), await householdBQueue.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Anonymous_requests_cannot_access_family_task_routes()
     {
         using var anonymous = _factory.CreateClient();
