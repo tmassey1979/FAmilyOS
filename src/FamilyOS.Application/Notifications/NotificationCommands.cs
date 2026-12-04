@@ -72,11 +72,13 @@ public class NotificationHandlers :
     public async Task<NotificationDto> Handle(MarkNotificationReadCommand cmd, CancellationToken ct)
     {
         await _current.EnsureLoadedAsync(ct);
-        if (!_current.IsAuthenticated || !_current.MemberId.HasValue)
+        if (!_current.IsAuthenticated || !_current.MemberId.HasValue || !_current.FamilyId.HasValue)
             throw new ForbiddenException("Not authenticated.");
 
         var n = await _db.Notifications
-            .FirstOrDefaultAsync(x => x.Id == cmd.NotificationId && x.RecipientMemberId == _current.MemberId, ct)
+            .FirstOrDefaultAsync(x => x.Id == cmd.NotificationId
+                && x.FamilyId == _current.FamilyId.Value
+                && x.RecipientMemberId == _current.MemberId.Value, ct)
             ?? throw new NotFoundException("Notification", cmd.NotificationId);
 
         n.MarkRead();
@@ -87,11 +89,13 @@ public class NotificationHandlers :
     public async Task<int> Handle(MarkAllNotificationsReadCommand cmd, CancellationToken ct)
     {
         await _current.EnsureLoadedAsync(ct);
-        if (!_current.IsAuthenticated || !_current.MemberId.HasValue)
+        if (!_current.IsAuthenticated || !_current.MemberId.HasValue || !_current.FamilyId.HasValue)
             throw new ForbiddenException("Not authenticated.");
 
         var unread = await _db.Notifications
-            .Where(n => n.RecipientMemberId == _current.MemberId && !n.IsRead)
+            .Where(n => n.FamilyId == _current.FamilyId.Value
+                && n.RecipientMemberId == _current.MemberId.Value
+                && !n.IsRead)
             .ToListAsync(ct);
 
         foreach (var n in unread)
@@ -106,6 +110,13 @@ public class NotificationHandlers :
         await _current.EnsureLoadedAsync(ct);
         if (!_current.IsAuthenticated || !_current.FamilyId.HasValue)
             throw new ForbiddenException("Not authenticated.");
+
+        var recipientIsActiveMember = await _db.FamilyMembers.AsNoTracking()
+            .AnyAsync(m => m.Id == cmd.RecipientMemberId
+                && m.FamilyId == _current.FamilyId.Value
+                && m.IsActive, ct);
+        if (!recipientIsActiveMember)
+            throw new NotFoundException("Family member", cmd.RecipientMemberId);
 
         var n = Notification.Create(
             _current.FamilyId.Value,
