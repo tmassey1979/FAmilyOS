@@ -11,9 +11,13 @@ public static class OfflineMutationUrl
             throw new ArgumentException("An API-relative mutation path is required.", nameof(path));
 
         var candidate = path.Trim();
+        var hasAbsoluteScheme = Uri.TryCreate(candidate, UriKind.Absolute, out var parsed)
+            && !string.IsNullOrEmpty(parsed.Scheme)
+            && !candidate.StartsWith("/", StringComparison.Ordinal);
+
         if (candidate.StartsWith("//", StringComparison.Ordinal)
             || candidate.Contains('\\')
-            || Uri.TryCreate(candidate, UriKind.Absolute, out _))
+            || hasAbsoluteScheme)
             throw new ArgumentException("Offline mutations must target a relative API path.", nameof(path));
 
         var normalizedBase = apiBaseUri.AbsoluteUri.EndsWith("/", StringComparison.Ordinal)
