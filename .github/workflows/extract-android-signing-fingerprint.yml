@@ -1,0 +1,61 @@
+name: Extract Android signing fingerprint
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract-fingerprint:
+    name: Extract public certificate fingerprint
+    runs-on: ubuntu-latest
+    container:
+      image: eclipse-temurin:21-jdk
+    timeout-minutes: 5
+    steps:
+      - name: Decode existing release keystore and extract fingerprint
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Required repository secret $name is missing."
+              exit 1
+            fi
+          done
+
+          KEYSTORE="$RUNNER_TEMP/familyos-release.jks"
+          trap 'rm -f "$KEYSTORE"' EXIT
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+
+          DETAILS="$(keytool -list -v \
+            -keystore "$KEYSTORE" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" 2>&1)" || {
+              echo "::error::Could not read the configured keystore/alias. Check the existing keystore and alias secrets."
+              exit 1
+            }
+
+          FINGERPRINT="$(printf '%s\n' "$DETAILS" | awk -F': ' '/SHA256:/{print $2; exit}')"
+          if [[ -z "$FINGERPRINT" ]]; then
+            echo "::error::The keystore did not expose a SHA256 certificate fingerprint."
+            exit 1
+          fi
+
+          NORMALIZED="$(printf '%s' "$FINGERPRINT" | tr '[:upper:]' '[:lower:]' | tr -d ':[:space:]')"
+          if [[ ! "$NORMALIZED" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::The extracted SHA256 fingerprint was not 64 hexadecimal characters."
+            exit 1
+          fi
+
+          echo "Existing Android release certificate SHA-256 fingerprint:"
+          echo "$NORMALIZED"
+          echo "Copy this value into the ANDROID_CERT_SHA256 repository Actions secret."
