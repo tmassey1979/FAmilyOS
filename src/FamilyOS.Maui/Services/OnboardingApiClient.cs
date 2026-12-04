@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Services.Api;
 using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
@@ -118,18 +119,10 @@ public sealed class OnboardingApiClient
         if (!response.IsSuccessStatusCode)
         {
             var responseBody = await response.Content.ReadAsStringAsync(timeout.Token);
-            var serverMessage = TryGetApiErrorMessage(responseBody);
-            var message = !string.IsNullOrWhiteSpace(serverMessage)
-                ? serverMessage
-                : response.StatusCode switch
-                {
-                    HttpStatusCode.Unauthorized => "Your sign-in has expired. Sign in again.",
-                    HttpStatusCode.Forbidden => "This account cannot complete that onboarding action.",
-                    HttpStatusCode.NotFound => "That invitation could not be found.",
-                    HttpStatusCode.Conflict => "FamilyOS rejected this request because of a conflict. The server did not provide details.",
-                    _ => $"FamilyOS could not complete onboarding (HTTP {(int)response.StatusCode})."
-                };
-            _diagnostics.RecordCheckpoint($"AUTH onboarding API rejected; http_status={(int)response.StatusCode}; server_detail_available={!string.IsNullOrWhiteSpace(serverMessage)}");
+            var serverMessage = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, responseBody, "FamilyOS could not complete onboarding.");
+            var message = serverMessage;
+            _diagnostics.RecordCheckpoint($"AUTH onboarding API rejected; http_status={(int)response.StatusCode}; response_body_available={!string.IsNullOrWhiteSpace(responseBody)}");
             throw new FamilyApiException(response.StatusCode, message);
         }
 
