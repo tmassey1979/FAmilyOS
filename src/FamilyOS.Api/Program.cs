@@ -352,6 +352,7 @@ try
 catch (Exception ex)
 {
     Log.Fatal(ex, "Application terminated unexpectedly");
+    Console.Error.WriteLine(ex);
     throw;
 }
 finally
