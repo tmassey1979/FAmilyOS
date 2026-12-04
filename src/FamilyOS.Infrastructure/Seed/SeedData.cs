@@ -20,7 +20,6 @@ public static class SeedData
         var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<FamilyOsDbContext>>();
 
-        await EnsureQuietHoursColumnsAsync(db, logger);
         await EnsureDeviceRegistrationsTableAsync(db, logger);
         await EnsureGoogleCalendarSchemaAsync(db, logger);
         await EnsureChatSchemaAsync(db, logger);
