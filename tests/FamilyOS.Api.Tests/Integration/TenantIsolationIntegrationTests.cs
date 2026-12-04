@@ -462,6 +462,11 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
         Assert.Contains(memberId.ToString("D"), await beforeDeactivation.Content.ReadAsStringAsync(),
             StringComparison.OrdinalIgnoreCase);
 
+        var chatBeforeDeactivation = await member.PostAsJsonAsync(
+            "/api/chat/messages",
+            new { body = "Member is active and may chat." });
+        Assert.Equal(HttpStatusCode.OK, chatBeforeDeactivation.StatusCode);
+
         var deactivate = await owner.PostAsync($"/api/family/members/{memberId:D}/deactivate", content: null);
         Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
 
@@ -469,5 +474,12 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
         Assert.True(
             afterDeactivation.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized,
             $"Deactivated member retained family access ({(int)afterDeactivation.StatusCode}): {await afterDeactivation.Content.ReadAsStringAsync()}");
+
+        var chatAfterDeactivation = await member.PostAsJsonAsync(
+            "/api/chat/messages",
+            new { body = "This message must be rejected." });
+        Assert.True(
+            chatAfterDeactivation.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized,
+            $"Deactivated member retained chat access ({(int)chatAfterDeactivation.StatusCode}): {await chatAfterDeactivation.Content.ReadAsStringAsync()}");
     }
 }
