@@ -279,6 +279,7 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
         _savingShareToggle = true;
         _shareToggle.IsEnabled = false;
         var stateConfirmed = false;
+        var stateUnverified = false;
 
         try
         {
@@ -334,7 +335,7 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
             catch
             {
                 _status.Text = "Could not confirm whether sharing changed. Reopen Location settings when connected to verify the saved state.";
-                _shareToggle.IsEnabled = false;
+                stateUnverified = true;
             }
         }
         finally
@@ -342,11 +343,16 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
             _savingShareToggle = false;
             if (stateConfirmed)
                 UpdateShareUi();
-            else if (_shareToggle.IsEnabled)
+            else if (!stateUnverified)
             {
                 _loadingShareToggle = true;
                 _shareToggle.IsToggled = _sharingEnabled;
                 _loadingShareToggle = false;
+                _shareToggle.IsEnabled = true;
+            }
+            else
+            {
+                _shareToggle.IsEnabled = false;
             }
         }
     }
