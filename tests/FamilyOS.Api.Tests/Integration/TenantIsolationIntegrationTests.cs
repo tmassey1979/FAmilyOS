@@ -317,6 +317,25 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
         var crossHouseholdHistory = await householdA.GetAsync($"/api/requests/{requestId:D}/history");
         Assert.Equal(HttpStatusCode.NotFound, crossHouseholdHistory.StatusCode);
 
+        var crossHouseholdPolicy = await householdA.GetAsync($"/api/requests/{requestId:D}/policy");
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdPolicy.StatusCode);
+
+        var householdAMine = await householdA.GetAsync("/api/requests/mine");
+        Assert.Equal(HttpStatusCode.OK, householdAMine.StatusCode);
+        Assert.DoesNotContain(requestId.ToString("D"), await householdAMine.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        var householdAApprovalQueue = await householdA.GetAsync("/api/requests/approval-queue");
+        Assert.Equal(HttpStatusCode.OK, householdAApprovalQueue.StatusCode);
+        Assert.DoesNotContain(requestId.ToString("D"), await householdAApprovalQueue.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        var crossHouseholdSubmit = await householdA.PostAsync($"/api/requests/{requestId:D}/submit", content: null);
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdSubmit.StatusCode);
+
+        var crossHouseholdApprove = await householdA.PostAsJsonAsync(
+            $"/api/requests/{requestId:D}/approve",
+            new { conditional = false });
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdApprove.StatusCode);
+
         var crossHouseholdDraftUpdate = await householdA.PutAsJsonAsync(
             $"/api/requests/{requestId:D}",
             new
