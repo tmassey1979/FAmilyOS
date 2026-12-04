@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Services.Api;
 using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
@@ -229,13 +230,8 @@ public sealed class FinanceApiClient
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(timeout.Token);
-            var message = response.StatusCode switch
-            {
-                HttpStatusCode.Unauthorized => "Your session has expired. Sign in again.",
-                HttpStatusCode.Forbidden => "Your account cannot manage this household budget.",
-                HttpStatusCode.BadRequest when !string.IsNullOrWhiteSpace(body) => TrimApiMessage(body),
-                _ => $"FamilyOS could not complete the finance request (HTTP {(int)response.StatusCode})."
-            };
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, body, "FamilyOS could not complete the finance request.");
             throw new FamilyApiException(response.StatusCode, message);
         }
 
@@ -247,13 +243,6 @@ public sealed class FinanceApiClient
         if (data is null)
             throw new InvalidOperationException("The FamilyOS finance API returned an empty response.");
         return data;
-    }
-
-    private static string TrimApiMessage(string body)
-    {
-        body = body.Trim();
-        if (body.Length > 240) body = body[..240] + "…";
-        return body;
     }
 
     private sealed record ApplyDueResult(int Applied);
