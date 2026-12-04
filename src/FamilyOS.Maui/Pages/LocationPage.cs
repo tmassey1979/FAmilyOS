@@ -134,13 +134,13 @@ public sealed class LocationPage : ContentPage
         var historyRow = SettingsControlFactory.CreateSwitchRow("Save location history", _historySwitch);
         var batteryRow = SettingsControlFactory.CreateSwitchRow("Share battery status", _batterySwitch);
 
-        var deviceCard = BuildSection(
+        var deviceCard = SettingsControlFactory.CreateCollapsibleSection(
             "Device location",
             "Controls whether this device can provide a location fix.",
             false,
             _consentStatus, _enable, deviceActions, _fixStatus);
 
-        var sharingCard = BuildSection(
+        var sharingCard = SettingsControlFactory.CreateCollapsibleSection(
             "Household sharing",
             "Choose who can see your shared location. Sharing does not start tracking.",
             true,
@@ -148,19 +148,19 @@ public sealed class LocationPage : ContentPage
             SettingsControlFactory.CreateSwitchRow("Allow household location sharing", _sharingSwitch),
             _viewerStatus, _viewerControls, _shareNow);
 
-        var trackingCard = BuildSection(
+        var trackingCard = SettingsControlFactory.CreateCollapsibleSection(
             "Live tracking",
             "Updates your location while the Android tracking service is running.",
             false,
             _trackingStatus, _startTracking, _stopTracking);
 
-        var privacyCard = BuildSection(
+        var privacyCard = SettingsControlFactory.CreateCollapsibleSection(
             "History & battery",
             "Optional details. These settings are separate from live location access.",
             false,
             historyRow, _historyStatus, _clearHistory, batteryRow, _batteryStatus);
 
-        var householdCard = BuildSection(
+        var householdCard = SettingsControlFactory.CreateCollapsibleSection(
             "Household locations",
             "Recent locations shared with you by other members.",
             false,
@@ -187,47 +187,6 @@ public sealed class LocationPage : ContentPage
         };
 
         RefreshState();
-    }
-
-    private static Border BuildSection(string title, string description, bool expanded, params View[] content)
-    {
-        var toggle = new Button
-        {
-            Text = $"{title}  {(expanded ? "−" : "+")}",
-            FontSize = 16,
-            FontAttributes = FontAttributes.Bold,
-            HorizontalOptions = LayoutOptions.Fill,
-            Padding = new Thickness(8, 6)
-        };
-        toggle.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
-
-        var caption = new Label
-        {
-            Text = description,
-            FontSize = 12,
-            LineBreakMode = LineBreakMode.WordWrap
-        };
-        caption.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
-
-        var body = new VerticalStackLayout { Spacing = 9, IsVisible = expanded };
-        body.Children.Add(caption);
-        foreach (var view in content)
-            body.Children.Add(view);
-
-        toggle.Clicked += (_, _) =>
-        {
-            body.IsVisible = !body.IsVisible;
-            toggle.Text = $"{title}  {(body.IsVisible ? "−" : "+")}";
-        };
-
-        var stack = new VerticalStackLayout { Spacing = 8, Children = { toggle, body } };
-        var card = new Border
-        {
-            Padding = new Thickness(12),
-            Content = stack
-        };
-        card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        return card;
     }
 
     protected override async void OnAppearing()
