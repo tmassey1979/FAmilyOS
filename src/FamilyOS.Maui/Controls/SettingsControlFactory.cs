@@ -48,4 +48,53 @@ public static class SettingsControlFactory
             Children = { label, picker }
         };
     }
+
+    public static Border CreateCollapsibleSection(
+        string title, string description, bool expanded, params View[] content)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        ArgumentException.ThrowIfNullOrWhiteSpace(description);
+        ArgumentNullException.ThrowIfNull(content);
+
+        var toggle = new Button
+        {
+            Text = $"{title}  {(expanded ? "−" : "+")}",
+            FontSize = 16,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalOptions = LayoutOptions.Fill,
+            Padding = new Thickness(8, 6)
+        };
+        toggle.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+
+        var caption = new Label
+        {
+            Text = description,
+            FontSize = 12,
+            LineBreakMode = LineBreakMode.WordWrap
+        };
+        caption.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+
+        var body = new VerticalStackLayout { Spacing = 9, IsVisible = expanded };
+        body.Children.Add(caption);
+        foreach (var view in content)
+        {
+            ArgumentNullException.ThrowIfNull(view);
+            body.Children.Add(view);
+        }
+
+        toggle.Clicked += (_, _) =>
+        {
+            body.IsVisible = !body.IsVisible;
+            toggle.Text = $"{title}  {(body.IsVisible ? "−" : "+")}";
+        };
+
+        var card = new Border
+        {
+            Padding = new Thickness(12),
+            Content = new VerticalStackLayout { Spacing = 8, Children = { toggle, body } }
+        };
+        card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
+        return card;
+    }
+
 }
