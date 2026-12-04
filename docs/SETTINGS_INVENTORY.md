@@ -28,8 +28,8 @@ Status definitions:
 
 | Setting | Current location | Persistence / source of truth | Owner | Status | Remaining work |
 |---|---|---|---|---|---|
-| Quiet-hours enabled | Settings → Quiet hours | `GET/PUT api/me/quiet-hours` | MAUI + API | Implemented | Verify delivery suppression on server |
-| Quiet-hours start/end | Settings → Quiet hours | Server stores minute-of-day values | MAUI + API | Implemented | Verify device-local timezone and daylight-saving transitions |
+| Quiet-hours enabled | Settings → Quiet hours | `GET/PUT api/me/quiet-hours` | MAUI + API | Implemented | Push suppression is enforced server-side; in-app inbox entries remain available |
+| Quiet-hours start/end | Settings → Quiet hours | Server stores minute-of-day values; push evaluation uses the household timezone | MAUI + API | Implemented | Validate daylight-saving boundary behavior in deployment and device acceptance |
 | Per-category notification preferences | Not exposed | No general preference contract confirmed | API + MAUI | Planned | Define categories, defaults, server enforcement and migration before adding controls |
 | Push permission and device registration | Notification/platform flows | OS permission + push registration service | MAUI + API | Partial | Verify token lifecycle, permission denial/recovery, delivery receipts and tap routing on physical devices |
 
@@ -68,4 +68,4 @@ Status definitions:
 - Server-backed controls must display the server-confirmed value after writes; an ambiguous write must be reconciled by reading the server or remain visibly unverified.
 - Destructive household actions must remain absent from Release builds and must never be confused with sign-out.
 - Do not add biometric unlock until its platform security and fallback requirements are implemented and tested.
-- Device validation is still required for theme runtime updates, quiet-hours timezone/DST behavior, OAuth return/reconnect, push lifecycle and location consent/tracking.
+- Device validation is still required for theme runtime updates, quiet-hours daylight-saving boundaries, OAuth return/reconnect, push lifecycle and location consent/tracking.
