@@ -127,8 +127,6 @@ public sealed class SettingsPage : ContentPage
             toggleRow,
             timeRow,
             _save);
-        var googleHeading = new Label { Text = "Google Calendar", FontSize = 18, FontAttributes = FontAttributes.Bold };
-        googleHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
         var googleCard = SettingsControlFactory.CreateCollapsibleSection(
             "Google Calendar",
             "Connect your personal Google Calendar to sync events with the household calendar.",
