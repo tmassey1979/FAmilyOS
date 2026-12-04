@@ -328,6 +328,7 @@ try
         await EnsureMealNominationSchema.RunAsync(db, schemaLog);
         await EnsureLocationSchema.RunAsync(db, schemaLog);
         await EnsureAvatarSchema.RunAsync(db, schemaLog);
+        await EnsureQuietHoursSchema.RunAsync(db, schemaLog);
         await EnsureTaskSchema.RunAsync(db, schemaLog);
         await EnsureFinanceSchema.RunAsync(db, schemaLog);
     }
