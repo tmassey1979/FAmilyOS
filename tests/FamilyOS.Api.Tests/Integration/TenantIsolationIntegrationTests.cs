@@ -135,6 +135,61 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
         Assert.Equal(HttpStatusCode.NotFound, crossHouseholdCancel.StatusCode);
     }
 
+
+    [Fact]
+    public async Task Household_cannot_read_or_fund_an_envelope_owned_by_another_household()
+    {
+        using var householdA = _factory.CreateAuthenticatedClient("finance-user-a");
+        using var householdB = _factory.CreateAuthenticatedClient("finance-user-b");
+
+        var createFamilyA = await householdA.PostAsJsonAsync("/api/family", new
+        {
+            name = "Finance Household A",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Finance A"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyA.StatusCode);
+
+        var createFamilyB = await householdB.PostAsJsonAsync("/api/family", new
+        {
+            name = "Finance Household B",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Finance B"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
+
+        var createEnvelope = await householdB.PostAsJsonAsync("/api/finance/envelopes", new
+        {
+            name = "Household B private savings",
+            category = "Savings",
+            notes = "Private household budget",
+            ownerMemberId = (Guid?)null,
+            initialFundMinor = 0,
+            backingKind = "Cash",
+            physicalAccountId = (Guid?)null
+        });
+        Assert.Equal(HttpStatusCode.OK, createEnvelope.StatusCode);
+
+        using var envelopeJson = JsonDocument.Parse(await createEnvelope.Content.ReadAsStringAsync());
+        var envelopeId = envelopeJson.RootElement.GetProperty("id").GetGuid();
+
+        var listEnvelopes = await householdA.GetAsync("/api/finance/envelopes");
+        Assert.Equal(HttpStatusCode.OK, listEnvelopes.StatusCode);
+        var listJson = await listEnvelopes.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(envelopeId.ToString("D"), listJson, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Household B private savings", listJson, StringComparison.Ordinal);
+
+        var crossHouseholdRead = await householdA.GetAsync($"/api/finance/envelopes/{envelopeId:D}");
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdRead.StatusCode);
+
+        var crossHouseholdFund = await householdA.PostAsJsonAsync(
+            $"/api/finance/envelopes/{envelopeId:D}/fund",
+            new { amountMinor = 5000, memo = "Unauthorized funding attempt" });
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdFund.StatusCode);
+    }
+
     [Fact]
     public async Task Anonymous_requests_cannot_access_family_task_routes()
     {
