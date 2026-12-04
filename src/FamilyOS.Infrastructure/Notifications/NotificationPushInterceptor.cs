@@ -1,5 +1,5 @@
 using FamilyOS.Application.Interfaces;
-using FamilyOS.Domain.Notifications;
+using FamilyOS.Domain.Common;
 using FamilyOS.Domain.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
