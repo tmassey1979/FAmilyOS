@@ -66,6 +66,130 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
         Assert.Equal(HttpStatusCode.NotFound, crossHouseholdWrite.StatusCode);
     }
 
+
+    [Fact]
+    public async Task Household_cannot_read_or_modify_calendar_events_owned_by_another_household()
+    {
+        using var householdA = _factory.CreateAuthenticatedClient("calendar-user-a");
+        using var householdB = _factory.CreateAuthenticatedClient("calendar-user-b");
+
+        var createFamilyA = await householdA.PostAsJsonAsync("/api/family", new
+        {
+            name = "Calendar Household A",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Calendar A"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyA.StatusCode);
+
+        var createFamilyB = await householdB.PostAsJsonAsync("/api/family", new
+        {
+            name = "Calendar Household B",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Calendar B"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
+
+        var startUtc = DateTime.UtcNow.AddDays(2);
+        var createEvent = await householdB.PostAsJsonAsync("/api/calendar", new
+        {
+            title = "Household B private event",
+            startUtc,
+            endUtc = startUtc.AddHours(1),
+            allDay = false,
+            location = "Private location",
+            description = "Must not leak across households",
+            linkedTaskId = (Guid?)null,
+            linkedRequestId = (Guid?)null
+        });
+        Assert.True(createEvent.StatusCode == HttpStatusCode.OK, $"Calendar event creation failed ({(int)createEvent.StatusCode}): {await createEvent.Content.ReadAsStringAsync()}");
+
+        using var eventJson = JsonDocument.Parse(await createEvent.Content.ReadAsStringAsync());
+        var eventId = eventJson.RootElement.GetProperty("id").GetGuid();
+
+        var upcomingEvents = await householdA.GetAsync("/api/calendar/upcoming?days=14");
+        Assert.Equal(HttpStatusCode.OK, upcomingEvents.StatusCode);
+        var upcomingJson = await upcomingEvents.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(eventId.ToString("D"), upcomingJson, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Household B private event", upcomingJson, StringComparison.Ordinal);
+
+        var rangeEvents = await householdA.GetAsync(
+            $"/api/calendar?from={Uri.EscapeDataString(startUtc.AddDays(-1).ToString("O"))}&to={Uri.EscapeDataString(startUtc.AddDays(1).ToString("O"))}");
+        Assert.Equal(HttpStatusCode.OK, rangeEvents.StatusCode);
+        var rangeJson = await rangeEvents.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(eventId.ToString("D"), rangeJson, StringComparison.OrdinalIgnoreCase);
+
+        var crossHouseholdUpdate = await householdA.PutAsJsonAsync($"/api/calendar/{eventId:D}", new
+        {
+            title = "Unauthorized calendar change",
+            startUtc,
+            endUtc = startUtc.AddHours(2),
+            allDay = false,
+            location = "Changed by another household"
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdUpdate.StatusCode);
+
+        var crossHouseholdCancel = await householdA.PostAsync($"/api/calendar/{eventId:D}/cancel", content: null);
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdCancel.StatusCode);
+    }
+
+
+    [Fact]
+    public async Task Household_cannot_read_or_fund_an_envelope_owned_by_another_household()
+    {
+        using var householdA = _factory.CreateAuthenticatedClient("finance-user-a");
+        using var householdB = _factory.CreateAuthenticatedClient("finance-user-b");
+
+        var createFamilyA = await householdA.PostAsJsonAsync("/api/family", new
+        {
+            name = "Finance Household A",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Finance A"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyA.StatusCode);
+
+        var createFamilyB = await householdB.PostAsJsonAsync("/api/family", new
+        {
+            name = "Finance Household B",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Finance B"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
+
+        var createEnvelope = await householdB.PostAsJsonAsync("/api/finance/envelopes", new
+        {
+            name = "Household B private savings",
+            category = "Savings",
+            notes = "Private household budget",
+            ownerMemberId = (Guid?)null,
+            initialFundMinor = 0,
+            backingKind = "Cash",
+            physicalAccountId = (Guid?)null
+        });
+        Assert.Equal(HttpStatusCode.OK, createEnvelope.StatusCode);
+
+        using var envelopeJson = JsonDocument.Parse(await createEnvelope.Content.ReadAsStringAsync());
+        var envelopeId = envelopeJson.RootElement.GetProperty("id").GetGuid();
+
+        var listEnvelopes = await householdA.GetAsync("/api/finance/envelopes");
+        Assert.Equal(HttpStatusCode.OK, listEnvelopes.StatusCode);
+        var listJson = await listEnvelopes.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(envelopeId.ToString("D"), listJson, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Household B private savings", listJson, StringComparison.Ordinal);
+
+        var crossHouseholdRead = await householdA.GetAsync($"/api/finance/envelopes/{envelopeId:D}");
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdRead.StatusCode);
+
+        var crossHouseholdFund = await householdA.PostAsJsonAsync(
+            $"/api/finance/envelopes/{envelopeId:D}/fund",
+            new { amountMinor = 5000, memo = "Unauthorized funding attempt" });
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdFund.StatusCode);
+    }
+
     [Fact]
     public async Task Anonymous_requests_cannot_access_family_task_routes()
     {
