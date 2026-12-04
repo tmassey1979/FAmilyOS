@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Services.Api;
 using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
@@ -172,7 +173,9 @@ public sealed class FamilyApiClient
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(timeout.Token);
-            throw new FamilyApiException(response.StatusCode, string.IsNullOrWhiteSpace(body) ? response.ReasonPhrase ?? "Request failed" : body);
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, body, "FamilyOS could not complete the household request.");
+            throw new FamilyApiException(response.StatusCode, message);
         }
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
         return await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, timeout.Token)
@@ -190,7 +193,9 @@ public sealed class FamilyApiClient
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(timeout.Token);
-            throw new FamilyApiException(response.StatusCode, string.IsNullOrWhiteSpace(body) ? response.ReasonPhrase ?? "Request failed" : body);
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, body, "FamilyOS could not complete the household request.");
+            throw new FamilyApiException(response.StatusCode, message);
         }
     }
 
