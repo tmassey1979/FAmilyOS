@@ -37,4 +37,11 @@ public sealed class OfflineReplayResponsePolicyTests
     {
         Assert.Equal(OfflineReplayDisposition.RetryLater, OfflineReplayResponsePolicy.Resolve(statusCode));
     }
+    [Fact]
+    public void Mutation_marked_for_user_action_is_not_replayed_automatically()
+    {
+        Assert.False(OfflineReplayResponsePolicy.CanReplay(requiresUserAction: true));
+        Assert.True(OfflineReplayResponsePolicy.CanReplay(requiresUserAction: false));
+    }
+
 }
