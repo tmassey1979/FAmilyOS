@@ -327,6 +327,7 @@ try
         await EnsureAvatarSchema.RunAsync(db, schemaLog);
         await EnsureQuietHoursSchema.RunAsync(db, schemaLog);
         await EnsureTaskSchema.RunAsync(db, schemaLog);
+        await EnsureCalendarSchema.RunAsync(db, schemaLog);
         await EnsureFinanceSchema.RunAsync(db, schemaLog);
     }
 
