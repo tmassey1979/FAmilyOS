@@ -274,6 +274,71 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
     }
 
     [Fact]
+    public async Task Household_cannot_read_or_mutate_requests_owned_by_another_household()
+    {
+        using var householdA = _factory.CreateAuthenticatedClient("request-user-a");
+        using var householdB = _factory.CreateAuthenticatedClient("request-user-b");
+
+        var createFamilyA = await householdA.PostAsJsonAsync("/api/family", new
+        {
+            name = "Request Household A",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Request A"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyA.StatusCode);
+
+        var createFamilyB = await householdB.PostAsJsonAsync("/api/family", new
+        {
+            name = "Request Household B",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Request B"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
+
+        var createRequest = await householdB.PostAsJsonAsync(
+            "/api/requests",
+            new
+            {
+                type = 0,
+                title = "Household B private request",
+                answers = new Dictionary<string, object?>(),
+                amount = (decimal?)null,
+                neededBy = (DateTime?)null
+            });
+        Assert.Equal(HttpStatusCode.OK, createRequest.StatusCode);
+        using var requestJson = JsonDocument.Parse(await createRequest.Content.ReadAsStringAsync());
+        var requestId = requestJson.RootElement.GetProperty("id").GetGuid();
+
+        var crossHouseholdRead = await householdA.GetAsync($"/api/requests/{requestId:D}");
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdRead.StatusCode);
+
+        var crossHouseholdHistory = await householdA.GetAsync($"/api/requests/{requestId:D}/history");
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdHistory.StatusCode);
+
+        var crossHouseholdDraftUpdate = await householdA.PutAsJsonAsync(
+            $"/api/requests/{requestId:D}",
+            new
+            {
+                title = "Unauthorized request modification",
+                answers = new Dictionary<string, object?> { ["private"] = "changed" },
+                amount = (decimal?)null,
+                neededBy = (DateTime?)null
+            });
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdDraftUpdate.StatusCode);
+
+        var crossHouseholdCancel = await householdA.PostAsJsonAsync(
+            $"/api/requests/{requestId:D}/cancel",
+            new { reason = "Unauthorized cancellation attempt" });
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdCancel.StatusCode);
+
+        var householdBRead = await householdB.GetAsync($"/api/requests/{requestId:D}");
+        Assert.Equal(HttpStatusCode.OK, householdBRead.StatusCode);
+        Assert.Contains("Household B private request", await householdBRead.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Anonymous_requests_cannot_access_family_task_routes()
     {
         using var anonymous = _factory.CreateClient();
