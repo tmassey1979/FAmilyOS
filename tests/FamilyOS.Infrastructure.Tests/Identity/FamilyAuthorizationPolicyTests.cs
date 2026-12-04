@@ -85,12 +85,48 @@ public sealed class FamilyAuthorizationPolicyTests
         Assert.False(context.HasSucceeded);
     }
 
-    private sealed class FakeCurrentUserService(FamilyRole role) : ICurrentUserService
+    [Theory]
+    [InlineData(true, true, true, true)]
+    [InlineData(true, true, false, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(false, true, true, false)]
+    public async Task Family_member_policy_requires_authentication_and_both_family_identifiers(
+        bool authenticated,
+        bool hasFamily,
+        bool hasMember,
+        bool expected)
     {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddScoped<ICurrentUserService>(
+            _ => new FakeCurrentUserService(FamilyRole.Owner, hasFamily, hasMember));
+        using var provider = services.BuildServiceProvider();
+        var handler = new FamilyMemberHandler(provider.GetRequiredService<IServiceScopeFactory>());
+        var requirement = new FamilyMemberRequirement();
+        var identity = authenticated
+            ? new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, "role-test") }, "test")
+            : new ClaimsIdentity();
+        var context = new AuthorizationHandlerContext(
+            new[] { requirement }, new ClaimsPrincipal(identity), null);
+
+        await handler.HandleAsync(context);
+
+        Assert.Equal(expected, context.HasSucceeded);
+    }
+
+    private sealed class FakeCurrentUserService(
+        FamilyRole role,
+        bool hasFamily = true,
+        bool hasMember = true) : ICurrentUserService
+    {
+        private readonly Guid _userId = Guid.NewGuid();
+        private readonly Guid _familyId = Guid.NewGuid();
+        private readonly Guid _memberId = Guid.NewGuid();
+
         public string? ExternalIdentityId => "role-test";
-        public Guid? UserId => Guid.NewGuid();
-        public Guid? FamilyId => Guid.NewGuid();
-        public Guid? MemberId => Guid.NewGuid();
+        public Guid? UserId => _userId;
+        public Guid? FamilyId => hasFamily ? _familyId : null;
+        public Guid? MemberId => hasMember ? _memberId : null;
         public FamilyRole? Role => role;
         public bool IsAuthenticated => true;
         public Task EnsureLoadedAsync(CancellationToken ct = default) => Task.CompletedTask;
