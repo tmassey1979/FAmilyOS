@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Configuration;
 
 namespace FamilyOS.Maui.Services.Offline;
 
@@ -8,8 +9,6 @@ namespace FamilyOS.Maui.Services.Offline;
 /// </summary>
 public sealed class OfflineFlushService
 {
-    public const string ApiBaseUrl = "https://api.18.226.226.118.sslip.io/";
-
     private readonly OfflineStore _store;
     private readonly IAuthSessionService _auth;
     private readonly HttpClient _http;
@@ -37,7 +36,7 @@ public sealed class OfflineFlushService
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    using var req = new HttpRequestMessage(new HttpMethod(item.Method), BuildUrl(item.Path));
+                    using var req = new HttpRequestMessage(new HttpMethod(item.Method), OfflineMutationUrl.Create(FamilyOsEndpointConfiguration.Current.ApiBaseUri, item.Path));
                     req.Headers.Accept.ParseAdd("application/json");
                     var token = await _auth.GetAccessTokenAsync(ct).ConfigureAwait(false);
                     if (!string.IsNullOrWhiteSpace(token))
@@ -77,8 +76,4 @@ public sealed class OfflineFlushService
         }
     }
 
-    private static string BuildUrl(string path) =>
-        path.StartsWith("http", StringComparison.OrdinalIgnoreCase)
-            ? path
-            : $"{ApiBaseUrl.TrimEnd('/')}/{path.TrimStart('/')}";
 }
