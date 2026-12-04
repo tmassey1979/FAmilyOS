@@ -46,16 +46,23 @@ public sealed class OfflineFlushService
                         req.Content = new StringContent(item.Body, System.Text.Encoding.UTF8, "application/json");
 
                     using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
-                    if (res.IsSuccessStatusCode || ((int)res.StatusCode is >= 400 and < 500 and not 408 and not 429))
+                    var disposition = OfflineReplayResponsePolicy.Resolve(res.StatusCode);
+                    switch (disposition)
                     {
-                        _store.RemoveFromQueue(item.Id);
-                        if (res.IsSuccessStatusCode) flushed++;
-                    }
-                    else
-                    {
-                        _store.BumpAttempt(item.Id);
-                        _store.MarkOffline();
-                        break;
+                        case OfflineReplayDisposition.Remove:
+                            _store.RemoveFromQueue(item.Id);
+                            flushed++;
+                            break;
+                        case OfflineReplayDisposition.RequiresUserAction:
+                            // Keep the mutation so the user can correct, retry, or discard it explicitly.
+                            _store.MarkRequiresUserAction(item.Id, (int)res.StatusCode);
+                            return flushed;
+                        case OfflineReplayDisposition.RetryLater:
+                            _store.BumpAttempt(item.Id);
+                            _store.MarkOffline();
+                            return flushed;
+                        default:
+                            throw new ArgumentOutOfRangeException(nameof(disposition), disposition, "Unknown offline replay disposition.");
                     }
                 }
                 catch
