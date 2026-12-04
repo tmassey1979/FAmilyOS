@@ -107,8 +107,6 @@ public sealed class SettingsPage : ContentPage
                 _household
             }
         });
-        var quietHeading = new Label { Text = "Quiet hours", FontSize = 18, FontAttributes = FontAttributes.Bold };
-        quietHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
         var toggleRow = SettingsControlFactory.CreateSwitchRow("Enable quiet hours", _enabled);
         var timeRow = new HorizontalStackLayout
         {
@@ -123,7 +121,6 @@ public sealed class SettingsPage : ContentPage
             "Quiet hours",
             "Mute non-urgent household notifications during this local-time window.",
             false,
-            quietHeading,
             toggleRow,
             timeRow,
             _save);
