@@ -17,6 +17,8 @@ public sealed class QueuedMutation
     public string? Body { get; set; }
     public DateTime EnqueuedAtUtc { get; set; }
     public int Attempts { get; set; }
+    public int? LastFailureStatusCode { get; set; }
+    public bool RequiresUserAction { get; set; }
 }
 
 /// <summary>
@@ -164,6 +166,17 @@ public sealed class OfflineStore
         var q = GetQueue();
         foreach (var item in q.Where(x => x.Id == id))
             item.Attempts++;
+        SaveQueue(q);
+    }
+
+    public void MarkRequiresUserAction(string id, int statusCode)
+    {
+        var q = GetQueue();
+        foreach (var item in q.Where(x => x.Id == id))
+        {
+            item.LastFailureStatusCode = statusCode;
+            item.RequiresUserAction = true;
+        }
         SaveQueue(q);
     }
 
