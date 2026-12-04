@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Services.Api;
 using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
@@ -33,12 +34,9 @@ public sealed class OutcomesApiClient
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (!response.IsSuccessStatusCode)
         {
-            var message = response.StatusCode switch
-            {
-                HttpStatusCode.Unauthorized => "Your session has expired. Sign in again.",
-                HttpStatusCode.Forbidden => "Your account cannot view this household's outcomes.",
-                _ => $"FamilyOS could not load outcomes (HTTP {(int)response.StatusCode})."
-            };
+            var body = await response.Content.ReadAsStringAsync(timeout.Token);
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, body, "FamilyOS could not load household outcomes.");
             throw new FamilyApiException(response.StatusCode, message);
         }
 
