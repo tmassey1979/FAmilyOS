@@ -2,10 +2,15 @@ using FamilyOS.Application.Interfaces;
 using FamilyOS.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 
 namespace FamilyOS.Api.Hubs;
 
-/// <summary>Realtime family chat. Clients join group family:{familyId}.</summary>
+/// <summary>
+/// Realtime family chat. Connections are grouped by member rather than family so
+/// inactive members are excluded from subsequent broadcasts without relying on
+/// a long-lived SignalR connection to reauthorize itself.
+/// </summary>
 [Authorize(Policy = FamilyAuthPolicies.FamilyMember)]
 public class FamilyChatHub : Hub
 {
@@ -15,29 +20,54 @@ public class FamilyChatHub : Hub
 
     public override async Task OnConnectedAsync()
     {
-        await _current.EnsureLoadedAsync();
-        if (_current.FamilyId is Guid familyId)
-            await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(familyId));
+        var (familyId, memberId, _) = await _current.RequireFamilyAsync(Context.ConnectionAborted);
+        await Groups.AddToGroupAsync(Context.ConnectionId, MemberGroupName(familyId, memberId));
         await base.OnConnectedAsync();
     }
 
     public async Task JoinFamily()
     {
-        await _current.EnsureLoadedAsync();
-        if (_current.FamilyId is Guid familyId)
-            await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(familyId));
+        var (familyId, memberId, _) = await _current.RequireFamilyAsync(Context.ConnectionAborted);
+        await Groups.AddToGroupAsync(Context.ConnectionId, MemberGroupName(familyId, memberId));
     }
 
-    public static string GroupName(Guid familyId) => $"family:{familyId:N}";
+    public static string MemberGroupName(Guid familyId, Guid memberId) =>
+        $"family:{familyId:N}:member:{memberId:N}";
 }
 
 public sealed class SignalRFamilyChatNotifier : IFamilyChatNotifier
 {
     private readonly IHubContext<FamilyChatHub> _hub;
+    private readonly IFamilyOsDbContext _db;
 
-    public SignalRFamilyChatNotifier(IHubContext<FamilyChatHub> hub) => _hub = hub;
+    public SignalRFamilyChatNotifier(
+        IHubContext<FamilyChatHub> hub,
+        IFamilyOsDbContext db)
+    {
+        _hub = hub;
+        _db = db;
+    }
 
-    public Task MessageSentAsync(Guid familyId, ChatMessageRealtimeDto message, CancellationToken ct = default) =>
-        _hub.Clients.Group(FamilyChatHub.GroupName(familyId))
+    public async Task MessageSentAsync(
+        Guid familyId,
+        ChatMessageRealtimeDto message,
+        CancellationToken ct = default)
+    {
+        // Resolve recipients at send time. A member deactivated after connecting
+        // is omitted even though their old SignalR connection may still exist.
+        var activeMemberIds = await _db.FamilyMembers.AsNoTracking()
+            .Where(member => member.FamilyId == familyId && member.IsActive)
+            .Select(member => member.Id)
+            .ToListAsync(ct);
+
+        if (activeMemberIds.Count == 0)
+            return;
+
+        var groups = activeMemberIds
+            .Select(memberId => FamilyChatHub.MemberGroupName(familyId, memberId))
+            .ToArray();
+
+        await _hub.Clients.Groups(groups)
             .SendAsync("messageReceived", message, ct);
+    }
 }
