@@ -81,7 +81,8 @@ public sealed class CalendarApiClient
         var body = await response.Content.ReadAsStringAsync(ct);
         var message = FamilyApiErrorParser.GetMessage(response.StatusCode, body, "FamilyOS could not complete the calendar request.");
         throw new FamilyApiException(response.StatusCode, message);
-    }}
+    }
+}
 
 public sealed record CalendarEventDto(
     Guid Id, string Title, string? Description, DateTime StartUtc, DateTime? EndUtc,
