@@ -1,5 +1,6 @@
 using FamilyOS.Application.Interfaces;
 using FamilyOS.Domain.Notifications;
+using FamilyOS.Domain.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,8 +85,46 @@ public sealed class NotificationPushInterceptor : SaveChangesInterceptor
         {
             using var scope = _scopeFactory.CreateScope();
             var push = scope.ServiceProvider.GetRequiredService<IPushNotificationSender>();
+            var db = scope.ServiceProvider.GetRequiredService<IFamilyOsDbContext>();
+            var memberIds = list.Select(n => n.RecipientMemberId).Distinct().ToArray();
+            var settings = await db.FamilyMembers.AsNoTracking()
+                .Where(m => memberIds.Contains(m.Id))
+                .Select(m => new
+                {
+                    m.Id,
+                    m.FamilyId,
+                    m.QuietHoursEnabled,
+                    m.QuietHoursStartMinutes,
+                    m.QuietHoursEndMinutes
+                })
+                .ToListAsync(ct);
+            var familyIds = settings.Select(s => s.FamilyId).Distinct().ToArray();
+            var timeZones = await db.Families.AsNoTracking()
+                .Where(f => familyIds.Contains(f.Id))
+                .Select(f => new { f.Id, f.TimeZone })
+                .ToDictionaryAsync(f => f.Id, f => f.TimeZone, ct);
+            var settingsByMember = settings.ToDictionary(s => s.Id);
+            var now = DateTimeOffset.UtcNow;
+
             foreach (var n in list)
             {
+                if (settingsByMember.TryGetValue(n.RecipientMemberId, out var recipient))
+                {
+                    timeZones.TryGetValue(recipient.FamilyId, out var timeZone);
+                    if (QuietHoursNotificationPolicy.ShouldSuppress(
+                        n.Type,
+                        recipient.QuietHoursEnabled,
+                        recipient.QuietHoursStartMinutes,
+                        recipient.QuietHoursEndMinutes,
+                        timeZone,
+                        now))
+                    {
+                        _logger.LogDebug(
+                            "Push suppressed by quiet hours for notification {NotificationId} member {MemberId}",
+                            n.Id, n.RecipientMemberId);
+                        continue;
+                    }
+                }
                 var data = new Dictionary<string, string>
                 {
                     ["notificationId"] = n.Id.ToString()
