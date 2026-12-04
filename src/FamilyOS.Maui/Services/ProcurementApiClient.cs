@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Services.Api;
 using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
@@ -50,15 +51,9 @@ public sealed class ProcurementApiClient
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (!response.IsSuccessStatusCode)
         {
-            var message = $"Shopping request failed (HTTP {(int)response.StatusCode}).";
-            try
-            {
-                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
-                foreach (var key in new[] { "detail", "error", "title" })
-                    if (doc.RootElement.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString()))
-                    { message = value.GetString()!; break; }
-            }
-            catch (JsonException) { }
+            var body = await response.Content.ReadAsStringAsync(timeout.Token);
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, body, "FamilyOS could not complete the shopping request.");
             throw new FamilyApiException(response.StatusCode, message);
         }
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
