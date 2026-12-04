@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Configuration;
 using FamilyOS.Maui.Services;
 
 namespace FamilyOS.Maui.Pages;
@@ -198,7 +199,7 @@ public sealed class SettingsPage : ContentPage
             {
                 var avatarUri = _profile.AvatarUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
                     ? _profile.AvatarUrl
-                    : "https://api.18.226.226.118.sslip.io/" + _profile.AvatarUrl.TrimStart('/');
+                    : new Uri(FamilyOsEndpointConfiguration.Current.ApiBaseUri, _profile.AvatarUrl.TrimStart('/')).ToString();
                 _profilePhoto.Source = ImageSource.FromUri(new Uri(avatarUri));
             }
             else
