@@ -8,6 +8,8 @@ public sealed class SettingsPage : ContentPage
 {
     private readonly MeApiClient _me;
     private readonly FamilyApiClient _family;
+    private readonly IThemeService _theme;
+    private readonly Picker _themePreference = new() { Title = "Choose appearance" };
     private readonly Label _account = new() { FontSize = 14 };
     private readonly Label _profileName = new() { FontSize = 20, FontAttributes = FontAttributes.Bold };
     private readonly Image _profilePhoto = new()
@@ -37,10 +39,11 @@ public sealed class SettingsPage : ContentPage
     private readonly Button _resetFamily = new() { Text = "Reset family data", TextColor = Colors.White, BackgroundColor = (Color)Application.Current!.Resources["AccentDanger"], IsVisible = false };
     private bool _busy;
 
-    public SettingsPage(MeApiClient me, FamilyApiClient family)
+    public SettingsPage(MeApiClient me, FamilyApiClient family, IThemeService theme)
     {
         _me = me;
         _family = family;
+        _theme = theme;
         Title = "Settings";
         _save.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         _refresh.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
@@ -53,6 +56,17 @@ public sealed class SettingsPage : ContentPage
         _googleConnect.Clicked += async (_, _) => await ConnectGoogleCalendarAsync();
         _googleSync.Clicked += async (_, _) => await SyncGoogleCalendarAsync();
         _googleDisconnect.Clicked += async (_, _) => await DisconnectGoogleCalendarAsync();
+        _themePreference.ItemsSource = SettingsThemePreferencePolicy.Options;
+        _themePreference.SelectedIndex = SettingsThemePreferencePolicy.GetSelectedIndex(_theme.Preference.ToString());
+        _themePreference.SelectedIndexChanged += (_, _) =>
+        {
+            var name = SettingsThemePreferencePolicy.GetPreferenceName(_themePreference.SelectedIndex);
+            if (Enum.TryParse<AppThemePreference>(name, out var preference))
+            {
+                _theme.SetPreference(preference);
+                _status.Text = $"Appearance set to {name.ToLowerInvariant()}.";
+            }
+        };
 
         var heading = new Label { Text = "Settings", FontSize = 26, FontAttributes = FontAttributes.Bold };
         heading.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
@@ -68,6 +82,15 @@ public sealed class SettingsPage : ContentPage
         profileActions.Children.Add(editProfile);
         var profileCard = new Border { Padding = 16, Content = new VerticalStackLayout { Spacing = 10, Children = { new Label { Text = "My profile", FontSize = 18, FontAttributes = FontAttributes.Bold }, new HorizontalStackLayout { Spacing = 14, Children = { photoFrame, new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Children = { _profileName, new Label { Text = "Your name and photo shown to your family", FontSize = 12 } } } } }, profileActions } } };
         profileCard.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
+        var appearanceCard = Card("Appearance", new VerticalStackLayout
+        {
+            Spacing = 6,
+            Children =
+            {
+                new Label { Text = "Choose how FamilyOS looks on this device. System follows your device setting.", FontSize = 13 },
+                _themePreference
+            }
+        });
         var accountCard = Card("Account details", _account);
         var familyCard = Card("Household", _household);
         var quietHeading = new Label { Text = "Quiet hours", FontSize = 18, FontAttributes = FontAttributes.Bold };
@@ -156,7 +179,7 @@ public sealed class SettingsPage : ContentPage
                 {
                     Padding = new Thickness(18, 12),
                     Spacing = 14,
-                    Children = { heading, toolbar, _status, profileCard, accountCard, familyCard, quietCard, googleCard, resetCard }
+                    Children = { heading, toolbar, _status, profileCard, appearanceCard, accountCard, familyCard, quietCard, googleCard, resetCard }
                 }
             },
             Command = new Command(async () => await LoadAsync())
@@ -233,6 +256,7 @@ public sealed class SettingsPage : ContentPage
             _account.Text = $"Role: {me.Role ?? "Member"}\nMember ID: {me.MemberId?.ToString("D") ?? "Unavailable"}";
             _household.Text = $"{family.Name}\n{family.Members.Count(x => x.IsActive)} active members";
             _resetFamily.IsVisible = string.Equals(me.Role, "Owner", StringComparison.OrdinalIgnoreCase);
+            _themePreference.SelectedIndex = SettingsThemePreferencePolicy.GetSelectedIndex(_theme.Preference.ToString());
             _enabled.IsToggled = quiet.Enabled;
             _start.Time = TimeSpan.FromMinutes(quiet.StartMinutes ?? 1320);
             _end.Time = TimeSpan.FromMinutes(quiet.EndMinutes ?? 420);
