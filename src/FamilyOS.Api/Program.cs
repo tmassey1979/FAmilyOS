@@ -312,10 +312,7 @@ try
         return Results.Ok(new { ok = true, status });
     }).AllowAnonymous();
 
-    var seedEnabled = DevelopmentSeedPolicy.IsEnabled(app.Environment, app.Configuration);
-    if (seedEnabled)
-        await SeedData.InitializeAsync(app.Services);
-
+    // Apply compatibility schema checks before any optional seed data writes.
     using (var schemaScope = app.Services.CreateScope())
     {
         var db = schemaScope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
@@ -332,6 +329,10 @@ try
         await EnsureTaskSchema.RunAsync(db, schemaLog);
         await EnsureFinanceSchema.RunAsync(db, schemaLog);
     }
+
+    var seedEnabled = DevelopmentSeedPolicy.IsEnabled(app.Environment, app.Configuration);
+    if (seedEnabled)
+        await SeedData.InitializeAsync(app.Services);
 
     var avatarsRoot = Path.Combine(app.Environment.ContentRootPath, "avatars");
     Directory.CreateDirectory(avatarsRoot);
