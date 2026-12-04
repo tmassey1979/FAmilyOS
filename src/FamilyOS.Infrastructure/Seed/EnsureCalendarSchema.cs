@@ -21,10 +21,16 @@ public static class EnsureCalendarSchema
         await db.Database.ExecuteSqlRawAsync(
             """
             ALTER TABLE familyos."CalendarEvents"
+                ADD COLUMN IF NOT EXISTS "ExternalProvider" character varying(40) NULL;
+            ALTER TABLE familyos."CalendarEvents"
+                ADD COLUMN IF NOT EXISTS "ExternalEventId" character varying(256) NULL;
+            ALTER TABLE familyos."CalendarEvents"
                 ADD COLUMN IF NOT EXISTS "ExternalCalendarId" character varying(256) NULL;
+            CREATE INDEX IF NOT EXISTS "IX_CalendarEvents_FamilyId_ExternalProvider_ExternalEventId"
+                ON familyos."CalendarEvents" ("FamilyId", "ExternalProvider", "ExternalEventId");
             """,
             cancellationToken);
 
-        logger.LogInformation("Calendar schema ensured (ExternalCalendarId)");
+        logger.LogInformation("Calendar schema ensured (external provider metadata)");
     }
 }
