@@ -1,4 +1,5 @@
 using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Controls;
 
 namespace FamilyOS.Maui.Pages;
 
@@ -130,26 +131,8 @@ public sealed class LocationPage : ContentPage
             Children = { _update, _disable }
         };
 
-        var historyRow = new HorizontalStackLayout
-        {
-            Spacing = 12,
-            VerticalOptions = LayoutOptions.Center,
-            Children =
-            {
-                new Label { Text = "Save location history", VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.FillAndExpand },
-                _historySwitch
-            }
-        };
-        var batteryRow = new HorizontalStackLayout
-        {
-            Spacing = 12,
-            VerticalOptions = LayoutOptions.Center,
-            Children =
-            {
-                new Label { Text = "Share battery status", VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.FillAndExpand },
-                _batterySwitch
-            }
-        };
+        var historyRow = SettingsControlFactory.CreateSwitchRow("Save location history", _historySwitch);
+        var batteryRow = SettingsControlFactory.CreateSwitchRow("Share battery status", _batterySwitch);
 
         var deviceCard = BuildSection(
             "Device location",
@@ -162,16 +145,7 @@ public sealed class LocationPage : ContentPage
             "Choose who can see your shared location. Sharing does not start tracking.",
             true,
             _sharingStatus,
-            new HorizontalStackLayout
-            {
-                Spacing = 12,
-                VerticalOptions = LayoutOptions.Center,
-                Children =
-                {
-                    new Label { Text = "Allow household location sharing", VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.FillAndExpand },
-                    _sharingSwitch
-                }
-            },
+            SettingsControlFactory.CreateSwitchRow("Allow household location sharing", _sharingSwitch),
             _viewerStatus, _viewerControls, _shareNow);
 
         var trackingCard = BuildSection(
