@@ -163,7 +163,7 @@ try
     builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
         p.AllowAnyHeader().AllowAnyMethod().AllowAnyOrigin()));
     builder.Services.AddSignalR();
-    builder.Services.AddSingleton<IFamilyChatNotifier, SignalRFamilyChatNotifier>();
+    builder.Services.AddScoped<IFamilyChatNotifier, SignalRFamilyChatNotifier>();
 
     builder.Services.AddHealthChecks()
         .AddCheck("self", () => HealthCheckResult.Healthy("API process is running"))
