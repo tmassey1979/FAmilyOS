@@ -107,7 +107,10 @@ public sealed class ExceptionHandlingMiddleware
             problem["errors"] = ve.Errors;
 
         if (_env.IsDevelopment())
+        {
             problem["exception"] = ex.GetType().Name;
+            problem["debugDetail"] = ex.GetBaseException().Message;
+        }
 
         await context.Response.WriteAsync(JsonSerializer.Serialize(problem, JsonOptions));
     }
