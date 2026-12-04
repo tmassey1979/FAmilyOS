@@ -155,33 +155,6 @@ public sealed class OnboardingApiClient
         }
     }
 
-    private static string? TryGetApiErrorMessage(string responseBody)
-    {
-        if (string.IsNullOrWhiteSpace(responseBody)) return null;
-
-        try
-        {
-            using var document = JsonDocument.Parse(responseBody);
-            var root = document.RootElement;
-            foreach (var property in new[] { "detail", "message", "error", "title" })
-            {
-                if (root.ValueKind == JsonValueKind.Object
-                    && root.TryGetProperty(property, out var value)
-                    && value.ValueKind == JsonValueKind.String)
-                {
-                    var message = value.GetString();
-                    if (!string.IsNullOrWhiteSpace(message)) return message;
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            // Some API errors are plain text rather than ProblemDetails JSON.
-        }
-
-        return responseBody.Length <= 500 ? responseBody : responseBody[..500];
-    }
-
     private static TException? FindException<TException>(Exception exception)
         where TException : Exception
     {
