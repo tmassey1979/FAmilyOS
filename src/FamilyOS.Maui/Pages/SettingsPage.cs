@@ -35,7 +35,6 @@ public sealed class SettingsPage : ContentPage
     private readonly TimePicker _start = new() { Time = new TimeSpan(22, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
     private readonly TimePicker _end = new() { Time = new TimeSpan(7, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
     private readonly Button _save = new() { Text = "Save quiet hours" };
-    private readonly Button _refresh = new() { Text = "Refresh" };
     private readonly Button _resetFamily = new() { Text = "Reset family data", TextColor = Colors.White, BackgroundColor = (Color)Application.Current!.Resources["AccentDanger"], IsVisible = false };
     private readonly Border _resetCard;
     private bool _busy;
@@ -52,17 +51,15 @@ public sealed class SettingsPage : ContentPage
         _theme = theme;
         Title = "Settings";
         _save.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
-        _refresh.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         _resetFamily.Clicked += async (_, _) => await ResetFamilyAsync();
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         _account.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
         _household.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
         _save.Clicked += async (_, _) => await SaveAsync();
-        _refresh.Clicked += async (_, _) => await LoadAsync();
         _googleConnect.Clicked += async (_, _) => await ConnectGoogleCalendarAsync();
         _googleSync.Clicked += async (_, _) => await SyncGoogleCalendarAsync();
         _googleDisconnect.Clicked += async (_, _) => await DisconnectGoogleCalendarAsync();
-        _themePreference.ItemsSource = SettingsThemePreferencePolicy.Options;
+        _themePreference.ItemsSource = SettingsThemePreferencePolicy.Options.ToList();
         _themePreference.SelectedIndex = SettingsThemePreferencePolicy.GetSelectedIndex(_theme.Preference.ToString());
         _themePreference.SelectedIndexChanged += (_, _) =>
         {
@@ -97,8 +94,18 @@ public sealed class SettingsPage : ContentPage
                 _themePreference
             }
         });
-        var accountCard = Card("Account details", _account);
-        var familyCard = Card("Household", _household);
+        var accountCard = Card("Account & household", new VerticalStackLayout
+        {
+            Spacing = 10,
+            Children =
+            {
+                new Label { Text = "Account", FontAttributes = FontAttributes.Bold },
+                _account,
+                new BoxView { HeightRequest = 1, Opacity = 0.18 },
+                new Label { Text = "Household", FontAttributes = FontAttributes.Bold },
+                _household
+            }
+        });
         var quietHeading = new Label { Text = "Quiet hours", FontSize = 18, FontAttributes = FontAttributes.Bold };
         quietHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
         var toggleRow = new Grid
@@ -177,7 +184,6 @@ public sealed class SettingsPage : ContentPage
         };
         resetCard.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
         _resetCard = resetCard;
-        var toolbar = new HorizontalStackLayout { Spacing = 8, Children = { _refresh } };
         Content = new RefreshView
         {
             Content = new ScrollView
@@ -186,7 +192,7 @@ public sealed class SettingsPage : ContentPage
                 {
                     Padding = new Thickness(18, 12),
                     Spacing = 14,
-                    Children = { heading, toolbar, _status, profileCard, appearanceCard, accountCard, familyCard, quietCard, googleCard, resetCard }
+                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, resetCard }
                 }
             },
             Command = new Command(async () => await LoadAsync())
@@ -212,7 +218,6 @@ public sealed class SettingsPage : ContentPage
     {
         if (_busy) return;
         _busy = true;
-        _refresh.IsEnabled = false;
         _status.Text = "Loading settings…";
         try
         {
@@ -275,7 +280,7 @@ public sealed class SettingsPage : ContentPage
         catch (FamilyApiException ex) { _status.Text = ex.Message; }
         catch (HttpRequestException) { _status.Text = "FamilyOS could not be reached. Check your connection."; }
         catch (Exception) { _status.Text = "Could not load settings. Try refreshing."; }
-        finally { _busy = false; _refresh.IsEnabled = true; }
+        finally { _busy = false; }
     }
 
     private async Task EditProfileNameAsync()
@@ -329,7 +334,7 @@ public sealed class SettingsPage : ContentPage
         {
             var result = await _me.GetGoogleCalendarAuthUrlAsync();
             await Launcher.OpenAsync(result.Url);
-            _status.Text = "Finish authorization in your browser, then return here and tap Refresh.";
+            _status.Text = "Finish authorization in your browser, then return here and pull down to refresh.";
         }
         catch (Exception ex) { _status.Text = ex is FamilyApiException ? ex.Message : "Could not open Google authorization."; }
     }
