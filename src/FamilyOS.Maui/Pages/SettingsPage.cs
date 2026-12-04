@@ -1,4 +1,5 @@
 using FamilyOS.Maui.Configuration;
+using FamilyOS.Maui.Controls;
 using FamilyOS.Maui.Services;
 
 namespace FamilyOS.Maui.Pages;
@@ -108,27 +109,14 @@ public sealed class SettingsPage : ContentPage
         });
         var quietHeading = new Label { Text = "Quiet hours", FontSize = 18, FontAttributes = FontAttributes.Bold };
         quietHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
-        var toggleRow = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Auto)
-            },
-            Children =
-            {
-                new Label { Text = "Enable quiet hours", VerticalOptions = LayoutOptions.Center },
-                _enabled
-            }
-        };
-        Grid.SetColumn(_enabled, 1);
+        var toggleRow = SettingsControlFactory.CreateSwitchRow("Enable quiet hours", _enabled);
         var timeRow = new HorizontalStackLayout
         {
             Spacing = 18,
             Children =
             {
-                new VerticalStackLayout { Spacing = 4, Children = { new Label { Text = "Start" }, _start } },
-                new VerticalStackLayout { Spacing = 4, Children = { new Label { Text = "End" }, _end } }
+                SettingsControlFactory.CreateTimePickerField("Start", _start),
+                SettingsControlFactory.CreateTimePickerField("End", _end)
             }
         };
         var quietCard = new Border
