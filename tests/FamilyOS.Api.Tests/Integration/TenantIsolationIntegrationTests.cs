@@ -108,6 +108,18 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
         using var eventJson = JsonDocument.Parse(await createEvent.Content.ReadAsStringAsync());
         var eventId = eventJson.RootElement.GetProperty("id").GetGuid();
 
+        var upcomingEvents = await householdA.GetAsync("/api/calendar/upcoming?days=14");
+        Assert.Equal(HttpStatusCode.OK, upcomingEvents.StatusCode);
+        var upcomingJson = await upcomingEvents.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(eventId.ToString("D"), upcomingJson, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Household B private event", upcomingJson, StringComparison.Ordinal);
+
+        var rangeEvents = await householdA.GetAsync(
+            $"/api/calendar?from={Uri.EscapeDataString(startUtc.AddDays(-1).ToString("O"))}&to={Uri.EscapeDataString(startUtc.AddDays(1).ToString("O"))}");
+        Assert.Equal(HttpStatusCode.OK, rangeEvents.StatusCode);
+        var rangeJson = await rangeEvents.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(eventId.ToString("D"), rangeJson, StringComparison.OrdinalIgnoreCase);
+
         var crossHouseholdUpdate = await householdA.PutAsJsonAsync($"/api/calendar/{eventId:D}", new
         {
             title = "Unauthorized calendar change",
@@ -118,6 +130,9 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
         });
 
         Assert.Equal(HttpStatusCode.NotFound, crossHouseholdUpdate.StatusCode);
+
+        var crossHouseholdCancel = await householdA.PostAsync($"/api/calendar/{eventId:D}/cancel", content: null);
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdCancel.StatusCode);
     }
 
     [Fact]
