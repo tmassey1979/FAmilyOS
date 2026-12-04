@@ -426,4 +426,48 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Deactivated_member_loses_family_authorization_immediately()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("membership-owner");
+        using var member = _factory.CreateAuthenticatedClient("membership-member");
+
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Membership Isolation Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        var addMember = await owner.PostAsJsonAsync("/api/family/members", new
+        {
+            email = "membership-member@integration.test",
+            displayName = "Member",
+            role = "Teen",
+            externalIdentityId = "membership-member",
+            firstName = "Member",
+            lastName = "Test"
+        });
+        Assert.True(addMember.StatusCode == HttpStatusCode.OK,
+            $"Member creation failed ({(int)addMember.StatusCode}): {await addMember.Content.ReadAsStringAsync()}");
+
+        using var memberJson = JsonDocument.Parse(await addMember.Content.ReadAsStringAsync());
+        var memberId = memberJson.RootElement.GetProperty("id").GetGuid();
+
+        var beforeDeactivation = await member.GetAsync("/api/family/members");
+        Assert.Equal(HttpStatusCode.OK, beforeDeactivation.StatusCode);
+        Assert.Contains(memberId.ToString("D"), await beforeDeactivation.Content.ReadAsStringAsync(),
+            StringComparison.OrdinalIgnoreCase);
+
+        var deactivate = await owner.PostAsync($"/api/family/members/{memberId:D}/deactivate", content: null);
+        Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+
+        var afterDeactivation = await member.GetAsync("/api/family/members");
+        Assert.True(
+            afterDeactivation.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized,
+            $"Deactivated member retained family access ({(int)afterDeactivation.StatusCode}): {await afterDeactivation.Content.ReadAsStringAsync()}");
+    }
 }
