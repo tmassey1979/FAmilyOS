@@ -60,6 +60,26 @@ public sealed class KeycloakConfigurationTests
     }
 
     [Fact]
+    public void Production_accepts_an_https_metadata_address()
+    {
+        var environment = CreateEnvironment(Environments.Production);
+        const string metadataAddress = "https://identity.example/realms/familyos/.well-known/openid-configuration";
+        var configuration = CreateConfiguration(("Keycloak:MetadataAddress", metadataAddress));
+
+        Assert.Equal(metadataAddress, KeycloakConfiguration.ResolveMetadataAddress(environment, configuration));
+    }
+
+    [Fact]
+    public void Development_allows_an_http_metadata_address()
+    {
+        var environment = CreateEnvironment(Environments.Development);
+        const string metadataAddress = "http://keycloak:8080/realms/familyos/.well-known/openid-configuration";
+        var configuration = CreateConfiguration(("Keycloak:MetadataAddress", metadataAddress));
+
+        Assert.Equal(metadataAddress, KeycloakConfiguration.ResolveMetadataAddress(environment, configuration));
+    }
+
+    [Fact]
     public void Production_requires_https_metadata()
     {
         Assert.True(KeycloakConfiguration.RequiresHttpsMetadata(CreateEnvironment(Environments.Production)));
