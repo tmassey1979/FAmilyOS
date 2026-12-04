@@ -160,7 +160,8 @@ public sealed class MealsApiClient
         var body = await response.Content.ReadAsStringAsync(ct);
         var message = FamilyApiErrorParser.GetMessage(response.StatusCode, body, "FamilyOS could not complete the meal request.");
         throw new FamilyApiException(response.StatusCode, message);
-    }}
+    }
+}
 
 public sealed record MealPlanDto(Guid Id, DateTime WeekStartUtc, string? Notes, List<MealEntryDto> Entries);
 public sealed record MealEntryDto(Guid Id, DateTime DayUtc, string Slot, string DishName, string? Notes, string? IngredientsCsv, Guid? RecipeId = null);
