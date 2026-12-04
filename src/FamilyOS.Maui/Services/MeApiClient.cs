@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Services.Api;
 using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
@@ -65,8 +66,8 @@ public sealed class MeApiClient
         if (!response.IsSuccessStatusCode)
         {
             var detail = await response.Content.ReadAsStringAsync(timeout.Token);
-            var message = TryGetApiErrorDetail(detail)
-                ?? $"Could not upload photo (HTTP {(int)response.StatusCode}).";
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, detail, "Could not upload the profile photo.");
             throw new FamilyApiException(response.StatusCode, message);
         }
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
