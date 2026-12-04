@@ -119,41 +119,22 @@ public sealed class SettingsPage : ContentPage
                 SettingsControlFactory.CreateTimePickerField("End", _end)
             }
         };
-        var quietCard = new Border
-        {
-            Padding = 16,
-            Content = new VerticalStackLayout
-            {
-                Spacing = 12,
-                Children =
-                {
-                    quietHeading,
-                    new Label { Text = "Mute non-urgent household notifications during this local-time window.", FontSize = 13 },
-                    toggleRow,
-                    timeRow,
-                    _save
-                }
-            }
-        };
-        quietCard.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
+        var quietCard = SettingsControlFactory.CreateCollapsibleSection(
+            "Quiet hours",
+            "Mute non-urgent household notifications during this local-time window.",
+            false,
+            quietHeading,
+            toggleRow,
+            timeRow,
+            _save);
         var googleHeading = new Label { Text = "Google Calendar", FontSize = 18, FontAttributes = FontAttributes.Bold };
         googleHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
-        var googleCard = new Border
-        {
-            Padding = 16,
-            Content = new VerticalStackLayout
-            {
-                Spacing = 10,
-                Children =
-                {
-                    googleHeading,
-                    new Label { Text = "Connect your personal Google Calendar to sync events with the household calendar. Your FamilyOS calendar remains available without connecting Google.", FontSize = 13 },
-                    _googleStatus,
-                    new HorizontalStackLayout { Spacing = 8, Children = { _googleConnect, _googleSync, _googleDisconnect } }
-                }
-            }
-        };
-        googleCard.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
+        var googleCard = SettingsControlFactory.CreateCollapsibleSection(
+            "Google Calendar",
+            "Connect your personal Google Calendar to sync events with the household calendar.",
+            false,
+            _googleStatus,
+            new HorizontalStackLayout { Spacing = 8, Children = { _googleConnect, _googleSync, _googleDisconnect } });
         var resetHeading = new Label { Text = "Reset family data", FontSize = 18, FontAttributes = FontAttributes.Bold };
         resetHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
         var resetCard = new Border
