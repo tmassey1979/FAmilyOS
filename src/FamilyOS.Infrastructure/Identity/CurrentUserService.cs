@@ -95,14 +95,36 @@ public class CurrentUserService : ICurrentUserService
         _familyId = user.FamilyId;
         _memberId = user.FamilyMemberId;
 
-        if (user.FamilyMemberId.HasValue)
+        if (user.FamilyMemberId.HasValue && user.FamilyId.HasValue)
         {
             var memberLookup = Stopwatch.StartNew();
             var member = await _db.FamilyMembers.AsNoTracking()
-                .FirstOrDefaultAsync(m => m.Id == user.FamilyMemberId, ct);
-            _role = member?.Role;
-            _logger.LogInformation("Current family-member lookup completed in {ElapsedMs}ms. Found={Found}",
+                .FirstOrDefaultAsync(m =>
+                    m.Id == user.FamilyMemberId.Value
+                    && m.FamilyId == user.FamilyId.Value
+                    && m.IsActive, ct);
+            _logger.LogInformation(
+                "Current family-member lookup completed in {ElapsedMs}ms. ActiveMembershipFound={Found}",
                 memberLookup.Elapsed.TotalMilliseconds, member is not null);
+
+            if (member is null)
+            {
+                // Never trust the denormalized User → FamilyMember link on its own.
+                // A stale, inactive, or cross-family link must not grant family access.
+                _familyId = null;
+                _memberId = null;
+                _role = null;
+            }
+            else
+            {
+                _role = member.Role;
+            }
+        }
+        else
+        {
+            _familyId = null;
+            _memberId = null;
+            _role = null;
         }
 
         _logger.LogInformation("Current user context fully loaded in {ElapsedMs}ms. HasFamily={HasFamily}",
