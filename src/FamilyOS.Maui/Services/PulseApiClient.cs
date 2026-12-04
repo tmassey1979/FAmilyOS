@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Text.Json;
 using FamilyOS.Maui.Services;
@@ -18,7 +19,7 @@ public sealed class FamilyApiException : Exception
 /// </summary>
 public sealed class PulseApiClient
 {
-    private static readonly Uri ApiBaseUri = new("https://api.18.226.226.118.sslip.io/");
+    private static readonly Uri ApiBaseUri = FamilyOsEndpointConfiguration.Current.ApiBaseUri;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
     private readonly IAuthSessionService _auth;
