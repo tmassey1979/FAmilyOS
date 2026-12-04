@@ -1,0 +1,40 @@
+using System.Net;
+using FamilyOS.Maui.Services.Offline;
+using Xunit;
+
+namespace FamilyOS.Maui.Tests;
+
+public sealed class OfflineReplayResponsePolicyTests
+{
+    [Theory]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(HttpStatusCode.Created)]
+    [InlineData(HttpStatusCode.NoContent)]
+    public void Successful_response_removes_mutation(HttpStatusCode statusCode)
+    {
+        Assert.Equal(OfflineReplayDisposition.Remove, OfflineReplayResponsePolicy.Resolve(statusCode));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Conflict)]
+    [InlineData(HttpStatusCode.UnprocessableEntity)]
+    public void Permanent_client_error_requires_user_action_without_discarding_mutation(HttpStatusCode statusCode)
+    {
+        Assert.Equal(OfflineReplayDisposition.RequiresUserAction, OfflineReplayResponsePolicy.Resolve(statusCode));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.RequestTimeout)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public void Transient_failure_is_retained_for_retry(HttpStatusCode statusCode)
+    {
+        Assert.Equal(OfflineReplayDisposition.RetryLater, OfflineReplayResponsePolicy.Resolve(statusCode));
+    }
+}
