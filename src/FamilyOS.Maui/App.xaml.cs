@@ -6,37 +6,32 @@ namespace FamilyOS.Maui;
 
 public partial class App : Application
 {
+    private readonly IServiceProvider _services;
     private readonly AppShell _shell;
     private readonly IThemeService _theme;
     private readonly StartupDiagnosticsService _diagnostics;
     private readonly IAuthSessionService _auth;
     private readonly MeApiClient _meApi;
-    private readonly OnboardingPage _onboarding;
+    private OnboardingPage? _onboarding;
     private Window? _startupWindow;
 
     public App(
         IServiceProvider services,
         StartupDiagnosticsService diagnostics,
         IAuthSessionService auth,
-        MeApiClient meApi,
-        OnboardingPage onboarding)
+        MeApiClient meApi)
     {
+        _services = services;
         _diagnostics = diagnostics;
         _auth = auth;
         _meApi = meApi;
-        _onboarding = onboarding;
-        _onboarding.HouseholdReady += (_, _) =>
-        {
-            if (_startupWindow is { } startupWindow)
-                MainThread.BeginInvokeOnMainThread(() => startupWindow.Page = _shell);
-        };
         _diagnostics.RecordCheckpoint("App constructor entered");
 
         try
         {
-            // Load Application resources before constructing AppShell. The Shell XAML
-            // references StaticResource keys defined in App.xaml, so resolving Shell
-            // through constructor injection before InitializeComponent can crash startup.
+            // Application resources must be loaded before constructing any page or
+            // control whose XAML uses StaticResource. Resolve Shell and onboarding
+            // lazily, after InitializeComponent has loaded App.xaml.
             InitializeComponent();
             _diagnostics.RecordCheckpoint("App.InitializeComponent completed");
 
@@ -55,6 +50,22 @@ public partial class App : Application
             _diagnostics.RecordException("App initialization failed", ex);
             throw;
         }
+    }
+
+    private OnboardingPage GetOnboardingPage()
+    {
+        if (_onboarding is not null)
+            return _onboarding;
+
+        _onboarding = _services.GetRequiredService<OnboardingPage>();
+        _onboarding.HouseholdReady += (_, _) =>
+        {
+            if (_startupWindow is { } startupWindow)
+                MainThread.BeginInvokeOnMainThread(() => startupWindow.Page = _shell);
+        };
+
+        _diagnostics.RecordCheckpoint("OnboardingPage service resolved after application resources loaded");
+        return _onboarding;
     }
 
     protected override Window CreateWindow(IActivationState? activationState)
@@ -122,7 +133,7 @@ public partial class App : Application
                     {
                         window.Page = destination == StartupDestination.HouseholdShell
                             ? _shell
-                            : _onboarding;
+                            : GetOnboardingPage();
                     });
                 }
                 catch (Exception ex)
@@ -149,7 +160,7 @@ public partial class App : Application
                 signIn.IsEnabled = false;
                 try { await _auth.SignOutAsync(); }
                 catch (Exception ex) { _diagnostics.RecordException("STARTUP local sign-out failed", ex); }
-                await MainThread.InvokeOnMainThreadAsync(() => window.Page = _onboarding);
+                await MainThread.InvokeOnMainThreadAsync(() => window.Page = GetOnboardingPage());
             };
             gate.Loaded += async (_, _) => await RouteFromStartupAsync();
 
