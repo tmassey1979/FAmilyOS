@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Services.Api;
 using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
@@ -43,12 +44,9 @@ public sealed class NotificationsApiClient
 
         if (!response.IsSuccessStatusCode)
         {
-            var message = response.StatusCode switch
-            {
-                HttpStatusCode.Unauthorized => "Your session has expired. Sign in again.",
-                HttpStatusCode.Forbidden => "You do not have access to these notifications.",
-                _ => $"FamilyOS could not load notifications (HTTP {(int)response.StatusCode})."
-            };
+            var body = await response.Content.ReadAsStringAsync(timeout.Token);
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, body, "FamilyOS could not load notifications.");
             throw new FamilyApiException(response.StatusCode, message);
         }
 
