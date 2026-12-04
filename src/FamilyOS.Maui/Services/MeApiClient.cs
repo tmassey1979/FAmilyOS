@@ -93,21 +93,6 @@ public sealed class MeApiClient
         };
     }
 
-    private static string? TryGetApiErrorDetail(string responseBody)
-    {
-        if (string.IsNullOrWhiteSpace(responseBody)) return null;
-        try
-        {
-            using var document = JsonDocument.Parse(responseBody);
-            var root = document.RootElement;
-            foreach (var key in new[] { "detail", "message", "title", "error" })
-                if (root.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String)
-                    return value.GetString();
-        }
-        catch (JsonException) { }
-        return responseBody.Length <= 300 ? responseBody : responseBody[..300];
-    }
-
     private async Task SendNoContentAsync(HttpMethod method, string path, CancellationToken ct)
     {
         var token = await _auth.GetAccessTokenAsync(ct);
