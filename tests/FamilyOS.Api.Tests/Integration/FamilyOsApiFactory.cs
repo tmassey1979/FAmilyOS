@@ -52,7 +52,7 @@ public sealed class FamilyOsApiFactory : WebApplicationFactory<Program>, IAsyncL
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Testing");
+        builder.UseEnvironment("Development");
         builder.ConfigureTestServices(services =>
         {
             services.AddAuthentication(options =>
