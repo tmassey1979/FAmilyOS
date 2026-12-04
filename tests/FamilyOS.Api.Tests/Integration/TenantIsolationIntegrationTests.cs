@@ -66,6 +66,60 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
         Assert.Equal(HttpStatusCode.NotFound, crossHouseholdWrite.StatusCode);
     }
 
+
+    [Fact]
+    public async Task Household_cannot_read_or_modify_calendar_events_owned_by_another_household()
+    {
+        using var householdA = _factory.CreateAuthenticatedClient("calendar-user-a");
+        using var householdB = _factory.CreateAuthenticatedClient("calendar-user-b");
+
+        var createFamilyA = await householdA.PostAsJsonAsync("/api/family", new
+        {
+            name = "Calendar Household A",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Calendar A"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyA.StatusCode);
+
+        var createFamilyB = await householdB.PostAsJsonAsync("/api/family", new
+        {
+            name = "Calendar Household B",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Calendar B"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
+
+        var startUtc = DateTime.UtcNow.AddDays(2);
+        var createEvent = await householdB.PostAsJsonAsync("/api/calendar", new
+        {
+            title = "Household B private event",
+            startUtc,
+            endUtc = startUtc.AddHours(1),
+            allDay = false,
+            location = "Private location",
+            description = "Must not leak across households",
+            linkedTaskId = (Guid?)null,
+            linkedRequestId = (Guid?)null
+        });
+        Assert.Equal(HttpStatusCode.OK, createEvent.StatusCode);
+
+        using var eventJson = JsonDocument.Parse(await createEvent.Content.ReadAsStringAsync());
+        var eventId = eventJson.RootElement.GetProperty("id").GetGuid();
+
+        var crossHouseholdUpdate = await householdA.PutAsJsonAsync($"/api/calendar/{eventId:D}", new
+        {
+            title = "Unauthorized calendar change",
+            startUtc,
+            endUtc = startUtc.AddHours(2),
+            allDay = false,
+            location = "Changed by another household"
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdUpdate.StatusCode);
+    }
+
     [Fact]
     public async Task Anonymous_requests_cannot_access_family_task_routes()
     {
