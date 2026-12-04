@@ -30,6 +30,17 @@ public sealed class FamilyApiErrorParserTests
     }
 
     [Fact]
+    public void Reads_problem_details_properties_case_insensitively()
+    {
+        var message = FamilyApiErrorParser.GetMessage(
+            HttpStatusCode.Conflict,
+            """{"Detail":"This request changed before it could be saved."}""",
+            "Request failed.");
+
+        Assert.Equal("This request changed before it could be saved.", message);
+    }
+
+    [Fact]
     public void Uses_safe_status_fallback_for_html_error_pages()
     {
         var message = FamilyApiErrorParser.GetMessage(
