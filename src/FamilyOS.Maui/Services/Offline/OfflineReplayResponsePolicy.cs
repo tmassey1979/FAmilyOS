@@ -14,6 +14,8 @@ public enum OfflineReplayDisposition
 /// </summary>
 public static class OfflineReplayResponsePolicy
 {
+    public static bool CanReplay(bool requiresUserAction) => !requiresUserAction;
+
     public static OfflineReplayDisposition Resolve(HttpStatusCode statusCode)
     {
         var code = (int)statusCode;
