@@ -587,6 +587,7 @@ public sealed class LocationPage : ContentPage
     {
         if (!_updatingViewerGrants.Add(viewerMemberId)) return;
         var previousValue = !enabled;
+        var stateVerified = false;
         accessSwitch.IsEnabled = false;
         _viewerStatus.Text = $"Saving location access for {displayName}…";
 
@@ -600,6 +601,7 @@ public sealed class LocationPage : ContentPage
             if (savedViewer is null)
                 throw new InvalidOperationException("The server did not return this household member in the location access list.");
 
+            stateVerified = true;
             _loadingViewerSwitches = true;
             accessSwitch.IsToggled = savedViewer.CanView;
             _loadingViewerSwitches = false;
@@ -623,6 +625,7 @@ public sealed class LocationPage : ContentPage
                 var currentViewer = viewers.FirstOrDefault(x => x.MemberId == viewerMemberId);
                 if (currentViewer is not null)
                 {
+                    stateVerified = true;
                     _loadingViewerSwitches = true;
                     accessSwitch.IsToggled = currentViewer.CanView;
                     _loadingViewerSwitches = false;
@@ -649,6 +652,7 @@ public sealed class LocationPage : ContentPage
         finally
         {
             _updatingViewerGrants.Remove(viewerMemberId);
+            accessSwitch.IsEnabled = stateVerified;
         }
     }
 
