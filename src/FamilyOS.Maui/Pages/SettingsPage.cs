@@ -233,7 +233,6 @@ public sealed class SettingsPage : ContentPage
             _account.Text = $"Role: {me.Role ?? "Member"}\nMember ID: {me.MemberId?.ToString("D") ?? "Unavailable"}";
             _household.Text = $"{family.Name}\n{family.Members.Count(x => x.IsActive)} active members";
             _resetFamily.IsVisible = string.Equals(me.Role, "Owner", StringComparison.OrdinalIgnoreCase);
-            _resetFamily.IsVisible = string.Equals(me.Role, "Owner", StringComparison.OrdinalIgnoreCase);
             _enabled.IsToggled = quiet.Enabled;
             _start.Time = TimeSpan.FromMinutes(quiet.StartMinutes ?? 1320);
             _end.Time = TimeSpan.FromMinutes(quiet.EndMinutes ?? 420);
