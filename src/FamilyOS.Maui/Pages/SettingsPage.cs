@@ -386,9 +386,9 @@ public sealed class SettingsPage : ContentPage
         if (_busy) return;
         var start = (int)(_start.Time ?? TimeSpan.Zero).TotalMinutes;
         var end = (int)(_end.Time ?? TimeSpan.Zero).TotalMinutes;
-        if (_enabled.IsToggled && start == end)
+        if (!QuietHoursSettingsPolicy.TryValidate(_enabled.IsToggled, start, end, out var validationError))
         {
-            _status.Text = "Start and end times must be different.";
+            _status.Text = validationError;
             return;
         }
         _busy = true;
