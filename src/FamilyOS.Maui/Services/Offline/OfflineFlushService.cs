@@ -34,6 +34,8 @@ public sealed class OfflineFlushService
             foreach (var item in queue.ToList())
             {
                 ct.ThrowIfCancellationRequested();
+                if (!OfflineReplayResponsePolicy.CanReplay(item.RequiresUserAction))
+                    return flushed;
                 try
                 {
                     using var req = new HttpRequestMessage(new HttpMethod(item.Method), OfflineMutationUrl.Create(FamilyOsEndpointConfiguration.Current.ApiBaseUri, item.Path));
@@ -65,7 +67,11 @@ public sealed class OfflineFlushService
                             throw new ArgumentOutOfRangeException(nameof(disposition), disposition, "Unknown offline replay disposition.");
                     }
                 }
-                catch
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception)
                 {
                     _store.BumpAttempt(item.Id);
                     _store.MarkOffline();
