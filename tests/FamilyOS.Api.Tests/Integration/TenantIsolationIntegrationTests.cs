@@ -103,7 +103,7 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
             linkedTaskId = (Guid?)null,
             linkedRequestId = (Guid?)null
         });
-        Assert.Equal(HttpStatusCode.OK, createEvent.StatusCode);
+        Assert.True(createEvent.StatusCode == HttpStatusCode.OK, $"Calendar event creation failed ({(int)createEvent.StatusCode}): {await createEvent.Content.ReadAsStringAsync()}");
 
         using var eventJson = JsonDocument.Parse(await createEvent.Content.ReadAsStringAsync());
         var eventId = eventJson.RootElement.GetProperty("id").GetGuid();
