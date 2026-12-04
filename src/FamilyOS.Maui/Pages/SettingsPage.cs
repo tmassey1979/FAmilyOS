@@ -37,7 +37,13 @@ public sealed class SettingsPage : ContentPage
     private readonly Button _save = new() { Text = "Save quiet hours" };
     private readonly Button _refresh = new() { Text = "Refresh" };
     private readonly Button _resetFamily = new() { Text = "Reset family data", TextColor = Colors.White, BackgroundColor = (Color)Application.Current!.Resources["AccentDanger"], IsVisible = false };
+    private readonly Border _resetCard;
     private bool _busy;
+#if DEBUG
+    private const bool IsDebugBuild = true;
+#else
+    private const bool IsDebugBuild = false;
+#endif
 
     public SettingsPage(MeApiClient me, FamilyApiClient family, IThemeService theme)
     {
@@ -170,6 +176,7 @@ public sealed class SettingsPage : ContentPage
             }
         };
         resetCard.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
+        _resetCard = resetCard;
         var toolbar = new HorizontalStackLayout { Spacing = 8, Children = { _refresh } };
         Content = new RefreshView
         {
@@ -255,7 +262,10 @@ public sealed class SettingsPage : ContentPage
             _googleDisconnect.IsVisible = google?.Configured == true && google.Connected;
             _account.Text = $"Role: {me.Role ?? "Member"}\nMember ID: {me.MemberId?.ToString("D") ?? "Unavailable"}";
             _household.Text = $"{family.Name}\n{family.Members.Count(x => x.IsActive)} active members";
-            _resetFamily.IsVisible = string.Equals(me.Role, "Owner", StringComparison.OrdinalIgnoreCase);
+            _resetFamily.IsVisible = SettingsAccessPolicy.CanResetFamilyData(
+                isDebugBuild: IsDebugBuild,
+                isOwner: string.Equals(me.Role, "Owner", StringComparison.OrdinalIgnoreCase));
+            _resetCard.IsVisible = _resetFamily.IsVisible;
             _themePreference.SelectedIndex = SettingsThemePreferencePolicy.GetSelectedIndex(_theme.Preference.ToString());
             _enabled.IsToggled = quiet.Enabled;
             _start.Time = TimeSpan.FromMinutes(quiet.StartMinutes ?? 1320);
@@ -360,7 +370,11 @@ public sealed class SettingsPage : ContentPage
 
     private async Task ResetFamilyAsync()
     {
-        if (_busy) return;
+#if !DEBUG
+        _status.Text = "Family data reset is available only in debug builds.";
+        return;
+#else
+        if (!_resetFamily.IsVisible || _busy) return;
         var typed = await DisplayPromptAsync(
             "Reset family data",
             "This permanently deletes household locations, history, tasks, messages, calendar data, invitations and other family records. All sign-in accounts are preserved.\n\nType RESET FAMILY exactly to continue.",
@@ -395,6 +409,7 @@ public sealed class SettingsPage : ContentPage
             _busy = false;
             _resetFamily.IsEnabled = true;
         }
+#endif
     }
 
     private async Task SaveAsync()
