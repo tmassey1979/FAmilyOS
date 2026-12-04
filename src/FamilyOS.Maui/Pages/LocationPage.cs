@@ -586,39 +586,69 @@ public sealed class LocationPage : ContentPage
         Guid viewerMemberId, bool enabled, string displayName, Switch accessSwitch, Label state)
     {
         if (!_updatingViewerGrants.Add(viewerMemberId)) return;
+        var previousValue = !enabled;
         accessSwitch.IsEnabled = false;
         _viewerStatus.Text = $"Saving location access for {displayName}…";
 
         try
         {
             await _api.SetLocationViewerAsync(viewerMemberId, enabled);
-            var refreshed = await LoadViewerGrantsAsync();
+
+            // Re-read the persisted server state before presenting the change as saved.
+            var viewers = await _api.GetLocationViewersAsync();
+            var savedViewer = viewers.FirstOrDefault(x => x.MemberId == viewerMemberId);
+            if (savedViewer is null)
+                throw new InvalidOperationException("The server did not return this household member in the location access list.");
+
+            _loadingViewerSwitches = true;
+            accessSwitch.IsToggled = savedViewer.CanView;
+            _loadingViewerSwitches = false;
+            state.Text = savedViewer.CanView ? "Allowed" : "Not allowed";
+            _hasViewerGrant = viewers.Any(x => x.CanView);
+            RefreshState();
+
             await LoadHistoryConsentAsync();
             await RefreshFamilyLocationsAsync();
-            if (refreshed)
-            {
-                _viewerStatus.Text = enabled
-                    ? $"{displayName} is allowed to see the locations you share."
-                    : $"{displayName} can no longer see your location.";
-            }
-            else
-            {
-                _viewerStatus.Text = $"The access change for {displayName} was saved, but the list could not be refreshed. Tap refresh or reopen Location settings to verify.";
-            }
+            _viewerStatus.Text = savedViewer.CanView
+                ? $"{displayName} is allowed to see the locations you share."
+                : $"{displayName} can no longer see your location.";
         }
         catch (Exception ex)
         {
+            // The write may have succeeded even if the confirmation read failed.
+            // Reconcile from the server rather than assuming the requested value.
+            try
+            {
+                var viewers = await _api.GetLocationViewersAsync();
+                var currentViewer = viewers.FirstOrDefault(x => x.MemberId == viewerMemberId);
+                if (currentViewer is not null)
+                {
+                    _loadingViewerSwitches = true;
+                    accessSwitch.IsToggled = currentViewer.CanView;
+                    _loadingViewerSwitches = false;
+                    state.Text = currentViewer.CanView ? "Allowed" : "Not allowed";
+                    _hasViewerGrant = viewers.Any(x => x.CanView);
+                    accessSwitch.IsEnabled = true;
+                    RefreshState();
+                    _viewerStatus.Text = $"Server state confirmed: {displayName} is {(currentViewer.CanView ? "allowed" : "not allowed")} to view your location. The original operation reported: {ex.Message}";
+                    return;
+                }
+            }
+            catch
+            {
+                // Keep the control disabled below when persisted state cannot be verified.
+            }
+
             _loadingViewerSwitches = true;
-            accessSwitch.IsToggled = !enabled;
+            accessSwitch.IsToggled = previousValue;
             _loadingViewerSwitches = false;
-            state.Text = !enabled ? "Allowed" : "Not allowed";
-            accessSwitch.IsEnabled = true;
-            _viewerStatus.Text = $"Could not save access for {displayName}. The previous setting has been restored. {ex.Message}";
+            state.Text = "State not verified";
+            accessSwitch.IsEnabled = false;
+            _viewerStatus.Text = $"Could not verify the saved access for {displayName}. This control is disabled until the access list can be reloaded. {ex.Message}";
         }
         finally
         {
             _updatingViewerGrants.Remove(viewerMemberId);
-            accessSwitch.IsEnabled = true;
         }
     }
 
