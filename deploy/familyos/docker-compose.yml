@@ -114,7 +114,7 @@ services:
       ASPNETCORE_URLS: http://+:5080
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-familyos};Username=${POSTGRES_USER:-familyos};Password=${POSTGRES_PASSWORD}"
       Keycloak__Authority: "https://auth.${DOMAIN}/realms/familyos"
-      Keycloak__MetadataAddress: "http://keycloak:8080/realms/familyos/.well-known/openid-configuration"
+      Keycloak__MetadataAddress: "https://auth.${DOMAIN}/realms/familyos/.well-known/openid-configuration"
       Keycloak__Audience: familyos-mobile
       Seed__Enabled: ${SEED_ENABLED:-true}
       Database__MigrateOnStartup: ${DATABASE_MIGRATE_ON_STARTUP:-true}
