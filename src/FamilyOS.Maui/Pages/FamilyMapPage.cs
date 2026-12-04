@@ -49,6 +49,7 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
     private Guid? _requestedMemberId;
     private bool _sharingEnabled;
     private bool _loadingShareToggle;
+    private bool _savingShareToggle;
     private readonly Switch _shareToggle = new() { HorizontalOptions = LayoutOptions.Start };
     private readonly Label _shareLabel = new() { FontSize = 13, VerticalOptions = LayoutOptions.Center };
     private readonly Button _shareNow = new() { Text = "Share now", FontSize = 13 };
@@ -104,7 +105,7 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
         _showTrips.Clicked += async (_, _) => await ShowTripsAsync();
         _shareToggle.Toggled += async (_, e) =>
         {
-            if (!_loadingShareToggle)
+            if (!_loadingShareToggle && !_savingShareToggle)
                 await SetSharingAsync(e.Value);
         };
         _shareNow.Clicked += async (_, _) => await ShareNowAsync();
@@ -274,6 +275,12 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
 
     private async Task SetSharingAsync(bool enabled)
     {
+        if (_savingShareToggle) return;
+        _savingShareToggle = true;
+        _shareToggle.IsEnabled = false;
+        var stateConfirmed = false;
+        var stateUnverified = false;
+
         try
         {
             if (enabled)
@@ -283,23 +290,12 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
                     "Only people you allow in Location settings can see coordinates you share. Nothing is sent until you tap Share now or start continuous tracking.",
                     "Turn on sharing",
                     "Cancel");
-                if (!ok)
+                if (!ok) return;
+
+                if (!_deviceLocation.IsEnabled && !await _deviceLocation.EnableAsync())
                 {
-                    _loadingShareToggle = true;
-                    _shareToggle.IsToggled = false;
-                    _loadingShareToggle = false;
+                    await DisplayAlert("Permission needed", "Allow location access on this device to share.", "OK");
                     return;
-                }
-                if (!_deviceLocation.IsEnabled)
-                {
-                    if (!await _deviceLocation.EnableAsync())
-                    {
-                        await DisplayAlert("Permission needed", "Allow location access on this device to share.", "OK");
-                        _loadingShareToggle = true;
-                        _shareToggle.IsToggled = false;
-                        _loadingShareToggle = false;
-                        return;
-                    }
                 }
             }
             else
@@ -309,21 +305,15 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
                     "Your last shared coordinates will be removed from the household map.",
                     "Stop sharing",
                     "Cancel");
-                if (!ok)
-                {
-                    _loadingShareToggle = true;
-                    _shareToggle.IsToggled = true;
-                    _loadingShareToggle = false;
-                    return;
-                }
+                if (!ok) return;
             }
 
             var result = await _api.SetLocationSharingAsync(enabled);
             _sharingEnabled = result.SharingEnabled;
+            stateConfirmed = true;
             _loadingShareToggle = true;
             _shareToggle.IsToggled = _sharingEnabled;
             _loadingShareToggle = false;
-            UpdateShareUi();
             _status.Text = _sharingEnabled
                 ? "Sharing is on. Tap Share now to publish your current position."
                 : "Sharing is off. Your pin is only local until you turn it on again.";
@@ -331,11 +321,39 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
         }
         catch (Exception ex)
         {
-            _loadingShareToggle = true;
-            _shareToggle.IsToggled = _sharingEnabled;
-            _loadingShareToggle = false;
-            _status.Text = $"Could not update sharing: {ex.Message}";
-            UpdateShareUi();
+            // The server may have saved the change even if the response was lost.
+            try
+            {
+                var current = await _api.GetLocationConsentAsync();
+                _sharingEnabled = current.SharingEnabled;
+                stateConfirmed = true;
+                _loadingShareToggle = true;
+                _shareToggle.IsToggled = _sharingEnabled;
+                _loadingShareToggle = false;
+                _status.Text = $"Sharing state reloaded from FamilyOS. {ex.Message}";
+            }
+            catch
+            {
+                _status.Text = "Could not confirm whether sharing changed. Reopen Location settings when connected to verify the saved state.";
+                stateUnverified = true;
+            }
+        }
+        finally
+        {
+            _savingShareToggle = false;
+            if (stateConfirmed)
+                UpdateShareUi();
+            else if (!stateUnverified)
+            {
+                _loadingShareToggle = true;
+                _shareToggle.IsToggled = _sharingEnabled;
+                _loadingShareToggle = false;
+                _shareToggle.IsEnabled = true;
+            }
+            else
+            {
+                _shareToggle.IsEnabled = false;
+            }
         }
     }
 

@@ -40,6 +40,8 @@ public sealed class OnboardingPage : ContentPage
     private InvitePreviewDto? _currentInvite;
     private SubscriptionPlan? _activePlan;
 
+    public event EventHandler? HouseholdReady;
+
     public OnboardingPage(
         IAuthSessionService auth,
         OnboardingApiClient api,
@@ -365,7 +367,10 @@ public sealed class OnboardingPage : ContentPage
     {
         _status.Text = message;
         await DisplayAlertAsync("FamilyOS", message, "Continue");
-        await Shell.Current.GoToAsync(destination);
+        if (Shell.Current is null)
+            HouseholdReady?.Invoke(this, EventArgs.Empty);
+        else
+            await Shell.Current.GoToAsync(destination);
     }
 
     private void ShowChoiceStep()

@@ -7,6 +7,7 @@ using JwtRegisteredClaimNames = System.IdentityModel.Tokens.Jwt.JwtRegisteredCla
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using FamilyOS.Api.Hubs;
+using FamilyOS.Api.Configuration;
 using FamilyOS.Api.Middleware;
 using FamilyOS.Api.Observability;
 using FamilyOS.Application.Calendar;
@@ -20,6 +21,7 @@ using FamilyOS.Infrastructure.Persistence;
 using FamilyOS.Infrastructure.Seed;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
@@ -101,11 +103,9 @@ try
         });
     });
 
-    var keycloakAuthority = builder.Configuration["Keycloak:Authority"]
-        ?? "http://localhost:8080/realms/familyos";
+    var keycloakAuthority = KeycloakConfiguration.ResolveAuthority(builder.Environment, builder.Configuration);
 
-    var useDevBypass = builder.Environment.IsDevelopment()
-        || string.Equals(builder.Configuration["Auth:UseDevBypass"], "true", StringComparison.OrdinalIgnoreCase);
+    var useDevBypass = DevelopmentAuthenticationPolicy.IsEnabled(builder.Environment, builder.Configuration);
 
     var authBuilder = builder.Services.AddAuthentication(options =>
     {
@@ -124,10 +124,14 @@ try
     authBuilder.AddJwtBearer(options =>
     {
         options.MapInboundClaims = false;
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = SignalRJwtBearerEvents.HandleMessageReceived
+        };
         options.Authority = keycloakAuthority;
-        options.RequireHttpsMetadata = false;
-        var metadata = builder.Configuration["Keycloak:MetadataAddress"];
-        if (!string.IsNullOrWhiteSpace(metadata))
+        options.RequireHttpsMetadata = KeycloakConfiguration.RequiresHttpsMetadata(builder.Environment);
+        var metadata = KeycloakConfiguration.ResolveMetadataAddress(builder.Environment, builder.Configuration);
+        if (metadata is not null)
             options.MetadataAddress = metadata;
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -210,16 +214,16 @@ try
 
     app.MapControllers();
     app.MapHub<FamilyChatHub>("/hubs/chat");
-    app.MapMetrics();
+    app.MapMetrics().AllowAnonymous();
 
     app.MapHealthChecks("/health", new HealthCheckOptions
     {
         ResponseWriter = WriteMinimalHealth
-    });
+    }).AllowAnonymous();
     app.MapHealthChecks("/health/ready", new HealthCheckOptions
     {
         ResponseWriter = WriteDetailedHealth
-    });
+    }).AllowAnonymous();
 
     app.MapGet("/api/me", async (ICurrentUserService current, CancellationToken ct) =>
     {
@@ -308,11 +312,7 @@ try
         return Results.Ok(new { ok = true, status });
     }).AllowAnonymous();
 
-    var seedEnabled = app.Environment.IsDevelopment()
-        || string.Equals(app.Configuration["Seed:Enabled"], "true", StringComparison.OrdinalIgnoreCase);
-    if (seedEnabled)
-        await SeedData.InitializeAsync(app.Services);
-
+    // Apply compatibility schema checks before any optional seed data writes.
     using (var schemaScope = app.Services.CreateScope())
     {
         var db = schemaScope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
@@ -325,9 +325,14 @@ try
         await EnsureMealNominationSchema.RunAsync(db, schemaLog);
         await EnsureLocationSchema.RunAsync(db, schemaLog);
         await EnsureAvatarSchema.RunAsync(db, schemaLog);
+        await EnsureQuietHoursSchema.RunAsync(db, schemaLog);
         await EnsureTaskSchema.RunAsync(db, schemaLog);
         await EnsureFinanceSchema.RunAsync(db, schemaLog);
     }
+
+    var seedEnabled = DevelopmentSeedPolicy.IsEnabled(app.Environment, app.Configuration);
+    if (seedEnabled)
+        await SeedData.InitializeAsync(app.Services);
 
     var avatarsRoot = Path.Combine(app.Environment.ContentRootPath, "avatars");
     Directory.CreateDirectory(avatarsRoot);
@@ -349,6 +354,8 @@ try
 catch (Exception ex)
 {
     Log.Fatal(ex, "Application terminated unexpectedly");
+    Console.Error.WriteLine(ex);
+    throw;
 }
 finally
 {

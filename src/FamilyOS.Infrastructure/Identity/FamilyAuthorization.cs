@@ -90,8 +90,10 @@ public static class FamilyAuthorizationExtensions
             options.AddPolicy(FamilyAuthPolicies.OwnerOnly, p =>
                 p.RequireAuthenticatedUser().AddRequirements(new MinRoleRequirement(FamilyRole.Owner)));
 
-            // Default: authenticated is enough; controllers opt into FamilyMember
-            options.FallbackPolicy = null;
+            // Fail closed for new endpoints. Public endpoints must opt in with AllowAnonymous.
+            options.FallbackPolicy = new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .Build();
         });
 
         return services;

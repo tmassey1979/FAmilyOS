@@ -56,37 +56,8 @@ jobs:
       - name: Test design tokens and controls contract
         run: dotnet test tests/FamilyOS.Maui.Tests/FamilyOS.Maui.Tests.csproj -c Release
 
-  validate-mobile:
-    name: Typecheck Expo mobile client
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: mobile/package-lock.json
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Expand or seed mobile brand assets
-        run: |
-          python3 scripts/expand-assets.py || true
-          python3 scripts/seed-brand-assets.py || true
-      - name: Install dependencies and typecheck
-        working-directory: mobile
-        run: |
-          # Prefer npm ci when package-lock.json is complete; fall back if lock is truncated.
-          if npm ci; then
-            npx tsc --noEmit
-          else
-            echo "::warning::npm ci failed (lock out of sync); falling back to npm install"
-            npm install
-            npx tsc --noEmit
-          fi
-
   build-server-images:
-    needs: [validate-api, validate-maui, validate-mobile]
+    needs: [validate-api, validate-maui]
     name: Build API + Keycloak images
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -144,7 +115,7 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/familyos-keycloak:${{ github.sha }}
 
   build-android:
-    needs: [validate-api, validate-maui, validate-mobile]
+    needs: [validate-api, validate-maui]
     name: Build versioned MAUI Android APK
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -212,10 +183,11 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
         run: |
           set -euo pipefail
           KEYSTORE_PATH="$RUNNER_TEMP/familyos-release.jks"
-          if [[ -n "${ANDROID_KEYSTORE_BASE64:-}" && -n "${ANDROID_KEYSTORE_PASSWORD:-}" && -n "${ANDROID_KEY_ALIAS:-}" && -n "${ANDROID_KEY_PASSWORD:-}" ]]; then
+          if [[ -n "${ANDROID_KEYSTORE_BASE64:-}" && -n "${ANDROID_KEYSTORE_PASSWORD:-}" && -n "${ANDROID_KEY_ALIAS:-}" && -n "${ANDROID_KEY_PASSWORD:-}" && -n "${ANDROID_CERT_SHA256:-}" ]]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
             ls -la "$KEYSTORE_PATH"
             echo "KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
@@ -225,23 +197,9 @@ jobs:
             echo "mode=release" >> "$GITHUB_OUTPUT"
             echo "Using repository release keystore (upgrade-compatible)."
           else
-            echo "::warning::Release keystore secrets missing."
-            echo "::warning::Generating ephemeral CI keystore so the APK still builds."
-            KEYSTORE_PASS="familyos-ci"
-            KEY_ALIAS="familyos"
-            keytool -genkeypair -v \
-              -keystore "$KEYSTORE_PATH" \
-              -storepass "$KEYSTORE_PASS" \
-              -keypass "$KEYSTORE_PASS" \
-              -alias "$KEY_ALIAS" \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=FamilyOS CI, OU=CI, O=FamilyOS, L=Local, S=NA, C=US"
-            ls -la "$KEYSTORE_PATH"
-            echo "KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
-            echo "STORE_PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"
-            echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-            echo "KEY_PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"
-            echo "mode=ci-ephemeral" >> "$GITHUB_OUTPUT"
+            echo "::error::Release signing secrets are required. Refusing to publish an APK signed with an ephemeral key."
+            echo "::error::Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD, and ANDROID_CERT_SHA256."
+            exit 1
           fi
 
       - name: Publish signed MAUI Release APK
@@ -260,6 +218,23 @@ jobs:
             -p:AndroidSigningStorePass="$STORE_PASS" \
             -p:AndroidSigningKeyAlias="$KEY_ALIAS" \
             -p:AndroidSigningKeyPass="$KEY_PASS"
+
+      - name: Verify approved Android release signer
+        env:
+          ANDROID_CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find src/FamilyOS.Maui/bin/Release/net11.0-android -type f -name '*Signed.apk' -print -quit)
+          test -n "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          ACTUAL=$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print tolower($2); exit}' | tr -d ':[:space:]')
+          EXPECTED=$(printf '%s' "$ANDROID_CERT_SHA256" | tr '[:upper:]' '[:lower:]' | tr -d ':[:space:]')
+          if [[ -z "$EXPECTED" || "$ACTUAL" != "$EXPECTED" ]]; then
+            echo "::error::APK signer fingerprint does not match the approved production certificate."
+            exit 1
+          fi
+          echo "Verified approved production signer fingerprint."
 
       - name: Stage versioned APK
         id: apk
@@ -303,7 +278,7 @@ jobs:
   publish-coordinated-release:
     name: Publish release with installable MAUI APK
     needs: [build-android, deploy-server]
-    if: github.ref == 'refs/heads/main' && needs.build-android.result == 'success' && needs.deploy-server.result == 'success'
+    if: github.ref == 'refs/heads/main' && needs.build-android.result == 'success' && needs.build-android.outputs.signing_mode == 'release' && needs.deploy-server.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write

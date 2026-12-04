@@ -1,3 +1,5 @@
+using FamilyOS.Maui.Services.Api;
+using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -8,7 +10,7 @@ namespace FamilyOS.Maui.Services;
 /// <summary>REST chat client; household membership is enforced by the API.</summary>
 public sealed class ChatApiClient
 {
-    private static readonly Uri ApiBaseUri = new("https://api.18.226.226.118.sslip.io/");
+    private static readonly Uri ApiBaseUri = FamilyOsEndpointConfiguration.Current.ApiBaseUri;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
     private readonly IAuthSessionService _auth;
@@ -50,27 +52,9 @@ public sealed class ChatApiClient
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (!response.IsSuccessStatusCode)
         {
-            var message = response.StatusCode switch
-            {
-                HttpStatusCode.Unauthorized => "Your session has expired. Sign in again.",
-                HttpStatusCode.Forbidden => "Your account cannot access this household's chat.",
-                HttpStatusCode.NotFound => "The family chat channel could not be found.",
-                _ => $"FamilyOS could not complete the chat request (HTTP {(int)response.StatusCode})."
-            };
-            try
-            {
-                var payload = await response.Content.ReadAsStringAsync(timeout.Token);
-                using var document = JsonDocument.Parse(payload);
-                foreach (var key in new[] { "detail", "error", "title" })
-                    if (document.RootElement.TryGetProperty(key, out var value)
-                        && value.ValueKind == JsonValueKind.String
-                        && !string.IsNullOrWhiteSpace(value.GetString()))
-                    {
-                        message = value.GetString()!;
-                        break;
-                    }
-            }
-            catch (JsonException) { }
+            var body = await response.Content.ReadAsStringAsync(timeout.Token);
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, body, "FamilyOS could not complete the chat request.");
             throw new FamilyApiException(response.StatusCode, message);
         }
 

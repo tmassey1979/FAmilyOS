@@ -1,3 +1,5 @@
+using FamilyOS.Maui.Services.Api;
+using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -8,7 +10,7 @@ namespace FamilyOS.Maui.Services;
 /// <summary>Budget envelopes, accounts, bills, and allowances against /api/finance.</summary>
 public sealed class FinanceApiClient
 {
-    private static readonly Uri ApiBaseUri = new("https://api.18.226.226.118.sslip.io/");
+    private static readonly Uri ApiBaseUri = FamilyOsEndpointConfiguration.Current.ApiBaseUri;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
     private readonly IAuthSessionService _auth;
@@ -228,13 +230,8 @@ public sealed class FinanceApiClient
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(timeout.Token);
-            var message = response.StatusCode switch
-            {
-                HttpStatusCode.Unauthorized => "Your session has expired. Sign in again.",
-                HttpStatusCode.Forbidden => "Your account cannot manage this household budget.",
-                HttpStatusCode.BadRequest when !string.IsNullOrWhiteSpace(body) => TrimApiMessage(body),
-                _ => $"FamilyOS could not complete the finance request (HTTP {(int)response.StatusCode})."
-            };
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, body, "FamilyOS could not complete the finance request.");
             throw new FamilyApiException(response.StatusCode, message);
         }
 
@@ -246,13 +243,6 @@ public sealed class FinanceApiClient
         if (data is null)
             throw new InvalidOperationException("The FamilyOS finance API returned an empty response.");
         return data;
-    }
-
-    private static string TrimApiMessage(string body)
-    {
-        body = body.Trim();
-        if (body.Length > 240) body = body[..240] + "…";
-        return body;
     }
 
     private sealed record ApplyDueResult(int Applied);

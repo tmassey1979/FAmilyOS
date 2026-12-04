@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Configuration;
 namespace FamilyOS.Maui.Services.Api;
 
 /// <summary>
@@ -11,14 +12,11 @@ public sealed class AuthSession : IAuthSession
     private const string KeyToken = "familyos.api.accessToken";
     private const string KeyDevUser = "familyos.api.devUser";
 
-#if DEBUG
-    private string _baseUrl = "http://10.0.2.2:5080"; // Android emulator → host loopback
-#else
-    private string _baseUrl = "https://api.18.226.226.118.sslip.io";
-#endif
+    private string _baseUrl = string.Empty;
 
     public AuthSession()
     {
+        _baseUrl = FamilyOsEndpointConfiguration.Current.ApiBaseUri.ToString().TrimEnd('/');
         var savedBase = Preferences.Default.Get(KeyBaseUrl, string.Empty);
         if (!string.IsNullOrWhiteSpace(savedBase))
             _baseUrl = savedBase.Trim().TrimEnd('/');

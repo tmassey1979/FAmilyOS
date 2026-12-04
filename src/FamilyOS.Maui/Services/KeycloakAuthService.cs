@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Net.Sockets;
 using System.Text.Json.Serialization;
+using FamilyOS.Maui.Configuration;
 using Microsoft.Maui.Authentication;
 using Microsoft.Maui.Storage;
 using Microsoft.Maui.Networking;
@@ -23,7 +24,7 @@ public interface IAuthSessionService
 /// </summary>
 public sealed class KeycloakAuthService : IAuthSessionService
 {
-    public const string Authority = "https://auth.18.226.226.118.sslip.io/realms/familyos";
+    public static string Authority => FamilyOsEndpointConfiguration.Current.KeycloakAuthority;
     public const string ClientId = "familyos-mobile";
     public const string RedirectUri = "familyos://auth";
 

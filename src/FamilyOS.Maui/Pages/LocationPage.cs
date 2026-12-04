@@ -1,4 +1,5 @@
 using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Controls;
 
 namespace FamilyOS.Maui.Pages;
 
@@ -130,63 +131,36 @@ public sealed class LocationPage : ContentPage
             Children = { _update, _disable }
         };
 
-        var historyRow = new HorizontalStackLayout
-        {
-            Spacing = 12,
-            VerticalOptions = LayoutOptions.Center,
-            Children =
-            {
-                new Label { Text = "Save location history", VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.FillAndExpand },
-                _historySwitch
-            }
-        };
-        var batteryRow = new HorizontalStackLayout
-        {
-            Spacing = 12,
-            VerticalOptions = LayoutOptions.Center,
-            Children =
-            {
-                new Label { Text = "Share battery status", VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.FillAndExpand },
-                _batterySwitch
-            }
-        };
+        var historyRow = SettingsControlFactory.CreateSwitchRow("Save location history", _historySwitch);
+        var batteryRow = SettingsControlFactory.CreateSwitchRow("Share battery status", _batterySwitch);
 
-        var deviceCard = BuildSection(
+        var deviceCard = SettingsControlFactory.CreateCollapsibleSection(
             "Device location",
             "Controls whether this device can provide a location fix.",
             false,
             _consentStatus, _enable, deviceActions, _fixStatus);
 
-        var sharingCard = BuildSection(
+        var sharingCard = SettingsControlFactory.CreateCollapsibleSection(
             "Household sharing",
             "Choose who can see your shared location. Sharing does not start tracking.",
             true,
             _sharingStatus,
-            new HorizontalStackLayout
-            {
-                Spacing = 12,
-                VerticalOptions = LayoutOptions.Center,
-                Children =
-                {
-                    new Label { Text = "Allow household location sharing", VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.FillAndExpand },
-                    _sharingSwitch
-                }
-            },
+            SettingsControlFactory.CreateSwitchRow("Allow household location sharing", _sharingSwitch),
             _viewerStatus, _viewerControls, _shareNow);
 
-        var trackingCard = BuildSection(
+        var trackingCard = SettingsControlFactory.CreateCollapsibleSection(
             "Live tracking",
             "Updates your location while the Android tracking service is running.",
             false,
             _trackingStatus, _startTracking, _stopTracking);
 
-        var privacyCard = BuildSection(
+        var privacyCard = SettingsControlFactory.CreateCollapsibleSection(
             "History & battery",
             "Optional details. These settings are separate from live location access.",
             false,
             historyRow, _historyStatus, _clearHistory, batteryRow, _batteryStatus);
 
-        var householdCard = BuildSection(
+        var householdCard = SettingsControlFactory.CreateCollapsibleSection(
             "Household locations",
             "Recent locations shared with you by other members.",
             false,
@@ -213,47 +187,6 @@ public sealed class LocationPage : ContentPage
         };
 
         RefreshState();
-    }
-
-    private static Border BuildSection(string title, string description, bool expanded, params View[] content)
-    {
-        var toggle = new Button
-        {
-            Text = $"{title}  {(expanded ? "−" : "+")}",
-            FontSize = 16,
-            FontAttributes = FontAttributes.Bold,
-            HorizontalOptions = LayoutOptions.Fill,
-            Padding = new Thickness(8, 6)
-        };
-        toggle.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
-
-        var caption = new Label
-        {
-            Text = description,
-            FontSize = 12,
-            LineBreakMode = LineBreakMode.WordWrap
-        };
-        caption.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
-
-        var body = new VerticalStackLayout { Spacing = 9, IsVisible = expanded };
-        body.Children.Add(caption);
-        foreach (var view in content)
-            body.Children.Add(view);
-
-        toggle.Clicked += (_, _) =>
-        {
-            body.IsVisible = !body.IsVisible;
-            toggle.Text = $"{title}  {(body.IsVisible ? "−" : "+")}";
-        };
-
-        var stack = new VerticalStackLayout { Spacing = 8, Children = { toggle, body } };
-        var card = new Border
-        {
-            Padding = new Thickness(12),
-            Content = stack
-        };
-        card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        return card;
     }
 
     protected override async void OnAppearing()
@@ -586,39 +519,73 @@ public sealed class LocationPage : ContentPage
         Guid viewerMemberId, bool enabled, string displayName, Switch accessSwitch, Label state)
     {
         if (!_updatingViewerGrants.Add(viewerMemberId)) return;
+        var previousValue = !enabled;
+        var stateVerified = false;
         accessSwitch.IsEnabled = false;
         _viewerStatus.Text = $"Saving location access for {displayName}…";
 
         try
         {
             await _api.SetLocationViewerAsync(viewerMemberId, enabled);
-            var refreshed = await LoadViewerGrantsAsync();
+
+            // Re-read the persisted server state before presenting the change as saved.
+            var viewers = await _api.GetLocationViewersAsync();
+            var savedViewer = viewers.FirstOrDefault(x => x.MemberId == viewerMemberId);
+            if (savedViewer is null)
+                throw new InvalidOperationException("The server did not return this household member in the location access list.");
+
+            stateVerified = true;
+            _loadingViewerSwitches = true;
+            accessSwitch.IsToggled = savedViewer.CanView;
+            _loadingViewerSwitches = false;
+            state.Text = savedViewer.CanView ? "Allowed" : "Not allowed";
+            _hasViewerGrant = viewers.Any(x => x.CanView);
+            RefreshState();
+
             await LoadHistoryConsentAsync();
             await RefreshFamilyLocationsAsync();
-            if (refreshed)
-            {
-                _viewerStatus.Text = enabled
-                    ? $"{displayName} is allowed to see the locations you share."
-                    : $"{displayName} can no longer see your location.";
-            }
-            else
-            {
-                _viewerStatus.Text = $"The access change for {displayName} was saved, but the list could not be refreshed. Tap refresh or reopen Location settings to verify.";
-            }
+            _viewerStatus.Text = savedViewer.CanView
+                ? $"{displayName} is allowed to see the locations you share."
+                : $"{displayName} can no longer see your location.";
         }
         catch (Exception ex)
         {
+            // The write may have succeeded even if the confirmation read failed.
+            // Reconcile from the server rather than assuming the requested value.
+            try
+            {
+                var viewers = await _api.GetLocationViewersAsync();
+                var currentViewer = viewers.FirstOrDefault(x => x.MemberId == viewerMemberId);
+                if (currentViewer is not null)
+                {
+                    stateVerified = true;
+                    _loadingViewerSwitches = true;
+                    accessSwitch.IsToggled = currentViewer.CanView;
+                    _loadingViewerSwitches = false;
+                    state.Text = currentViewer.CanView ? "Allowed" : "Not allowed";
+                    _hasViewerGrant = viewers.Any(x => x.CanView);
+                    accessSwitch.IsEnabled = true;
+                    RefreshState();
+                    _viewerStatus.Text = $"Server state confirmed: {displayName} is {(currentViewer.CanView ? "allowed" : "not allowed")} to view your location. The original operation reported: {ex.Message}";
+                    return;
+                }
+            }
+            catch
+            {
+                // Keep the control disabled below when persisted state cannot be verified.
+            }
+
             _loadingViewerSwitches = true;
-            accessSwitch.IsToggled = !enabled;
+            accessSwitch.IsToggled = previousValue;
             _loadingViewerSwitches = false;
-            state.Text = !enabled ? "Allowed" : "Not allowed";
-            accessSwitch.IsEnabled = true;
-            _viewerStatus.Text = $"Could not save access for {displayName}. The previous setting has been restored. {ex.Message}";
+            state.Text = "State not verified";
+            accessSwitch.IsEnabled = false;
+            _viewerStatus.Text = $"Could not verify the saved access for {displayName}. This control is disabled until the access list can be reloaded. {ex.Message}";
         }
         finally
         {
             _updatingViewerGrants.Remove(viewerMemberId);
-            accessSwitch.IsEnabled = true;
+            accessSwitch.IsEnabled = stateVerified;
         }
     }
 

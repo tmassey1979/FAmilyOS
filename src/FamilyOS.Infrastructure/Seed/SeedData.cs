@@ -20,7 +20,6 @@ public static class SeedData
         var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<FamilyOsDbContext>>();
 
-        await EnsureQuietHoursColumnsAsync(db, logger);
         await EnsureDeviceRegistrationsTableAsync(db, logger);
         await EnsureGoogleCalendarSchemaAsync(db, logger);
         await EnsureChatSchemaAsync(db, logger);
@@ -138,23 +137,6 @@ public static class SeedData
             await db.SaveChangesAsync();
             var after = await db.RequestTypeDefinitions.CountAsync();
             logger.LogInformation("Request type catalog updated: {Before} → {After}", before, after);
-        }
-    }
-
-    private static async Task EnsureQuietHoursColumnsAsync(FamilyOsDbContext db, ILogger logger)
-    {
-        try
-        {
-            await db.Database.ExecuteSqlRawAsync(
-                "ALTER TABLE familyos.\"FamilyMembers\" ADD COLUMN IF NOT EXISTS \"QuietHoursEnabled\" boolean NOT NULL DEFAULT false;" +
-                "ALTER TABLE familyos.\"FamilyMembers\" ADD COLUMN IF NOT EXISTS \"QuietHoursStartMinutes\" integer NULL;" +
-                "ALTER TABLE familyos.\"FamilyMembers\" ADD COLUMN IF NOT EXISTS \"QuietHoursEndMinutes\" integer NULL;");
-            logger.LogInformation("Quiet hours columns ensured on FamilyMembers");
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Could not ensure quiet hours columns (may already exist or non-Postgres)");
-            throw;
         }
     }
 

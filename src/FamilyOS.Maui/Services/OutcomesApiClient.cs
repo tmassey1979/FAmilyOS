@@ -1,3 +1,5 @@
+using FamilyOS.Maui.Services.Api;
+using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -7,7 +9,7 @@ namespace FamilyOS.Maui.Services;
 /// <summary>Reads household outcome metrics from the authenticated API.</summary>
 public sealed class OutcomesApiClient
 {
-    private static readonly Uri ApiBaseUri = new("https://api.18.226.226.118.sslip.io/");
+    private static readonly Uri ApiBaseUri = FamilyOsEndpointConfiguration.Current.ApiBaseUri;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
     private readonly IAuthSessionService _auth;
@@ -32,12 +34,9 @@ public sealed class OutcomesApiClient
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (!response.IsSuccessStatusCode)
         {
-            var message = response.StatusCode switch
-            {
-                HttpStatusCode.Unauthorized => "Your session has expired. Sign in again.",
-                HttpStatusCode.Forbidden => "Your account cannot view this household's outcomes.",
-                _ => $"FamilyOS could not load outcomes (HTTP {(int)response.StatusCode})."
-            };
+            var body = await response.Content.ReadAsStringAsync(timeout.Token);
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, body, "FamilyOS could not load household outcomes.");
             throw new FamilyApiException(response.StatusCode, message);
         }
 

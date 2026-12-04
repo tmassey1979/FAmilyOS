@@ -1,3 +1,5 @@
+using FamilyOS.Maui.Services.Api;
+using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -8,7 +10,7 @@ namespace FamilyOS.Maui.Services;
 /// <summary>Reads household details using the authenticated FamilyOS API.</summary>
 public sealed class FamilyApiClient
 {
-    private static readonly Uri ApiBaseUri = new("https://api.18.226.226.118.sslip.io/");
+    private static readonly Uri ApiBaseUri = FamilyOsEndpointConfiguration.Current.ApiBaseUri;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
     private readonly IAuthSessionService _auth;
@@ -171,7 +173,9 @@ public sealed class FamilyApiClient
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(timeout.Token);
-            throw new FamilyApiException(response.StatusCode, string.IsNullOrWhiteSpace(body) ? response.ReasonPhrase ?? "Request failed" : body);
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, body, "FamilyOS could not complete the household request.");
+            throw new FamilyApiException(response.StatusCode, message);
         }
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
         return await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, timeout.Token)
@@ -189,7 +193,9 @@ public sealed class FamilyApiClient
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(timeout.Token);
-            throw new FamilyApiException(response.StatusCode, string.IsNullOrWhiteSpace(body) ? response.ReasonPhrase ?? "Request failed" : body);
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, body, "FamilyOS could not complete the household request.");
+            throw new FamilyApiException(response.StatusCode, message);
         }
     }
 

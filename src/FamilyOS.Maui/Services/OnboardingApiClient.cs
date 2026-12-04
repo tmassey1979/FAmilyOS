@@ -1,3 +1,5 @@
+using FamilyOS.Maui.Services.Api;
+using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -11,7 +13,7 @@ namespace FamilyOS.Maui.Services;
 /// <summary>Household creation and invitation acceptance using existing API contracts.</summary>
 public sealed class OnboardingApiClient
 {
-    private static readonly Uri ApiBaseUri = new("https://api.18.226.226.118.sslip.io/");
+    private static readonly Uri ApiBaseUri = FamilyOsEndpointConfiguration.Current.ApiBaseUri;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
     private readonly IAuthSessionService _auth;
@@ -117,18 +119,10 @@ public sealed class OnboardingApiClient
         if (!response.IsSuccessStatusCode)
         {
             var responseBody = await response.Content.ReadAsStringAsync(timeout.Token);
-            var serverMessage = TryGetApiErrorMessage(responseBody);
-            var message = !string.IsNullOrWhiteSpace(serverMessage)
-                ? serverMessage
-                : response.StatusCode switch
-                {
-                    HttpStatusCode.Unauthorized => "Your sign-in has expired. Sign in again.",
-                    HttpStatusCode.Forbidden => "This account cannot complete that onboarding action.",
-                    HttpStatusCode.NotFound => "That invitation could not be found.",
-                    HttpStatusCode.Conflict => "FamilyOS rejected this request because of a conflict. The server did not provide details.",
-                    _ => $"FamilyOS could not complete onboarding (HTTP {(int)response.StatusCode})."
-                };
-            _diagnostics.RecordCheckpoint($"AUTH onboarding API rejected; http_status={(int)response.StatusCode}; server_detail_available={!string.IsNullOrWhiteSpace(serverMessage)}");
+            var serverMessage = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, responseBody, "FamilyOS could not complete onboarding.");
+            var message = serverMessage;
+            _diagnostics.RecordCheckpoint($"AUTH onboarding API rejected; http_status={(int)response.StatusCode}; response_body_available={!string.IsNullOrWhiteSpace(responseBody)}");
             throw new FamilyApiException(response.StatusCode, message);
         }
 
@@ -159,33 +153,6 @@ public sealed class OnboardingApiClient
                 $"elapsed_ms={elapsed.ElapsedMilliseconds}");
             throw;
         }
-    }
-
-    private static string? TryGetApiErrorMessage(string responseBody)
-    {
-        if (string.IsNullOrWhiteSpace(responseBody)) return null;
-
-        try
-        {
-            using var document = JsonDocument.Parse(responseBody);
-            var root = document.RootElement;
-            foreach (var property in new[] { "detail", "message", "error", "title" })
-            {
-                if (root.ValueKind == JsonValueKind.Object
-                    && root.TryGetProperty(property, out var value)
-                    && value.ValueKind == JsonValueKind.String)
-                {
-                    var message = value.GetString();
-                    if (!string.IsNullOrWhiteSpace(message)) return message;
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            // Some API errors are plain text rather than ProblemDetails JSON.
-        }
-
-        return responseBody.Length <= 500 ? responseBody : responseBody[..500];
     }
 
     private static TException? FindException<TException>(Exception exception)

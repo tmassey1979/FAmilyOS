@@ -1,3 +1,5 @@
+using FamilyOS.Maui.Configuration;
+using FamilyOS.Maui.Controls;
 using FamilyOS.Maui.Services;
 
 namespace FamilyOS.Maui.Pages;
@@ -7,6 +9,8 @@ public sealed class SettingsPage : ContentPage
 {
     private readonly MeApiClient _me;
     private readonly FamilyApiClient _family;
+    private readonly IThemeService _theme;
+    private readonly Picker _themePreference = new() { Title = "Choose appearance" };
     private readonly Label _account = new() { FontSize = 14 };
     private readonly Label _profileName = new() { FontSize = 20, FontAttributes = FontAttributes.Bold };
     private readonly Image _profilePhoto = new()
@@ -32,26 +36,41 @@ public sealed class SettingsPage : ContentPage
     private readonly TimePicker _start = new() { Time = new TimeSpan(22, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
     private readonly TimePicker _end = new() { Time = new TimeSpan(7, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
     private readonly Button _save = new() { Text = "Save quiet hours" };
-    private readonly Button _refresh = new() { Text = "Refresh" };
     private readonly Button _resetFamily = new() { Text = "Reset family data", TextColor = Colors.White, BackgroundColor = (Color)Application.Current!.Resources["AccentDanger"], IsVisible = false };
+    private readonly Border _resetCard;
     private bool _busy;
+#if DEBUG
+    private const bool IsDebugBuild = true;
+#else
+    private const bool IsDebugBuild = false;
+#endif
 
-    public SettingsPage(MeApiClient me, FamilyApiClient family)
+    public SettingsPage(MeApiClient me, FamilyApiClient family, IThemeService theme)
     {
         _me = me;
         _family = family;
+        _theme = theme;
         Title = "Settings";
         _save.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
-        _refresh.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         _resetFamily.Clicked += async (_, _) => await ResetFamilyAsync();
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         _account.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
         _household.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
         _save.Clicked += async (_, _) => await SaveAsync();
-        _refresh.Clicked += async (_, _) => await LoadAsync();
         _googleConnect.Clicked += async (_, _) => await ConnectGoogleCalendarAsync();
         _googleSync.Clicked += async (_, _) => await SyncGoogleCalendarAsync();
         _googleDisconnect.Clicked += async (_, _) => await DisconnectGoogleCalendarAsync();
+        _themePreference.ItemsSource = SettingsThemePreferencePolicy.Options.ToList();
+        _themePreference.SelectedIndex = SettingsThemePreferencePolicy.GetSelectedIndex(_theme.Preference.ToString());
+        _themePreference.SelectedIndexChanged += (_, _) =>
+        {
+            var name = SettingsThemePreferencePolicy.GetPreferenceName(_themePreference.SelectedIndex);
+            if (Enum.TryParse<AppThemePreference>(name, out var preference))
+            {
+                _theme.SetPreference(preference);
+                _status.Text = $"Appearance set to {name.ToLowerInvariant()}.";
+            }
+        };
 
         var heading = new Label { Text = "Settings", FontSize = 26, FontAttributes = FontAttributes.Bold };
         heading.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
@@ -67,68 +86,50 @@ public sealed class SettingsPage : ContentPage
         profileActions.Children.Add(editProfile);
         var profileCard = new Border { Padding = 16, Content = new VerticalStackLayout { Spacing = 10, Children = { new Label { Text = "My profile", FontSize = 18, FontAttributes = FontAttributes.Bold }, new HorizontalStackLayout { Spacing = 14, Children = { photoFrame, new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Children = { _profileName, new Label { Text = "Your name and photo shown to your family", FontSize = 12 } } } } }, profileActions } } };
         profileCard.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        var accountCard = Card("Account details", _account);
-        var familyCard = Card("Household", _household);
-        var quietHeading = new Label { Text = "Quiet hours", FontSize = 18, FontAttributes = FontAttributes.Bold };
-        quietHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
-        var toggleRow = new Grid
+        var appearanceCard = Card("Appearance", new VerticalStackLayout
         {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Auto)
-            },
+            Spacing = 6,
             Children =
             {
-                new Label { Text = "Enable quiet hours", VerticalOptions = LayoutOptions.Center },
-                _enabled
+                new Label { Text = "Choose how FamilyOS looks on this device. System follows your device setting.", FontSize = 13 },
+                _themePreference
             }
-        };
-        Grid.SetColumn(_enabled, 1);
+        });
+        var accountCard = Card("Account & household", new VerticalStackLayout
+        {
+            Spacing = 10,
+            Children =
+            {
+                new Label { Text = "Account", FontAttributes = FontAttributes.Bold },
+                _account,
+                new BoxView { HeightRequest = 1, Opacity = 0.18 },
+                new Label { Text = "Household", FontAttributes = FontAttributes.Bold },
+                _household
+            }
+        });
+        var toggleRow = SettingsControlFactory.CreateSwitchRow("Enable quiet hours", _enabled);
         var timeRow = new HorizontalStackLayout
         {
             Spacing = 18,
             Children =
             {
-                new VerticalStackLayout { Spacing = 4, Children = { new Label { Text = "Start" }, _start } },
-                new VerticalStackLayout { Spacing = 4, Children = { new Label { Text = "End" }, _end } }
+                SettingsControlFactory.CreateTimePickerField("Start", _start),
+                SettingsControlFactory.CreateTimePickerField("End", _end)
             }
         };
-        var quietCard = new Border
-        {
-            Padding = 16,
-            Content = new VerticalStackLayout
-            {
-                Spacing = 12,
-                Children =
-                {
-                    quietHeading,
-                    new Label { Text = "Mute non-urgent household notifications during this local-time window.", FontSize = 13 },
-                    toggleRow,
-                    timeRow,
-                    _save
-                }
-            }
-        };
-        quietCard.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        var googleHeading = new Label { Text = "Google Calendar", FontSize = 18, FontAttributes = FontAttributes.Bold };
-        googleHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
-        var googleCard = new Border
-        {
-            Padding = 16,
-            Content = new VerticalStackLayout
-            {
-                Spacing = 10,
-                Children =
-                {
-                    googleHeading,
-                    new Label { Text = "Connect your personal Google Calendar to sync events with the household calendar. Your FamilyOS calendar remains available without connecting Google.", FontSize = 13 },
-                    _googleStatus,
-                    new HorizontalStackLayout { Spacing = 8, Children = { _googleConnect, _googleSync, _googleDisconnect } }
-                }
-            }
-        };
-        googleCard.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
+        var quietCard = SettingsControlFactory.CreateCollapsibleSection(
+            "Quiet hours",
+            "Mute non-urgent household notifications during this local-time window.",
+            false,
+            toggleRow,
+            timeRow,
+            _save);
+        var googleCard = SettingsControlFactory.CreateCollapsibleSection(
+            "Google Calendar",
+            "Connect your personal Google Calendar to sync events with the household calendar.",
+            false,
+            _googleStatus,
+            new HorizontalStackLayout { Spacing = 8, Children = { _googleConnect, _googleSync, _googleDisconnect } });
         var resetHeading = new Label { Text = "Reset family data", FontSize = 18, FontAttributes = FontAttributes.Bold };
         resetHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
         var resetCard = new Border
@@ -146,7 +147,7 @@ public sealed class SettingsPage : ContentPage
             }
         };
         resetCard.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        var toolbar = new HorizontalStackLayout { Spacing = 8, Children = { _refresh } };
+        _resetCard = resetCard;
         Content = new RefreshView
         {
             Content = new ScrollView
@@ -155,7 +156,7 @@ public sealed class SettingsPage : ContentPage
                 {
                     Padding = new Thickness(18, 12),
                     Spacing = 14,
-                    Children = { heading, toolbar, _status, profileCard, accountCard, familyCard, quietCard, googleCard, resetCard }
+                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, resetCard }
                 }
             },
             Command = new Command(async () => await LoadAsync())
@@ -181,7 +182,6 @@ public sealed class SettingsPage : ContentPage
     {
         if (_busy) return;
         _busy = true;
-        _refresh.IsEnabled = false;
         _status.Text = "Loading settings…";
         try
         {
@@ -198,7 +198,7 @@ public sealed class SettingsPage : ContentPage
             {
                 var avatarUri = _profile.AvatarUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
                     ? _profile.AvatarUrl
-                    : "https://api.18.226.226.118.sslip.io/" + _profile.AvatarUrl.TrimStart('/');
+                    : new Uri(FamilyOsEndpointConfiguration.Current.ApiBaseUri, _profile.AvatarUrl.TrimStart('/')).ToString();
                 _profilePhoto.Source = ImageSource.FromUri(new Uri(avatarUri));
             }
             else
@@ -231,8 +231,11 @@ public sealed class SettingsPage : ContentPage
             _googleDisconnect.IsVisible = google?.Configured == true && google.Connected;
             _account.Text = $"Role: {me.Role ?? "Member"}\nMember ID: {me.MemberId?.ToString("D") ?? "Unavailable"}";
             _household.Text = $"{family.Name}\n{family.Members.Count(x => x.IsActive)} active members";
-            _resetFamily.IsVisible = string.Equals(me.Role, "Owner", StringComparison.OrdinalIgnoreCase);
-            _resetFamily.IsVisible = string.Equals(me.Role, "Owner", StringComparison.OrdinalIgnoreCase);
+            _resetFamily.IsVisible = SettingsAccessPolicy.CanResetFamilyData(
+                isDebugBuild: IsDebugBuild,
+                isOwner: string.Equals(me.Role, "Owner", StringComparison.OrdinalIgnoreCase));
+            _resetCard.IsVisible = _resetFamily.IsVisible;
+            _themePreference.SelectedIndex = SettingsThemePreferencePolicy.GetSelectedIndex(_theme.Preference.ToString());
             _enabled.IsToggled = quiet.Enabled;
             _start.Time = TimeSpan.FromMinutes(quiet.StartMinutes ?? 1320);
             _end.Time = TimeSpan.FromMinutes(quiet.EndMinutes ?? 420);
@@ -241,7 +244,7 @@ public sealed class SettingsPage : ContentPage
         catch (FamilyApiException ex) { _status.Text = ex.Message; }
         catch (HttpRequestException) { _status.Text = "FamilyOS could not be reached. Check your connection."; }
         catch (Exception) { _status.Text = "Could not load settings. Try refreshing."; }
-        finally { _busy = false; _refresh.IsEnabled = true; }
+        finally { _busy = false; }
     }
 
     private async Task EditProfileNameAsync()
@@ -295,7 +298,7 @@ public sealed class SettingsPage : ContentPage
         {
             var result = await _me.GetGoogleCalendarAuthUrlAsync();
             await Launcher.OpenAsync(result.Url);
-            _status.Text = "Finish authorization in your browser, then return here and tap Refresh.";
+            _status.Text = "Finish authorization in your browser, then return here and pull down to refresh.";
         }
         catch (Exception ex) { _status.Text = ex is FamilyApiException ? ex.Message : "Could not open Google authorization."; }
     }
@@ -336,7 +339,11 @@ public sealed class SettingsPage : ContentPage
 
     private async Task ResetFamilyAsync()
     {
-        if (_busy) return;
+#if !DEBUG
+        _status.Text = "Family data reset is available only in debug builds.";
+        return;
+#else
+        if (!_resetFamily.IsVisible || _busy) return;
         var typed = await DisplayPromptAsync(
             "Reset family data",
             "This permanently deletes household locations, history, tasks, messages, calendar data, invitations and other family records. All sign-in accounts are preserved.\n\nType RESET FAMILY exactly to continue.",
@@ -371,6 +378,7 @@ public sealed class SettingsPage : ContentPage
             _busy = false;
             _resetFamily.IsEnabled = true;
         }
+#endif
     }
 
     private async Task SaveAsync()
@@ -378,9 +386,9 @@ public sealed class SettingsPage : ContentPage
         if (_busy) return;
         var start = (int)(_start.Time ?? TimeSpan.Zero).TotalMinutes;
         var end = (int)(_end.Time ?? TimeSpan.Zero).TotalMinutes;
-        if (_enabled.IsToggled && start == end)
+        if (!QuietHoursSettingsPolicy.TryValidate(_enabled.IsToggled, start, end, out var validationError))
         {
-            _status.Text = "Start and end times must be different.";
+            _status.Text = validationError;
             return;
         }
         _busy = true;

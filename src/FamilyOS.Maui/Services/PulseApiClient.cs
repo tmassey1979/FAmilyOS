@@ -1,3 +1,5 @@
+using FamilyOS.Maui.Services.Api;
+using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Text.Json;
 using FamilyOS.Maui.Services;
@@ -18,7 +20,7 @@ public sealed class FamilyApiException : Exception
 /// </summary>
 public sealed class PulseApiClient
 {
-    private static readonly Uri ApiBaseUri = new("https://api.18.226.226.118.sslip.io/");
+    private static readonly Uri ApiBaseUri = FamilyOsEndpointConfiguration.Current.ApiBaseUri;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
     private readonly IAuthSessionService _auth;
@@ -56,7 +58,9 @@ public sealed class PulseApiClient
         _diagnostics.RecordCheckpoint($"AUTH API pulse response; http_status={(int)response.StatusCode}; success={response.IsSuccessStatusCode}");
         if (!response.IsSuccessStatusCode)
         {
-            var message = await ReadErrorMessageAsync(response, timeout.Token);
+            var body = await response.Content.ReadAsStringAsync(timeout.Token);
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, body, "FamilyOS could not load the dashboard.");
             _diagnostics.RecordCheckpoint($"AUTH API pulse rejected; status={(int)response.StatusCode}");
             throw new FamilyApiException(response.StatusCode, message);
         }
@@ -72,34 +76,7 @@ public sealed class PulseApiClient
         return pulse;
     }
 
-    private static async Task<string> ReadErrorMessageAsync(
-        HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-            foreach (var property in new[] { "detail", "error", "title" })
-            {
-                if (document.RootElement.TryGetProperty(property, out var value)
-                    && value.ValueKind == JsonValueKind.String
-                    && !string.IsNullOrWhiteSpace(value.GetString()))
-                    return value.GetString()!;
-            }
-        }
-        catch (JsonException)
-        {
-            // Fall through to the status-based message for non-JSON error responses.
-        }
 
-        return response.StatusCode switch
-        {
-            HttpStatusCode.Unauthorized => "Your session has expired. Sign in again.",
-            HttpStatusCode.Forbidden => "Your account does not have access to this family information.",
-            HttpStatusCode.NotFound => "The dashboard endpoint was not found.",
-            _ => $"FamilyOS could not load the dashboard (HTTP {(int)response.StatusCode})."
-        };
-    }
 }
 
 public sealed record PulseDto(

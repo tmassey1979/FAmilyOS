@@ -327,7 +327,7 @@ public static class EnsureRecipeCatalogSchema
         }
         await db.SaveChangesAsync();
 
-        var recipeIds = byName.Values.Select(x => x.Id).ToArray();
+        var recipeIds = byName.Values.Select(x => x.Id).ToList();
         var tags = await db.RecipeTags.Where(x => x.FamilyId == null).ToListAsync();
         var tagBySlug = tags.ToDictionary(x => x.Slug, StringComparer.OrdinalIgnoreCase);
         var links = await db.RecipeTagLinks.Where(x => recipeIds.Contains(x.RecipeId)).ToListAsync();

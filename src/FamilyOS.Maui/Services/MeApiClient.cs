@@ -1,3 +1,5 @@
+using FamilyOS.Maui.Services.Api;
+using FamilyOS.Maui.Configuration;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -8,7 +10,7 @@ namespace FamilyOS.Maui.Services;
 /// <summary>Authenticated account, profile, and quiet-hours preferences.</summary>
 public sealed class MeApiClient
 {
-    private static readonly Uri ApiBaseUri = new("https://api.18.226.226.118.sslip.io/");
+    private static readonly Uri ApiBaseUri = FamilyOsEndpointConfiguration.Current.ApiBaseUri;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
     private readonly IAuthSessionService _auth;
@@ -64,8 +66,8 @@ public sealed class MeApiClient
         if (!response.IsSuccessStatusCode)
         {
             var detail = await response.Content.ReadAsStringAsync(timeout.Token);
-            var message = TryGetApiErrorDetail(detail)
-                ?? $"Could not upload photo (HTTP {(int)response.StatusCode}).";
+            var message = FamilyApiErrorParser.GetMessage(
+                response.StatusCode, detail, "Could not upload the profile photo.");
             throw new FamilyApiException(response.StatusCode, message);
         }
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
@@ -89,21 +91,6 @@ public sealed class MeApiClient
             ".gif" => "image/gif",
             _ => "image/jpeg"
         };
-    }
-
-    private static string? TryGetApiErrorDetail(string responseBody)
-    {
-        if (string.IsNullOrWhiteSpace(responseBody)) return null;
-        try
-        {
-            using var document = JsonDocument.Parse(responseBody);
-            var root = document.RootElement;
-            foreach (var key in new[] { "detail", "message", "title", "error" })
-                if (root.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String)
-                    return value.GetString();
-        }
-        catch (JsonException) { }
-        return responseBody.Length <= 300 ? responseBody : responseBody[..300];
     }
 
     private async Task SendNoContentAsync(HttpMethod method, string path, CancellationToken ct)
