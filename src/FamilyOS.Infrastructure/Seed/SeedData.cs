@@ -141,23 +141,6 @@ public static class SeedData
         }
     }
 
-    private static async Task EnsureQuietHoursColumnsAsync(FamilyOsDbContext db, ILogger logger)
-    {
-        try
-        {
-            await db.Database.ExecuteSqlRawAsync(
-                "ALTER TABLE familyos.\"FamilyMembers\" ADD COLUMN IF NOT EXISTS \"QuietHoursEnabled\" boolean NOT NULL DEFAULT false;" +
-                "ALTER TABLE familyos.\"FamilyMembers\" ADD COLUMN IF NOT EXISTS \"QuietHoursStartMinutes\" integer NULL;" +
-                "ALTER TABLE familyos.\"FamilyMembers\" ADD COLUMN IF NOT EXISTS \"QuietHoursEndMinutes\" integer NULL;");
-            logger.LogInformation("Quiet hours columns ensured on FamilyMembers");
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Could not ensure quiet hours columns (may already exist or non-Postgres)");
-            throw;
-        }
-    }
-
     private static async Task EnsureDeviceRegistrationsTableAsync(FamilyOsDbContext db, ILogger logger)
     {
         try
