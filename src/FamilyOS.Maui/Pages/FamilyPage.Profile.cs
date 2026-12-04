@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Configuration;
 using Microsoft.Maui.Layouts;
 using FamilyOS.Maui.Services;
 
@@ -17,7 +18,7 @@ public sealed partial class FamilyPage
             var path = member.AvatarUrl!;
             var abs = path.StartsWith("http", StringComparison.OrdinalIgnoreCase)
                 ? path
-                : "https://api.18.226.226.118.sslip.io/" + path.TrimStart('/');
+                : new Uri(FamilyOsEndpointConfiguration.Current.ApiBaseUri, path.TrimStart('/')).ToString();
             return new Border
             {
                 WidthRequest = 56,
