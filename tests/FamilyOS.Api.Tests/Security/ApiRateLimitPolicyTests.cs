@@ -38,7 +38,7 @@ public sealed class ApiRateLimitPolicyTests
     public async Task Anonymous_requests_are_limited_per_remote_ip()
     {
         using var limiter = CreateLimiter();
-        var context = CreateContext(null, "192.0.2.20");
+        var context = CreateContext(null, "192.0.2.20", authenticated: false);
 
         for (var request = 0; request < ApiRateLimitPolicy.AnonymousRequestsPerWindow; request++)
             Assert.True((await limiter.AcquireAsync(context)).IsAcquired);
@@ -65,7 +65,7 @@ public sealed class ApiRateLimitPolicyTests
     public async Task Operational_probes_are_not_consumed_by_user_quotas(string path)
     {
         using var limiter = CreateLimiter();
-        var context = CreateContext(null, "192.0.2.40");
+        var context = CreateContext(null, "192.0.2.40", authenticated: false);
         context.Request.Path = path;
 
         for (var request = 0; request < ApiRateLimitPolicy.AnonymousRequestsPerWindow * 2; request++)
@@ -76,7 +76,7 @@ public sealed class ApiRateLimitPolicyTests
     public async Task Similar_but_non_operational_paths_are_rate_limited()
     {
         using var limiter = CreateLimiter();
-        var context = CreateContext(null, "192.0.2.50");
+        var context = CreateContext(null, "192.0.2.50", authenticated: false);
         context.Request.Path = "/health-check";
 
         for (var request = 0; request < ApiRateLimitPolicy.AnonymousRequestsPerWindow; request++)
