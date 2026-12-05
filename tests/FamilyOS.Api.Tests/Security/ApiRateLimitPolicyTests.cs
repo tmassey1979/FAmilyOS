@@ -210,18 +210,18 @@ public sealed class ApiRateLimitPolicyTests
         return new TestServer(builder);
     }
 
-    private static Task<HttpResponseMessage> SendAsSubjectAsync(HttpClient client, string subject)
+    private static async Task<HttpResponseMessage> SendAsSubjectAsync(HttpClient client, string subject)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/");
         request.Headers.Add("X-Test-Subject", subject);
-        return client.SendAsync(request);
+        return await client.SendAsync(request);
     }
 
-    private static Task<HttpResponseMessage> SendFromIpAsync(HttpClient client, string ipAddress)
+    private static async Task<HttpResponseMessage> SendFromIpAsync(HttpClient client, string ipAddress)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/");
         request.Headers.Add("X-Test-IP", ipAddress);
-        return client.SendAsync(request);
+        return await client.SendAsync(request);
     }
 
     private static PartitionedRateLimiter<HttpContext> CreateLimiter()
