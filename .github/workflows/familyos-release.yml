@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      DOMAIN_COVERAGE_MIN: "80"
+      DOMAIN_COVERAGE_MIN: "85"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
