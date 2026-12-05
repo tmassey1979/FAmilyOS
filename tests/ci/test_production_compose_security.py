@@ -1,0 +1,40 @@
+import unittest
+from pathlib import Path
+
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+PRODUCTION_COMPOSE = REPOSITORY_ROOT / "deploy" / "familyos" / "docker-compose.yml"
+
+
+class ProductionComposeSecurityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.compose = PRODUCTION_COMPOSE.read_text(encoding="utf-8")
+
+    def test_production_seed_data_is_disabled_by_default(self):
+        self.assertIn("Seed__Enabled: ${SEED_ENABLED:-false}", self.compose)
+        self.assertNotIn("Seed__Enabled: ${SEED_ENABLED:-true}", self.compose)
+
+    def test_grafana_requires_an_explicit_admin_password(self):
+        self.assertIn(
+            "GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}",
+            self.compose,
+        )
+        self.assertNotIn("CHANGE_ME_GRAFANA", self.compose)
+
+    def test_rabbitmq_requires_an_explicit_password(self):
+        self.assertIn(
+            "RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}",
+            self.compose,
+        )
+        self.assertNotIn("RABBITMQ_PASSWORD:-familyos", self.compose)
+
+    def test_production_authentication_bypass_is_disabled_by_default(self):
+        self.assertIn("Auth__UseDevBypass: ${AUTH_USE_DEV_BYPASS:-false}", self.compose)
+
+    def test_production_keycloak_client_is_explicitly_configured(self):
+        self.assertIn("Keycloak__Audience: familyos-mobile", self.compose)
+
+
+if __name__ == "__main__":
+    unittest.main()
