@@ -1,6 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FamilyOS.Domain.Calendar;
+using FamilyOS.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace FamilyOS.Api.Tests.Integration;
@@ -1043,9 +1047,33 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
             $"Active member device registration failed ({(int)registerDevice.StatusCode}): {await registerDevice.Content.ReadAsStringAsync()}");
         Assert.Equal(1, await _factory.GetActiveDeviceCountAsync(memberId));
 
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+            var user = await db.Users.SingleAsync(x => x.ExternalIdentityId == "membership-member");
+            Assert.NotNull(user.FamilyId);
+            db.GoogleCalendarConnections.Add(GoogleCalendarConnection.Create(
+                user.FamilyId.Value,
+                memberId,
+                "membership-member@integration.test",
+                "access-token-to-revoke",
+                "refresh-token-to-revoke",
+                DateTime.UtcNow.AddHours(1)));
+            await db.SaveChangesAsync();
+        }
+
         var deactivate = await owner.PostAsync($"/api/family/members/{memberId:D}/deactivate", content: null);
         Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
         Assert.Equal(0, await _factory.GetActiveDeviceCountAsync(memberId));
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+            var connection = await db.GoogleCalendarConnections.SingleAsync(x => x.MemberId == memberId);
+            Assert.False(connection.IsActive);
+            Assert.Empty(connection.AccessToken);
+            Assert.Empty(connection.RefreshToken);
+        }
 
         var afterDeactivation = await member.GetAsync("/api/family/members");
         Assert.True(
