@@ -1,0 +1,267 @@
+using System.Net;
+using System.Net.Http.Headers;
+using FamilyOS.Maui.Configuration;
+using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Services.Offline;
+using Xunit;
+
+namespace FamilyOS.Maui.Tests;
+
+public sealed class OfflineFlushServiceTests
+{
+    [Fact]
+    public async Task FlushAsync_SuccessfulReplay_RemovesMutationAndUsesCurrentBearerToken()
+    {
+        var fixture = await FlushFixture.CreateAsync((request, _) =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal("https://api.example.test/api/tasks", request.RequestUri!.ToString());
+            Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+            Assert.Equal("fresh-token", request.Headers.Authorization?.Parameter);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created));
+        });
+        fixture.Store.Enqueue("/api/tasks", "post", "{\"title\":\"offline task\"}");
+
+        var flushed = await fixture.Service.FlushAsync();
+
+        Assert.Equal(1, flushed);
+        Assert.Empty(fixture.Store.GetQueue());
+        Assert.True(fixture.Store.IsOnline);
+    }
+
+    [Theory]
+    [InlineData(400)]
+    [InlineData(401)]
+    [InlineData(403)]
+    [InlineData(404)]
+    [InlineData(409)]
+    [InlineData(422)]
+    public async Task FlushAsync_PermanentClientFailure_RetainsMutationForUserAction(int statusCode)
+    {
+        var fixture = await FlushFixture.CreateAsync((_, _) =>
+            Task.FromResult(new HttpResponseMessage((HttpStatusCode)statusCode)));
+        var item = fixture.Store.Enqueue("/api/tasks", "POST", "{}");
+
+        var flushed = await fixture.Service.FlushAsync();
+
+        Assert.Equal(0, flushed);
+        var retained = Assert.Single(fixture.Store.GetQueue());
+        Assert.Equal(item.Id, retained.Id);
+        Assert.True(retained.RequiresUserAction);
+        Assert.Equal(statusCode, retained.LastFailureStatusCode);
+
+        Assert.Equal(0, await fixture.Service.FlushAsync());
+        Assert.Single(fixture.Store.GetQueue());
+    }
+
+    [Theory]
+    [InlineData(408)]
+    [InlineData(429)]
+    [InlineData(500)]
+    [InlineData(503)]
+    public async Task FlushAsync_TransientFailure_RetainsMutationAndIncrementsAttempt(int statusCode)
+    {
+        var fixture = await FlushFixture.CreateAsync((_, _) =>
+            Task.FromResult(new HttpResponseMessage((HttpStatusCode)statusCode)));
+        fixture.Store.Enqueue("/api/tasks", "POST", "{}");
+
+        Assert.Equal(0, await fixture.Service.FlushAsync());
+
+        var retained = Assert.Single(fixture.Store.GetQueue());
+        Assert.Equal(1, retained.Attempts);
+        Assert.False(retained.RequiresUserAction);
+        Assert.False(fixture.Store.IsOnline);
+    }
+
+    [Fact]
+    public async Task FlushAsync_MissingAccessToken_DoesNotSendOrRemoveMutation()
+    {
+        var handler = new RecordingHandler((_, _) => throw new Xunit.Sdk.XunitException("Request must not be sent."));
+        var fixture = await FlushFixture.CreateAsync(handler, token: null);
+        fixture.Store.Enqueue("/api/tasks", "POST", "{}");
+
+        Assert.Equal(0, await fixture.Service.FlushAsync());
+        Assert.Single(fixture.Store.GetQueue());
+        Assert.False(fixture.Store.IsOnline);
+        Assert.Equal(0, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task FlushAsync_NetworkException_RetainsMutationAndIncrementsAttempt()
+    {
+        var fixture = await FlushFixture.CreateAsync((_, _) => throw new HttpRequestException("network unavailable"));
+        fixture.Store.Enqueue("/api/tasks", "POST", "{}");
+
+        Assert.Equal(0, await fixture.Service.FlushAsync());
+
+        Assert.Equal(1, Assert.Single(fixture.Store.GetQueue()).Attempts);
+        Assert.False(fixture.Store.IsOnline);
+    }
+
+    [Fact]
+    public async Task FlushAsync_AccountChangesDuringRequest_DoesNotApplyResponseToNewScope()
+    {
+        FlushFixture? fixture = null;
+        var handler = new RecordingHandler((_, _) =>
+        {
+            fixture!.Store.SetScope(Guid.NewGuid(), Guid.NewGuid());
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        });
+        fixture = await FlushFixture.CreateAsync(handler);
+        fixture.Store.Enqueue("/api/tasks", "POST", "{}");
+
+        Assert.Equal(0, await fixture.Service.FlushAsync());
+        Assert.Empty(fixture.Store.GetQueue());
+
+        fixture.Store.SetScope(fixture.UserId, fixture.FamilyId);
+        Assert.Single(fixture.Store.GetQueue());
+    }
+
+    [Fact]
+    public async Task FlushAsync_AccountChangesDuringTokenRefresh_DoesNotSendRequest()
+    {
+        var handler = new RecordingHandler((_, _) => throw new Xunit.Sdk.XunitException("Request must not be sent."));
+        var fixture = await FlushFixture.CreateAsync(handler);
+        fixture.Store.Enqueue("/api/tasks", "POST", "{}");
+        fixture.Auth.OnGetAccessToken = _ =>
+        {
+            fixture.Store.SetScope(Guid.NewGuid(), Guid.NewGuid());
+            return Task.FromResult<string?>("fresh-token");
+        };
+
+        Assert.Equal(0, await fixture.Service.FlushAsync());
+        Assert.Equal(0, handler.RequestCount);
+        fixture.Store.SetScope(fixture.UserId, fixture.FamilyId);
+        Assert.Single(fixture.Store.GetQueue());
+    }
+
+    [Fact]
+    public async Task FlushAsync_ConcurrentInvocation_IsSerialized()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new RecordingHandler(async (_, ct) =>
+        {
+            entered.TrySetResult();
+            await release.Task.WaitAsync(ct);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        var fixture = await FlushFixture.CreateAsync(handler);
+        fixture.Store.Enqueue("/api/tasks", "POST", "{}");
+
+        var first = fixture.Service.FlushAsync();
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var second = await fixture.Service.FlushAsync();
+        release.SetResult();
+
+        Assert.Equal(0, second);
+        Assert.Equal(1, await first);
+        Assert.Empty(fixture.Store.GetQueue());
+    }
+
+    [Fact]
+    public async Task FlushAsync_Cancellation_ReleasesFlushLockAndPreservesMutation()
+    {
+        var requestNumber = 0;
+        var handler = new RecordingHandler(async (_, ct) =>
+        {
+            if (Interlocked.Increment(ref requestNumber) == 1)
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        var fixture = await FlushFixture.CreateAsync(handler);
+        fixture.Store.Enqueue("/api/tasks", "POST", "{}");
+        using var cancellation = new CancellationTokenSource();
+        var first = fixture.Service.FlushAsync(cancellation.Token);
+        await Task.Delay(50);
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        Assert.Single(fixture.Store.GetQueue());
+        Assert.Equal(1, await fixture.Service.FlushAsync());
+        Assert.Empty(fixture.Store.GetQueue());
+    }
+
+    private sealed class FlushFixture
+    {
+        private FlushFixture(OfflineStore store, FakeAuthSession auth, OfflineFlushService service, Guid userId, Guid familyId)
+        {
+            Store = store;
+            Auth = auth;
+            Service = service;
+            UserId = userId;
+            FamilyId = familyId;
+        }
+
+        public OfflineStore Store { get; }
+        public FakeAuthSession Auth { get; }
+        public OfflineFlushService Service { get; }
+        public Guid UserId { get; }
+        public Guid FamilyId { get; }
+
+        public static async Task<FlushFixture> CreateAsync(
+            Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send,
+            string? token = "fresh-token") =>
+            await CreateAsync(new RecordingHandler(send), token);
+
+        public static async Task<FlushFixture> CreateAsync(RecordingHandler handler, string? token = "fresh-token")
+        {
+            FamilyOsEndpointConfiguration.Initialize(FamilyOsEndpointOptions.Create(
+                "https://api.example.test/", "https://auth.example.test/realms/familyos", isReleaseBuild: true));
+            var preferences = new FakePreferences();
+            var keys = new FakeKeyStore();
+            var store = new OfflineStore(preferences, keys);
+            Assert.True(await store.InitializeAsync());
+            var userId = Guid.NewGuid();
+            var familyId = Guid.NewGuid();
+            store.SetScope(userId, familyId);
+            var auth = new FakeAuthSession { AccessToken = token };
+            var service = new OfflineFlushService(store, auth, new HttpClient(handler));
+            return new FlushFixture(store, auth, service, userId, familyId);
+        }
+    }
+
+    private sealed class FakeAuthSession : IAuthSessionService
+    {
+        public string? AccessToken { get; init; }
+        public Func<CancellationToken, Task<string?>>? OnGetAccessToken { get; set; }
+        public Task<string> SignInAsync(CancellationToken cancellationToken = default) => Task.FromResult("unused");
+        public Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken = default) =>
+            OnGetAccessToken?.Invoke(cancellationToken) ?? Task.FromResult(AccessToken);
+        public Task SignOutAsync() => Task.CompletedTask;
+    }
+
+    private sealed class RecordingHandler : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _send;
+        private int _requestCount;
+
+        public RecordingHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) => _send = send;
+        public int RequestCount => Volatile.Read(ref _requestCount);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _requestCount);
+            return _send(request, cancellationToken);
+        }
+    }
+
+    private sealed class FakePreferences : IOfflinePreferences
+    {
+        private readonly Dictionary<string, string> _values = new();
+        public string Get(string key, string defaultValue) => _values.TryGetValue(key, out var value) ? value : defaultValue;
+        public void Set(string key, string value) => _values[key] = value;
+        public void Remove(string key) => _values.Remove(key);
+    }
+
+    private sealed class FakeKeyStore : IOfflineKeyStore
+    {
+        private readonly Dictionary<string, string> _values = new();
+        public Task<string?> GetAsync(string key) => Task.FromResult(_values.TryGetValue(key, out var value) ? value : null);
+        public Task SetAsync(string key, string value)
+        {
+            _values[key] = value;
+            return Task.CompletedTask;
+        }
+    }
+}
