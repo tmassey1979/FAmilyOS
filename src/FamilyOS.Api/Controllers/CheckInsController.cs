@@ -33,7 +33,9 @@ public sealed class CheckInsController : ControllerBase
         var query = from item in _db.CheckInRequests.AsNoTracking()
                     join requester in _db.FamilyMembers.AsNoTracking() on item.RequesterMemberId equals requester.Id
                     join target in _db.FamilyMembers.AsNoTracking() on item.TargetMemberId equals target.Id
-                    where item.FamilyId == familyId && (item.RequesterMemberId == memberId || item.TargetMemberId == memberId)
+                    where item.FamilyId == familyId
+                        && requester.FamilyId == familyId && target.FamilyId == familyId
+                        && (item.RequesterMemberId == memberId || item.TargetMemberId == memberId)
                         && requester.IsActive && target.IsActive
                     orderby item.CreatedAtUtc descending
                     select new { item, requester.DisplayName, TargetName = target.DisplayName };
@@ -90,7 +92,8 @@ public sealed class CheckInsController : ControllerBase
         try { item.RespondSafe(body.Message); }
         catch (InvalidOperationException ex) { return Conflict(new { error = ex.Message }); }
 
-        var member = await _db.FamilyMembers.AsNoTracking().SingleAsync(x => x.Id == memberId, ct);
+        var member = await _db.FamilyMembers.AsNoTracking().SingleAsync(
+            x => x.Id == memberId && x.FamilyId == familyId && x.IsActive, ct);
         _db.Notifications.Add(Notification.Create(familyId, item.RequesterMemberId,
             NotificationType.CheckInResponded, "Check-in completed",
             $"{member.DisplayName} responded that they're safe.",
