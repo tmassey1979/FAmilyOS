@@ -26,9 +26,10 @@ public sealed class QueuedMutation
 /// </summary>
 public sealed class OfflineStore
 {
-    private const string MetaKey = "familyos.cache.meta.v1";
-    private const string QueueKey = "familyos.mutationQueue.v1";
-    private const string CachePrefix = "familyos.cache.v1:";
+    private const string ActiveScopeKey = "familyos.offline.activeScope.v2";
+    private const string MetaKeyPrefix = "familyos.cache.meta.v2:";
+    private const string QueueKeyPrefix = "familyos.mutationQueue.v2:";
+    private const string CachePrefix = "familyos.cache.v2:";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     private readonly List<Action<int>> _queueListeners = new();
@@ -36,6 +37,26 @@ public sealed class OfflineStore
     private readonly object _gate = new();
 
     public bool IsOnline { get; private set; } = true;
+
+    public bool HasScope => OfflineScopePolicy.IsValidKey(
+        Preferences.Default.Get(ActiveScopeKey, string.Empty));
+
+    public void SetScope(Guid? userId, Guid? familyId)
+    {
+        var scopeKey = OfflineScopePolicy.CreateKey(userId, familyId);
+        Preferences.Default.Set(ActiveScopeKey, scopeKey);
+    }
+
+    public void ClearScope() => Preferences.Default.Remove(ActiveScopeKey);
+
+    private string? CurrentScopeKey
+    {
+        get
+        {
+            var scope = Preferences.Default.Get(ActiveScopeKey, string.Empty);
+            return OfflineScopePolicy.IsValidKey(scope) ? scope : null;
+        }
+    }
 
     public void MarkOnline()
     {
@@ -97,7 +118,8 @@ public sealed class OfflineStore
 
     public CacheEntry? GetCache(string path)
     {
-        var raw = Preferences.Default.Get(CacheKey(path), string.Empty);
+        if (CurrentScopeKey is not { } scopeKey) return null;
+        var raw = Preferences.Default.Get(CacheKey(scopeKey, path), string.Empty);
         if (string.IsNullOrWhiteSpace(raw)) return null;
         try { return JsonSerializer.Deserialize<CacheEntry>(raw, JsonOptions); }
         catch { return null; }
@@ -105,27 +127,29 @@ public sealed class OfflineStore
 
     public void SetCache(string path, string json)
     {
+        if (CurrentScopeKey is not { } scopeKey) return;
         var entry = new CacheEntry
         {
             Path = path,
             Json = json,
             SavedAtUtc = DateTime.UtcNow
         };
-        Preferences.Default.Set(CacheKey(path), JsonSerializer.Serialize(entry, JsonOptions));
+        Preferences.Default.Set(CacheKey(scopeKey, path), JsonSerializer.Serialize(entry, JsonOptions));
 
-        var meta = LoadMeta();
+        var meta = LoadMeta(scopeKey);
         if (!meta.Contains(path))
         {
             meta.Add(path);
             if (meta.Count > 80)
                 meta = meta.Skip(meta.Count - 80).ToList();
-            SaveMeta(meta);
+            SaveMeta(scopeKey, meta);
         }
     }
 
     public List<QueuedMutation> GetQueue()
     {
-        var raw = Preferences.Default.Get(QueueKey, string.Empty);
+        if (CurrentScopeKey is not { } scopeKey) return new();
+        var raw = Preferences.Default.Get(QueueKey(scopeKey), string.Empty);
         if (string.IsNullOrWhiteSpace(raw)) return new();
         try
         {
@@ -139,6 +163,9 @@ public sealed class OfflineStore
 
     public QueuedMutation Enqueue(string path, string method, string? body)
     {
+        if (!HasScope)
+            throw new InvalidOperationException("Offline changes require a verified account and household.");
+
         var item = new QueuedMutation
         {
             Id = $"q_{DateTime.UtcNow.Ticks:x}_{Guid.NewGuid().ToString("N")[..6]}",
@@ -184,20 +211,25 @@ public sealed class OfflineStore
 
     private void SaveQueue(List<QueuedMutation> items)
     {
-        Preferences.Default.Set(QueueKey, JsonSerializer.Serialize(items, JsonOptions));
+        if (CurrentScopeKey is not { } scopeKey)
+            throw new InvalidOperationException("Offline changes require a verified account and household.");
+
+        Preferences.Default.Set(QueueKey(scopeKey), JsonSerializer.Serialize(items, JsonOptions));
         NotifyQueue();
     }
 
-    private static string CacheKey(string path) => CachePrefix + path;
+    private static string QueueKey(string scopeKey) => QueueKeyPrefix + scopeKey;
+    private static string CacheKey(string scopeKey, string path) => CachePrefix + scopeKey + ":" + path;
+    private static string MetaKey(string scopeKey) => MetaKeyPrefix + scopeKey;
 
-    private static List<string> LoadMeta()
+    private static List<string> LoadMeta(string scopeKey)
     {
-        var raw = Preferences.Default.Get(MetaKey, string.Empty);
+        var raw = Preferences.Default.Get(MetaKey(scopeKey), string.Empty);
         if (string.IsNullOrWhiteSpace(raw)) return new();
         try { return JsonSerializer.Deserialize<List<string>>(raw) ?? new(); }
         catch { return new(); }
     }
 
-    private static void SaveMeta(List<string> meta) =>
-        Preferences.Default.Set(MetaKey, JsonSerializer.Serialize(meta));
+    private static void SaveMeta(string scopeKey, List<string> meta) =>
+        Preferences.Default.Set(MetaKey(scopeKey), JsonSerializer.Serialize(meta));
 }
