@@ -55,9 +55,14 @@ public sealed class SignalRFamilyChatNotifier : IFamilyChatNotifier
     {
         // Resolve recipients at send time. A member deactivated after connecting
         // is omitted even though their old SignalR connection may still exist.
-        var activeMemberIds = await _db.FamilyMembers.AsNoTracking()
-            .Where(member => member.FamilyId == familyId && member.IsActive)
-            .Select(member => member.Id)
+        var activeMemberIds = await (
+            from member in _db.FamilyMembers.AsNoTracking()
+            join user in _db.Users.AsNoTracking() on member.UserId equals user.Id
+            where member.FamilyId == familyId
+                && member.IsActive
+                && user.FamilyId == familyId
+                && user.FamilyMemberId == member.Id
+            select member.Id)
             .ToListAsync(ct);
 
         if (activeMemberIds.Count == 0)
