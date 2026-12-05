@@ -248,10 +248,11 @@ public sealed class OfflineStore
 
     private void SaveQueue(List<QueuedMutation> items)
     {
-        if (CurrentScopeKey is not { } scopeKey)
-            throw new InvalidOperationException("Offline changes require a verified account and household.");
+        if (_protector is null || CurrentScopeKey is not { } scopeKey)
+            throw new InvalidOperationException("Offline changes require secure storage and a verified account and household.");
 
-        Preferences.Default.Set(QueueKey(scopeKey), JsonSerializer.Serialize(items, JsonOptions));
+        var encryptedQueue = _protector.Protect(JsonSerializer.Serialize(items, JsonOptions));
+        Preferences.Default.Set(QueueKey(scopeKey), encryptedQueue);
         NotifyQueue();
     }
 
