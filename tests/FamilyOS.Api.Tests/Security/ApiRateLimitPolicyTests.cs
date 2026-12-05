@@ -45,6 +45,22 @@ public sealed class ApiRateLimitPolicyTests
     }
 
     [Fact]
+    public async Task Authenticated_subject_falls_back_to_name_identifier_claim()
+    {
+        using var limiter = CreateLimiter();
+        var context = new DefaultHttpContext();
+        context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("192.0.2.11");
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(
+            new[] { new Claim(ClaimTypes.NameIdentifier, "user-from-name-id") },
+            "Test"));
+
+        for (var request = 0; request < ApiRateLimitPolicy.AuthenticatedRequestsPerWindow; request++)
+            Assert.True((await limiter.AcquireAsync(context)).IsAcquired);
+
+        Assert.False((await limiter.AcquireAsync(context)).IsAcquired);
+    }
+
+    [Fact]
     public async Task Different_authenticated_subjects_have_independent_quotas()
     {
         using var limiter = CreateLimiter();
