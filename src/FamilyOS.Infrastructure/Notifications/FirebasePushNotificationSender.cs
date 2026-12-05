@@ -51,7 +51,10 @@ public sealed class FirebasePushNotificationSender : IPushNotificationSender
         var sentCount = 0;
 
         foreach (var batch in registrations
-                     .Where(device => !string.IsNullOrWhiteSpace(device.Token))
+                     .Where(device => !string.IsNullOrWhiteSpace(device.Token)
+                         && !device.Token.StartsWith("ExponentPushToken[", StringComparison.Ordinal)
+                         && !device.Token.StartsWith("ExpoPushToken[", StringComparison.Ordinal)
+                         && !device.Token.StartsWith("local-", StringComparison.OrdinalIgnoreCase))
                      .DistinctBy(device => device.Token)
                      .Chunk(MaximumTokensPerMessage))
         {
