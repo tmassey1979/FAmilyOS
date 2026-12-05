@@ -10,6 +10,7 @@ using FamilyOS.Api.Hubs;
 using FamilyOS.Api.Configuration;
 using FamilyOS.Api.Middleware;
 using FamilyOS.Api.Observability;
+using FamilyOS.Api.Security;
 using FamilyOS.Application.Calendar;
 using FamilyOS.Application.Family;
 using FamilyOS.Application.Interfaces;
@@ -160,8 +161,8 @@ try
 
     builder.Services.AddFamilyAuthorization();
 
-    builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
-        p.AllowAnyHeader().AllowAnyMethod().AllowAnyOrigin()));
+    builder.Services.AddCors(options => options.AddDefaultPolicy(
+        FamilyOsCorsPolicy.Configure(builder.Configuration, builder.Environment.EnvironmentName)));
     builder.Services.AddSignalR();
     builder.Services.AddScoped<IFamilyChatNotifier, SignalRFamilyChatNotifier>();
 
