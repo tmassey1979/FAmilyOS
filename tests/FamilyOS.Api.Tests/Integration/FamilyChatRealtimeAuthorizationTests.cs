@@ -41,14 +41,15 @@ public sealed partial class TenantIsolationIntegrationTests
 
         var webSocketClient = _factory.Server.CreateWebSocketClient();
         webSocketClient.ConfigureRequest = request =>
-            request.Headers.Add(TestAuthenticationHandler.IdentityHeader, "signalr-member");
+            request.Headers[TestAuthenticationHandler.IdentityHeader] = "signalr-member";
 
         await using var connection = new HubConnectionBuilder()
             .WithUrl(new Uri(_factory.Server.BaseAddress, "/hubs/chat"), options =>
             {
-                // TestServer provides an in-memory WebSocket client. Using WebSockets
-                // keeps the hub connection alive across the receive/send assertions.
+                // TestServer provides an in-memory WebSocket client. Skip HTTP negotiation,
+                // which would otherwise escape TestServer and attempt localhost:80.
                 options.Transports = HttpTransportType.WebSockets;
+                options.SkipNegotiation = true;
                 options.WebSocketFactory = async (context, cancellationToken) =>
                     await webSocketClient.ConnectAsync(context.Uri, cancellationToken);
             })
