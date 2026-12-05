@@ -74,6 +74,36 @@ public sealed class OfflineStoreTests
     }
 
     [Fact]
+    public async Task Cache_and_queue_survive_store_recreation_for_the_same_account_and_household()
+    {
+        var preferences = new FakePreferences();
+        var keys = new FakeKeyStore();
+        var userId = Guid.NewGuid();
+        var familyId = Guid.NewGuid();
+
+        var originalStore = new OfflineStore(preferences, keys);
+        Assert.True(await originalStore.InitializeAsync());
+        originalStore.SetScope(userId, familyId);
+        var queued = originalStore.Enqueue(
+            "/api/tasks/00000000-0000-0000-0000-000000000001",
+            "PUT",
+            "{\"title\":\"persisted update\"}");
+        originalStore.SetCache("/api/tasks", "{\"items\":[1]}");
+
+        // A new store instance models process restart while the platform
+        // preferences and secure key store retain their persisted values.
+        var restartedStore = new OfflineStore(preferences, keys);
+        Assert.True(await restartedStore.InitializeAsync());
+        restartedStore.SetScope(userId, familyId);
+
+        var retained = Assert.Single(restartedStore.GetQueue());
+        Assert.Equal(queued.Id, retained.Id);
+        Assert.Equal("PUT", retained.Method);
+        Assert.Equal("{\"title\":\"persisted update\"}", retained.Body);
+        Assert.Equal("{\"items\":[1]}", restartedStore.GetCache("/api/tasks")?.Json);
+    }
+
+    [Fact]
     public async Task ClearScope_DoesNotDeleteEncryptedPendingWork()
     {
         var fixture = await StoreFixture.CreateAsync();

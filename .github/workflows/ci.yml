@@ -14,9 +14,9 @@ concurrency:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  # Measured domain coverage is 86.3%; enforce an 80% floor and raise it as coverage improves.
+  # Measured domain coverage is 93.7%; enforce the 90% release floor.
   DOMAIN_COVERAGE_ENFORCE: "true"
-  DOMAIN_COVERAGE_MIN: "80"
+  DOMAIN_COVERAGE_MIN: "90"
 
 jobs:
   build-and-test:
