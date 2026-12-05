@@ -36,18 +36,28 @@ public sealed class OfflineStore
     private readonly List<Action<bool>> _onlineListeners = new();
     private readonly object _gate = new();
     private OfflineDataProtector? _protector;
+    private readonly IOfflinePreferences _preferences;
+    private readonly IOfflineKeyStore _keyStore;
     private const string EncryptionKeyName = "familyos.offline.encryptionKey.v1";
+
+    public OfflineStore(IOfflinePreferences preferences, IOfflineKeyStore keyStore)
+    {
+        _preferences = preferences ?? throw new ArgumentNullException(nameof(preferences));
+        _keyStore = keyStore ?? throw new ArgumentNullException(nameof(keyStore));
+    }
 
     public async Task<bool> InitializeAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            var encodedKey = await SecureStorage.Default.GetAsync(EncryptionKeyName);
+            cancellationToken.ThrowIfCancellationRequested();
+            var encodedKey = await _keyStore.GetAsync(EncryptionKeyName).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             byte[] key;
             if (string.IsNullOrWhiteSpace(encodedKey))
             {
                 key = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
-                await SecureStorage.Default.SetAsync(EncryptionKeyName, Convert.ToBase64String(key));
+                await _keyStore.SetAsync(EncryptionKeyName, Convert.ToBase64String(key)).ConfigureAwait(false);
             }
             else
             {
@@ -57,6 +67,10 @@ public sealed class OfflineStore
             _protector = new OfflineDataProtector(key);
             System.Security.Cryptography.CryptographicOperations.ZeroMemory(key);
             return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {
@@ -75,13 +89,13 @@ public sealed class OfflineStore
     {
         if (_protector is null) return;
         var scopeKey = OfflineScopePolicy.CreateKey(userId, familyId);
-        Preferences.Default.Set(ActiveScopeKey, scopeKey);
+        _preferences.Set(ActiveScopeKey, scopeKey);
         NotifyQueue();
     }
 
     public void ClearScope()
     {
-        Preferences.Default.Remove(ActiveScopeKey);
+        _preferences.Remove(ActiveScopeKey);
         NotifyQueue();
     }
 
@@ -89,7 +103,7 @@ public sealed class OfflineStore
     {
         get
         {
-            var scope = Preferences.Default.Get(ActiveScopeKey, string.Empty);
+            var scope = _preferences.Get(ActiveScopeKey, string.Empty);
             return OfflineScopePolicy.IsValidKey(scope) ? scope : null;
         }
     }
@@ -172,7 +186,7 @@ public sealed class OfflineStore
     public CacheEntry? GetCache(string path)
     {
         if (_protector is null || CurrentScopeKey is not { } scopeKey) return null;
-        var raw = Preferences.Default.Get(CacheKey(scopeKey, path), string.Empty);
+        var raw = _preferences.Get(CacheKey(scopeKey, path), string.Empty);
         if (string.IsNullOrWhiteSpace(raw)) return null;
         try { return JsonSerializer.Deserialize<CacheEntry>(_protector.Unprotect(raw), JsonOptions); }
         catch { return null; }
@@ -187,7 +201,7 @@ public sealed class OfflineStore
             Json = json,
             SavedAtUtc = DateTime.UtcNow
         };
-        Preferences.Default.Set(CacheKey(scopeKey, path), _protector.Protect(JsonSerializer.Serialize(entry, JsonOptions)));
+        _preferences.Set(CacheKey(scopeKey, path), _protector.Protect(JsonSerializer.Serialize(entry, JsonOptions)));
 
         var meta = LoadMeta(scopeKey);
         if (!meta.Contains(path))
@@ -206,7 +220,7 @@ public sealed class OfflineStore
             || !string.Equals(CurrentScopeKey, scopeKey, StringComparison.Ordinal))
             return new();
 
-        var raw = Preferences.Default.Get(QueueKey(scopeKey), string.Empty);
+        var raw = _preferences.Get(QueueKey(scopeKey), string.Empty);
         if (string.IsNullOrWhiteSpace(raw)) return new();
         try
         {
@@ -284,7 +298,7 @@ public sealed class OfflineStore
             throw new InvalidOperationException("The active account changed before the offline queue could be saved.");
 
         var encryptedQueue = _protector.Protect(JsonSerializer.Serialize(items, JsonOptions));
-        Preferences.Default.Set(QueueKey(expectedScopeKey), encryptedQueue);
+        _preferences.Set(QueueKey(expectedScopeKey), encryptedQueue);
         NotifyQueue();
     }
 
@@ -294,7 +308,7 @@ public sealed class OfflineStore
 
     private List<string> LoadMeta(string scopeKey)
     {
-        var raw = Preferences.Default.Get(MetaKey(scopeKey), string.Empty);
+        var raw = _preferences.Get(MetaKey(scopeKey), string.Empty);
         if (string.IsNullOrWhiteSpace(raw)) return new();
         try
         {
@@ -308,5 +322,5 @@ public sealed class OfflineStore
     }
 
     private void SaveMeta(string scopeKey, List<string> meta) =>
-        Preferences.Default.Set(MetaKey(scopeKey), _protector!.Protect(JsonSerializer.Serialize(meta)));
+        _preferences.Set(MetaKey(scopeKey), _protector!.Protect(JsonSerializer.Serialize(meta)));
 }
