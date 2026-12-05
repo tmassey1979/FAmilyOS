@@ -5,7 +5,7 @@ using Xunit;
 
 namespace FamilyOS.Api.Tests.Integration;
 
-public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiFactory>
+public sealed partial class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiFactory>
 {
     private readonly FamilyOsApiFactory _factory;
 
