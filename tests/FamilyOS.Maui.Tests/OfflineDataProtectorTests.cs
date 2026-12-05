@@ -40,7 +40,7 @@ public sealed class OfflineDataProtectorTests
         var bytes = Convert.FromBase64String(protectedValue);
         bytes[^1] ^= 0x01;
 
-        Assert.Throws<CryptographicException>(() => protector.Unprotect(Convert.ToBase64String(bytes)));
+        Assert.ThrowsAny<CryptographicException>(() => protector.Unprotect(Convert.ToBase64String(bytes)));
     }
 
     [Fact]
@@ -55,6 +55,6 @@ public sealed class OfflineDataProtectorTests
         var writer = new OfflineDataProtector(RandomNumberGenerator.GetBytes(32));
         var reader = new OfflineDataProtector(RandomNumberGenerator.GetBytes(32));
 
-        Assert.Throws<CryptographicException>(() => reader.Unprotect(writer.Protect("private")));
+        Assert.ThrowsAny<CryptographicException>(() => reader.Unprotect(writer.Protect("private")));
     }
 }
