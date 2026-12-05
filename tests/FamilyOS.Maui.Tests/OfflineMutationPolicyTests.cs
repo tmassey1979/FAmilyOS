@@ -5,8 +5,6 @@ namespace FamilyOS.Maui.Tests;
 
 public sealed class OfflineMutationPolicyTests
 {
-    private static readonly string Id = Guid.NewGuid().ToString("D");
-
     [Theory]
     [InlineData("PUT", "api/tasks/00000000-0000-0000-0000-000000000001")]
     [InlineData("PUT", "api/tasks/00000000-0000-0000-0000-000000000001/planned-times")]
