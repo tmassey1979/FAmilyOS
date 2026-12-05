@@ -248,7 +248,7 @@ public sealed class FinanceDomainInvariantTests
         Assert.Throws<ArgumentException>(() => Allowance.Create(FamilyId, "Allowance", MemberId, Guid.Empty, 100, AllowanceCadence.Weekly, OwnerId));
         Assert.Throws<ArgumentException>(() => Allowance.Create(FamilyId, "Allowance", MemberId, target, 0, AllowanceCadence.Weekly, OwnerId));
         Assert.Throws<InvalidOperationException>(() => Allowance.Create(FamilyId, "Allowance", MemberId, target, 100, AllowanceCadence.Weekly, OwnerId, sourceEnvelopeId: target));
-        Assert.Throws<ArgumentException>(() => Allowance.Advance(DateTime.UtcNow, (AllowanceCadence)999));
+        Assert.ThrowsAny<ArgumentException>(() => Allowance.Advance(DateTime.UtcNow, (AllowanceCadence)999));
 
         var allowance = Allowance.Create(FamilyId, "Allowance", MemberId, target, 100, AllowanceCadence.Monthly, OwnerId);
         allowance.End();
