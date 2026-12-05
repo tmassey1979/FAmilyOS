@@ -14,7 +14,8 @@ public sealed class ForwardedHeadersPolicyTests
         var options = ForwardedHeadersPolicy.Create(CreateConfiguration());
 
         Assert.Contains(IPAddress.IPv6Loopback, options.KnownProxies);
-        Assert.Empty(options.KnownNetworks);
+        Assert.Contains(options.KnownNetworks,
+            network => network.Prefix.Equals(IPAddress.Loopback) && network.PrefixLength == 8);
         Assert.DoesNotContain(IPAddress.Parse("10.20.30.40"), options.KnownProxies);
     }
 
@@ -29,9 +30,11 @@ public sealed class ForwardedHeadersPolicyTests
 
         Assert.Contains(IPAddress.IPv6Loopback, options.KnownProxies);
         Assert.Contains(IPAddress.Parse("10.20.30.40"), options.KnownProxies);
-        var network = Assert.Single(options.KnownNetworks);
-        Assert.Equal(IPAddress.Parse("10.20.0.0"), network.Prefix);
-        Assert.Equal(16, network.PrefixLength);
+        Assert.Contains(options.KnownNetworks,
+            network => network.Prefix.Equals(IPAddress.Loopback) && network.PrefixLength == 8);
+        var configuredNetwork = Assert.Single(options.KnownNetworks.Where(
+            network => network.Prefix.Equals(IPAddress.Parse("10.20.0.0"))));
+        Assert.Equal(16, configuredNetwork.PrefixLength);
     }
 
     [Theory]
