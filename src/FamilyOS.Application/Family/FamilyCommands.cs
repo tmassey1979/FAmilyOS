@@ -237,6 +237,16 @@ public class FamilyCommandHandlers :
         foreach (var device in activeDevices)
             device.Deactivate();
 
+        // Stop background calendar synchronization and erase the member's OAuth
+        // credentials as soon as their household membership is revoked.
+        var activeCalendarConnections = await _db.GoogleCalendarConnections
+            .Where(connection => connection.FamilyId == familyId
+                && connection.MemberId == member.Id
+                && connection.IsActive)
+            .ToListAsync(ct);
+        foreach (var connection in activeCalendarConnections)
+            connection.Disconnect();
+
         // A deactivated member must be able to accept a future invitation.
         // Clear only the association that points at this exact membership.
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == member.UserId, ct);
