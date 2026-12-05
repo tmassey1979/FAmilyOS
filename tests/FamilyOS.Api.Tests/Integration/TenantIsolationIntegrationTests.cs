@@ -524,6 +524,49 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
     }
 
     [Fact]
+    public async Task Adult_cannot_change_roles_or_deactivate_members()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("adult-boundary-owner");
+        using var adult = _factory.CreateAuthenticatedClient("adult-boundary-member");
+
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Adult Authorization Boundary",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        var memberId = await _factory.CreateFamilyMemberAsync(
+            "adult-boundary-owner",
+            "adult-boundary-member",
+            "adult-boundary-member@integration.test",
+            "Adult");
+
+        var promote = await owner.PostAsJsonAsync(
+            $"/api/family/members/{memberId:D}/change-role",
+            new { role = "Adult" });
+        Assert.Equal(HttpStatusCode.OK, promote.StatusCode);
+
+        var unauthorizedRoleChange = await adult.PostAsJsonAsync(
+            $"/api/family/members/{memberId:D}/change-role",
+            new { role = "Child" });
+        Assert.Equal(HttpStatusCode.Forbidden, unauthorizedRoleChange.StatusCode);
+
+        var unauthorizedDeactivation = await adult.PostAsync(
+            $"/api/family/members/{memberId:D}/deactivate",
+            content: null);
+        Assert.Equal(HttpStatusCode.Forbidden, unauthorizedDeactivation.StatusCode);
+
+        var members = await owner.GetAsync("/api/family/members");
+        Assert.Equal(HttpStatusCode.OK, members.StatusCode);
+        var membersJson = await members.Content.ReadAsStringAsync();
+        Assert.Contains("\"role\":\"Adult\"", membersJson, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(memberId.ToString("D"), membersJson, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Role_changes_are_enforced_on_the_next_request()
     {
         using var owner = _factory.CreateAuthenticatedClient("role-owner");
