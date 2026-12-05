@@ -14,6 +14,7 @@ public partial class App : Application
     private readonly IAuthSessionService _auth;
     private readonly MeApiClient _meApi;
     private readonly OfflineStore _offlineStore;
+    private readonly FirebasePushNotificationRegistrationService _pushRegistration;
     private OnboardingPage? _onboarding;
     private Window? _startupWindow;
 
@@ -22,13 +23,15 @@ public partial class App : Application
         StartupDiagnosticsService diagnostics,
         IAuthSessionService auth,
         MeApiClient meApi,
-        OfflineStore offlineStore)
+        OfflineStore offlineStore,
+        FirebasePushNotificationRegistrationService pushRegistration)
     {
         _services = services;
         _diagnostics = diagnostics;
         _auth = auth;
         _meApi = meApi;
         _offlineStore = offlineStore;
+        _pushRegistration = pushRegistration;
         _diagnostics.RecordCheckpoint("App constructor entered");
 
         try
@@ -56,6 +59,19 @@ public partial class App : Application
         }
     }
 
+    private async Task StartPushRegistrationAsync()
+    {
+        try
+        {
+            await _pushRegistration.StartAsync();
+        }
+        catch (Exception ex)
+        {
+            // Push is best-effort and must never prevent the family app from opening.
+            _diagnostics.RecordException("Firebase push registration failed", ex);
+        }
+    }
+
     private OnboardingPage GetOnboardingPage()
     {
         if (_onboarding is not null)
@@ -71,6 +87,7 @@ public partial class App : Application
                     throw new InvalidOperationException("The API did not confirm an active household membership.");
 
                 _offlineStore.SetScope(userId, familyId);
+                await StartPushRegistrationAsync();
                 if (_startupWindow is { } startupWindow)
                     await MainThread.InvokeOnMainThreadAsync(() => startupWindow.Page = _shell);
             }
@@ -151,9 +168,14 @@ public partial class App : Application
                         && me.MemberId.HasValue;
 
                     if (hasHousehold)
+                    {
                         _offlineStore.SetScope(me!.UserId, me.FamilyId);
+                        await StartPushRegistrationAsync();
+                    }
                     else
+                    {
                         _offlineStore.ClearScope();
+                    }
 
                     var destination = StartupRouteResolver.Resolve(hasSession, hasHousehold);
                     _diagnostics.RecordCheckpoint($"STARTUP route resolved; destination={destination}");
@@ -187,9 +209,28 @@ public partial class App : Application
             signIn.Clicked += async (_, _) =>
             {
                 signIn.IsEnabled = false;
-                try { await _auth.SignOutAsync(); }
-                catch (Exception ex) { _diagnostics.RecordException("STARTUP local sign-out failed", ex); }
-                finally { _offlineStore.ClearScope(); }
+                try
+                {
+                    await _pushRegistration.StopAsync();
+                }
+                catch (Exception ex)
+                {
+                    // A push-registration cleanup failure must never block local sign-out.
+                    _diagnostics.RecordException("STARTUP push unregistration failed during sign-out", ex);
+                }
+
+                try
+                {
+                    await _auth.SignOutAsync();
+                }
+                catch (Exception ex)
+                {
+                    _diagnostics.RecordException("STARTUP local sign-out failed", ex);
+                }
+                finally
+                {
+                    _offlineStore.ClearScope();
+                }
                 await MainThread.InvokeOnMainThreadAsync(() => window.Page = GetOnboardingPage());
             };
             gate.Loaded += async (_, _) => await RouteFromStartupAsync();

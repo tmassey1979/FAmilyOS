@@ -3,6 +3,10 @@ using FamilyOS.Maui.Configuration;
 using FamilyOS.Maui.Services;
 using FamilyOS.Maui.Services.Offline;
 using Microsoft.Extensions.Logging;
+#if ANDROID
+using Plugin.Firebase.Core.Platforms.Android;
+using Plugin.Firebase.CloudMessaging;
+#endif
 
 namespace FamilyOS.Maui;
 
@@ -37,6 +41,17 @@ public static class MauiProgram
                 fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
             });
 
+#if ANDROID
+        builder.ConfigureLifecycleEvents(events =>
+            events.AddAndroid(android => android.OnCreate((activity, _) =>
+                CrossFirebase.Initialize(
+                    activity,
+                    () => Platform.CurrentActivity,
+                    new CrossFirebaseSettings()))));
+        builder.Services.AddSingleton<IFirebaseCloudMessaging>(_ => CrossFirebaseCloudMessaging.Current);
+#endif
+
+        builder.Services.AddSingleton<FirebasePushNotificationRegistrationService>();
         builder.Services.AddSingleton<IThemeService, ThemeService>();
         builder.Services.AddSingleton<PulseRefreshSignal>();
 
