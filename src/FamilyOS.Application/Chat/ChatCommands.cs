@@ -65,7 +65,7 @@ public class ChatHandlers :
 
         var senderIds = messages.Select(m => m.SenderMemberId).Distinct().ToList();
         var names = await _db.FamilyMembers.AsNoTracking()
-            .Where(m => m.FamilyId == familyId && senderIds.Contains(m.Id))
+.Where(m => m.FamilyId == familyId && m.IsActive && senderIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.DisplayName, ct);
 
         return messages
