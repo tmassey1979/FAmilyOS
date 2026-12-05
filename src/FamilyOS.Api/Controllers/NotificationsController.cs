@@ -48,8 +48,11 @@ public class NotificationsController : ControllerBase
         [FromBody] RegisterNotificationDeviceRequest request,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.Token) || request.Token.Length > 4096)
+        if (string.IsNullOrWhiteSpace(request.Token) || request.Token.Length > 512)
             return BadRequest(new { error = "A valid device token is required." });
+
+        if (request.DeviceName?.Length > 120)
+            return BadRequest(new { error = "Device name must be 120 characters or fewer." });
 
         if (!string.Equals(request.Platform, "android", StringComparison.OrdinalIgnoreCase)
             && !string.Equals(request.Platform, "ios", StringComparison.OrdinalIgnoreCase))
@@ -62,18 +65,10 @@ public class NotificationsController : ControllerBase
 
         if (registration is not null)
         {
-            if (registration.MemberId == memberId && registration.FamilyId == familyId)
-            {
-                registration.Touch(request.Platform, request.DeviceName);
-            }
-            else
-            {
-                // A token can belong to only one member. Deactivate the previous
-                // owner before assigning it to the currently authenticated member.
-                registration.Deactivate();
-                _db.DeviceRegistrations.Add(DeviceRegistration.Create(
-                    familyId, memberId, token, request.Platform, request.DeviceName));
-            }
+            if (registration.MemberId != memberId || registration.FamilyId != familyId)
+                return Conflict(new { error = "This device token is already registered to another family member." });
+
+            registration.Touch(request.Platform, request.DeviceName);
         }
         else
         {
