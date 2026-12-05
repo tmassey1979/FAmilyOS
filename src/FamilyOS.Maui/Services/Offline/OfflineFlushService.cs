@@ -71,7 +71,7 @@ public sealed class OfflineFlushService
                     if (!string.Equals(_store.ScopeKey, scopeKey, StringComparison.Ordinal))
                         return flushed;
 
-                    var disposition = OfflineReplayResponsePolicy.Resolve(res.StatusCode);
+                    var disposition = OfflineReplayResponsePolicy.Resolve(res.StatusCode, item.Method);
                     switch (disposition)
                     {
                         case OfflineReplayDisposition.Remove:
