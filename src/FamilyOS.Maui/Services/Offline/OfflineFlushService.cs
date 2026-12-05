@@ -32,11 +32,17 @@ public sealed class OfflineFlushService
 
         try
         {
+            var scopeKey = _store.ScopeKey;
+            if (scopeKey is null)
+                return 0;
+
             var queue = _store.GetQueue();
             var flushed = 0;
             foreach (var item in queue.ToList())
             {
                 ct.ThrowIfCancellationRequested();
+                if (!string.Equals(_store.ScopeKey, scopeKey, StringComparison.Ordinal))
+                    return flushed;
                 if (!OfflineReplayResponsePolicy.CanReplay(item.RequiresUserAction))
                     return flushed;
                 try
@@ -44,8 +50,16 @@ public sealed class OfflineFlushService
                     using var req = new HttpRequestMessage(new HttpMethod(item.Method), OfflineMutationUrl.Create(FamilyOsEndpointConfiguration.Current.ApiBaseUri, item.Path));
                     req.Headers.Accept.ParseAdd("application/json");
                     var token = await _auth.GetAccessTokenAsync(ct).ConfigureAwait(false);
-                    if (!string.IsNullOrWhiteSpace(token))
-                        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                    if (string.IsNullOrWhiteSpace(token))
+                    {
+                        _store.MarkOffline();
+                        return flushed;
+                    }
+
+                    if (!string.Equals(_store.ScopeKey, scopeKey, StringComparison.Ordinal))
+                        return flushed;
+
+                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
                     if (!string.IsNullOrEmpty(item.Body))
                         req.Content = new StringContent(item.Body, System.Text.Encoding.UTF8, "application/json");
