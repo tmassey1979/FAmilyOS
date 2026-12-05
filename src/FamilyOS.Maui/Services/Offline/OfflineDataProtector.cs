@@ -26,15 +26,21 @@ public sealed class OfflineDataProtector
         var ciphertext = new byte[plaintextBytes.Length];
         var tag = new byte[TagSize];
 
-        using (var aes = new AesGcm(_key, TagSize))
-            aes.Encrypt(nonce, plaintextBytes, ciphertext, tag);
+        try
+        {
+            using (var aes = new AesGcm(_key, TagSize))
+                aes.Encrypt(nonce, plaintextBytes, ciphertext, tag);
 
-        var envelope = new byte[NonceSize + TagSize + ciphertext.Length];
-        Buffer.BlockCopy(nonce, 0, envelope, 0, NonceSize);
-        Buffer.BlockCopy(tag, 0, envelope, NonceSize, TagSize);
-        Buffer.BlockCopy(ciphertext, 0, envelope, NonceSize + TagSize, ciphertext.Length);
-        CryptographicOperations.ZeroMemory(plaintextBytes);
-        return Convert.ToBase64String(envelope);
+            var envelope = new byte[NonceSize + TagSize + ciphertext.Length];
+            Buffer.BlockCopy(nonce, 0, envelope, 0, NonceSize);
+            Buffer.BlockCopy(tag, 0, envelope, NonceSize, TagSize);
+            Buffer.BlockCopy(ciphertext, 0, envelope, NonceSize + TagSize, ciphertext.Length);
+            return Convert.ToBase64String(envelope);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plaintextBytes);
+        }
     }
 
     public string Unprotect(string protectedValue)
@@ -49,10 +55,16 @@ public sealed class OfflineDataProtector
         var ciphertext = envelope.AsSpan(NonceSize + TagSize);
         var plaintext = new byte[ciphertext.Length];
 
-        using (var aes = new AesGcm(_key, TagSize))
-            aes.Decrypt(nonce, ciphertext, tag, plaintext);
+        try
+        {
+            using (var aes = new AesGcm(_key, TagSize))
+                aes.Decrypt(nonce, ciphertext, tag, plaintext);
 
-        try { return Encoding.UTF8.GetString(plaintext); }
-        finally { CryptographicOperations.ZeroMemory(plaintext); }
+            return Encoding.UTF8.GetString(plaintext);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plaintext);
+        }
     }
 }
