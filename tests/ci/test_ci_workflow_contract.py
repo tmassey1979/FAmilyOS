@@ -13,7 +13,7 @@ class CiWorkflowContractTests(unittest.TestCase):
 
     def test_domain_coverage_gate_is_enabled_at_measured_staged_floor(self):
         self.assertIn('DOMAIN_COVERAGE_ENFORCE: "true"', self.workflow)
-        self.assertIn('DOMAIN_COVERAGE_MIN: "85"', self.workflow)
+        self.assertIn('DOMAIN_COVERAGE_MIN: "90"', self.workflow)
         self.assertIn("python3 tests/ci/check_domain_coverage.py", self.workflow)
 
     def test_missing_coverage_report_cannot_be_treated_as_success(self):
