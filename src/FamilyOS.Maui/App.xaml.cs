@@ -132,6 +132,10 @@ public partial class App : Application
                 try
                 {
                     _diagnostics.RecordCheckpoint("STARTUP session restore started");
+                    var offlineReady = await _offlineStore.InitializeAsync();
+                    if (!offlineReady)
+                        _diagnostics.RecordCheckpoint("STARTUP secure storage unavailable; offline cache and queue disabled");
+
                     var token = await _auth.GetAccessTokenAsync();
                     var hasSession = !string.IsNullOrWhiteSpace(token);
                     MeDto? me = null;
