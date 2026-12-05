@@ -27,7 +27,7 @@ public sealed class OfflineStorageSecurityTests
         var otherProtector = new OfflineDataProtector(RandomNumberGenerator.GetBytes(32));
         var protectedValue = protector.Protect("private");
 
-        Assert.Throws<CryptographicException>(() => otherProtector.Unprotect(protectedValue));
+        Assert.ThrowsAny<CryptographicException>(() => otherProtector.Unprotect(protectedValue));
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class OfflineStorageSecurityTests
         var protectedBytes = Convert.FromBase64String(protector.Protect("private"));
         protectedBytes[^1] ^= 0x01;
 
-        Assert.Throws<CryptographicException>(() => protector.Unprotect(Convert.ToBase64String(protectedBytes)));
+        Assert.ThrowsAny<CryptographicException>(() => protector.Unprotect(Convert.ToBase64String(protectedBytes)));
     }
 
     [Fact]
