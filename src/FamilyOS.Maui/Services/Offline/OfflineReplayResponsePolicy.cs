@@ -16,8 +16,11 @@ public static class OfflineReplayResponsePolicy
 {
     public static bool CanReplay(bool requiresUserAction) => !requiresUserAction;
 
-    public static OfflineReplayDisposition Resolve(HttpStatusCode statusCode)
+    public static OfflineReplayDisposition Resolve(HttpStatusCode statusCode, string? method = null)
     {
+        // A DELETE that already completed before its response was lost is idempotently complete.
+        if (statusCode == HttpStatusCode.NotFound && string.Equals(method, "DELETE", StringComparison.OrdinalIgnoreCase))
+            return OfflineReplayDisposition.Remove;
         var code = (int)statusCode;
         if (code is >= 200 and <= 299)
             return OfflineReplayDisposition.Remove;

@@ -86,6 +86,34 @@ public sealed class KeycloakConfigurationTests
         Assert.False(KeycloakConfiguration.RequiresHttpsMetadata(CreateEnvironment(Environments.Development)));
     }
 
+    [Fact]
+    public void Production_requires_an_explicit_Keycloak_client_id()
+    {
+        var environment = CreateEnvironment(Environments.Production);
+        var configuration = CreateConfiguration();
+
+        Assert.Throws<InvalidOperationException>(
+            () => KeycloakConfiguration.ResolveAudience(environment, configuration));
+    }
+
+    [Fact]
+    public void Production_resolves_the_configured_Keycloak_client_id()
+    {
+        var environment = CreateEnvironment(Environments.Production);
+        var configuration = CreateConfiguration(("Keycloak:Audience", " familyos-mobile "));
+
+        Assert.Equal("familyos-mobile", KeycloakConfiguration.ResolveAudience(environment, configuration));
+    }
+
+    [Fact]
+    public void Development_uses_the_familyos_mobile_client_id_when_unconfigured()
+    {
+        var environment = CreateEnvironment(Environments.Development);
+        var configuration = CreateConfiguration();
+
+        Assert.Equal("familyos-mobile", KeycloakConfiguration.ResolveAudience(environment, configuration));
+    }
+
     private static IConfiguration CreateConfiguration(params (string Key, string Value)[] values)
     {
         var data = values.ToDictionary(pair => pair.Key, pair => (string?)pair.Value);

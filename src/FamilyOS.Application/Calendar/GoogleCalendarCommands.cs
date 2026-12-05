@@ -165,6 +165,17 @@ public static class GoogleCalendarSync
         GoogleCalendarConnection conn,
         CancellationToken ct)
     {
+        if (!conn.IsActive || !await HasActiveMembershipAsync(db, conn.FamilyId, conn.MemberId, ct))
+        {
+            if (conn.IsActive)
+            {
+                conn.Disconnect();
+                await db.SaveChangesAsync(ct);
+            }
+
+            return 0;
+        }
+
         await EnsureValidAccessTokenAsync(db, google, conn, ct);
 
         GoogleEventListResult list;
@@ -250,8 +261,23 @@ public static class GoogleCalendarSync
     {
         if (!string.IsNullOrWhiteSpace(ev.ExternalEventId)) return;
 
+        if (!await HasActiveMembershipAsync(db, ev.FamilyId, ev.CreatedByMemberId, ct))
+        {
+            var staleConnection = await db.GoogleCalendarConnections
+                .FirstOrDefaultAsync(c => c.FamilyId == ev.FamilyId
+                    && c.MemberId == ev.CreatedByMemberId && c.IsActive, ct);
+            if (staleConnection is not null)
+            {
+                staleConnection.Disconnect();
+                await db.SaveChangesAsync(ct);
+            }
+
+            return;
+        }
+
         var conn = await db.GoogleCalendarConnections
-            .FirstOrDefaultAsync(c => c.MemberId == ev.CreatedByMemberId && c.IsActive, ct);
+            .FirstOrDefaultAsync(c => c.FamilyId == ev.FamilyId
+                && c.MemberId == ev.CreatedByMemberId && c.IsActive, ct);
         if (conn is null) return;
 
         try
@@ -270,6 +296,20 @@ public static class GoogleCalendarSync
             // Push is best-effort; local event remains the source of truth.
         }
     }
+
+    private static Task<bool> HasActiveMembershipAsync(
+        IFamilyOsDbContext db,
+        Guid familyId,
+        Guid memberId,
+        CancellationToken ct)
+        => (from member in db.FamilyMembers.AsNoTracking()
+            join user in db.Users.AsNoTracking() on member.UserId equals user.Id
+            where member.Id == memberId
+                && member.FamilyId == familyId
+                && member.IsActive
+                && user.FamilyId == familyId
+                && user.FamilyMemberId == member.Id
+            select member.Id).AnyAsync(ct);
 }
 
 /// <summary>Signs OAuth state with the configured Google client secret so callbacks can be validated without a browser session.</summary>

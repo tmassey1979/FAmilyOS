@@ -36,7 +36,8 @@ public sealed class MealNominationsController : ControllerBase
             {
                 Nomination = x,
                 VoteCount = _db.MealNominationVotes.Count(v => v.NominationId == x.Id && v.FamilyId == familyId),
-                HasVoted = _db.MealNominationVotes.Any(v => v.NominationId == x.Id && v.MemberId == memberId)
+                HasVoted = _db.MealNominationVotes.Any(v => v.NominationId == x.Id
+                    && v.FamilyId == familyId && v.MemberId == memberId)
             }).ToListAsync(ct);
         return Ok(rows.Select(x => new MealNominationDto(
             x.Nomination.Id, x.Nomination.Title, x.Nomination.RecipeId, x.Nomination.Note,
@@ -75,7 +76,8 @@ public sealed class MealNominationsController : ControllerBase
         var nomination = await _db.MealNominations.FirstOrDefaultAsync(x => x.Id == id
             && x.FamilyId == familyId && x.Status == MealNominationStatus.Open, ct);
         if (nomination is null) return NotFound(new { error = "This nomination is no longer open for voting." });
-        var existing = await _db.MealNominationVotes.FirstOrDefaultAsync(x => x.NominationId == id && x.MemberId == memberId, ct);
+        var existing = await _db.MealNominationVotes.FirstOrDefaultAsync(x =>
+            x.NominationId == id && x.FamilyId == familyId && x.MemberId == memberId, ct);
         if (existing is null)
             _db.MealNominationVotes.Add(MealNominationVote.Create(familyId, id, memberId));
         await _db.SaveChangesAsync(ct);

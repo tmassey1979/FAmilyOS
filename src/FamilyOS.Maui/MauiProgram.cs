@@ -40,8 +40,13 @@ public static class MauiProgram
         builder.Services.AddSingleton<IThemeService, ThemeService>();
         builder.Services.AddSingleton<PulseRefreshSignal>();
 
-        // Shared HTTP + auth session used by all API clients.
-        builder.Services.AddSingleton<HttpClient>();
+        // Shared API transport queues only explicitly approved idempotent mutations when offline.
+        builder.Services.AddSingleton<HttpClient>(sp =>
+        {
+            var offlineStore = sp.GetRequiredService<OfflineStore>();
+            var handler = new OfflineQueueingHandler(offlineStore, endpointOptions.ApiBaseUri);
+            return new HttpClient(handler);
+        });
         // Register the concrete auth service because HomePage currently consumes it directly.
         // Map the interface to the same singleton so all API clients share one auth session.
         builder.Services.AddSingleton<KeycloakAuthService>();
@@ -66,6 +71,8 @@ public static class MauiProgram
         // Demo-only provider behind a purchase abstraction; replace with Google Play Billing later.
         builder.Services.AddSingleton<ISubscriptionPurchaseService, DemoSubscriptionPurchaseService>();
         builder.Services.AddTransient<OnboardingPage>();
+        builder.Services.AddSingleton<IOfflinePreferences, MauiOfflinePreferences>();
+        builder.Services.AddSingleton<IOfflineKeyStore, MauiOfflineKeyStore>();
         builder.Services.AddSingleton<OfflineStore>();
         builder.Services.AddSingleton<OfflineFlushService>();
         builder.Services.AddSingleton<ConnectivityMonitor>();

@@ -11,13 +11,6 @@ using Microsoft.Maui.Networking;
 
 namespace FamilyOS.Maui.Services;
 
-public interface IAuthSessionService
-{
-    Task<string> SignInAsync(CancellationToken cancellationToken = default);
-    Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken = default);
-    Task SignOutAsync();
-}
-
 /// <summary>
 /// Native-system-browser Keycloak Authorization Code + PKCE client.
 /// This is a public native client: no client secret is stored or sent.

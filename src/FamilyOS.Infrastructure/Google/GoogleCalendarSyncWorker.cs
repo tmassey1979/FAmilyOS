@@ -58,8 +58,20 @@ public sealed class GoogleCalendarSyncWorker : BackgroundService
         var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
         var google = scope.ServiceProvider.GetRequiredService<IGoogleCalendarClient>();
 
-        var connections = await db.GoogleCalendarConnections
-            .Where(c => c.IsActive && !c.IsDeleted)
+        // A connection is eligible only while its member and the user's
+        // denormalized membership association still agree with the same family.
+        // This prevents background sync from outliving deactivation or reassignment.
+        var connections = await (
+            from connection in db.GoogleCalendarConnections
+            join member in db.FamilyMembers
+                on new { connection.FamilyId, connection.MemberId }
+                equals new { member.FamilyId, MemberId = member.Id }
+            join user in db.Users on member.UserId equals user.Id
+            where connection.IsActive && !connection.IsDeleted
+                && member.IsActive && !member.IsDeleted
+                && user.FamilyId == connection.FamilyId
+                && user.FamilyMemberId == member.Id
+            select connection)
             .ToListAsync(ct);
 
         if (connections.Count == 0) return;

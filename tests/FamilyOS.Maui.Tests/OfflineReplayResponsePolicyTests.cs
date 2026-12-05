@@ -38,6 +38,20 @@ public sealed class OfflineReplayResponsePolicyTests
         Assert.Equal(OfflineReplayDisposition.RetryLater, OfflineReplayResponsePolicy.Resolve(statusCode));
     }
     [Fact]
+    public void Delete_already_applied_before_response_loss_is_treated_as_success()
+    {
+        Assert.Equal(OfflineReplayDisposition.Remove,
+            OfflineReplayResponsePolicy.Resolve(HttpStatusCode.NotFound, "DELETE"));
+    }
+
+    [Fact]
+    public void Put_not_found_still_requires_user_action()
+    {
+        Assert.Equal(OfflineReplayDisposition.RequiresUserAction,
+            OfflineReplayResponsePolicy.Resolve(HttpStatusCode.NotFound, "PUT"));
+    }
+
+    [Fact]
     public void Mutation_marked_for_user_action_is_not_replayed_automatically()
     {
         Assert.False(OfflineReplayResponsePolicy.CanReplay(requiresUserAction: true));
@@ -45,3 +59,4 @@ public sealed class OfflineReplayResponsePolicyTests
     }
 
 }
+

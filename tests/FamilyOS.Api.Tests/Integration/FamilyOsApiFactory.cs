@@ -1,9 +1,14 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using FamilyOS.Domain.Common;
+using FamilyOS.Domain.Family;
+using FamilyOS.Domain.Notifications;
+using FamilyOS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -48,6 +53,67 @@ public sealed class FamilyOsApiFactory : WebApplicationFactory<Program>, IAsyncL
         var client = CreateClient();
         client.DefaultRequestHeaders.Add(TestAuthenticationHandler.IdentityHeader, externalIdentityId);
         return client;
+    }
+
+    public async Task<Guid> CreateFamilyMemberAsync(
+        string ownerExternalIdentityId,
+        string memberExternalIdentityId,
+        string memberEmail,
+        string displayName)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+
+        var owner = await db.Users.SingleAsync(
+            user => user.ExternalIdentityId == ownerExternalIdentityId);
+        var familyId = owner.FamilyId
+            ?? throw new InvalidOperationException("The owner must create a family before adding a test member.");
+
+        var memberUser = User.Create(memberExternalIdentityId, memberEmail, displayName, "Test");
+        var member = FamilyMember.Create(familyId, memberUser.Id, FamilyRole.Teen, displayName);
+        memberUser.AssignToFamily(familyId, member.Id);
+
+        db.Users.Add(memberUser);
+        db.FamilyMembers.Add(member);
+        await db.SaveChangesAsync();
+
+        return member.Id;
+    }
+
+    public async Task<Guid> CreateNotificationAsync(
+        string ownerExternalIdentityId,
+        Guid recipientMemberId,
+        string title)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+
+        var owner = await db.Users.SingleAsync(
+            user => user.ExternalIdentityId == ownerExternalIdentityId);
+        var familyId = owner.FamilyId
+            ?? throw new InvalidOperationException("The owner must create a family before adding a notification.");
+        var recipientExists = await db.FamilyMembers.AnyAsync(member =>
+            member.Id == recipientMemberId && member.FamilyId == familyId && member.IsActive);
+        if (!recipientExists)
+            throw new InvalidOperationException("The notification recipient must be an active member of the owner's family.");
+
+        var notification = Notification.Create(
+            familyId,
+            recipientMemberId,
+            NotificationType.Info,
+            title,
+            "Private integration-test notification.");
+        db.Notifications.Add(notification);
+        await db.SaveChangesAsync();
+        return notification.Id;
+    }
+
+    public async Task<int> GetActiveDeviceCountAsync(Guid memberId)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+        return await db.DeviceRegistrations.CountAsync(
+            device => device.MemberId == memberId && device.IsActive);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

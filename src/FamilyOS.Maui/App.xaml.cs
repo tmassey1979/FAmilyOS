@@ -1,6 +1,7 @@
 using FamilyOS.Maui.Pages;
 using FamilyOS.Maui.Services;
 using Microsoft.Extensions.DependencyInjection;
+using FamilyOS.Maui.Services.Offline;
 
 namespace FamilyOS.Maui;
 
@@ -12,6 +13,7 @@ public partial class App : Application
     private readonly StartupDiagnosticsService _diagnostics;
     private readonly IAuthSessionService _auth;
     private readonly MeApiClient _meApi;
+    private readonly OfflineStore _offlineStore;
     private OnboardingPage? _onboarding;
     private Window? _startupWindow;
 
@@ -19,12 +21,14 @@ public partial class App : Application
         IServiceProvider services,
         StartupDiagnosticsService diagnostics,
         IAuthSessionService auth,
-        MeApiClient meApi)
+        MeApiClient meApi,
+        OfflineStore offlineStore)
     {
         _services = services;
         _diagnostics = diagnostics;
         _auth = auth;
         _meApi = meApi;
+        _offlineStore = offlineStore;
         _diagnostics.RecordCheckpoint("App constructor entered");
 
         try
@@ -58,10 +62,23 @@ public partial class App : Application
             return _onboarding;
 
         _onboarding = _services.GetRequiredService<OnboardingPage>();
-        _onboarding.HouseholdReady += (_, _) =>
+        _onboarding.HouseholdReady += async (_, _) =>
         {
-            if (_startupWindow is { } startupWindow)
-                MainThread.BeginInvokeOnMainThread(() => startupWindow.Page = _shell);
+            try
+            {
+                var me = await _meApi.GetAsync();
+                if (me?.UserId is not { } userId || me.FamilyId is not { } familyId || me.MemberId is null)
+                    throw new InvalidOperationException("The API did not confirm an active household membership.");
+
+                _offlineStore.SetScope(userId, familyId);
+                if (_startupWindow is { } startupWindow)
+                    await MainThread.InvokeOnMainThreadAsync(() => startupWindow.Page = _shell);
+            }
+            catch (Exception ex)
+            {
+                _offlineStore.ClearScope();
+                _diagnostics.RecordException("Household activation could not establish offline scope", ex);
+            }
         };
 
         _diagnostics.RecordCheckpoint("OnboardingPage service resolved after application resources loaded");
@@ -115,6 +132,10 @@ public partial class App : Application
                 try
                 {
                     _diagnostics.RecordCheckpoint("STARTUP session restore started");
+                    var offlineReady = await _offlineStore.InitializeAsync();
+                    if (!offlineReady)
+                        _diagnostics.RecordCheckpoint("STARTUP secure storage unavailable; offline cache and queue disabled");
+
                     var token = await _auth.GetAccessTokenAsync();
                     var hasSession = !string.IsNullOrWhiteSpace(token);
                     MeDto? me = null;
@@ -125,7 +146,15 @@ public partial class App : Application
                         me = await _meApi.GetAsync();
                     }
 
-                    var hasHousehold = me?.FamilyId.HasValue == true && me.MemberId.HasValue;
+                    var hasHousehold = me?.UserId.HasValue == true
+                        && me.FamilyId.HasValue
+                        && me.MemberId.HasValue;
+
+                    if (hasHousehold)
+                        _offlineStore.SetScope(me!.UserId, me.FamilyId);
+                    else
+                        _offlineStore.ClearScope();
+
                     var destination = StartupRouteResolver.Resolve(hasSession, hasHousehold);
                     _diagnostics.RecordCheckpoint($"STARTUP route resolved; destination={destination}");
 
@@ -160,6 +189,7 @@ public partial class App : Application
                 signIn.IsEnabled = false;
                 try { await _auth.SignOutAsync(); }
                 catch (Exception ex) { _diagnostics.RecordException("STARTUP local sign-out failed", ex); }
+                finally { _offlineStore.ClearScope(); }
                 await MainThread.InvokeOnMainThreadAsync(() => window.Page = GetOnboardingPage());
             };
             gate.Loaded += async (_, _) => await RouteFromStartupAsync();

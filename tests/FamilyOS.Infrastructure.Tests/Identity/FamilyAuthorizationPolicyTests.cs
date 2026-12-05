@@ -48,6 +48,17 @@ public sealed class FamilyAuthorizationPolicyTests
     [InlineData(FamilyRole.Teen, FamilyRole.Adult, false)]
     [InlineData(FamilyRole.Child, FamilyRole.Adult, false)]
     [InlineData(FamilyRole.Owner, FamilyRole.Adult, true)]
+    [InlineData(FamilyRole.Owner, FamilyRole.Teen, true)]
+    [InlineData(FamilyRole.Owner, FamilyRole.Child, true)]
+    [InlineData(FamilyRole.Adult, FamilyRole.Owner, false)]
+    [InlineData(FamilyRole.Adult, FamilyRole.Teen, true)]
+    [InlineData(FamilyRole.Adult, FamilyRole.Child, true)]
+    [InlineData(FamilyRole.Teen, FamilyRole.Owner, false)]
+    [InlineData(FamilyRole.Teen, FamilyRole.Teen, true)]
+    [InlineData(FamilyRole.Teen, FamilyRole.Child, true)]
+    [InlineData(FamilyRole.Child, FamilyRole.Owner, false)]
+    [InlineData(FamilyRole.Child, FamilyRole.Teen, false)]
+    [InlineData(FamilyRole.Child, FamilyRole.Child, true)]
     public async Task Minimum_role_policy_uses_explicit_role_hierarchy(
         FamilyRole actualRole,
         FamilyRole minimumRole,
@@ -66,6 +77,30 @@ public sealed class FamilyAuthorizationPolicyTests
         await handler.HandleAsync(context);
 
         Assert.Equal(expected, context.HasSucceeded);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task Minimum_role_policy_rejects_users_without_active_family_membership(
+        bool hasFamily,
+        bool hasMember)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddScoped<ICurrentUserService>(
+            _ => new FakeCurrentUserService(FamilyRole.Owner, hasFamily, hasMember));
+        using var provider = services.BuildServiceProvider();
+        var handler = new MinRoleHandler(provider.GetRequiredService<IServiceScopeFactory>());
+        var requirement = new MinRoleRequirement(FamilyRole.Child);
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(
+            new[] { new Claim(ClaimTypes.NameIdentifier, "role-test") }, "test"));
+        var context = new AuthorizationHandlerContext(new[] { requirement }, principal, null);
+
+        await handler.HandleAsync(context);
+
+        Assert.False(context.HasSucceeded);
     }
 
     [Fact]
@@ -127,7 +162,7 @@ public sealed class FamilyAuthorizationPolicyTests
         public Guid? UserId => _userId;
         public Guid? FamilyId => hasFamily ? _familyId : null;
         public Guid? MemberId => hasMember ? _memberId : null;
-        public FamilyRole? Role => role;
+        public FamilyRole? Role => hasFamily && hasMember ? role : null;
         public bool IsAuthenticated => true;
         public Task EnsureLoadedAsync(CancellationToken ct = default) => Task.CompletedTask;
         public Task<(Guid FamilyId, Guid MemberId, FamilyRole Role)> RequireFamilyAsync(CancellationToken ct = default)

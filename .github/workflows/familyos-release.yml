@@ -18,8 +18,11 @@ concurrency:
 
 jobs:
   validate-api:
-    name: Build and test .NET solution
+    name: Build and test API, migrations and domain
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOMAIN_COVERAGE_MIN: "80"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -28,22 +31,62 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - name: Expand EF migrations
         run: python3 scripts/expand-migrations.py
-      - name: Restore .NET 8 API and domain tests
+
+      - name: Run CI workflow and release signing guards
+        run: python3 -m unittest discover -s tests/ci -v
+
+      - name: Restore API and database-backed test projects
         run: |
           set -euo pipefail
           dotnet restore src/FamilyOS.Api/FamilyOS.Api.csproj
           dotnet restore tests/FamilyOS.Domain.Tests/FamilyOS.Domain.Tests.csproj
+          dotnet restore tests/FamilyOS.Infrastructure.Tests/FamilyOS.Infrastructure.Tests.csproj
+          dotnet restore tests/FamilyOS.Api.Tests/FamilyOS.Api.Tests.csproj
 
-      - name: Build API and domain tests
+      - name: Build API and all backend test projects
         run: |
           set -euo pipefail
           dotnet build src/FamilyOS.Api/FamilyOS.Api.csproj -c Release --no-restore
           dotnet build tests/FamilyOS.Domain.Tests/FamilyOS.Domain.Tests.csproj -c Release --no-restore
+          dotnet build tests/FamilyOS.Infrastructure.Tests/FamilyOS.Infrastructure.Tests.csproj -c Release --no-restore
+          dotnet build tests/FamilyOS.Api.Tests/FamilyOS.Api.Tests.csproj -c Release --no-restore
 
-      - name: Run domain tests
-        run: dotnet test tests/FamilyOS.Domain.Tests/FamilyOS.Domain.Tests.csproj -c Release --no-build --verbosity minimal
+      - name: Run domain tests with coverage
+        run: >
+          dotnet test tests/FamilyOS.Domain.Tests/FamilyOS.Domain.Tests.csproj
+          --configuration Release
+          --no-build
+          --collect:"XPlat Code Coverage"
+          --results-directory coverage
+          -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
+      - name: Enforce domain coverage release gate
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          COV=$(find coverage -name 'coverage.cobertura.xml' -print -quit || true)
+          python3 tests/ci/check_domain_coverage.py \
+            --report "${COV:-coverage/coverage.cobertura.xml}" \
+            --minimum "$DOMAIN_COVERAGE_MIN"
+
+      - name: Run infrastructure security tests
+        run: dotnet test tests/FamilyOS.Infrastructure.Tests/FamilyOS.Infrastructure.Tests.csproj -c Release --no-build
+
+      - name: Run database-backed API authorization and tenant-isolation tests
+        run: dotnet test tests/FamilyOS.Api.Tests/FamilyOS.Api.Tests.csproj -c Release --no-build
+
+      - name: Upload domain coverage artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-domain-coverage
+          path: coverage
+          retention-days: 14
+          if-no-files-found: warn
 
   validate-maui:
     name: Run MAUI design-system tests

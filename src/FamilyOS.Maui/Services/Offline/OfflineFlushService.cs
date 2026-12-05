@@ -24,43 +24,66 @@ public sealed class OfflineFlushService
 
     public async Task<int> FlushAsync(CancellationToken ct = default)
     {
+        if (!_store.HasScope)
+            return 0;
+
         if (!await _flushLock.WaitAsync(0, ct).ConfigureAwait(false))
             return 0;
 
         try
         {
-            var queue = _store.GetQueue();
+            var scopeKey = _store.ScopeKey;
+            if (scopeKey is null)
+                return 0;
+
+            var queue = _store.GetQueue(scopeKey);
             var flushed = 0;
             foreach (var item in queue.ToList())
             {
                 ct.ThrowIfCancellationRequested();
+                if (!string.Equals(_store.ScopeKey, scopeKey, StringComparison.Ordinal))
+                    return flushed;
                 if (!OfflineReplayResponsePolicy.CanReplay(item.RequiresUserAction))
                     return flushed;
                 try
                 {
                     using var req = new HttpRequestMessage(new HttpMethod(item.Method), OfflineMutationUrl.Create(FamilyOsEndpointConfiguration.Current.ApiBaseUri, item.Path));
                     req.Headers.Accept.ParseAdd("application/json");
+                    req.Headers.TryAddWithoutValidation(OfflineQueueingHandler.ReplayBypassHeader, "true");
                     var token = await _auth.GetAccessTokenAsync(ct).ConfigureAwait(false);
-                    if (!string.IsNullOrWhiteSpace(token))
-                        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                    if (string.IsNullOrWhiteSpace(token))
+                    {
+                        _store.MarkOffline();
+                        return flushed;
+                    }
+
+                    if (!string.Equals(_store.ScopeKey, scopeKey, StringComparison.Ordinal))
+                        return flushed;
+
+                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
                     if (!string.IsNullOrEmpty(item.Body))
                         req.Content = new StringContent(item.Body, System.Text.Encoding.UTF8, "application/json");
 
                     using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
-                    var disposition = OfflineReplayResponsePolicy.Resolve(res.StatusCode);
+                    // The account can change while the network request is in flight.
+                    // Never apply its result to a different account's queue.
+                    if (!string.Equals(_store.ScopeKey, scopeKey, StringComparison.Ordinal))
+                        return flushed;
+
+                    var disposition = OfflineReplayResponsePolicy.Resolve(res.StatusCode, item.Method);
                     switch (disposition)
                     {
                         case OfflineReplayDisposition.Remove:
-                            _store.RemoveFromQueue(item.Id);
+                            _store.RemoveFromQueue(item.Id, scopeKey);
                             flushed++;
                             break;
                         case OfflineReplayDisposition.RequiresUserAction:
                             // Keep the mutation so the user can correct, retry, or discard it explicitly.
-                            _store.MarkRequiresUserAction(item.Id, (int)res.StatusCode);
+                            _store.MarkRequiresUserAction(item.Id, (int)res.StatusCode, scopeKey);
                             return flushed;
                         case OfflineReplayDisposition.RetryLater:
-                            _store.BumpAttempt(item.Id);
+                            _store.BumpAttempt(item.Id, scopeKey);
                             _store.MarkOffline();
                             return flushed;
                         default:
@@ -73,7 +96,10 @@ public sealed class OfflineFlushService
                 }
                 catch (Exception)
                 {
-                    _store.BumpAttempt(item.Id);
+                    if (!string.Equals(_store.ScopeKey, scopeKey, StringComparison.Ordinal))
+                        return flushed;
+
+                    _store.BumpAttempt(item.Id, scopeKey);
                     _store.MarkOffline();
                     break;
                 }

@@ -32,7 +32,12 @@ public sealed class ChatPage : ContentPage
         _send.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         _refresh.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         _older.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
-        _refresh.Clicked += async (_, _) => await LoadAsync();
+        _refresh.Clicked += async (_, _) =>
+        {
+            await LoadAsync();
+            if (_channel is not null && _realtime.State != HubConnectionState.Connected)
+                await StartRealtimeAsync();
+        };
         _older.Clicked += async (_, _) => await LoadOlderAsync();
         _send.Clicked += async (_, _) => await SendAsync();
         _composer.Completed += async (_, _) => await SendAsync();

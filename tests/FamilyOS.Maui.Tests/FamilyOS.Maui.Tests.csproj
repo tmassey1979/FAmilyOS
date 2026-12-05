@@ -11,6 +11,11 @@
   <ItemGroup>
     <EmbeddedResource Include="../../src/FamilyOS.Maui/App.xaml.cs" LogicalName="FamilyOS.Maui.App.xaml.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Configuration/FamilyOsEndpointOptions.cs" Link="Configuration/FamilyOsEndpointOptions.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/IAuthSessionService.cs" Link="Services/IAuthSessionService.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineFlushService.cs" Link="Services/Offline/OfflineFlushService.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineMutationPolicy.cs" Link="Services/Offline/OfflineMutationPolicy.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineMutationQueuedException.cs" Link="Services/Offline/OfflineMutationQueuedException.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineQueueingHandler.cs" Link="Services/Offline/OfflineQueueingHandler.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/FamilyChatHubEndpoint.cs" Link="Services/FamilyChatHubEndpoint.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineMutationUrl.cs" Link="Services/OfflineMutationUrl.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Api/FamilyApiErrorParser.cs" Link="Services/Api/FamilyApiErrorParser.cs" />
@@ -20,6 +25,10 @@
     <Compile Include="../../src/FamilyOS.Maui/Services/SettingsAccessPolicy.cs" Link="Services/SettingsAccessPolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/QuietHoursSettingsPolicy.cs" Link="Services/QuietHoursSettingsPolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineQueuePolicy.cs" Link="Services/Offline/OfflineQueuePolicy.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineScopePolicy.cs" Link="Services/Offline/OfflineScopePolicy.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineDataProtector.cs" Link="Services/Offline/OfflineDataProtector.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/Offline/IOfflineStorage.cs" Link="Services/Offline/IOfflineStorage.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineStore.cs" Link="Services/Offline/OfflineStore.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineReplayResponsePolicy.cs" Link="Services/Offline/OfflineReplayResponsePolicy.cs" />
   </ItemGroup>
 

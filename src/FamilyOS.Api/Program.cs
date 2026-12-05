@@ -10,6 +10,7 @@ using FamilyOS.Api.Hubs;
 using FamilyOS.Api.Configuration;
 using FamilyOS.Api.Middleware;
 using FamilyOS.Api.Observability;
+using FamilyOS.Api.Security;
 using FamilyOS.Application.Calendar;
 using FamilyOS.Application.Family;
 using FamilyOS.Application.Interfaces;
@@ -104,6 +105,7 @@ try
     });
 
     var keycloakAuthority = KeycloakConfiguration.ResolveAuthority(builder.Environment, builder.Configuration);
+    var keycloakClientId = KeycloakConfiguration.ResolveAudience(builder.Environment, builder.Configuration);
 
     var useDevBypass = DevelopmentAuthenticationPolicy.IsEnabled(builder.Environment, builder.Configuration);
 
@@ -126,7 +128,14 @@ try
         options.MapInboundClaims = false;
         options.Events = new JwtBearerEvents
         {
-            OnMessageReceived = SignalRJwtBearerEvents.HandleMessageReceived
+            OnMessageReceived = SignalRJwtBearerEvents.HandleMessageReceived,
+            OnTokenValidated = context =>
+            {
+                if (!KeycloakAuthorizedPartyPolicy.IsAllowed(context.Principal, keycloakClientId))
+                    context.Fail("Access token was not issued to the configured FamilyOS client.");
+
+                return Task.CompletedTask;
+            }
         };
         options.Authority = keycloakAuthority;
         options.RequireHttpsMetadata = KeycloakConfiguration.RequiresHttpsMetadata(builder.Environment);
@@ -160,10 +169,10 @@ try
 
     builder.Services.AddFamilyAuthorization();
 
-    builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
-        p.AllowAnyHeader().AllowAnyMethod().AllowAnyOrigin()));
+    builder.Services.AddCors(options => options.AddDefaultPolicy(
+        FamilyOsCorsPolicy.Configure(builder.Configuration, builder.Environment.EnvironmentName)));
     builder.Services.AddSignalR();
-    builder.Services.AddSingleton<IFamilyChatNotifier, SignalRFamilyChatNotifier>();
+    builder.Services.AddScoped<IFamilyChatNotifier, SignalRFamilyChatNotifier>();
 
     builder.Services.AddHealthChecks()
         .AddCheck("self", () => HealthCheckResult.Healthy("API process is running"))
@@ -184,7 +193,10 @@ try
         await DatabaseStartup.RunAsync(migrationDb, migrationLogger, applyMigrations);
     }
 
-    if (app.Configuration.GetValue("Swagger:Enabled", true))
+    var swaggerEnabled = SwaggerPolicy.IsEnabled(
+        app.Configuration.GetValue<bool?>("Swagger:Enabled"),
+        app.Environment.EnvironmentName);
+    if (swaggerEnabled)
     {
         app.UseSwagger();
         app.UseSwaggerUI(options =>
@@ -194,13 +206,7 @@ try
         });
     }
 
-    var fwd = new ForwardedHeadersOptions
-    {
-        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost
-    };
-    fwd.KnownNetworks.Clear();
-    fwd.KnownProxies.Clear();
-    app.UseForwardedHeaders(fwd);
+    app.UseForwardedHeaders(ForwardedHeadersPolicy.Create(app.Configuration));
 
     // Catch application exceptions and emit structured diagnostics before request logging.
     // Keep this outermost so the request logger records the mapped HTTP status.
@@ -328,6 +334,8 @@ try
         await EnsureQuietHoursSchema.RunAsync(db, schemaLog);
         await EnsureTaskSchema.RunAsync(db, schemaLog);
         await EnsureCalendarSchema.RunAsync(db, schemaLog);
+        await EnsureChatSchema.RunAsync(db, schemaLog);
+        await EnsureDeviceRegistrationSchema.RunAsync(db, schemaLog);
         await EnsureFinanceSchema.RunAsync(db, schemaLog);
     }
 
