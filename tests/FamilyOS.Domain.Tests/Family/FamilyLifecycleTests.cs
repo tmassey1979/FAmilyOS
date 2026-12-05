@@ -1,4 +1,6 @@
+using FamilyOS.Domain.Common;
 using FamilyOS.Domain.Family;
+using FamilyAggregate = FamilyOS.Domain.Family.Family;
 
 namespace FamilyOS.Domain.Tests.Family;
 
@@ -7,7 +9,7 @@ public sealed class FamilyLifecycleTests
     [Fact]
     public void Update_details_normalizes_values_and_preserves_omitted_settings()
     {
-        var family = Family.Create("  Massey household  ", "America/Chicago", "USD");
+        var family = FamilyAggregate.Create("  Massey household  ", "America/Chicago", "USD");
 
         family.UpdateDetails("  Family home  ", "  America/New_York  ", "  cad  ");
         Assert.Equal("Family home", family.Name);
@@ -18,7 +20,7 @@ public sealed class FamilyLifecycleTests
         Assert.Equal("Updated name", family.Name);
         Assert.Equal("America/New_York", family.TimeZone);
         Assert.Equal("CAD", family.Currency);
-        Assert.Throws<ArgumentException>(() => family.UpdateName(" "));
+        Assert.Throws<ArgumentException>(() => { family.UpdateName(" "); });
     }
 
     [Fact]
@@ -52,6 +54,6 @@ public sealed class FamilyLifecycleTests
         Assert.Contains(reason, family.DeclineReasons);
         Assert.Equal("Schedule conflict", reason.Text);
         Assert.Equal(6, reason.SortOrder);
-        Assert.Throws<ArgumentException>(() => family.AddDeclineReason(" ", 7));
+        Assert.Throws<ArgumentException>(() => { family.AddDeclineReason(" ", 7); });
     }
 }
