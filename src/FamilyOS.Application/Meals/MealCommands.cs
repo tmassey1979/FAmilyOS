@@ -65,6 +65,15 @@ public class MealCommandHandlers :
         if (!Enum.TryParse<MealSlot>(cmd.Slot, ignoreCase: true, out var slot))
             throw new ValidationException("Slot", "Slot must be Breakfast, Lunch, Dinner, or Snack.");
 
+        if (cmd.RecipeId is Guid recipeId)
+        {
+            var recipeIsAvailable = await _db.Recipes.AsNoTracking().AnyAsync(recipe =>
+                recipe.Id == recipeId
+                && (recipe.FamilyId == _current.FamilyId || recipe.FamilyId == Guid.Empty), ct);
+            if (!recipeIsAvailable)
+                throw new NotFoundException("Recipe", recipeId);
+        }
+
         var operationId = Guid.NewGuid();
         var week = MealPlan.ToMonday(cmd.WeekStartUtc ?? cmd.DayUtc);
         _logger.LogInformation(
@@ -151,7 +160,10 @@ public class MealCommandHandlers :
             var recipeRows = await (from row in _db.RecipeIngredients.AsNoTracking()
                                     join ingredient in _db.IngredientCatalog.AsNoTracking()
                                         on row.IngredientId equals ingredient.Id
+                                    join recipe in _db.Recipes.AsNoTracking()
+                                        on row.RecipeId equals recipe.Id
                                     where recipeIds.Contains(row.RecipeId)
+                                        && (recipe.FamilyId == _current.FamilyId || recipe.FamilyId == Guid.Empty)
                                     select new
                                     {
                                         row.RecipeId, row.IngredientId, ingredient.Name,
@@ -163,7 +175,8 @@ public class MealCommandHandlers :
             if (legacyRecipeIds.Length > 0)
             {
                 var legacyRecipes = await _db.Recipes.AsNoTracking()
-                    .Where(x => legacyRecipeIds.Contains(x.Id))
+                    .Where(x => legacyRecipeIds.Contains(x.Id)
+                        && (x.FamilyId == _current.FamilyId || x.FamilyId == Guid.Empty))
                     .Select(x => new { x.Id, x.IngredientsCsv }).ToListAsync(ct);
                 var legacyById = legacyRecipes.ToDictionary(x => x.Id, x => x.IngredientsCsv);
                 foreach (var entry in plannedEntries.Where(x => x.RecipeId.HasValue && legacyById.ContainsKey(x.RecipeId.Value)))
