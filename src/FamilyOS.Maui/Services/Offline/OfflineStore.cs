@@ -35,15 +35,45 @@ public sealed class OfflineStore
     private readonly List<Action<int>> _queueListeners = new();
     private readonly List<Action<bool>> _onlineListeners = new();
     private readonly object _gate = new();
+    private OfflineDataProtector? _protector;
+    private const string EncryptionKeyName = "familyos.offline.encryptionKey.v1";
+
+    public async Task<bool> InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var encodedKey = await SecureStorage.Default.GetAsync(EncryptionKeyName);
+            byte[] key;
+            if (string.IsNullOrWhiteSpace(encodedKey))
+            {
+                key = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+                await SecureStorage.Default.SetAsync(EncryptionKeyName, Convert.ToBase64String(key));
+            }
+            else
+            {
+                key = Convert.FromBase64String(encodedKey);
+            }
+
+            _protector = new OfflineDataProtector(key);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(key);
+            return true;
+        }
+        catch
+        {
+            _protector = null;
+            return false;
+        }
+    }
 
     public bool IsOnline { get; private set; } = true;
 
-    public bool HasScope => ScopeKey is not null;
+    public bool HasScope => _protector is not null && ScopeKey is not null;
 
     public string? ScopeKey => CurrentScopeKey;
 
     public void SetScope(Guid? userId, Guid? familyId)
     {
+        if (_protector is null) return;
         var scopeKey = OfflineScopePolicy.CreateKey(userId, familyId);
         Preferences.Default.Set(ActiveScopeKey, scopeKey);
         NotifyQueue();
@@ -124,23 +154,23 @@ public sealed class OfflineStore
 
     public CacheEntry? GetCache(string path)
     {
-        if (CurrentScopeKey is not { } scopeKey) return null;
+        if (_protector is null || CurrentScopeKey is not { } scopeKey) return null;
         var raw = Preferences.Default.Get(CacheKey(scopeKey, path), string.Empty);
         if (string.IsNullOrWhiteSpace(raw)) return null;
-        try { return JsonSerializer.Deserialize<CacheEntry>(raw, JsonOptions); }
+        try { return JsonSerializer.Deserialize<CacheEntry>(_protector.Unprotect(raw), JsonOptions); }
         catch { return null; }
     }
 
     public void SetCache(string path, string json)
     {
-        if (CurrentScopeKey is not { } scopeKey) return;
+        if (_protector is null || CurrentScopeKey is not { } scopeKey) return;
         var entry = new CacheEntry
         {
             Path = path,
             Json = json,
             SavedAtUtc = DateTime.UtcNow
         };
-        Preferences.Default.Set(CacheKey(scopeKey, path), JsonSerializer.Serialize(entry, JsonOptions));
+        Preferences.Default.Set(CacheKey(scopeKey, path), _protector.Protect(JsonSerializer.Serialize(entry, JsonOptions)));
 
         var meta = LoadMeta(scopeKey);
         if (!meta.Contains(path))
@@ -154,12 +184,12 @@ public sealed class OfflineStore
 
     public List<QueuedMutation> GetQueue()
     {
-        if (CurrentScopeKey is not { } scopeKey) return new();
+        if (_protector is null || CurrentScopeKey is not { } scopeKey) return new();
         var raw = Preferences.Default.Get(QueueKey(scopeKey), string.Empty);
         if (string.IsNullOrWhiteSpace(raw)) return new();
         try
         {
-            return JsonSerializer.Deserialize<List<QueuedMutation>>(raw, JsonOptions) ?? new();
+            return JsonSerializer.Deserialize<List<QueuedMutation>>(_protector.Unprotect(raw), JsonOptions) ?? new();
         }
         catch
         {
@@ -170,7 +200,7 @@ public sealed class OfflineStore
     public QueuedMutation Enqueue(string path, string method, string? body)
     {
         if (!HasScope)
-            throw new InvalidOperationException("Offline changes require a verified account and household.");
+            throw new InvalidOperationException("Offline changes require secure storage and a verified account and household.");
 
         var item = new QueuedMutation
         {
