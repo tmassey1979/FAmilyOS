@@ -80,7 +80,7 @@ public sealed class ForwardedHeadersPolicyTests
             proxyAddress: "10.21.30.40",
             forwardedAddress: "192.0.2.11");
 
-        Assert.Equal("10.20.30.41", resolvedAddress);
+        Assert.Equal("10.21.30.40", resolvedAddress);
     }
 
     private static async Task<string> ResolveForwardedAddressAsync(
