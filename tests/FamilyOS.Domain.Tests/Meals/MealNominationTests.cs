@@ -67,7 +67,7 @@ public sealed class MealNominationTests
         Assert.Equal(parentId, nomination.DecidedByMemberId);
         Assert.NotNull(nomination.DecisionAtUtc);
         Assert.Equal(DateTimeKind.Utc, nomination.PlannedDayUtc!.Value.Kind);
-        Assert.Equal(plannedDay.Date, nomination.PlannedDayUtc.Value);
+        Assert.Equal(plannedDay.Date.Ticks, nomination.PlannedDayUtc.Value.Ticks);
         Assert.Equal("Dinner", nomination.PlannedSlot);
 
         nomination.Decide(parentId, selected: false, plannedDayUtc: plannedDay, plannedSlot: "Dinner");

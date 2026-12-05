@@ -118,7 +118,7 @@ public sealed class FinanceLifecycleTests
         allowance.Resume();
         allowance.Resume();
         Assert.Equal(AllowanceStatus.Active, allowance.Status);
-        Assert.True(allowance.NextPayoutUtc >= today);
+        Assert.True(allowance.NextPayoutUtc.HasValue && allowance.NextPayoutUtc.Value >= today);
 
         allowance.End(today);
         allowance.End(today);
