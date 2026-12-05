@@ -972,6 +972,11 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
             afterDeactivation.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized,
             $"Deactivated member retained family access ({(int)afterDeactivation.StatusCode}): {await afterDeactivation.Content.ReadAsStringAsync()}");
 
+        var profileAfterDeactivation = await member.GetAsync("/api/me/profile");
+        Assert.True(
+            profileAfterDeactivation.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized,
+            $"Deactivated member retained profile access ({(int)profileAfterDeactivation.StatusCode}): {await profileAfterDeactivation.Content.ReadAsStringAsync()}");
+
         var chatAfterDeactivation = await member.PostAsJsonAsync(
             "/api/chat/messages",
             new { body = "This message must be rejected." });
