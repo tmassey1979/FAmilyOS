@@ -199,9 +199,13 @@ public sealed class OfflineStore
         }
     }
 
-    public List<QueuedMutation> GetQueue()
+    public List<QueuedMutation> GetQueue(string? expectedScopeKey = null)
     {
-        if (_protector is null || CurrentScopeKey is not { } scopeKey) return new();
+        var scopeKey = expectedScopeKey ?? CurrentScopeKey;
+        if (_protector is null || scopeKey is null
+            || !string.Equals(CurrentScopeKey, scopeKey, StringComparison.Ordinal))
+            return new();
+
         var raw = Preferences.Default.Get(QueueKey(scopeKey), string.Empty);
         if (string.IsNullOrWhiteSpace(raw)) return new();
         try
@@ -230,7 +234,7 @@ public sealed class OfflineStore
             EnqueuedAtUtc = DateTime.UtcNow,
             Attempts = 0
         };
-        var q = GetQueue();
+        var q = GetQueue(scopeKey);
         OfflineQueuePolicy.EnsureCapacity(q.Count);
         q.Add(item);
         SaveQueue(q, scopeKey);
@@ -241,7 +245,7 @@ public sealed class OfflineStore
     {
         var scopeKey = expectedScopeKey ?? ScopeKey;
         if (scopeKey is null) return;
-        var q = GetQueue().Where(x => x.Id != id).ToList();
+        var q = GetQueue(scopeKey).Where(x => x.Id != id).ToList();
         SaveQueue(q, scopeKey);
     }
 
@@ -249,7 +253,7 @@ public sealed class OfflineStore
     {
         var scopeKey = expectedScopeKey ?? ScopeKey;
         if (scopeKey is null) return;
-        var q = GetQueue();
+        var q = GetQueue(scopeKey);
         foreach (var item in q.Where(x => x.Id == id))
             item.Attempts++;
         SaveQueue(q, scopeKey);
@@ -259,7 +263,7 @@ public sealed class OfflineStore
     {
         var scopeKey = expectedScopeKey ?? ScopeKey;
         if (scopeKey is null) return;
-        var q = GetQueue();
+        var q = GetQueue(scopeKey);
         foreach (var item in q.Where(x => x.Id == id))
         {
             item.LastFailureStatusCode = statusCode;
