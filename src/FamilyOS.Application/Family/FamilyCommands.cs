@@ -227,6 +227,16 @@ public class FamilyCommandHandlers :
 
         member.Deactivate();
 
+        // Revoke device tokens immediately so an inactive member cannot continue
+        // receiving household notifications on a previously registered device.
+        var activeDevices = await _db.DeviceRegistrations
+            .Where(device => device.FamilyId == familyId
+                && device.MemberId == member.Id
+                && device.IsActive)
+            .ToListAsync(ct);
+        foreach (var device in activeDevices)
+            device.Deactivate();
+
         // A deactivated member must be able to accept a future invitation.
         // Clear only the association that points at this exact membership.
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == member.UserId, ct);
