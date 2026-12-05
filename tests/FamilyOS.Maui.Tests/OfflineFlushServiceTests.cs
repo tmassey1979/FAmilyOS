@@ -15,6 +15,7 @@ public sealed class OfflineFlushServiceTests
         {
             Assert.Equal(HttpMethod.Post, request.Method);
             Assert.Equal("https://api.example.com/api/tasks", request.RequestUri!.ToString());
+            Assert.True(request.Headers.Contains(OfflineQueueingHandler.ReplayBypassHeader));
             Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
             Assert.Equal("fresh-token", request.Headers.Authorization?.Parameter);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created));
