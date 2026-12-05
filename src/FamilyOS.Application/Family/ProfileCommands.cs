@@ -76,7 +76,7 @@ public class ProfileCommandHandlers :
     {
         var (familyId, actorMemberId, role) = await _current.RequireFamilyAsync(ct);
         var member = await _db.FamilyMembers
-            .FirstOrDefaultAsync(m => m.Id == cmd.MemberId && m.FamilyId == familyId, ct)
+            .FirstOrDefaultAsync(m => m.Id == cmd.MemberId && m.FamilyId == familyId && m.IsActive, ct)
             ?? throw new NotFoundException("Member", cmd.MemberId);
 
         var isSelf = member.Id == actorMemberId;
