@@ -709,7 +709,9 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
         var registerDevice = await member.PostAsJsonAsync(
             "/api/me/devices",
             new { token = "ExponentPushToken[membership-member-device]", platform = "android", deviceName = "Test device" });
-        Assert.Equal(HttpStatusCode.OK, registerDevice.StatusCode);
+        Assert.True(
+            registerDevice.StatusCode == HttpStatusCode.OK,
+            $"Active member device registration failed ({(int)registerDevice.StatusCode}): {await registerDevice.Content.ReadAsStringAsync()}");
         Assert.Equal(1, await _factory.GetActiveDeviceCountAsync(memberId));
 
         var deactivate = await owner.PostAsync($"/api/family/members/{memberId:D}/deactivate", content: null);
