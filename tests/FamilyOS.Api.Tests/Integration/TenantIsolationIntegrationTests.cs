@@ -442,20 +442,11 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
         });
         Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
 
-        var addMember = await owner.PostAsJsonAsync("/api/family/members", new
-        {
-            email = "membership-member@integration.test",
-            displayName = "Member",
-            role = "Teen",
-            externalIdentityId = "membership-member",
-            firstName = "Member",
-            lastName = "Test"
-        });
-        Assert.True(addMember.StatusCode == HttpStatusCode.OK,
-            $"Member creation failed ({(int)addMember.StatusCode}): {await addMember.Content.ReadAsStringAsync()}");
-
-        using var memberJson = JsonDocument.Parse(await addMember.Content.ReadAsStringAsync());
-        var memberId = memberJson.RootElement.GetProperty("id").GetGuid();
+        var memberId = await _factory.CreateFamilyMemberAsync(
+            "membership-owner",
+            "membership-member",
+            "membership-member@integration.test",
+            "Member");
 
         var beforeDeactivation = await member.GetAsync("/api/family/members");
         Assert.Equal(HttpStatusCode.OK, beforeDeactivation.StatusCode);
