@@ -98,7 +98,7 @@ public sealed class OfflineFlushService
                     if (!string.Equals(_store.ScopeKey, scopeKey, StringComparison.Ordinal))
                         return flushed;
 
-                    _store.BumpAttempt(item.Id);
+                    _store.BumpAttempt(item.Id, scopeKey);
                     _store.MarkOffline();
                     break;
                 }
