@@ -5,7 +5,7 @@
     <ProjectReference Include="..\FamilyOS.Contracts\FamilyOS.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="FirebaseAdmin" Version="3.4.0" />
+    <PackageReference Include="FirebaseAdmin" Version="3.7.1" />
     <PackageReference Include="MassTransit" Version="8.3.4" />
     <PackageReference Include="MassTransit.RabbitMQ" Version="8.3.4" />
     <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" Version="2.2.0" />
