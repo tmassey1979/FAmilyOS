@@ -5,6 +5,7 @@ using FamilyOS.Maui.Services.Offline;
 using Microsoft.Extensions.Logging;
 #if ANDROID
 using Plugin.Firebase.Core.Platforms.Android;
+using Plugin.Firebase.CloudMessaging;
 #endif
 
 namespace FamilyOS.Maui;
@@ -47,8 +48,10 @@ public static class MauiProgram
                     activity,
                     () => Platform.CurrentActivity,
                     new CrossFirebaseSettings()))));
+        builder.Services.AddSingleton<IFirebaseCloudMessaging>(_ => CrossFirebaseCloudMessaging.Current);
 #endif
 
+        builder.Services.AddSingleton<FirebasePushNotificationRegistrationService>();
         builder.Services.AddSingleton<IThemeService, ThemeService>();
         builder.Services.AddSingleton<PulseRefreshSignal>();
 
