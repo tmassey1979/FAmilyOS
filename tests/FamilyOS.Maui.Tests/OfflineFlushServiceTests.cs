@@ -14,7 +14,7 @@ public sealed class OfflineFlushServiceTests
         var fixture = await FlushFixture.CreateAsync((request, _) =>
         {
             Assert.Equal(HttpMethod.Post, request.Method);
-            Assert.Equal("https://api.example.test/api/tasks", request.RequestUri!.ToString());
+            Assert.Equal("https://api.example.com/api/tasks", request.RequestUri!.ToString());
             Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
             Assert.Equal("fresh-token", request.Headers.Authorization?.Parameter);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created));
