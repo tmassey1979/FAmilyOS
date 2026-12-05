@@ -1,7 +1,12 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using FamilyOS.Api.Security;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using System.Net;
 using Microsoft.AspNetCore.RateLimiting;
 using Xunit;
 
@@ -122,6 +127,101 @@ public sealed class ApiRateLimitPolicyTests
             Assert.True((await limiter.AcquireAsync(context)).IsAcquired);
 
         Assert.False((await limiter.AcquireAsync(context)).IsAcquired);
+    }
+
+    [Fact]
+    public async Task Anonymous_rate_limit_returns_429_through_http_middleware()
+    {
+        using var server = CreateHttpServer();
+        using var client = server.CreateClient();
+
+        for (var request = 0; request < ApiRateLimitPolicy.AnonymousRequestsPerWindow; request++)
+        {
+            using var response = await client.GetAsync("/");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        using var rejected = await client.GetAsync("/");
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
+    }
+
+    [Fact]
+    public async Task Authenticated_rate_limit_isolated_by_subject_through_http_middleware()
+    {
+        using var server = CreateHttpServer();
+        using var client = server.CreateClient();
+
+        for (var request = 0; request < ApiRateLimitPolicy.AuthenticatedRequestsPerWindow; request++)
+        {
+            using var response = await SendAsSubjectAsync(client, "user-1");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        using var rejected = await SendAsSubjectAsync(client, "user-1");
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
+
+        using var otherUser = await SendAsSubjectAsync(client, "user-2");
+        Assert.Equal(HttpStatusCode.OK, otherUser.StatusCode);
+    }
+
+    [Fact]
+    public async Task Anonymous_rate_limit_isolated_by_remote_ip_through_http_middleware()
+    {
+        using var server = CreateHttpServer();
+        using var client = server.CreateClient();
+
+        for (var request = 0; request < ApiRateLimitPolicy.AnonymousRequestsPerWindow; request++)
+        {
+            using var response = await SendFromIpAsync(client, "192.0.2.70");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        using var rejected = await SendFromIpAsync(client, "192.0.2.70");
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
+
+        using var otherIp = await SendFromIpAsync(client, "192.0.2.71");
+        Assert.Equal(HttpStatusCode.OK, otherIp.StatusCode);
+    }
+
+    private static TestServer CreateHttpServer()
+    {
+        var builder = new WebHostBuilder()
+            .ConfigureServices(services => services.AddRateLimiter(ApiRateLimitPolicy.Configure))
+            .Configure(app =>
+            {
+                app.Use(async (context, next) =>
+                {
+                    var subject = context.Request.Headers["X-Test-Subject"].ToString();
+                    var identity = string.IsNullOrWhiteSpace(subject)
+                        ? new ClaimsIdentity()
+                        : new ClaimsIdentity(new[] { new Claim("sub", subject) }, "Test");
+                    context.User = new ClaimsPrincipal(identity);
+
+                    var ipAddress = context.Request.Headers["X-Test-IP"].ToString();
+                    context.Connection.RemoteIpAddress = IPAddress.Parse(
+                        string.IsNullOrWhiteSpace(ipAddress) ? "192.0.2.1" : ipAddress);
+
+                    await next();
+                });
+                app.UseRateLimiter();
+                app.Run(context => context.Response.WriteAsync("ok"));
+            });
+
+        return new TestServer(builder);
+    }
+
+    private static Task<HttpResponseMessage> SendAsSubjectAsync(HttpClient client, string subject)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        request.Headers.Add("X-Test-Subject", subject);
+        return client.SendAsync(request);
+    }
+
+    private static Task<HttpResponseMessage> SendFromIpAsync(HttpClient client, string ipAddress)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        request.Headers.Add("X-Test-IP", ipAddress);
+        return client.SendAsync(request);
     }
 
     private static PartitionedRateLimiter<HttpContext> CreateLimiter()
