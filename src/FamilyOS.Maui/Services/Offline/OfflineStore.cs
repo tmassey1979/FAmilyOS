@@ -38,16 +38,22 @@ public sealed class OfflineStore
 
     public bool IsOnline { get; private set; } = true;
 
-    public bool HasScope => OfflineScopePolicy.IsValidKey(
-        Preferences.Default.Get(ActiveScopeKey, string.Empty));
+    public bool HasScope => ScopeKey is not null;
+
+    public string? ScopeKey => CurrentScopeKey;
 
     public void SetScope(Guid? userId, Guid? familyId)
     {
         var scopeKey = OfflineScopePolicy.CreateKey(userId, familyId);
         Preferences.Default.Set(ActiveScopeKey, scopeKey);
+        NotifyQueue();
     }
 
-    public void ClearScope() => Preferences.Default.Remove(ActiveScopeKey);
+    public void ClearScope()
+    {
+        Preferences.Default.Remove(ActiveScopeKey);
+        NotifyQueue();
+    }
 
     private string? CurrentScopeKey
     {
