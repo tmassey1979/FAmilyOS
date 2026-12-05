@@ -32,6 +32,13 @@ class ProductionComposeSecurityTests(unittest.TestCase):
     def test_production_authentication_bypass_is_disabled_by_default(self):
         self.assertIn("Auth__UseDevBypass: ${AUTH_USE_DEV_BYPASS:-false}", self.compose)
 
+    def test_production_api_host_filter_is_restricted(self):
+        self.assertIn(
+            'AllowedHosts: "api.${DOMAIN};localhost;127.0.0.1"',
+            self.compose,
+        )
+        self.assertNotIn('AllowedHosts: "*"', self.compose)
+
     def test_production_keycloak_client_is_explicitly_configured(self):
         self.assertIn("Keycloak__Audience: familyos-mobile", self.compose)
 
