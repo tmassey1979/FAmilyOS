@@ -1,7 +1,10 @@
 using Android.App;
+using Android.Content;
 using Android.Content.PM;
+using Android.OS;
 using Android.Views;
 using Android.Widget;
+using Plugin.Firebase.CloudMessaging.Platforms.Android;
 using NativeView = Android.Views.View;
 
 namespace FamilyOS.Maui;
@@ -19,9 +22,11 @@ public class MainActivity : MauiAppCompatActivity
 {
     private NavigationLayoutListener? _navigationLayoutListener;
 
-    protected override void OnCreate(Android.OS.Bundle? savedInstanceState)
+    protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        CreateNotificationChannel();
+        FirebaseCloudMessagingImplementation.OnNewIntent(Intent);
 
         // Shell creates its native bottom navigation after Activity.OnCreate.
         // Observe layout until it exists instead of making a one-shot lookup too early.
@@ -33,11 +38,30 @@ public class MainActivity : MauiAppCompatActivity
         decor.Post(EnsureBottomNavigationVisible);
     }
 
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        if (intent is not null)
+            FirebaseCloudMessagingImplementation.OnNewIntent(intent);
+    }
+
     protected override void OnResume()
     {
         base.OnResume();
         // Reassert visibility after Android resumes or Shell recreates its native chrome.
         Window?.DecorView?.Post(EnsureBottomNavigationVisible);
+    }
+
+    private void CreateNotificationChannel()
+    {
+        if (Build.VERSION.SdkInt < BuildVersionCodes.O)
+            return;
+
+        var channelId = $"{PackageName}.general";
+        var notificationManager = (NotificationManager?)GetSystemService(NotificationService);
+        notificationManager?.CreateNotificationChannel(
+            new NotificationChannel(channelId, "FamilyOS notifications", NotificationImportance.Default));
+        FirebaseCloudMessagingImplementation.ChannelId = channelId;
     }
 
     private void EnsureBottomNavigationVisible()
