@@ -74,15 +74,15 @@ public sealed class OfflineFlushService
                     switch (disposition)
                     {
                         case OfflineReplayDisposition.Remove:
-                            _store.RemoveFromQueue(item.Id);
+                            _store.RemoveFromQueue(item.Id, scopeKey);
                             flushed++;
                             break;
                         case OfflineReplayDisposition.RequiresUserAction:
                             // Keep the mutation so the user can correct, retry, or discard it explicitly.
-                            _store.MarkRequiresUserAction(item.Id, (int)res.StatusCode);
+                            _store.MarkRequiresUserAction(item.Id, (int)res.StatusCode, scopeKey);
                             return flushed;
                         case OfflineReplayDisposition.RetryLater:
-                            _store.BumpAttempt(item.Id);
+                            _store.BumpAttempt(item.Id, scopeKey);
                             _store.MarkOffline();
                             return flushed;
                         default:
