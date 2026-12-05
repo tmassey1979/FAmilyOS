@@ -58,7 +58,7 @@ services:
     restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-familyos}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-familyos}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     networks:
@@ -116,7 +116,7 @@ services:
       Keycloak__Authority: "https://auth.${DOMAIN}/realms/familyos"
       Keycloak__MetadataAddress: "https://auth.${DOMAIN}/realms/familyos/.well-known/openid-configuration"
       Keycloak__Audience: familyos-mobile
-      Seed__Enabled: ${SEED_ENABLED:-true}
+      Seed__Enabled: ${SEED_ENABLED:-false}
       Database__MigrateOnStartup: ${DATABASE_MIGRATE_ON_STARTUP:-true}
       Auth__UseDevBypass: ${AUTH_USE_DEV_BYPASS:-false}
     depends_on:
@@ -289,7 +289,7 @@ services:
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-CHANGE_ME_GRAFANA}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_SERVER_ROOT_URL: https://grafana.${DOMAIN}
     volumes:
