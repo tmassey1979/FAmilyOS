@@ -1,6 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FamilyOS.Domain.Common;
+using FamilyOS.Domain.Family;
+using FamilyOS.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -92,6 +97,104 @@ public sealed partial class TenantIsolationIntegrationTests
 
         // The send completes only after the notifier has selected recipients and
         // dispatched the SignalR event. Allow the long-poll receive cycle to settle.
+        await Task.Delay(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(1, Volatile.Read(ref receivedMessageCount));
+    }
+
+    [Fact]
+    public async Task Reassigned_member_stops_receiving_messages_on_an_existing_signalr_connection()
+    {
+        const string ownerAIdentity = "signalr-reassign-owner-a";
+        const string ownerBIdentity = "signalr-reassign-owner-b";
+        const string memberIdentity = "signalr-reassign-member";
+        using var ownerA = _factory.CreateAuthenticatedClient(ownerAIdentity);
+        using var ownerB = _factory.CreateAuthenticatedClient(ownerBIdentity);
+
+        var createFamilyA = await ownerA.PostAsJsonAsync("/api/family", new
+        {
+            name = "Realtime Reassignment Household A",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Owner A"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyA.StatusCode);
+
+        var createFamilyB = await ownerB.PostAsJsonAsync("/api/family", new
+        {
+            name = "Realtime Reassignment Household B",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Owner B"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
+
+        var originalMemberId = await _factory.CreateFamilyMemberAsync(
+            ownerAIdentity,
+            memberIdentity,
+            "signalr-reassign-member@integration.test",
+            "Reassigned Member");
+
+        var firstMessageReceived = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var receivedMessageCount = 0;
+        var webSocketClient = _factory.Server.CreateWebSocketClient();
+        webSocketClient.ConfigureRequest = request =>
+            request.Headers[TestAuthenticationHandler.IdentityHeader] = memberIdentity;
+
+        await using var connection = new HubConnectionBuilder()
+            .WithUrl(new Uri(_factory.Server.BaseAddress, "/hubs/chat"), options =>
+            {
+                options.Transports = HttpTransportType.WebSockets;
+                options.SkipNegotiation = true;
+                options.WebSocketFactory = async (context, cancellationToken) =>
+                    await webSocketClient.ConnectAsync(context.Uri, cancellationToken);
+            })
+            .Build();
+
+        connection.On<JsonElement>("messageReceived", _ =>
+        {
+            if (Interlocked.Increment(ref receivedMessageCount) == 1)
+                firstMessageReceived.TrySetResult(true);
+        });
+
+        await connection.StartAsync();
+        await connection.InvokeAsync("JoinFamily");
+
+        var firstSend = await ownerA.PostAsJsonAsync(
+            "/api/chat/messages",
+            new { body = "The original household member should receive this." });
+        Assert.Equal(HttpStatusCode.OK, firstSend.StatusCode);
+        await firstMessageReceived.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+            var user = await db.Users.SingleAsync(x => x.ExternalIdentityId == memberIdentity);
+            var ownerBFamilyId = await db.Users
+                .Where(x => x.ExternalIdentityId == ownerBIdentity)
+                .Select(x => x.FamilyId)
+                .SingleAsync();
+            Assert.NotNull(ownerBFamilyId);
+
+            var originalMember = await db.FamilyMembers.SingleAsync(x => x.Id == originalMemberId);
+            Assert.True(originalMember.IsActive);
+
+            var replacementMember = FamilyMember.Create(
+                ownerBFamilyId.Value,
+                user.Id,
+                FamilyRole.Teen,
+                "Reassigned Member");
+            user.ClearFamilyAssociation();
+            user.AssignToFamily(ownerBFamilyId.Value, replacementMember.Id);
+            db.FamilyMembers.Add(replacementMember);
+            await db.SaveChangesAsync();
+        }
+
+        var secondSend = await ownerA.PostAsJsonAsync(
+            "/api/chat/messages",
+            new { body = "The reassigned member must not receive this." });
+        Assert.Equal(HttpStatusCode.OK, secondSend.StatusCode);
         await Task.Delay(TimeSpan.FromSeconds(1));
 
         Assert.Equal(1, Volatile.Read(ref receivedMessageCount));
