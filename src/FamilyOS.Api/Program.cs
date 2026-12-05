@@ -105,6 +105,7 @@ try
     });
 
     var keycloakAuthority = KeycloakConfiguration.ResolveAuthority(builder.Environment, builder.Configuration);
+    var keycloakClientId = KeycloakConfiguration.ResolveAudience(builder.Environment, builder.Configuration);
 
     var useDevBypass = DevelopmentAuthenticationPolicy.IsEnabled(builder.Environment, builder.Configuration);
 
@@ -127,7 +128,14 @@ try
         options.MapInboundClaims = false;
         options.Events = new JwtBearerEvents
         {
-            OnMessageReceived = SignalRJwtBearerEvents.HandleMessageReceived
+            OnMessageReceived = SignalRJwtBearerEvents.HandleMessageReceived,
+            OnTokenValidated = context =>
+            {
+                if (!KeycloakAuthorizedPartyPolicy.IsAllowed(context.Principal, keycloakClientId))
+                    context.Fail("Access token was not issued to the configured FamilyOS client.");
+
+                return Task.CompletedTask;
+            }
         };
         options.Authority = keycloakAuthority;
         options.RequireHttpsMetadata = KeycloakConfiguration.RequiresHttpsMetadata(builder.Environment);
