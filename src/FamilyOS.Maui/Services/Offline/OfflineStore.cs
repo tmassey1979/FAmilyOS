@@ -126,7 +126,9 @@ public sealed class OfflineStore
     {
         lock (_gate) _queueListeners.Add(listener);
         if (TryGetQueueCount(out var count))
-            listener(count);
+        {
+            try { listener(count); } catch { /* ignore subscriber failures */ }
+        }
     }
 
     public void UnsubscribeQueueCount(Action<int> listener)
@@ -137,7 +139,7 @@ public sealed class OfflineStore
     public void SubscribeOnline(Action<bool> listener)
     {
         lock (_gate) _onlineListeners.Add(listener);
-        listener(IsOnline);
+        try { listener(IsOnline); } catch { /* ignore subscriber failures */ }
     }
 
     public void UnsubscribeOnline(Action<bool> listener)
