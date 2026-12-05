@@ -45,7 +45,7 @@ public static class ForwardedHeadersPolicy
                     $"Forwarded header network '{value}' must be a valid IPv4/IPv6 CIDR range.");
             }
 
-            options.KnownNetworks.Add(new IPNetwork(prefix, prefixLength));
+            options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(prefix, prefixLength));
         }
 
         return options;
