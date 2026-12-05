@@ -112,6 +112,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:5080
+      AllowedHosts: "api.${DOMAIN};localhost;127.0.0.1"
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-familyos};Username=${POSTGRES_USER:-familyos};Password=${POSTGRES_PASSWORD}"
       Keycloak__Authority: "https://auth.${DOMAIN}/realms/familyos"
       Keycloak__MetadataAddress: "https://auth.${DOMAIN}/realms/familyos/.well-known/openid-configuration"
