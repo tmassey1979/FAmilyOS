@@ -383,6 +383,33 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
 
         var dayUtc = DateTime.UtcNow.Date.AddDays(2);
         var weekStartUtc = dayUtc.AddDays(-(((int)dayUtc.DayOfWeek + 6) % 7));
+
+        var createForeignRecipe = await householdB.PostAsJsonAsync("/api/recipes", new
+        {
+            name = "Household B private recipe",
+            servings = 4,
+            ingredientsCsv = "private recipe ingredient",
+            instructions = "Private instructions"
+        });
+        Assert.Equal(HttpStatusCode.OK, createForeignRecipe.StatusCode);
+        using var foreignRecipeJson = JsonDocument.Parse(await createForeignRecipe.Content.ReadAsStringAsync());
+        var foreignRecipeId = foreignRecipeJson.RootElement.GetProperty("id").GetGuid();
+
+        var crossHouseholdRecipeAssignment = await householdA.PutAsJsonAsync(
+            "/api/meals/entries",
+            new
+            {
+                dayUtc,
+                slot = "Dinner",
+                dishName = "Unauthorized foreign recipe",
+                notes = "Must not reference another household's recipe",
+                ingredientsCsv = (string?)null,
+                weekStartUtc,
+                recipeId = foreignRecipeId,
+                entryId = (Guid?)null
+            });
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdRecipeAssignment.StatusCode);
+
         var createMeal = await householdB.PutAsJsonAsync(
             "/api/meals/entries",
             new
@@ -415,6 +442,70 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
         var householdBWeekJson = await householdBWeek.Content.ReadAsStringAsync();
         Assert.Contains(mealEntryId.ToString("D"), householdBWeekJson, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Household B private dinner", householdBWeekJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Notifications_are_isolated_by_household_and_recipient_member()
+    {
+        using var householdA = _factory.CreateAuthenticatedClient("notification-owner-a");
+        using var householdBOwner = _factory.CreateAuthenticatedClient("notification-owner-b");
+        using var householdBMember = _factory.CreateAuthenticatedClient("notification-member-b");
+
+        var createFamilyA = await householdA.PostAsJsonAsync("/api/family", new
+        {
+            name = "Notification Household A",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Notification A"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyA.StatusCode);
+
+        var createFamilyB = await householdBOwner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Notification Household B",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Notification B"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
+
+        var recipientMemberId = await _factory.CreateFamilyMemberAsync(
+            "notification-owner-b",
+            "notification-member-b",
+            "notification-member-b@integration.test",
+            "Notification Recipient");
+        const string privateTitle = "Private recipient-only notification";
+        var notificationId = await _factory.CreateNotificationAsync(
+            "notification-owner-b",
+            recipientMemberId,
+            privateTitle);
+
+        var householdANotifications = await householdA.GetAsync("/api/notifications");
+        Assert.Equal(HttpStatusCode.OK, householdANotifications.StatusCode);
+        Assert.DoesNotContain(privateTitle, await householdANotifications.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var householdBOwnerNotifications = await householdBOwner.GetAsync("/api/notifications");
+        Assert.Equal(HttpStatusCode.OK, householdBOwnerNotifications.StatusCode);
+        Assert.DoesNotContain(privateTitle, await householdBOwnerNotifications.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var unauthorizedRead = await householdA.PostAsync(
+            $"/api/notifications/{notificationId:D}/read",
+            content: null);
+        Assert.Equal(HttpStatusCode.NotFound, unauthorizedRead.StatusCode);
+
+        var ownerCannotMarkRecipientRead = await householdBOwner.PostAsync(
+            $"/api/notifications/{notificationId:D}/read",
+            content: null);
+        Assert.Equal(HttpStatusCode.NotFound, ownerCannotMarkRecipientRead.StatusCode);
+
+        var recipientNotifications = await householdBMember.GetAsync("/api/notifications");
+        Assert.Equal(HttpStatusCode.OK, recipientNotifications.StatusCode);
+        Assert.Contains(privateTitle, await recipientNotifications.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var recipientCanMarkRead = await householdBMember.PostAsync(
+            $"/api/notifications/{notificationId:D}/read",
+            content: null);
+        Assert.Equal(HttpStatusCode.OK, recipientCanMarkRead.StatusCode);
     }
 
     [Fact]
