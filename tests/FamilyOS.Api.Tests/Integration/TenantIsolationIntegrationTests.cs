@@ -191,6 +191,85 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
     }
 
     [Fact]
+    public async Task Child_finance_visibility_and_member_directory_default_to_least_privilege()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("privacy-owner");
+        using var child = _factory.CreateAuthenticatedClient("privacy-child");
+
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Privacy Boundary Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Privacy Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+        using var familyJson = JsonDocument.Parse(await createFamily.Content.ReadAsStringAsync());
+        var ownerMemberId = familyJson.RootElement.GetProperty("members")[0].GetProperty("id").GetGuid();
+
+        var childMemberId = await _factory.CreateFamilyMemberAsync(
+            "privacy-owner",
+            "privacy-child",
+            "privacy-child@integration.test",
+            "Privacy Child");
+
+        var createOwnerEnvelope = await owner.PostAsJsonAsync("/api/finance/envelopes", new
+        {
+            name = "Owner private savings",
+            category = "Savings",
+            notes = "Private owner-only budget",
+            ownerMemberId,
+            initialFundMinor = 0,
+            backingKind = "Cash",
+            physicalAccountId = (Guid?)null
+        });
+        Assert.Equal(HttpStatusCode.OK, createOwnerEnvelope.StatusCode);
+        using var ownerEnvelopeJson = JsonDocument.Parse(await createOwnerEnvelope.Content.ReadAsStringAsync());
+        var ownerEnvelopeId = ownerEnvelopeJson.RootElement.GetProperty("id").GetGuid();
+
+        var createChildEnvelope = await owner.PostAsJsonAsync("/api/finance/envelopes", new
+        {
+            name = "Child allowance",
+            category = "Allowance",
+            notes = "Child's own allowance",
+            ownerMemberId = childMemberId,
+            initialFundMinor = 0,
+            backingKind = "Cash",
+            physicalAccountId = (Guid?)null
+        });
+        Assert.Equal(HttpStatusCode.OK, createChildEnvelope.StatusCode);
+        using var childEnvelopeJson = JsonDocument.Parse(await createChildEnvelope.Content.ReadAsStringAsync());
+        var childEnvelopeId = childEnvelopeJson.RootElement.GetProperty("id").GetGuid();
+
+        var childEnvelopes = await child.GetAsync("/api/finance/envelopes");
+        Assert.Equal(HttpStatusCode.OK, childEnvelopes.StatusCode);
+        var childEnvelopeList = await childEnvelopes.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(ownerEnvelopeId.ToString("D"), childEnvelopeList, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Owner private savings", childEnvelopeList, StringComparison.Ordinal);
+        Assert.Contains(childEnvelopeId.ToString("D"), childEnvelopeList, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Child allowance", childEnvelopeList, StringComparison.Ordinal);
+
+        var childCannotReadOwnerEnvelope = await child.GetAsync(
+            $"/api/finance/envelopes/{ownerEnvelopeId:D}");
+        Assert.Equal(HttpStatusCode.Forbidden, childCannotReadOwnerEnvelope.StatusCode);
+
+        var childCanReadOwnEnvelope = await child.GetAsync(
+            $"/api/finance/envelopes/{childEnvelopeId:D}");
+        Assert.Equal(HttpStatusCode.OK, childCanReadOwnEnvelope.StatusCode);
+
+        var childCannotCreatePhysicalAccount = await child.PostAsJsonAsync(
+            "/api/finance/accounts",
+            new { name = "Unauthorized child account", accountType = "Checking", initialBalanceMinor = 0 });
+        Assert.Equal(HttpStatusCode.Forbidden, childCannotCreatePhysicalAccount.StatusCode);
+
+        var memberDirectory = await child.GetAsync("/api/family/members");
+        Assert.Equal(HttpStatusCode.OK, memberDirectory.StatusCode);
+        var memberDirectoryJson = await memberDirectory.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("privacy-child@integration.test", memberDirectoryJson, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("privacy-owner@integration.test", memberDirectoryJson, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Household_cannot_read_or_mutate_procurement_items_and_carts_owned_by_another_household()
     {
         using var householdA = _factory.CreateAuthenticatedClient("procurement-user-a");
