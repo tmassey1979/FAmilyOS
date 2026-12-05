@@ -28,6 +28,28 @@ public static class KeycloakConfiguration
             requireHttps: !environment.IsDevelopment());
     }
 
+    /// <summary>
+    /// Resolves the expected Keycloak authorized-party/client ID for access-token validation.
+    /// The legacy configuration key is named Audience but represents the OAuth client ID (azp).
+    /// </summary>
+    public static string ResolveAudience(IHostEnvironment environment, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var configuredAudience = configuration["Keycloak:Audience"];
+        if (string.IsNullOrWhiteSpace(configuredAudience))
+        {
+            if (environment.IsDevelopment())
+                return "familyos-mobile";
+
+            throw new InvalidOperationException(
+                "Keycloak:Audience must be explicitly configured outside Development.");
+        }
+
+        return configuredAudience.Trim();
+    }
+
     public static string? ResolveMetadataAddress(IHostEnvironment environment, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(environment);
