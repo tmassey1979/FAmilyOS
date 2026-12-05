@@ -92,7 +92,7 @@ public class ProfileCommandHandlers :
     {
         var (familyId, memberId, _) = await _current.RequireFamilyAsync(ct);
         return await _db.FamilyMembers
-            .FirstOrDefaultAsync(m => m.Id == memberId && m.FamilyId == familyId, ct)
+            .FirstOrDefaultAsync(m => m.Id == memberId && m.FamilyId == familyId && m.IsActive, ct)
             ?? throw new NotFoundException("Member", memberId);
     }
 
