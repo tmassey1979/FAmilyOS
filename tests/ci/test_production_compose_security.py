@@ -1,15 +1,18 @@
+import json
 import unittest
 from pathlib import Path
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 PRODUCTION_COMPOSE = REPOSITORY_ROOT / "deploy" / "familyos" / "docker-compose.yml"
+API_APP_SETTINGS = REPOSITORY_ROOT / "src" / "FamilyOS.Api" / "appsettings.json"
 
 
 class ProductionComposeSecurityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.compose = PRODUCTION_COMPOSE.read_text(encoding="utf-8")
+        cls.app_settings = json.loads(API_APP_SETTINGS.read_text(encoding="utf-8"))
 
     def test_production_seed_data_is_disabled_by_default(self):
         self.assertIn("Seed__Enabled: ${SEED_ENABLED:-false}", self.compose)
@@ -38,6 +41,9 @@ class ProductionComposeSecurityTests(unittest.TestCase):
             self.compose,
         )
         self.assertNotIn('AllowedHosts: "*"', self.compose)
+
+    def test_base_appsettings_does_not_supply_a_production_keycloak_client(self):
+        self.assertNotIn("Audience", self.app_settings.get("Keycloak", {}))
 
     def test_production_keycloak_client_is_explicitly_configured(self):
         self.assertIn("Keycloak__Audience: familyos-mobile", self.compose)
