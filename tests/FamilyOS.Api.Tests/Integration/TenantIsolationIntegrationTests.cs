@@ -849,6 +849,86 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
     }
 
     [Fact]
+    public async Task Revoking_location_consent_removes_viewer_access_and_erases_history()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("location-revoke-owner");
+        using var viewer = _factory.CreateAuthenticatedClient("location-revoke-viewer");
+
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Location Consent Revocation Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Location Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+        using var familyJson = JsonDocument.Parse(await createFamily.Content.ReadAsStringAsync());
+        var ownerMemberId = familyJson.RootElement.GetProperty("members")[0].GetProperty("id").GetGuid();
+
+        var viewerMemberId = await _factory.CreateFamilyMemberAsync(
+            "location-revoke-owner",
+            "location-revoke-viewer",
+            "location-revoke-viewer@integration.test",
+            "Location Viewer");
+
+        var enableSharing = await owner.PutAsJsonAsync("/api/location/consent", new { enabled = true });
+        Assert.Equal(HttpStatusCode.OK, enableSharing.StatusCode);
+
+        var grantViewer = await owner.PutAsJsonAsync(
+            $"/api/location/viewers/{viewerMemberId:D}",
+            new { enabled = true });
+        Assert.Equal(HttpStatusCode.NoContent, grantViewer.StatusCode);
+
+        var enableHistory = await owner.PutAsJsonAsync(
+            "/api/location/history/consent",
+            new { enabled = true });
+        Assert.Equal(HttpStatusCode.OK, enableHistory.StatusCode);
+
+        var uploadLocation = await owner.PostAsJsonAsync("/api/location/current", new
+        {
+            latitude = 40.123456,
+            longitude = -89.654321,
+            accuracyMeters = 5,
+            measuredAtUtc = DateTimeOffset.UtcNow
+        });
+        Assert.Equal(HttpStatusCode.NoContent, uploadLocation.StatusCode);
+
+        var visibleHistory = await viewer.GetAsync($"/api/location/history/{ownerMemberId:D}");
+        Assert.Equal(HttpStatusCode.OK, visibleHistory.StatusCode);
+        using (var historyJson = JsonDocument.Parse(await visibleHistory.Content.ReadAsStringAsync()))
+        {
+            var point = Assert.Single(historyJson.RootElement.EnumerateArray().ToArray());
+            Assert.Equal(40.123456, point.GetProperty("latitude").GetDouble(), precision: 5);
+            Assert.Equal(-89.654321, point.GetProperty("longitude").GetDouble(), precision: 5);
+        }
+
+        var revokeConsent = await owner.PutAsJsonAsync("/api/location/consent", new { enabled = false });
+        Assert.Equal(HttpStatusCode.OK, revokeConsent.StatusCode);
+
+        var hiddenHistory = await viewer.GetAsync($"/api/location/history/{ownerMemberId:D}");
+        Assert.Equal(HttpStatusCode.NotFound, hiddenHistory.StatusCode);
+
+        var viewerGrants = await owner.GetAsync("/api/location/viewers");
+        Assert.Equal(HttpStatusCode.OK, viewerGrants.StatusCode);
+        using var grantsJson = JsonDocument.Parse(await viewerGrants.Content.ReadAsStringAsync());
+        var viewerGrant = grantsJson.RootElement.EnumerateArray()
+            .Single(x => x.GetProperty("memberId").GetGuid() == viewerMemberId);
+        Assert.False(viewerGrant.GetProperty("canView").GetBoolean());
+
+        var consent = await owner.GetFromJsonAsync<JsonElement>("/api/location/consent");
+        Assert.False(consent.GetProperty("sharingEnabled").GetBoolean());
+
+        var uploadAfterRevocation = await owner.PostAsJsonAsync("/api/location/current", new
+        {
+            latitude = 40.123456,
+            longitude = -89.654321,
+            accuracyMeters = 5,
+            measuredAtUtc = DateTimeOffset.UtcNow
+        });
+        Assert.Equal(HttpStatusCode.Conflict, uploadAfterRevocation.StatusCode);
+    }
+
+    [Fact]
     public async Task Notifications_are_isolated_by_household_and_recipient_member()
     {
         using var householdA = _factory.CreateAuthenticatedClient("notification-owner-a");
