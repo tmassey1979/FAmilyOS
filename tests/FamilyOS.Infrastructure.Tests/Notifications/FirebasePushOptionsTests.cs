@@ -41,12 +41,12 @@ public sealed class FirebasePushOptionsTests
     }
 
     [Fact]
-    public void FromConfiguration_PrefersExplicitProjectId()
+    public void FromConfiguration_ReadsBase64CredentialWithMatchingExplicitProjectId()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Firebase:ProjectId"] = "familyos-override",
+                ["Firebase:ProjectId"] = "familyos-65edf",
                 ["Firebase:ServiceAccountJsonBase64"] = Convert.ToBase64String(Encoding.UTF8.GetBytes(ServiceAccountJson))
             })
             .Build();
@@ -54,7 +54,8 @@ public sealed class FirebasePushOptionsTests
         var options = FirebasePushOptions.FromConfiguration(configuration);
 
         Assert.NotNull(options);
-        Assert.Equal("familyos-override", options.ProjectId);
+        Assert.Equal("familyos-65edf", options.ProjectId);
+        Assert.Equal(ServiceAccountJson, options.ServiceAccountJson);
     }
 
     [Fact]
