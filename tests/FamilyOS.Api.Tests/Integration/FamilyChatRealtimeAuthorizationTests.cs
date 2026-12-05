@@ -28,9 +28,15 @@ public sealed partial class TenantIsolationIntegrationTests
             "signalr-member@integration.test",
             "Realtime Member");
 
+        using var memberClient = _factory.CreateAuthenticatedClient("signalr-member");
+        var memberContext = await memberClient.GetFromJsonAsync<JsonElement>("/api/me");
+        Assert.True(memberContext.GetProperty("familyId").GetGuid() != Guid.Empty);
+        Assert.Equal(memberId, memberContext.GetProperty("memberId").GetGuid());
+
         var firstMessageReceived = new TaskCompletionSource<bool>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var receivedMessageCount = 0;
+        Exception? connectionClosedException = null;
 
         await using var connection = new HubConnectionBuilder()
             .WithUrl(new Uri(_factory.Server.BaseAddress, "/hubs/chat"), options =>
@@ -43,6 +49,12 @@ public sealed partial class TenantIsolationIntegrationTests
             })
             .Build();
 
+        connection.Closed += exception =>
+        {
+            connectionClosedException = exception;
+            return Task.CompletedTask;
+        };
+
         connection.On<JsonElement>("messageReceived", _ =>
         {
             if (Interlocked.Increment(ref receivedMessageCount) == 1)
@@ -50,6 +62,8 @@ public sealed partial class TenantIsolationIntegrationTests
         });
 
         await connection.StartAsync();
+        Assert.Equal(HubConnectionState.Connected, connection.State);
+        Assert.Null(connectionClosedException);
         // Explicitly join after negotiation as well as relying on OnConnectedAsync;
         // this exercises the public hub membership path used by reconnecting clients.
         await connection.InvokeAsync("JoinFamily");
