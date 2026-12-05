@@ -185,7 +185,10 @@ try
         await DatabaseStartup.RunAsync(migrationDb, migrationLogger, applyMigrations);
     }
 
-    if (app.Configuration.GetValue("Swagger:Enabled", true))
+    var swaggerEnabled = SwaggerPolicy.IsEnabled(
+        app.Configuration.GetValue<bool?>("Swagger:Enabled"),
+        app.Environment.EnvironmentName);
+    if (swaggerEnabled)
     {
         app.UseSwagger();
         app.UseSwaggerUI(options =>
