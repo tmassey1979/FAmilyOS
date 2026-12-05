@@ -1,9 +1,12 @@
-using Plugin.Firebase.CloudMessaging;
 using Microsoft.Extensions.Logging;
 
 namespace FamilyOS.Maui.Services;
 
-/// <summary>Registers the current installation's FCM token after household authentication.</summary>
+#if ANDROID
+using Plugin.Firebase.CloudMessaging;
+using Plugin.Firebase.CloudMessaging.EventArgs;
+
+/// <summary>Registers the current Android installation's FCM token after household authentication.</summary>
 public sealed class FirebasePushNotificationRegistrationService : IAsyncDisposable
 {
     private readonly IFirebaseCloudMessaging _messaging;
@@ -28,7 +31,6 @@ public sealed class FirebasePushNotificationRegistrationService : IAsyncDisposab
         if (_started)
             return;
 
-#if ANDROID
         var permission = await Permissions.CheckStatusAsync<Permissions.PostNotifications>();
         if (permission != PermissionStatus.Granted)
             permission = await Permissions.RequestAsync<Permissions.PostNotifications>();
@@ -38,7 +40,6 @@ public sealed class FirebasePushNotificationRegistrationService : IAsyncDisposab
             _logger.LogInformation("Push registration skipped because notification permission was not granted.");
             return;
         }
-#endif
 
         await _messaging.CheckIfValidAsync();
         _messaging.TokenChanged += OnTokenChanged;
@@ -97,8 +98,8 @@ public sealed class FirebasePushNotificationRegistrationService : IAsyncDisposab
 
             await _notifications.RegisterDeviceAsync(
                 token,
-                DeviceInfo.Platform == DevicePlatform.iOS ? "ios" : "android",
-                DeviceInfo.Name,
+                "android",
+                DeviceInfo.Name.Length > 120 ? DeviceInfo.Name[..120] : DeviceInfo.Name,
                 ct);
             _registeredToken = token;
             _logger.LogInformation("Firebase device token registered with FamilyOS.");
@@ -123,3 +124,11 @@ public sealed class FirebasePushNotificationRegistrationService : IAsyncDisposab
         _registrationGate.Dispose();
     }
 }
+#else
+/// <summary>No-op push registration service for targets without Firebase Cloud Messaging.</summary>
+public sealed class FirebasePushNotificationRegistrationService
+{
+    public Task StartAsync(CancellationToken ct = default) => Task.CompletedTask;
+    public Task StopAsync(CancellationToken ct = default) => Task.CompletedTask;
+}
+#endif
