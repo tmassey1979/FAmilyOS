@@ -198,13 +198,7 @@ try
         });
     }
 
-    var fwd = new ForwardedHeadersOptions
-    {
-        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost
-    };
-    fwd.KnownNetworks.Clear();
-    fwd.KnownProxies.Clear();
-    app.UseForwardedHeaders(fwd);
+    app.UseForwardedHeaders(ForwardedHeadersPolicy.Create(app.Configuration));
 
     // Catch application exceptions and emit structured diagnostics before request logging.
     // Keep this outermost so the request logger records the mapped HTTP status.
