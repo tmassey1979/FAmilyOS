@@ -189,11 +189,12 @@ public sealed class OfflineStore
         if (string.IsNullOrWhiteSpace(raw)) return new();
         try
         {
-            return JsonSerializer.Deserialize<List<QueuedMutation>>(_protector.Unprotect(raw), JsonOptions) ?? new();
+            return JsonSerializer.Deserialize<List<QueuedMutation>>(_protector.Unprotect(raw), JsonOptions)
+                ?? throw new InvalidDataException("The encrypted offline queue contains an invalid payload.");
         }
-        catch
+        catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or FormatException or JsonException)
         {
-            return new();
+            throw new InvalidDataException("The offline queue could not be decrypted. It has been preserved and will not be overwritten.", ex);
         }
     }
 
@@ -258,14 +259,21 @@ public sealed class OfflineStore
     private static string CacheKey(string scopeKey, string path) => CachePrefix + scopeKey + ":" + path;
     private static string MetaKey(string scopeKey) => MetaKeyPrefix + scopeKey;
 
-    private static List<string> LoadMeta(string scopeKey)
+    private List<string> LoadMeta(string scopeKey)
     {
         var raw = Preferences.Default.Get(MetaKey(scopeKey), string.Empty);
         if (string.IsNullOrWhiteSpace(raw)) return new();
-        try { return JsonSerializer.Deserialize<List<string>>(raw) ?? new(); }
-        catch { return new(); }
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(_protector!.Unprotect(raw), JsonOptions)
+                ?? throw new InvalidDataException("The encrypted offline cache index is invalid.");
+        }
+        catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or FormatException or JsonException)
+        {
+            throw new InvalidDataException("The offline cache index could not be decrypted. It has been preserved.", ex);
+        }
     }
 
-    private static void SaveMeta(string scopeKey, List<string> meta) =>
-        Preferences.Default.Set(MetaKey(scopeKey), JsonSerializer.Serialize(meta));
+    private void SaveMeta(string scopeKey, List<string> meta) =>
+        Preferences.Default.Set(MetaKey(scopeKey), _protector!.Protect(JsonSerializer.Serialize(meta)));
 }
