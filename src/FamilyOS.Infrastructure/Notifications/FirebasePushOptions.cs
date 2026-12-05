@@ -38,8 +38,13 @@ public sealed record FirebasePushOptions(string ProjectId, string ServiceAccount
             && root.TryGetProperty("project_id", out var projectElement))
             projectId = projectElement.GetString();
 
+        var credentialProjectId = root.TryGetProperty("project_id", out var credentialProject)
+            ? credentialProject.GetString()
+            : null;
+
         if (!string.Equals(type, "service_account", StringComparison.Ordinal)
             || string.IsNullOrWhiteSpace(projectId)
+            || !string.Equals(projectId, credentialProjectId, StringComparison.Ordinal)
             || !root.TryGetProperty("private_key", out var privateKey)
             || string.IsNullOrWhiteSpace(privateKey.GetString())
             || !root.TryGetProperty("client_email", out var clientEmail)
