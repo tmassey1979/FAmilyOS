@@ -2,6 +2,7 @@ using Microsoft.Maui.Layouts;
 using System.Net;
 using FamilyOS.Maui.Services;
 using FamilyOS.Maui.Controls;
+using FamilyOS.Maui.Services.Offline;
 
 namespace FamilyOS.Maui.Pages;
 
@@ -10,6 +11,7 @@ public sealed partial class FamilyPage : ContentPage
 {
     private readonly FamilyApiClient _family;
     private readonly IAuthSessionService _auth;
+    private readonly OfflineStore _offlineStore;
     private readonly VerticalStackLayout _members;
     private readonly VerticalStackLayout _invites;
     private readonly Button _createInvite;
@@ -25,10 +27,11 @@ public sealed partial class FamilyPage : ContentPage
     private bool _isAdultOrOwner;
     private FamilyDto? _familyDto;
 
-    public FamilyPage(FamilyApiClient family, MeApiClient me, IAuthSessionService auth)
+    public FamilyPage(FamilyApiClient family, MeApiClient me, IAuthSessionService auth, OfflineStore offlineStore)
     {
         _family = family;
         _auth = auth;
+        _offlineStore = offlineStore;
         WireProfile(me);
         Title = "Family";
 
@@ -358,6 +361,7 @@ public sealed partial class FamilyPage : ContentPage
         try
         {
             await _auth.SignOutAsync();
+            _offlineStore.ClearScope();
             await Shell.Current.GoToAsync(nameof(OnboardingPage));
         }
         catch (Exception ex)
