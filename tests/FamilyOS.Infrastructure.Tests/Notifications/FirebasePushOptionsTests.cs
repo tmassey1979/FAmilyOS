@@ -58,6 +58,20 @@ public sealed class FirebasePushOptionsTests
     }
 
     [Fact]
+    public void FromConfiguration_RejectsProjectIdThatDoesNotMatchCredential()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Firebase:ProjectId"] = "another-project",
+                ["Firebase:ServiceAccountJson"] = ServiceAccountJson
+            })
+            .Build();
+
+        Assert.Throws<InvalidOperationException>(() => FirebasePushOptions.FromConfiguration(configuration));
+    }
+
+    [Fact]
     public void FromConfiguration_RejectsMalformedBase64()
     {
         var configuration = new ConfigurationBuilder()
