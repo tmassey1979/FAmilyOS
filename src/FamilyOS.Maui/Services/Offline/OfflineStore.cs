@@ -217,7 +217,8 @@ public sealed class OfflineStore
 
     public QueuedMutation Enqueue(string path, string method, string? body)
     {
-        if (!HasScope)
+        var scopeKey = ScopeKey;
+        if (!HasScope || scopeKey is null)
             throw new InvalidOperationException("Offline changes require secure storage and a verified account and household.");
 
         var item = new QueuedMutation
@@ -232,44 +233,54 @@ public sealed class OfflineStore
         var q = GetQueue();
         OfflineQueuePolicy.EnsureCapacity(q.Count);
         q.Add(item);
-        SaveQueue(q);
+        SaveQueue(q, scopeKey);
         return item;
     }
 
-    public void RemoveFromQueue(string id)
+    public void RemoveFromQueue(string id, string? expectedScopeKey = null)
     {
+        var scopeKey = expectedScopeKey ?? ScopeKey;
+        if (scopeKey is null) return;
         var q = GetQueue().Where(x => x.Id != id).ToList();
-        SaveQueue(q);
+        SaveQueue(q, scopeKey);
     }
 
-    public void BumpAttempt(string id)
+    public void BumpAttempt(string id, string? expectedScopeKey = null)
     {
+        var scopeKey = expectedScopeKey ?? ScopeKey;
+        if (scopeKey is null) return;
         var q = GetQueue();
         foreach (var item in q.Where(x => x.Id == id))
             item.Attempts++;
-        SaveQueue(q);
+        SaveQueue(q, scopeKey);
     }
 
-    public void MarkRequiresUserAction(string id, int statusCode)
+    public void MarkRequiresUserAction(string id, int statusCode, string? expectedScopeKey = null)
     {
+        var scopeKey = expectedScopeKey ?? ScopeKey;
+        if (scopeKey is null) return;
         var q = GetQueue();
         foreach (var item in q.Where(x => x.Id == id))
         {
             item.LastFailureStatusCode = statusCode;
             item.RequiresUserAction = true;
         }
-        SaveQueue(q);
+        SaveQueue(q, scopeKey);
     }
 
-    public void ClearQueue() => SaveQueue(new List<QueuedMutation>());
-
-    private void SaveQueue(List<QueuedMutation> items)
+    public void ClearQueue()
     {
-        if (_protector is null || CurrentScopeKey is not { } scopeKey)
-            throw new InvalidOperationException("Offline changes require secure storage and a verified account and household.");
+        if (ScopeKey is { } scopeKey)
+            SaveQueue(new List<QueuedMutation>(), scopeKey);
+    }
+
+    private void SaveQueue(List<QueuedMutation> items, string expectedScopeKey)
+    {
+        if (_protector is null || !string.Equals(CurrentScopeKey, expectedScopeKey, StringComparison.Ordinal))
+            throw new InvalidOperationException("The active account changed before the offline queue could be saved.");
 
         var encryptedQueue = _protector.Protect(JsonSerializer.Serialize(items, JsonOptions));
-        Preferences.Default.Set(QueueKey(scopeKey), encryptedQueue);
+        Preferences.Default.Set(QueueKey(expectedScopeKey), encryptedQueue);
         NotifyQueue();
     }
 
