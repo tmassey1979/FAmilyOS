@@ -174,6 +174,63 @@ public sealed class OfflineStoreTests
         Assert.Equal(new[] { true, false }, online);
     }
 
+    [Fact]
+    public async Task Enqueue_NormalizesMethodAndCreatesUniqueMutationIdentifiers()
+    {
+        var fixture = await StoreFixture.CreateAsync();
+        fixture.Store.SetScope(fixture.UserId, fixture.FamilyId);
+
+        var first = fixture.Store.Enqueue("/api/tasks", "post", "{}");
+        var second = fixture.Store.Enqueue("/api/tasks", "pOsT", "{}");
+
+        Assert.Equal("POST", first.Method);
+        Assert.Equal("POST", second.Method);
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal(0, first.Attempts);
+        Assert.False(first.RequiresUserAction);
+    }
+
+    [Fact]
+    public async Task CacheTampering_FailsClosedWithoutReturningUntrustedContent()
+    {
+        var fixture = await StoreFixture.CreateAsync();
+        fixture.Store.SetScope(fixture.UserId, fixture.FamilyId);
+        fixture.Store.SetCache("/api/family", "{\"private\":true}");
+        var entry = fixture.Preferences.Values.Single(x => x.Key.StartsWith("familyos.cache.v2:"));
+        fixture.Preferences.Set(entry.Key, "tampered");
+
+        Assert.Null(fixture.Store.GetCache("/api/family"));
+        Assert.Equal("tampered", fixture.Preferences.Get(entry.Key, ""));
+    }
+
+    [Fact]
+    public async Task ListenerExceptions_DoNotBreakQueueOrConnectivityOperations()
+    {
+        var fixture = await StoreFixture.CreateAsync();
+        fixture.Store.SetScope(fixture.UserId, fixture.FamilyId);
+        fixture.Store.SubscribeQueueCount(_ => throw new InvalidOperationException("listener failed"));
+        fixture.Store.SubscribeOnline(_ => throw new InvalidOperationException("listener failed"));
+
+        var mutation = fixture.Store.Enqueue("/api/tasks", "POST", "{}");
+        fixture.Store.MarkOffline();
+
+        Assert.Single(fixture.Store.GetQueue());
+        Assert.Equal(mutation.Id, Assert.Single(fixture.Store.GetQueue()).Id);
+        Assert.False(fixture.Store.IsOnline);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_InvalidKeyMaterial_DisablesOfflineStorage()
+    {
+        var preferences = new FakePreferences();
+        var keys = new FakeKeyStore();
+        keys.Seed("familyos.offline.encryptionKey.v1", Convert.ToBase64String(new byte[16]));
+        var store = new OfflineStore(preferences, keys);
+
+        Assert.False(await store.InitializeAsync());
+        Assert.False(store.HasScope);
+    }
+
     private sealed class StoreFixture
     {
         private StoreFixture(FakePreferences preferences, FakeKeyStore keys, OfflineStore store)
@@ -210,6 +267,7 @@ public sealed class OfflineStoreTests
     {
         private readonly Dictionary<string, string> _values = new();
         public bool Fail { get; init; }
+        public void Seed(string key, string value) => _values[key] = value;
         public Task<string?> GetAsync(string key)
         {
             if (Fail) throw new InvalidOperationException("Secure storage unavailable.");
