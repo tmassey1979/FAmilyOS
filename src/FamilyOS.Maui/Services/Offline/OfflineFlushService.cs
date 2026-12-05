@@ -65,6 +65,11 @@ public sealed class OfflineFlushService
                         req.Content = new StringContent(item.Body, System.Text.Encoding.UTF8, "application/json");
 
                     using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
+                    // The account can change while the network request is in flight.
+                    // Never apply its result to a different account's queue.
+                    if (!string.Equals(_store.ScopeKey, scopeKey, StringComparison.Ordinal))
+                        return flushed;
+
                     var disposition = OfflineReplayResponsePolicy.Resolve(res.StatusCode);
                     switch (disposition)
                     {
@@ -90,6 +95,9 @@ public sealed class OfflineFlushService
                 }
                 catch (Exception)
                 {
+                    if (!string.Equals(_store.ScopeKey, scopeKey, StringComparison.Ordinal))
+                        return flushed;
+
                     _store.BumpAttempt(item.Id);
                     _store.MarkOffline();
                     break;
