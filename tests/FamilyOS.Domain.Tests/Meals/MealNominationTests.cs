@@ -49,7 +49,7 @@ public sealed class MealNominationTests
 
         Assert.Throws<ArgumentException>(() => nomination.Decide(parentId, selected: true));
         Assert.Throws<ArgumentException>(() => nomination.Decide(
-            parentId, selected: true, plannedDayUtc: DateTime.UtcNow, plannedSlot: "snack"));
+            parentId, selected: true, plannedDayUtc: DateTime.UtcNow, plannedSlot: "not-a-meal-slot"));
         Assert.Throws<ArgumentException>(() => nomination.Decide(
             Guid.Empty, selected: false));
     }
