@@ -36,7 +36,7 @@ public sealed class OfflineFlushService
             if (scopeKey is null)
                 return 0;
 
-            var queue = _store.GetQueue();
+            var queue = _store.GetQueue(scopeKey);
             var flushed = 0;
             foreach (var item in queue.ToList())
             {
