@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using FamilyOS.Maui.Configuration;
 using FamilyOS.Maui.Services;
 using FamilyOS.Maui.Services.Offline;
@@ -21,6 +20,7 @@ public sealed class OfflineFlushServiceTests
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created));
         });
         fixture.Store.Enqueue("/api/tasks", "post", "{\"title\":\"offline task\"}");
+        fixture.Store.MarkOffline();
 
         var flushed = await fixture.Service.FlushAsync();
 
@@ -138,11 +138,11 @@ public sealed class OfflineFlushServiceTests
     [Fact]
     public async Task FlushAsync_ConcurrentInvocation_IsSerialized()
     {
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var handler = new RecordingHandler(async (_, ct) =>
         {
-            entered.TrySetResult();
+            entered.TrySetResult(true);
             await release.Task.WaitAsync(ct);
             return new HttpResponseMessage(HttpStatusCode.OK);
         });
@@ -152,7 +152,7 @@ public sealed class OfflineFlushServiceTests
         var first = fixture.Service.FlushAsync();
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var second = await fixture.Service.FlushAsync();
-        release.SetResult();
+        release.SetResult(true);
 
         Assert.Equal(0, second);
         Assert.Equal(1, await first);
@@ -163,12 +163,12 @@ public sealed class OfflineFlushServiceTests
     public async Task FlushAsync_Cancellation_ReleasesFlushLockAndPreservesMutation()
     {
         var requestNumber = 0;
-        var firstRequestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstRequestStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var handler = new RecordingHandler(async (_, ct) =>
         {
             if (Interlocked.Increment(ref requestNumber) == 1)
             {
-                firstRequestStarted.TrySetResult();
+                firstRequestStarted.TrySetResult(true);
                 await Task.Delay(Timeout.InfiniteTimeSpan, ct);
             }
             return new HttpResponseMessage(HttpStatusCode.OK);
@@ -211,7 +211,7 @@ public sealed class OfflineFlushServiceTests
         public static async Task<FlushFixture> CreateAsync(RecordingHandler handler, string? token = "fresh-token")
         {
             FamilyOsEndpointConfiguration.Initialize(FamilyOsEndpointOptions.Create(
-                "https://api.example.test/", "https://auth.example.test/realms/familyos", isReleaseBuild: true));
+                "https://api.example.com/", "https://auth.example.com/realms/familyos", isReleaseBuild: true));
             var preferences = new FakePreferences();
             var keys = new FakeKeyStore();
             var store = new OfflineStore(preferences, keys);
