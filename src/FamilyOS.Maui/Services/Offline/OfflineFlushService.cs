@@ -24,6 +24,9 @@ public sealed class OfflineFlushService
 
     public async Task<int> FlushAsync(CancellationToken ct = default)
     {
+        if (!_store.HasScope)
+            return 0;
+
         if (!await _flushLock.WaitAsync(0, ct).ConfigureAwait(false))
             return 0;
 
