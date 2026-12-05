@@ -42,17 +42,17 @@ class DomainCoverageGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             report = self.write_report(
                 directory,
-                '<package name="FamilyOS.Domain.Core" line-rate="0.65" lines-valid="100"/>',
+                '<package name="FamilyOS.Domain.Core" line-rate="0.799" lines-valid="100"/>',
             )
-            self.assertEqual(main(["--report", str(report), "--minimum", "65.9"]), 1)
+            self.assertEqual(main(["--report", str(report), "--minimum", "80"]), 1)
 
     def test_gate_passes_when_coverage_meets_threshold(self):
         with tempfile.TemporaryDirectory() as directory:
             report = self.write_report(
                 directory,
-                '<package name="FamilyOS.Domain.Core" line-rate="0.66" lines-valid="100"/>',
+                '<package name="FamilyOS.Domain.Core" line-rate="0.80" lines-valid="100"/>',
             )
-            self.assertEqual(main(["--report", str(report), "--minimum", "65"]), 0)
+            self.assertEqual(main(["--report", str(report), "--minimum", "80"]), 0)
 
 
 if __name__ == "__main__":
