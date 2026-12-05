@@ -10,6 +10,29 @@ namespace FamilyOS.Api.Tests.Security;
 public sealed class ApiRateLimitPolicyTests
 {
     [Fact]
+    public void Rejected_requests_use_http_429()
+    {
+        var options = new RateLimiterOptions();
+
+        ApiRateLimitPolicy.Configure(options);
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, options.RejectionStatusCode);
+    }
+
+    [Fact]
+    public async Task Anonymous_clients_on_different_ips_have_independent_quotas()
+    {
+        using var limiter = CreateLimiter();
+        var firstClient = CreateContext(null, "192.0.2.60", authenticated: false);
+        var secondClient = CreateContext(null, "192.0.2.61", authenticated: false);
+
+        for (var request = 0; request < ApiRateLimitPolicy.AnonymousRequestsPerWindow; request++)
+            Assert.True((await limiter.AcquireAsync(firstClient)).IsAcquired);
+
+        Assert.True((await limiter.AcquireAsync(secondClient)).IsAcquired);
+    }
+
+    [Fact]
     public async Task Authenticated_requests_are_limited_per_subject()
     {
         using var limiter = CreateLimiter();
