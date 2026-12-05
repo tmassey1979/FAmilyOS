@@ -6,11 +6,8 @@ using Microsoft.AspNetCore.SignalR.Client;
 
 namespace FamilyOS.Api.Tests.Integration;
 
-public sealed class FamilyChatRealtimeAuthorizationTests : IClassFixture<FamilyOsApiFactory>
+public sealed partial class TenantIsolationIntegrationTests
 {
-    private readonly FamilyOsApiFactory _factory;
-
-    public FamilyChatRealtimeAuthorizationTests(FamilyOsApiFactory factory) => _factory = factory;
 
     [Fact]
     public async Task Deactivated_member_stops_receiving_messages_on_an_existing_signalr_connection()
