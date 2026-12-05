@@ -26,7 +26,7 @@ public sealed class FamilyLifecycleTests
     [Fact]
     public void Add_member_reactivates_inactive_member_and_rejects_active_duplicate()
     {
-        var family = Family.Create("Family");
+        var family = FamilyAggregate.Create("Family");
         var user = User.Create("identity-1", "member@example.test", "  Alex  ", "  Massey  ");
         var member = family.AddMember(user, FamilyRole.Adult, "  Alex Massey  ");
 
@@ -46,7 +46,7 @@ public sealed class FamilyLifecycleTests
     [Fact]
     public void Family_seeds_and_accepts_decline_reasons()
     {
-        var family = Family.Create("Family");
+        var family = FamilyAggregate.Create("Family");
 
         Assert.Equal(5, family.DeclineReasons.Count);
         var reason = family.AddDeclineReason("  Schedule conflict  ", 6);
