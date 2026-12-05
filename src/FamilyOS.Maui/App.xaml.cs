@@ -212,10 +212,25 @@ public partial class App : Application
                 try
                 {
                     await _pushRegistration.StopAsync();
+                }
+                catch (Exception ex)
+                {
+                    // A push-registration cleanup failure must never block local sign-out.
+                    _diagnostics.RecordException("STARTUP push unregistration failed during sign-out", ex);
+                }
+
+                try
+                {
                     await _auth.SignOutAsync();
                 }
-                catch (Exception ex) { _diagnostics.RecordException("STARTUP local sign-out failed", ex); }
-                finally { _offlineStore.ClearScope(); }
+                catch (Exception ex)
+                {
+                    _diagnostics.RecordException("STARTUP local sign-out failed", ex);
+                }
+                finally
+                {
+                    _offlineStore.ClearScope();
+                }
                 await MainThread.InvokeOnMainThreadAsync(() => window.Page = GetOnboardingPage());
             };
             gate.Loaded += async (_, _) => await RouteFromStartupAsync();
