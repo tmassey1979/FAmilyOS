@@ -61,7 +61,7 @@ public sealed class OfflineQueueingHandler : DelegatingHandler
     private string GetRelativePath(Uri requestUri)
     {
         var relative = _apiBaseUri.MakeRelativeUri(requestUri);
-        return Uri.UnescapeDataString(relative.GetComponents(UriComponents.PathAndQuery, UriFormat.UriEscaped));
+        return Uri.UnescapeDataString(relative.OriginalString);
     }
 
     private static bool HasSupportedContent(HttpContent? content)
