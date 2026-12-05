@@ -524,6 +524,58 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
     }
 
     [Fact]
+    public async Task Member_display_name_updates_are_limited_to_self_or_owner_and_active_members()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("profile-boundary-owner");
+        using var member = _factory.CreateAuthenticatedClient("profile-boundary-member");
+
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Profile Authorization Boundary",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        var memberId = await _factory.CreateFamilyMemberAsync(
+            "profile-boundary-owner",
+            "profile-boundary-member",
+            "profile-boundary-member@integration.test",
+            "Member");
+        var otherMemberId = await _factory.CreateFamilyMemberAsync(
+            "profile-boundary-owner",
+            "profile-boundary-other",
+            "profile-boundary-other@integration.test",
+            "Other Member");
+
+        var renameOther = await member.PutAsJsonAsync(
+            $"/api/family/members/{otherMemberId:D}/display-name",
+            new { displayName = "Unauthorized rename" });
+        Assert.Equal(HttpStatusCode.Forbidden, renameOther.StatusCode);
+
+        var renameSelf = await member.PutAsJsonAsync(
+            $"/api/family/members/{memberId:D}/display-name",
+            new { displayName = "Updated self" });
+        Assert.Equal(HttpStatusCode.OK, renameSelf.StatusCode);
+
+        var ownerRenameOther = await owner.PutAsJsonAsync(
+            $"/api/family/members/{otherMemberId:D}/display-name",
+            new { displayName = "Owner updated name" });
+        Assert.Equal(HttpStatusCode.OK, ownerRenameOther.StatusCode);
+
+        var deactivateOther = await owner.PostAsync(
+            $"/api/family/members/{otherMemberId:D}/deactivate",
+            content: null);
+        Assert.Equal(HttpStatusCode.OK, deactivateOther.StatusCode);
+
+        var renameInactive = await owner.PutAsJsonAsync(
+            $"/api/family/members/{otherMemberId:D}/display-name",
+            new { displayName = "Must remain inactive" });
+        Assert.Equal(HttpStatusCode.NotFound, renameInactive.StatusCode);
+    }
+
+    [Fact]
     public async Task Adult_cannot_change_roles_or_deactivate_members()
     {
         using var owner = _factory.CreateAuthenticatedClient("adult-boundary-owner");
