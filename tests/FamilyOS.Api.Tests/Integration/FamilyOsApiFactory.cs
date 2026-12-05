@@ -79,6 +79,14 @@ public sealed class FamilyOsApiFactory : WebApplicationFactory<Program>, IAsyncL
         return member.Id;
     }
 
+    public async Task<int> GetActiveDeviceCountAsync(Guid memberId)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+        return await db.DeviceRegistrations.CountAsync(
+            device => device.MemberId == memberId && device.IsActive);
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
