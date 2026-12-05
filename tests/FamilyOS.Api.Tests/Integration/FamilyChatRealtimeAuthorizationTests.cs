@@ -50,6 +50,9 @@ public sealed partial class TenantIsolationIntegrationTests
         });
 
         await connection.StartAsync();
+        // Explicitly join after negotiation as well as relying on OnConnectedAsync;
+        // this exercises the public hub membership path used by reconnecting clients.
+        await connection.InvokeAsync("JoinFamily");
 
         var firstSend = await owner.PostAsJsonAsync(
             "/api/chat/messages",
