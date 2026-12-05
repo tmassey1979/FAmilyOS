@@ -39,14 +39,17 @@ public sealed class MealShoppingPreviewController : ControllerBase
         {
             var rows = await (from row in _db.RecipeIngredients.AsNoTracking()
                               join ingredient in _db.IngredientCatalog.AsNoTracking() on row.IngredientId equals ingredient.Id
+                              join recipe in _db.Recipes.AsNoTracking() on row.RecipeId equals recipe.Id
                               where recipeIds.Contains(row.RecipeId)
+                                  && (recipe.FamilyId == _current.FamilyId || recipe.FamilyId == Guid.Empty)
                               select new { row.RecipeId, row.IngredientId, ingredient.Name, row.Quantity, row.Unit })
                 .ToListAsync(ct);
             var structuredIds = rows.Select(x => x.RecipeId).ToHashSet();
             var legacyIds = recipeIds.Where(x => !structuredIds.Contains(x)).ToArray();
             if (legacyIds.Length > 0)
             {
-                var legacy = await _db.Recipes.AsNoTracking().Where(x => legacyIds.Contains(x.Id))
+                var legacy = await _db.Recipes.AsNoTracking().Where(x =>
+                    legacyIds.Contains(x.Id) && (x.FamilyId == _current.FamilyId || x.FamilyId == Guid.Empty))
                     .Select(x => new { x.Id, x.IngredientsCsv }).ToListAsync(ct);
                 var legacyById = legacy.ToDictionary(x => x.Id, x => x.IngredientsCsv);
                 foreach (var entry in entries.Where(x => x.RecipeId.HasValue && legacyById.ContainsKey(x.RecipeId.Value)))
