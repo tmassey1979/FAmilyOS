@@ -1,4 +1,7 @@
 using System.Net;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using FamilyOS.Api.Security;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
@@ -57,6 +60,58 @@ public sealed class ForwardedHeadersPolicyTests
         var configuration = CreateConfiguration(("ForwardedHeaders:KnownNetworks:0", network));
 
         Assert.Throws<InvalidOperationException>(() => ForwardedHeadersPolicy.Create(configuration));
+    }
+
+    [Fact]
+    public async Task Forwarded_for_is_accepted_from_an_explicitly_trusted_proxy()
+    {
+        var resolvedAddress = await ResolveForwardedAddressAsync(
+            proxyAddress: "10.20.30.40",
+            forwardedAddress: "192.0.2.10");
+
+        Assert.Equal("192.0.2.10", resolvedAddress);
+    }
+
+    [Fact]
+    public async Task Forwarded_for_is_ignored_from_an_untrusted_proxy()
+    {
+        var resolvedAddress = await ResolveForwardedAddressAsync(
+            proxyAddress: "10.20.30.41",
+            forwardedAddress: "192.0.2.11");
+
+        Assert.Equal("10.20.30.41", resolvedAddress);
+    }
+
+    private static async Task<string> ResolveForwardedAddressAsync(
+        string proxyAddress,
+        string forwardedAddress)
+    {
+        var configuration = CreateConfiguration(
+            ("ForwardedHeaders:KnownProxies:0", "10.20.30.40"));
+        using var server = new TestServer(new WebHostBuilder().Configure(app =>
+        {
+            // Simulate the socket peer address assigned by Kestrel before
+            // forwarded-header processing.
+            app.Use(async (context, next) =>
+            {
+                context.Connection.RemoteIpAddress = IPAddress.Parse(
+                    context.Request.Headers["X-Test-Proxy"].ToString());
+                await next();
+            });
+
+            app.UseForwardedHeaders(ForwardedHeadersPolicy.Create(configuration));
+            app.Run(context => context.Response.WriteAsync(
+                context.Connection.RemoteIpAddress?.ToString() ?? string.Empty));
+        }));
+
+        using var client = server.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        request.Headers.Add("X-Test-Proxy", proxyAddress);
+        request.Headers.Add("X-Forwarded-For", forwardedAddress);
+
+        using var response = await client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync();
     }
 
     private static IConfiguration CreateConfiguration(params (string Key, string Value)[] values)
