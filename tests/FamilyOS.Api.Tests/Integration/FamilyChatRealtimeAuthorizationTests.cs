@@ -1,0 +1,79 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR.Client;
+
+namespace FamilyOS.Api.Tests.Integration;
+
+public sealed class FamilyChatRealtimeAuthorizationTests : IClassFixture<FamilyOsApiFactory>
+{
+    private readonly FamilyOsApiFactory _factory;
+
+    public FamilyChatRealtimeAuthorizationTests(FamilyOsApiFactory factory) => _factory = factory;
+
+    [Fact]
+    public async Task Deactivated_member_stops_receiving_messages_on_an_existing_signalr_connection()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("signalr-owner");
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Realtime Authorization Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Realtime Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        var memberId = await _factory.CreateFamilyMemberAsync(
+            "signalr-owner",
+            "signalr-member",
+            "signalr-member@integration.test",
+            "Realtime Member");
+
+        var firstMessageReceived = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var receivedMessageCount = 0;
+
+        await using var connection = new HubConnectionBuilder()
+            .WithUrl(new Uri(_factory.Server.BaseAddress, "/hubs/chat"), options =>
+            {
+                // TestServer does not expose a real WebSocket endpoint. Long polling
+                // exercises the actual SignalR hub pipeline and authorization instead.
+                options.Transports = HttpTransportType.LongPolling;
+                options.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler();
+                options.Headers.Add(TestAuthenticationHandler.IdentityHeader, "signalr-member");
+            })
+            .Build();
+
+        connection.On<JsonElement>("messageReceived", _ =>
+        {
+            if (Interlocked.Increment(ref receivedMessageCount) == 1)
+                firstMessageReceived.TrySetResult(true);
+        });
+
+        await connection.StartAsync();
+
+        var firstSend = await owner.PostAsJsonAsync(
+            "/api/chat/messages",
+            new { body = "The active member should receive this message." });
+        Assert.Equal(HttpStatusCode.OK, firstSend.StatusCode);
+        await firstMessageReceived.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        var deactivate = await owner.PostAsync(
+            $"/api/family/members/{memberId:D}/deactivate",
+            content: null);
+        Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+
+        var secondSend = await owner.PostAsJsonAsync(
+            "/api/chat/messages",
+            new { body = "The deactivated member must not receive this message." });
+        Assert.Equal(HttpStatusCode.OK, secondSend.StatusCode);
+
+        // The send completes only after the notifier has selected recipients and
+        // dispatched the SignalR event. Allow the long-poll receive cycle to settle.
+        await Task.Delay(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(1, Volatile.Read(ref receivedMessageCount));
+    }
+}
