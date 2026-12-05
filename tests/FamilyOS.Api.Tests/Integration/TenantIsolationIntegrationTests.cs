@@ -445,6 +445,161 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
     }
 
     [Fact]
+    public async Task Role_changes_are_enforced_on_the_next_request()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("role-owner");
+        using var teen = _factory.CreateAuthenticatedClient("role-teen");
+
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Role Lifecycle Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        var memberId = await _factory.CreateFamilyMemberAsync(
+            "role-owner", "role-teen", "role-teen@integration.test", "Teen");
+
+        var teenInviteAttempt = await teen.PostAsJsonAsync("/api/invites", new { role = "Child" });
+        Assert.Equal(HttpStatusCode.Forbidden, teenInviteAttempt.StatusCode);
+
+        var promote = await owner.PostAsJsonAsync(
+            $"/api/family/members/{memberId:D}/change-role",
+            new { role = "Adult" });
+        Assert.Equal(HttpStatusCode.OK, promote.StatusCode);
+
+        var adultInviteAttempt = await teen.PostAsJsonAsync("/api/invites", new { role = "Child" });
+        Assert.Equal(HttpStatusCode.OK, adultInviteAttempt.StatusCode);
+
+        var demote = await owner.PostAsJsonAsync(
+            $"/api/family/members/{memberId:D}/change-role",
+            new { role = "Child" });
+        Assert.Equal(HttpStatusCode.OK, demote.StatusCode);
+
+        var childInviteAttempt = await teen.PostAsJsonAsync("/api/invites", new { role = "Child" });
+        Assert.Equal(HttpStatusCode.Forbidden, childInviteAttempt.StatusCode);
+    }
+
+    [Fact]
+    public async Task Revoked_invites_cannot_be_accepted_or_revoked_by_another_household()
+    {
+        using var ownerA = _factory.CreateAuthenticatedClient("invite-owner-a");
+        using var ownerB = _factory.CreateAuthenticatedClient("invite-owner-b");
+        using var invitee = _factory.CreateAuthenticatedClient("invitee-user");
+
+        var createFamilyA = await ownerA.PostAsJsonAsync("/api/family", new
+        {
+            name = "Invite Household A",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Invite A"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyA.StatusCode);
+
+        var createFamilyB = await ownerB.PostAsJsonAsync("/api/family", new
+        {
+            name = "Invite Household B",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Invite B"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
+
+        var createInvite = await ownerA.PostAsJsonAsync("/api/invites", new { role = "Teen" });
+        Assert.Equal(HttpStatusCode.OK, createInvite.StatusCode);
+        using var inviteJson = JsonDocument.Parse(await createInvite.Content.ReadAsStringAsync());
+        var inviteId = inviteJson.RootElement.GetProperty("id").GetGuid();
+        var inviteCode = inviteJson.RootElement.GetProperty("code").GetString()
+            ?? throw new InvalidOperationException("Invite code was missing.");
+
+        var crossHouseholdRevoke = await ownerB.PostAsync(
+            $"/api/invites/{inviteId:D}/revoke",
+            content: null);
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdRevoke.StatusCode);
+
+        var revoke = await ownerA.PostAsync($"/api/invites/{inviteId:D}/revoke", content: null);
+        Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
+
+        var preview = await invitee.GetAsync($"/api/invites/{Uri.EscapeDataString(inviteCode)}");
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        using var previewJson = JsonDocument.Parse(await preview.Content.ReadAsStringAsync());
+        Assert.False(previewJson.RootElement.GetProperty("isOpen").GetBoolean());
+
+        var acceptRevoked = await invitee.PostAsJsonAsync(
+            $"/api/invites/{Uri.EscapeDataString(inviteCode)}/accept",
+            new { displayName = "Invitee" });
+        Assert.Equal(HttpStatusCode.Conflict, acceptRevoked.StatusCode);
+    }
+
+    [Fact]
+    public async Task Check_ins_are_isolated_by_household_and_target_member()
+    {
+        using var householdA = _factory.CreateAuthenticatedClient("checkin-owner-a");
+        using var householdBOwner = _factory.CreateAuthenticatedClient("checkin-owner-b");
+        using var householdBTarget = _factory.CreateAuthenticatedClient("checkin-target-b");
+
+        var createFamilyA = await householdA.PostAsJsonAsync("/api/family", new
+        {
+            name = "Check-in Household A",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Check-in A"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyA.StatusCode);
+
+        var createFamilyB = await householdBOwner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Check-in Household B",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Check-in B"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
+
+        var targetMemberId = await _factory.CreateFamilyMemberAsync(
+            "checkin-owner-b",
+            "checkin-target-b",
+            "checkin-target-b@integration.test",
+            "Check-in Target");
+
+        var createCheckIn = await householdBOwner.PostAsJsonAsync("/api/checkins", new
+        {
+            targetMemberId,
+            dueAtUtc = DateTimeOffset.UtcNow.AddHours(2)
+        });
+        Assert.Equal(HttpStatusCode.Created, createCheckIn.StatusCode);
+        using var checkInJson = JsonDocument.Parse(await createCheckIn.Content.ReadAsStringAsync());
+        var checkInId = checkInJson.RootElement.GetProperty("id").GetGuid();
+
+        var householdAList = await householdA.GetAsync("/api/checkins");
+        Assert.Equal(HttpStatusCode.OK, householdAList.StatusCode);
+        Assert.DoesNotContain(checkInId.ToString("D"), await householdAList.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        var targetList = await householdBTarget.GetAsync("/api/checkins");
+        Assert.Equal(HttpStatusCode.OK, targetList.StatusCode);
+        Assert.Contains(checkInId.ToString("D"), await targetList.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        var crossHouseholdRespond = await householdA.PostAsJsonAsync(
+            $"/api/checkins/{checkInId:D}/respond",
+            new { message = "Unauthorized response" });
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdRespond.StatusCode);
+
+        var crossHouseholdCancel = await householdA.PostAsync(
+            $"/api/checkins/{checkInId:D}/cancel",
+            content: null);
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdCancel.StatusCode);
+
+        var crossHouseholdTarget = await householdA.PostAsJsonAsync("/api/checkins", new
+        {
+            targetMemberId,
+            dueAtUtc = DateTimeOffset.UtcNow.AddHours(2)
+        });
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdTarget.StatusCode);
+    }
+
+    [Fact]
     public async Task Notifications_are_isolated_by_household_and_recipient_member()
     {
         using var householdA = _factory.CreateAuthenticatedClient("notification-owner-a");
