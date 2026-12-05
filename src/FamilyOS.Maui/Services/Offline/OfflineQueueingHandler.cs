@@ -1,5 +1,3 @@
-using System.Net;
-
 namespace FamilyOS.Maui.Services.Offline;
 
 /// <summary>
