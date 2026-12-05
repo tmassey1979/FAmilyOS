@@ -48,7 +48,7 @@ public sealed class OfflineQueueingHandler : DelegatingHandler
         var body = request.Content is null
             ? null
             : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var mutation = _store.Enqueue(request.Method.Method, path, body);
+        var mutation = _store.Enqueue(path, request.Method.Method, body);
         throw new OfflineMutationQueuedException(mutation.Id, transportException);
     }
 
