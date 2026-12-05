@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.SignalR.Client;
 
 namespace FamilyOS.Api.Tests.Integration;
@@ -38,14 +39,18 @@ public sealed partial class TenantIsolationIntegrationTests
         var receivedMessageCount = 0;
         Exception? connectionClosedException = null;
 
+        var webSocketClient = _factory.Server.CreateWebSocketClient();
+        webSocketClient.ConfigureRequest = request =>
+            request.Headers.Add(TestAuthenticationHandler.IdentityHeader, "signalr-member");
+
         await using var connection = new HubConnectionBuilder()
             .WithUrl(new Uri(_factory.Server.BaseAddress, "/hubs/chat"), options =>
             {
-                // TestServer does not expose a real WebSocket endpoint. Long polling
-                // exercises the actual SignalR hub pipeline and authorization instead.
-                options.Transports = HttpTransportType.LongPolling;
-                options.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler();
-                options.Headers.Add(TestAuthenticationHandler.IdentityHeader, "signalr-member");
+                // TestServer provides an in-memory WebSocket client. Using WebSockets
+                // keeps the hub connection alive across the receive/send assertions.
+                options.Transports = HttpTransportType.WebSockets;
+                options.WebSocketFactory = async (context, cancellationToken) =>
+                    await webSocketClient.ConnectAsync(context.Uri, cancellationToken);
             })
             .Build();
 
