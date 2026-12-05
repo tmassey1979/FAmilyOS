@@ -456,7 +456,9 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
         var chatBeforeDeactivation = await member.PostAsJsonAsync(
             "/api/chat/messages",
             new { body = "Member is active and may chat." });
-        Assert.Equal(HttpStatusCode.OK, chatBeforeDeactivation.StatusCode);
+        Assert.True(
+            chatBeforeDeactivation.StatusCode == HttpStatusCode.OK,
+            $"Active member chat failed ({(int)chatBeforeDeactivation.StatusCode}): {await chatBeforeDeactivation.Content.ReadAsStringAsync()}");
 
         var registerDevice = await member.PostAsJsonAsync(
             "/api/me/devices",
