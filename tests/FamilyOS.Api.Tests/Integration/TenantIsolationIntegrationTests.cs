@@ -600,6 +600,64 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
     }
 
     [Fact]
+    public async Task Location_sharing_cannot_be_granted_across_households()
+    {
+        using var householdA = _factory.CreateAuthenticatedClient("location-owner-a");
+        using var householdBOwner = _factory.CreateAuthenticatedClient("location-owner-b");
+        using var householdBMember = _factory.CreateAuthenticatedClient("location-member-b");
+
+        var createFamilyA = await householdA.PostAsJsonAsync("/api/family", new
+        {
+            name = "Location Household A",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Location A"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyA.StatusCode);
+        using var familyAJson = JsonDocument.Parse(await createFamilyA.Content.ReadAsStringAsync());
+        var ownerAMemberId = familyAJson.RootElement.GetProperty("members")[0].GetProperty("id").GetGuid();
+
+        var createFamilyB = await householdBOwner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Location Household B",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Location B"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
+
+        var memberBId = await _factory.CreateFamilyMemberAsync(
+            "location-owner-b",
+            "location-member-b",
+            "location-member-b@integration.test",
+            "Location Member");
+
+        var enableLocationSharing = await householdBMember.PutAsJsonAsync(
+            "/api/location/consent",
+            new { enabled = true });
+        Assert.Equal(HttpStatusCode.OK, enableLocationSharing.StatusCode);
+
+        var crossHouseholdGrant = await householdBMember.PutAsJsonAsync(
+            $"/api/location/viewers/{ownerAMemberId:D}",
+            new { enabled = true });
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdGrant.StatusCode);
+
+        var crossHouseholdHistory = await householdA.GetAsync(
+            $"/api/location/history/{memberBId:D}");
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdHistory.StatusCode);
+
+        var crossHouseholdTrips = await householdA.GetAsync(
+            $"/api/location/trips/{memberBId:D}");
+        Assert.Equal(HttpStatusCode.NotFound, crossHouseholdTrips.StatusCode);
+
+        var householdALocations = await householdA.GetAsync("/api/location/family");
+        Assert.Equal(HttpStatusCode.OK, householdALocations.StatusCode);
+        Assert.DoesNotContain(memberBId.ToString("D"),
+            await householdALocations.Content.ReadAsStringAsync(),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Notifications_are_isolated_by_household_and_recipient_member()
     {
         using var householdA = _factory.CreateAuthenticatedClient("notification-owner-a");
