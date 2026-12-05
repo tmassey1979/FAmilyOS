@@ -49,5 +49,5 @@ public static class ApiRateLimitPolicy
 
     private static bool IsOperationalProbe(PathString path)
         => path.StartsWithSegments("/health")
-            || path.Equals("/metrics", StringComparison.OrdinalIgnoreCase);
+            || string.Equals(path.Value, "/metrics", StringComparison.OrdinalIgnoreCase);
 }
