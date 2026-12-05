@@ -586,6 +586,23 @@ public sealed class TenantIsolationIntegrationTests : IClassFixture<FamilyOsApiF
         });
         Assert.Equal(HttpStatusCode.OK, createFamilyB.StatusCode);
 
+        var inviteForHouseholdB = await ownerB.PostAsJsonAsync("/api/invites", new { role = "Teen" });
+        Assert.Equal(HttpStatusCode.OK, inviteForHouseholdB.StatusCode);
+        using var householdBInviteJson = JsonDocument.Parse(await inviteForHouseholdB.Content.ReadAsStringAsync());
+        var householdBInviteCode = householdBInviteJson.RootElement.GetProperty("code").GetString()
+            ?? throw new InvalidOperationException("Household B invite code was missing.");
+
+        var wrongHouseholdAccept = await ownerA.PostAsJsonAsync(
+            $"/api/invites/{Uri.EscapeDataString(householdBInviteCode)}/accept",
+            new { displayName = "Should not switch households" });
+        Assert.Equal(HttpStatusCode.Conflict, wrongHouseholdAccept.StatusCode);
+
+        var ownerAAfterWrongInvite = await ownerA.GetAsync("/api/family");
+        Assert.Equal(HttpStatusCode.OK, ownerAAfterWrongInvite.StatusCode);
+        var ownerAAfterWrongInviteJson = await ownerAAfterWrongInvite.Content.ReadAsStringAsync();
+        Assert.Contains("Invite Household A", ownerAAfterWrongInviteJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("Invite Household B", ownerAAfterWrongInviteJson, StringComparison.Ordinal);
+
         var createInvite = await ownerA.PostAsJsonAsync("/api/invites", new { role = "Teen" });
         Assert.Equal(HttpStatusCode.OK, createInvite.StatusCode);
         using var inviteJson = JsonDocument.Parse(await createInvite.Content.ReadAsStringAsync());
