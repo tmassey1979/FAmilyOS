@@ -163,17 +163,21 @@ public sealed class OfflineFlushServiceTests
     public async Task FlushAsync_Cancellation_ReleasesFlushLockAndPreservesMutation()
     {
         var requestNumber = 0;
+        var firstRequestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var handler = new RecordingHandler(async (_, ct) =>
         {
             if (Interlocked.Increment(ref requestNumber) == 1)
+            {
+                firstRequestStarted.TrySetResult();
                 await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            }
             return new HttpResponseMessage(HttpStatusCode.OK);
         });
         var fixture = await FlushFixture.CreateAsync(handler);
         fixture.Store.Enqueue("/api/tasks", "POST", "{}");
         using var cancellation = new CancellationTokenSource();
         var first = fixture.Service.FlushAsync(cancellation.Token);
-        await Task.Delay(50);
+        await firstRequestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
