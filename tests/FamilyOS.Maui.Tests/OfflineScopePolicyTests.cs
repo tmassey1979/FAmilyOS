@@ -1,3 +1,4 @@
+using Xunit;
 using FamilyOS.Maui.Services.Offline;
 
 namespace FamilyOS.Maui.Tests;
