@@ -77,7 +77,7 @@ public sealed class ForwardedHeadersPolicyTests
     public async Task Forwarded_for_is_ignored_from_an_untrusted_proxy()
     {
         var resolvedAddress = await ResolveForwardedAddressAsync(
-            proxyAddress: "10.20.30.41",
+            proxyAddress: "10.21.30.40",
             forwardedAddress: "192.0.2.11");
 
         Assert.Equal("10.20.30.41", resolvedAddress);
@@ -88,7 +88,7 @@ public sealed class ForwardedHeadersPolicyTests
         string forwardedAddress)
     {
         var configuration = CreateConfiguration(
-            ("ForwardedHeaders:KnownProxies:0", "10.20.30.40"));
+            ("ForwardedHeaders:KnownNetworks:0", "10.20.0.0/16"));
         using var server = new TestServer(new WebHostBuilder().Configure(app =>
         {
             // Simulate the socket peer address assigned by Kestrel before
