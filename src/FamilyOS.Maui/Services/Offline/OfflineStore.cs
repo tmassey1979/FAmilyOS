@@ -111,7 +111,8 @@ public sealed class OfflineStore
     public void SubscribeQueueCount(Action<int> listener)
     {
         lock (_gate) _queueListeners.Add(listener);
-        listener(GetQueue().Count);
+        if (TryGetQueueCount(out var count))
+            listener(count);
     }
 
     public void UnsubscribeQueueCount(Action<int> listener)
@@ -132,12 +133,28 @@ public sealed class OfflineStore
 
     private void NotifyQueue()
     {
-        var count = GetQueue().Count;
+        if (!TryGetQueueCount(out var count))
+            return;
+
         List<Action<int>> copy;
         lock (_gate) copy = _queueListeners.ToList();
         foreach (var l in copy)
         {
             try { l(count); } catch { /* ignore */ }
+        }
+    }
+
+    private bool TryGetQueueCount(out int count)
+    {
+        try
+        {
+            count = GetQueue().Count;
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            count = 0;
+            return false;
         }
     }
 
