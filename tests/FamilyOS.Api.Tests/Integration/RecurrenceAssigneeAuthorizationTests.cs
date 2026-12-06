@@ -77,7 +77,7 @@ public sealed partial class TenantIsolationIntegrationTests
                 .Where(task => task.RecurrenceDefinitionId == recurrenceId)
                 .ToListAsync();
             Assert.Equal(2, occurrences.Count);
-            Assert.Equal(assigneeId,
+            Assert.Equal(ownerMemberId,
                 occurrences.Single(task => task.Id == firstTaskId).AssigneeMemberId);
             Assert.Null(occurrences.Single(task => task.Id != firstTaskId).AssigneeMemberId);
         }
