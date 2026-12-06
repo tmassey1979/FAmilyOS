@@ -52,6 +52,7 @@ public static class MauiProgram
 #endif
 
         builder.Services.AddSingleton<FirebasePushNotificationRegistrationService>();
+        builder.Services.AddSingleton<StartupPermissionService>();
         builder.Services.AddSingleton<IThemeService, ThemeService>();
         builder.Services.AddSingleton<PulseRefreshSignal>();
 

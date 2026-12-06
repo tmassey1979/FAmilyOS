@@ -33,9 +33,6 @@ public sealed class FirebasePushNotificationRegistrationService : IAsyncDisposab
 
         var permission = await Permissions.CheckStatusAsync<Permissions.PostNotifications>();
         if (permission != PermissionStatus.Granted)
-            permission = await Permissions.RequestAsync<Permissions.PostNotifications>();
-
-        if (permission != PermissionStatus.Granted)
         {
             _logger.LogInformation("Push registration skipped because notification permission was not granted.");
             return;
