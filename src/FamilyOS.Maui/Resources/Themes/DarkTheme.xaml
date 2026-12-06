@@ -3,23 +3,28 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
-    <!-- FamilyOS Aurora dark: softened blue-charcoal, never pure black -->
-    <Color x:Key="BgPage">#172333</Color>
-    <Color x:Key="BgSurface">#202F42</Color>
-    <Color x:Key="BgGlow">#263B50</Color>
-    <Color x:Key="BgSurfaceAlt">#2B3B50</Color>
-    <Color x:Key="BorderSubtle">#3B5068</Color>
-    <Color x:Key="BorderAccent">#63A7D944</Color>
-    <Color x:Key="TextPrimary">#F2F6FA</Color>
-    <Color x:Key="TextMuted">#A8B8C8</Color>
-    <Color x:Key="TextSecondary">#C0CCD8</Color>
-    <Color x:Key="TextOnAccent">#102033</Color>
-    <Color x:Key="AccentPrimary">#78B5E5</Color>
-    <Color x:Key="AccentSecondary">#B2A5E5</Color>
-    <Color x:Key="AccentGlow">#70C9C3</Color>
-    <Color x:Key="AccentDanger">#F18A91</Color>
-    <Color x:Key="AccentSuccess">#70C6A5</Color>
-    <Color x:Key="AccentWarning">#E8BB70</Color>
-    <Color x:Key="OverlayScrim">#08132199</Color>
+    <!-- FamilyOS dark: warm charcoal surfaces with softened coral and mint accents -->
+    <Color x:Key="BgPage">#252B32</Color>
+    <Color x:Key="BgSurface">#303943</Color>
+    <Color x:Key="BgGlow">#3A4149</Color>
+    <Color x:Key="BgSurfaceAlt">#3B474B</Color>
+    <Color x:Key="BorderSubtle">#4A555C</Color>
+    <Color x:Key="BorderAccent">#FF8A733D</Color>
+    <Color x:Key="TextPrimary">#FFF7EF</Color>
+    <Color x:Key="TextMuted">#C2C8C9</Color>
+    <Color x:Key="TextSecondary">#E0E4DF</Color>
+    <Color x:Key="TextOnAccent">#252B32</Color>
+    <Color x:Key="AccentPrimary">#FF8A73</Color>
+    <Color x:Key="AccentSecondary">#62CDBA</Color>
+    <Color x:Key="AccentGlow">#79C7DB</Color>
+    <Color x:Key="AccentDanger">#FF8A98</Color>
+    <Color x:Key="AccentSuccess">#75D1A0</Color>
+    <Color x:Key="AccentWarning">#F3C36F</Color>
+    <Color x:Key="OverlayScrim">#111820AA</Color>
+    <Color x:Key="AccentPrimarySoft">#65423E</Color>
+    <Color x:Key="AccentSecondarySoft">#294C48</Color>
+    <Color x:Key="AccentSunshineSoft">#55472E</Color>
+    <Color x:Key="AccentSkySoft">#2D4A56</Color>
+    <Color x:Key="AccentDangerSoft">#5A343D</Color>
 
 </ResourceDictionary>

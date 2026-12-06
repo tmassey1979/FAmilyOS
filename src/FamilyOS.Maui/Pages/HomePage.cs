@@ -102,7 +102,7 @@ public sealed class HomePage : ContentPage
         _greeting.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         _roleHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
 
-        _editToggle.TextColor = Color.FromArgb("#70C9C3");
+        _editToggle.SetDynamicResource(Button.TextColorProperty, "AccentPrimary");
         _editToggle.Clicked += async (_, _) => await OpenFeaturePickerAsync();
 
         _modules = LoadModuleOrder();
@@ -151,7 +151,7 @@ public sealed class HomePage : ContentPage
                 HorizontalOptions = LayoutOptions.Fill,
                 VerticalOptions = LayoutOptions.Center
             };
-            header.BackgroundColor = Color.FromArgb("#22344A");
+            header.SetDynamicResource(Grid.BackgroundColorProperty, "BgSurface");
             header.Add(logo, 0, 0);
             header.Add(_editToggle, 1, 0);
 
@@ -234,11 +234,12 @@ public sealed class HomePage : ContentPage
         {
             Padding = new Thickness(18, 18),
             StrokeThickness = 1,
+            Shadow = CreateCardShadow(),
             Content = inner
         };
         border.SetDynamicResource(Border.BackgroundColorProperty, "BgGlow");
         border.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
-        border.StrokeShape = new RoundRectangle { CornerRadius = 16 };
+        border.StrokeShape = new RoundRectangle { CornerRadius = 22 };
         return border;
     }
 
@@ -413,14 +414,15 @@ public sealed class HomePage : ContentPage
         var action = pulse.NextAction;
         cta.Clicked += async (_, _) => await OpenNextActionAsync(action);
 
-        _nextUpHost.Children.Add(new Label
+        var nextUpLabel = new Label
         {
             Text = "NEXT UP",
             FontSize = 10,
             FontAttributes = FontAttributes.Bold,
-            CharacterSpacing = 1.2,
-            TextColor = Color.FromArgb("#168F91")
-        });
+            CharacterSpacing = 1.2
+        };
+        nextUpLabel.SetDynamicResource(Label.TextColorProperty, "AccentSecondary");
+        _nextUpHost.Children.Add(nextUpLabel);
         _nextUpHost.Children.Add(title);
         _nextUpHost.Children.Add(sub);
         _nextUpHost.Children.Add(cta);
@@ -464,11 +466,12 @@ public sealed class HomePage : ContentPage
         {
             Padding = new Thickness(14, 12),
             StrokeThickness = 1,
+            Shadow = CreateCardShadow(),
             Content = content
         };
         box.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
         box.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
-        box.StrokeShape = new RoundRectangle { CornerRadius = 16 };
+        box.StrokeShape = new RoundRectangle { CornerRadius = 20 };
         _statsGrid.Add(box, col, row);
     }
 
@@ -513,7 +516,16 @@ public sealed class HomePage : ContentPage
             HorizontalTextAlignment = TextAlignment.Center,
             VerticalTextAlignment = TextAlignment.Center
         };
-        glyph.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+        var (badgeBackground, badgeForeground) = group.Key switch
+        {
+            "daily" => ("AccentPrimarySoft", "AccentPrimary"),
+            "family" => ("AccentSecondarySoft", "AccentSecondary"),
+            "home" => ("AccentSunshineSoft", "AccentWarning"),
+            "places" => ("AccentSkySoft", "AccentGlow"),
+            "safety" => ("AccentDangerSoft", "AccentDanger"),
+            _ => ("BgSurfaceAlt", "AccentPrimary")
+        };
+        glyph.SetDynamicResource(Label.TextColorProperty, badgeForeground);
 
         var badge = new Border
         {
@@ -524,7 +536,7 @@ public sealed class HomePage : ContentPage
             Content = glyph,
             VerticalOptions = LayoutOptions.Center
         };
-        badge.SetDynamicResource(Border.BackgroundColorProperty, "BgSurfaceAlt");
+        badge.SetDynamicResource(Border.BackgroundColorProperty, badgeBackground);
 
         var title = new Label { Text = group.Title, FontSize = 16, FontAttributes = FontAttributes.Bold };
         title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
@@ -590,10 +602,10 @@ public sealed class HomePage : ContentPage
             }
         }
 
-        var card = new Border { StrokeThickness = expanded ? 1.5 : 1, Content = body };
+        var card = new Border { StrokeThickness = expanded ? 1.5 : 1, Shadow = CreateCardShadow(), Content = body };
         card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
         card.SetDynamicResource(Border.StrokeProperty, expanded ? "AccentPrimary" : "BorderSubtle");
-        card.StrokeShape = new RoundRectangle { CornerRadius = 18 };
+        card.StrokeShape = new RoundRectangle { CornerRadius = 22 };
         return card;
     }
 
@@ -733,6 +745,14 @@ public sealed class HomePage : ContentPage
         }
         catch { /* ignore */ }
     }
+
+    private static Shadow CreateCardShadow() => new()
+    {
+        Brush = new SolidColorBrush(Color.FromArgb("#293746")),
+        Offset = new Point(0, 5),
+        Radius = 14,
+        Opacity = 0.12f
+    };
 
     private static string LocalGreeting(string? serverGreeting)
     {
