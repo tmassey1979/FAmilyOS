@@ -43,7 +43,11 @@ public sealed class OfflineFlushService
                 ct.ThrowIfCancellationRequested();
                 if (!string.Equals(_store.ScopeKey, scopeKey, StringComparison.Ordinal))
                     return flushed;
+                // The queue is FIFO: stop at the first blocked item so later mutations
+                // cannot overtake a prerequisite that failed or is waiting for retry.
                 if (!OfflineReplayResponsePolicy.CanReplay(item.RequiresUserAction))
+                    return flushed;
+                if (item.NextAttemptAtUtc is { } nextAttempt && nextAttempt > DateTime.UtcNow)
                     return flushed;
                 try
                 {
