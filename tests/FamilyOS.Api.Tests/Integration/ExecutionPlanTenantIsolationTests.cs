@@ -57,8 +57,8 @@ public sealed class ExecutionPlanTenantIsolationTests : IClassFixture<FamilyOsAp
             var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
             Assert.Empty(await db.CalendarEvents.Where(item => item.FamilyId == firstFamilyId
                 && item.LinkedRequestId == foreignRequestId).ToListAsync());
-            Assert.Equal("Proposed", await db.ExecutionPlans.Where(plan => plan.Id == planId)
-                .Select(plan => plan.Status.ToString()).SingleAsync());
+            var plan = await db.ExecutionPlans.SingleAsync(item => item.Id == planId);
+            Assert.Equal(ExecutionPlanStatus.Proposed, plan.Status);
         }
     }
 
