@@ -49,16 +49,30 @@ public sealed class OfflineIdempotencyMiddleware
 
         context.Request.EnableBuffering();
         await using var requestBuffer = new MemoryStream();
-        await context.Request.Body.CopyToAsync(requestBuffer, context.RequestAborted);
-        if (requestBuffer.Length > MaxRequestBytes)
+        var readBuffer = new byte[81920];
+        while (true)
         {
-            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
-            return;
+            var read = await context.Request.Body.ReadAsync(readBuffer, context.RequestAborted);
+            if (read == 0)
+                break;
+            if (requestBuffer.Length + read > MaxRequestBytes)
+            {
+                context.Request.Body.Position = 0;
+                context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+                return;
+            }
+            await requestBuffer.WriteAsync(readBuffer.AsMemory(0, read), context.RequestAborted);
         }
 
         var requestBytes = requestBuffer.ToArray();
         context.Request.Body.Position = 0;
         var requestPath = context.Request.Path + context.Request.QueryString;
+        if (requestPath.Length > 1024)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
         var requestHash = SHA256.HashData(Encoding.UTF8.GetBytes(
             context.Request.Method + "\n" + requestPath + "\n").Concat(requestBytes).ToArray());
 
