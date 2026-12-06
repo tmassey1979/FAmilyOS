@@ -5,6 +5,9 @@ using FamilyOS.Infrastructure.Google;
 using FamilyOS.Infrastructure.Identity;
 using FamilyOS.Infrastructure.Messaging;
 using FamilyOS.Infrastructure.Persistence;
+using FirebaseAdmin;
+using FirebaseAdmin.Messaging;
+using Google.Apis.Auth.OAuth2;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -38,8 +41,25 @@ public static class DependencyInjection
         // Default no-op; API host replaces with SignalRFamilyChatNotifier after AddSignalR.
         services.AddSingleton<IFamilyChatNotifier, NullFamilyChatNotifier>();
 
-        services.AddHttpClient("ExpoPush");
-        services.AddScoped<IPushNotificationSender, ExpoPushNotificationSender>();
+        var firebaseOptions = FirebasePushOptions.FromConfiguration(configuration);
+        if (firebaseOptions is null)
+        {
+            // Keep local/test hosts bootable without production credentials.
+            services.AddScoped<IPushNotificationSender, NullPushNotificationSender>();
+        }
+        else
+        {
+            var firebaseApp = FirebaseApp.Create(
+                new AppOptions
+                {
+                    Credential = GoogleCredential.FromJson(firebaseOptions.ServiceAccountJson),
+                    ProjectId = firebaseOptions.ProjectId
+                },
+                "familyos");
+            services.AddSingleton(firebaseApp);
+            services.AddSingleton(FirebaseMessaging.GetMessaging(firebaseApp));
+            services.AddScoped<IPushNotificationSender, FirebasePushNotificationSender>();
+        }
 
         services.AddHttpClient<IGoogleCalendarClient, GoogleCalendarClient>();
         services.AddHostedService<GoogleCalendarSyncWorker>();

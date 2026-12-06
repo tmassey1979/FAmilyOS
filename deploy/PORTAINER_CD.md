@@ -74,6 +74,15 @@ server IP. Do not expose Loki, Prometheus, or Alloy ports publicly.
 4. Copy the webhook URL
 5. GitHub → Settings → Secrets → Actions → `PORTAINER_WEBHOOK_URL` = that URL
 
+## Firebase push notification credentials
+
+The `familyos` GitOps stack reads Firebase values from its Portainer stack environment variables.
+Add `FIREBASE_PROJECT_ID=familyos-65edf` and `FIREBASE_SERVICE_ACCOUNT_JSON_BASE64` (the
+single-line Base64 encoding of the Firebase Admin SDK service-account JSON) under Stacks →
+familyos → Environment variables. The checked-in Compose file maps these into the API
+container. Never commit the Base64 value or put it in GitHub Actions build variables.
+After saving the variables, trigger the stack's GitOps update/redeploy.
+
 ## Keycloak production database and realm
 
 - PostgreSQL remains a single server/container with the existing `postgres_data` volume.

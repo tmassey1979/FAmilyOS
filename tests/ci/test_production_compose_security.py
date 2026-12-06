@@ -54,6 +54,11 @@ class ProductionComposeSecurityTests(unittest.TestCase):
     def test_production_keycloak_client_is_explicitly_configured(self):
         self.assertIn("Keycloak__Audience: familyos-mobile", self.compose)
 
+    def test_firebase_credentials_are_injected_from_portainer_environment(self):
+        self.assertIn("Firebase__ProjectId: ${FIREBASE_PROJECT_ID:-familyos-65edf}", self.compose)
+        self.assertIn("Firebase__ServiceAccountJsonBase64: ${FIREBASE_SERVICE_ACCOUNT_JSON_BASE64:-}", self.compose)
+        self.assertNotIn("private_key", self.compose)
+
 
 if __name__ == "__main__":
     unittest.main()
