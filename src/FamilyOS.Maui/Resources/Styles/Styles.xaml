@@ -66,10 +66,15 @@
         <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BgSurface}, Dark={StaticResource BgSurface}}" />
         <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource BorderSubtle}, Dark={StaticResource BorderSubtle}}" />
         <Setter Property="StrokeThickness" Value="1" />
-        <Setter Property="Padding" Value="16" />
+        <Setter Property="Padding" Value="18" />
+        <Setter Property="Shadow">
+            <Setter.Value>
+                <Shadow Brush="#293746" Offset="0,5" Radius="14" Opacity="0.12" />
+            </Setter.Value>
+        </Setter>
         <Setter Property="StrokeShape">
             <Setter.Value>
-                <RoundRectangle CornerRadius="16" />
+                <RoundRectangle CornerRadius="22" />
             </Setter.Value>
         </Setter>
     </Style>
@@ -81,7 +86,7 @@
         <Setter Property="Padding" Value="16" />
         <Setter Property="StrokeShape">
             <Setter.Value>
-                <RoundRectangle CornerRadius="16" />
+                <RoundRectangle CornerRadius="22" />
             </Setter.Value>
         </Setter>
     </Style>
@@ -109,7 +114,7 @@
         <Setter Property="FontSize" Value="16" />
     </Style>
 
-    <!-- Aurora form controls: shared surfaces and contrast across every module. -->
+    <!-- Shared form controls: friendly surfaces and consistent contrast across every module. -->
     <Style TargetType="SearchBar" ApplyToDerivedTypes="True">
         <Setter Property="BackgroundColor" Value="{DynamicResource BgSurface}" />
         <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
