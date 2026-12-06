@@ -185,12 +185,13 @@ public sealed class HomePage : ContentPage
             Children =
             {
                 scan,
-                SectionLabel("YOUR FAMILY"),
+                BuildWelcomePanel(),
+                SectionLabel("YOUR PEOPLE"),
                 membersScroll,
                 BuildStatusPanel(),
                 SectionLabel("TODAY AT A GLANCE"),
                 _statsGrid,
-                SectionLabel("JUMP IN"),
+                SectionLabel("EXPLORE YOUR FAMILY SPACE"),
                 _moduleGrid
             }
         };
@@ -200,6 +201,85 @@ public sealed class HomePage : ContentPage
             Content = new ScrollView { Content = pageBody },
             Command = new Command(async () => await LoadAsync())
         };
+    }
+
+    private View BuildWelcomePanel()
+    {
+        var date = new Label
+        {
+            Text = DateTime.Now.ToString("dddd, MMMM d"),
+            FontSize = 12,
+            FontAttributes = FontAttributes.Bold,
+            CharacterSpacing = 0.4
+        };
+        date.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+
+        var title = new Label
+        {
+            Text = "A little more together.",
+            FontSize = 25,
+            FontAttributes = FontAttributes.Bold,
+            LineBreakMode = LineBreakMode.WordWrap
+        };
+        title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+
+        var familyName = new Label
+        {
+            Text = _family is null ? "Your family, all in one place." : $"Welcome to {_family.Name}.",
+            FontSize = 14,
+            LineBreakMode = LineBreakMode.WordWrap
+        };
+        familyName.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+
+        var count = _family?.Members.Count(member => member.IsActive) ?? 0;
+        var people = new Label
+        {
+            Text = count == 0 ? "Your family space is ready" : $"{count} {(count == 1 ? "person" : "people")} in your family space",
+            FontSize = 11,
+            FontAttributes = FontAttributes.Bold
+        };
+        people.SetDynamicResource(Label.TextColorProperty, "AccentSecondary");
+
+        var copy = new VerticalStackLayout
+        {
+            Spacing = 7,
+            Children = { date, title, familyName, people }
+        };
+
+        var sparkle = new Label
+        {
+            Text = "✦",
+            FontSize = 38,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalTextAlignment = TextAlignment.Center,
+            VerticalTextAlignment = TextAlignment.Center
+        };
+        sparkle.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+
+        var content = new Grid
+        {
+            Padding = new Thickness(18, 18),
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto)
+            },
+            ColumnSpacing = 10
+        };
+        content.Add(copy, 0, 0);
+        content.Add(sparkle, 1, 0);
+
+        var card = new Border
+        {
+            StrokeThickness = 1,
+            Padding = 0,
+            Shadow = CreateCardShadow(),
+            Content = content
+        };
+        card.SetDynamicResource(Border.BackgroundColorProperty, "AccentPrimarySoft");
+        card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
+        card.StrokeShape = new RoundRectangle { CornerRadius = 26 };
+        return card;
     }
 
     private View BuildStatusPanel()
@@ -432,13 +512,13 @@ public sealed class HomePage : ContentPage
     {
         _statsGrid.Children.Clear();
         var h = pulse.Household;
-        AddStat(0, 0, "Awaiting approval", h.RequestsAwaitingApproval.ToString());
-        AddStat(1, 0, "Due today", h.TasksDueToday.ToString());
-        AddStat(0, 1, "Need acceptance", h.TasksNeedingAcceptance.ToString());
-        AddStat(1, 1, "Coming up", pulse.ComingUp.Count.ToString());
+        AddStat(0, 0, "Awaiting approval", h.RequestsAwaitingApproval.ToString(), "AccentSunshineSoft", "AccentWarning");
+        AddStat(1, 0, "Due today", h.TasksDueToday.ToString(), "AccentPrimarySoft", "AccentPrimary");
+        AddStat(0, 1, "Need acceptance", h.TasksNeedingAcceptance.ToString(), "AccentSecondarySoft", "AccentSecondary");
+        AddStat(1, 1, "Coming up", pulse.ComingUp.Count.ToString(), "AccentSkySoft", "AccentGlow");
     }
 
-    private void AddStat(int col, int row, string label, string value)
+    private void AddStat(int col, int row, string label, string value, string backgroundResource, string accentResource)
     {
         var v = new Label
         {
@@ -447,7 +527,7 @@ public sealed class HomePage : ContentPage
             FontAttributes = FontAttributes.Bold,
             HorizontalTextAlignment = TextAlignment.Start
         };
-        v.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        v.SetDynamicResource(Label.TextColorProperty, accentResource);
 
         var l = new Label
         {
@@ -469,7 +549,7 @@ public sealed class HomePage : ContentPage
             Shadow = CreateCardShadow(),
             Content = content
         };
-        box.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
+        box.SetDynamicResource(Border.BackgroundColorProperty, backgroundResource);
         box.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
         box.StrokeShape = new RoundRectangle { CornerRadius = 20 };
         _statsGrid.Add(box, col, row);
