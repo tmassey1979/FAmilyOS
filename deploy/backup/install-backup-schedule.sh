@@ -41,7 +41,7 @@ Type=oneshot
 EnvironmentFile=$ENV_FILE
 Environment=BACKUP_AGE_IDENTITY_FILE=$KEY_FILE
 WorkingDirectory=$ROOT_DIR
-ExecStart=$ROOT_DIR/deploy/backup/backup-postgres.sh
+ExecStart=/bin/bash $ROOT_DIR/deploy/backup/backup-postgres.sh
 User=root
 NoNewPrivileges=true
 PrivateTmp=true
