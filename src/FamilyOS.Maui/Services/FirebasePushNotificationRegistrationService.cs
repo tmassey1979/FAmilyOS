@@ -13,6 +13,7 @@ public sealed class FirebasePushNotificationRegistrationService : IAsyncDisposab
     private readonly NotificationsApiClient _notifications;
     private readonly ILogger<FirebasePushNotificationRegistrationService> _logger;
     private readonly SemaphoreSlim _registrationGate = new(1, 1);
+    private readonly HashSet<string> _registeredTokens = new(StringComparer.Ordinal);
     private string? _registeredToken;
     private bool _started;
 
@@ -57,16 +58,27 @@ public sealed class FirebasePushNotificationRegistrationService : IAsyncDisposab
 
     public async Task StopAsync(CancellationToken ct = default)
     {
-        if (!_started)
-            return;
-
-        _messaging.TokenChanged -= OnTokenChanged;
-        _started = false;
-
-        if (!string.IsNullOrWhiteSpace(_registeredToken))
+        if (_started)
         {
-            await _notifications.UnregisterDeviceAsync(_registeredToken, ct);
+            _messaging.TokenChanged -= OnTokenChanged;
+            _started = false;
+        }
+
+        await _registrationGate.WaitAsync(ct);
+        try
+        {
+            // Retry any previous best-effort unregister that failed during token rotation.
+            foreach (var token in _registeredTokens.ToArray())
+            {
+                await _notifications.UnregisterDeviceAsync(token, ct);
+                _registeredTokens.Remove(token);
+            }
+
             _registeredToken = null;
+        }
+        finally
+        {
+            _registrationGate.Release();
         }
     }
 
@@ -93,12 +105,31 @@ public sealed class FirebasePushNotificationRegistrationService : IAsyncDisposab
             if (string.Equals(_registeredToken, token, StringComparison.Ordinal))
                 return;
 
+            var previousToken = _registeredToken;
             await _notifications.RegisterDeviceAsync(
                 token,
                 "android",
                 DeviceInfo.Name.Length > 120 ? DeviceInfo.Name[..120] : DeviceInfo.Name,
                 ct);
+            _registeredTokens.Add(token);
             _registeredToken = token;
+
+            if (!string.IsNullOrWhiteSpace(previousToken) &&
+                !string.Equals(previousToken, token, StringComparison.Ordinal))
+            {
+                try
+                {
+                    await _notifications.UnregisterDeviceAsync(previousToken, ct);
+                    _registeredTokens.Remove(previousToken);
+                }
+                catch (Exception ex)
+                {
+                    // Keep the old token for a retry on StopAsync; do not lose track
+                    // of a still-active server registration during token rotation.
+                    _logger.LogWarning(ex, "Previous Firebase device token could not be unregistered after rotation.");
+                }
+            }
+
             _logger.LogInformation("Firebase device token registered with FamilyOS.");
         }
         finally
