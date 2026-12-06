@@ -58,9 +58,7 @@ public sealed partial class TasksPage
         var datePicker = new DatePicker
         {
             Date = initialDate?.Date ?? DateTime.Today.AddDays(1),
-            Format = "ddd, MMM d, yyyy",
-            MinimumDate = DateTime.Today.AddYears(-1),
-            MaximumDate = DateTime.Today.AddYears(10)
+            Format = "ddd, MMM d, yyyy"
         };
         var page = new ContentPage { Title = isRequired ? "Due date required" : "Task due date" };
         var cancel = new Button { Text = isRequired ? "Cancel" : "No due date" };
