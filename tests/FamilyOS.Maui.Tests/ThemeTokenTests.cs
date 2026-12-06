@@ -4,38 +4,38 @@ namespace FamilyOS.Maui.Tests;
 
 /// <summary>
 /// Validates design-token contract without requiring a MAUI device host.
-/// Aurora palette (light-first blue, teal and softened blue-charcoal).
+/// FamilyOS palette (warm cream, coral, mint and softened warm-charcoal).
 /// </summary>
 public class ThemeTokenTests
 {
     public static readonly IReadOnlyDictionary<string, string> AuroraDarkColors =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["bg"] = "#172333",
-            ["surface"] = "#202F42",
-            ["surfaceAlt"] = "#2B3B50",
-            ["border"] = "#3B5068",
-            ["primary"] = "#78B5E5",
-            ["text"] = "#F2F6FA",
-            ["textMuted"] = "#A8B8C8",
-            ["danger"] = "#F18A91",
-            ["success"] = "#70C6A5",
-            ["warning"] = "#E8BB70",
+            ["bg"] = "#252B32",
+            ["surface"] = "#303943",
+            ["surfaceAlt"] = "#3B474B",
+            ["border"] = "#4A555C",
+            ["primary"] = "#FF8A73",
+            ["text"] = "#FFF7EF",
+            ["textMuted"] = "#C2C8C9",
+            ["danger"] = "#FF8A98",
+            ["success"] = "#75D1A0",
+            ["warning"] = "#F3C36F",
         };
 
     public static readonly IReadOnlyDictionary<string, string> MauiDarkSemantic =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["BgPage"] = "#172333",
-            ["BgSurface"] = "#202F42",
-            ["BgSurfaceAlt"] = "#2B3B50",
-            ["BorderSubtle"] = "#3B5068",
-            ["AccentPrimary"] = "#78B5E5",
-            ["TextPrimary"] = "#F2F6FA",
-            ["TextMuted"] = "#A8B8C8",
-            ["AccentDanger"] = "#F18A91",
-            ["AccentSuccess"] = "#70C6A5",
-            ["AccentWarning"] = "#E8BB70",
+            ["BgPage"] = "#252B32",
+            ["BgSurface"] = "#303943",
+            ["BgSurfaceAlt"] = "#3B474B",
+            ["BorderSubtle"] = "#4A555C",
+            ["AccentPrimary"] = "#FF8A73",
+            ["TextPrimary"] = "#FFF7EF",
+            ["TextMuted"] = "#C2C8C9",
+            ["AccentDanger"] = "#FF8A98",
+            ["AccentSuccess"] = "#75D1A0",
+            ["AccentWarning"] = "#F3C36F",
         };
 
     public static readonly IReadOnlyList<string> RequiredSemanticKeys =
