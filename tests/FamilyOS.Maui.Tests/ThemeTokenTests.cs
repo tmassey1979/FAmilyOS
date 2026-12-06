@@ -195,6 +195,26 @@ public class ThemeTokenTests
             Assert.Contains($"x:Key=\"{key}\"", xaml, StringComparison.Ordinal);
     }
 
+
+    [Fact]
+    public void Rounded_font_is_applied_to_text_controls_not_content_pages()
+    {
+        var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Styles.xaml");
+        var document = XDocument.Load(path);
+        XNamespace maui = "http://schemas.microsoft.com/dotnet/2021/maui";
+
+        var pageStyle = document.Descendants(maui + "Style")
+            .Single(style => (string?)style.Attribute("TargetType") == "ContentPage");
+        Assert.DoesNotContain(pageStyle.Elements(maui + "Setter"),
+            setter => (string?)setter.Attribute("Property") == "FontFamily");
+
+        var labelStyle = document.Descendants(maui + "Style")
+            .Single(style => (string?)style.Attribute("TargetType") == "Label");
+        Assert.Contains(labelStyle.Elements(maui + "Setter"),
+            setter => (string?)setter.Attribute("Property") == "FontFamily" &&
+                      (string?)setter.Attribute("Value") == "sans-serif-rounded");
+    }
+
     private static string FindRepoFile(string relative)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
