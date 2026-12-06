@@ -123,14 +123,16 @@ public sealed class OfflineIdempotencyIntegrationTests : IClassFixture<FamilyOsA
             return await client.SendAsync(request);
         }
 
-        using var first = await SendAsync();
-        using var second = await SendAsync();
+        var responses = await Task.WhenAll(SendAsync(), SendAsync());
+        using var first = responses[0];
+        using var second = responses[1];
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
         Assert.Equal(
             await first.Content.ReadAsStringAsync(),
             await second.Content.ReadAsStringAsync());
+        Assert.Single(responses.Where(response => response.Headers.Contains("Idempotency-Replayed")));
     }
 
 }
