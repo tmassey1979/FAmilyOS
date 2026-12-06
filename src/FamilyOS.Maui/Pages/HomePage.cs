@@ -515,13 +515,13 @@ public sealed class HomePage : ContentPage
     {
         _statsGrid.Children.Clear();
         var h = pulse.Household;
-        AddStat(0, 0, "Awaiting approval", h.RequestsAwaitingApproval.ToString(), "AccentSunshineSoft", "AccentWarning");
-        AddStat(1, 0, "Due today", h.TasksDueToday.ToString(), "AccentPrimarySoft", "AccentPrimary");
-        AddStat(0, 1, "Need acceptance", h.TasksNeedingAcceptance.ToString(), "AccentSecondarySoft", "AccentSecondary");
-        AddStat(1, 1, "Coming up", pulse.ComingUp.Count.ToString(), "AccentSkySoft", "AccentGlow");
+        AddStat(0, 0, "Awaiting approval", h.RequestsAwaitingApproval.ToString(), "AccentWarning");
+        AddStat(1, 0, "Due today", h.TasksDueToday.ToString(), "AccentPrimary");
+        AddStat(0, 1, "Need acceptance", h.TasksNeedingAcceptance.ToString(), "AccentSecondary");
+        AddStat(1, 1, "Coming up", pulse.ComingUp.Count.ToString(), "AccentGlow");
     }
 
-    private void AddStat(int col, int row, string label, string value, string backgroundResource, string accentResource)
+    private void AddStat(int col, int row, string label, string value, string accentResource)
     {
         var v = new Label
         {
