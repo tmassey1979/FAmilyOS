@@ -30,6 +30,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(nameof(ShoppingPage), typeof(ShoppingPage));
         Routing.RegisterRoute(nameof(ChatPage), typeof(ChatPage));
         Routing.RegisterRoute(nameof(SettingsPage), typeof(SettingsPage));
+        Routing.RegisterRoute(nameof(PendingChangesPage), typeof(PendingChangesPage));
         Routing.RegisterRoute(nameof(OutcomesPage), typeof(OutcomesPage));
         Routing.RegisterRoute(nameof(NotificationsPage), typeof(NotificationsPage));
         Routing.RegisterRoute(nameof(LocationPage), typeof(LocationPage));

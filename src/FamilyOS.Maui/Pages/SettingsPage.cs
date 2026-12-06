@@ -149,6 +149,18 @@ public sealed class SettingsPage : ContentPage
                 _managePermissions
             }
         });
+        var pendingChangesButton = new Button { Text = "Review pending changes" };
+        pendingChangesButton.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        pendingChangesButton.Clicked += async (_, _) => await Shell.Current.GoToAsync(nameof(PendingChangesPage));
+        var pendingChangesCard = Card("Offline changes", new VerticalStackLayout
+        {
+            Spacing = 8,
+            Children =
+            {
+                new Label { Text = "Review changes waiting to sync. Failed changes stay here until you retry or discard them.", FontSize = 13 },
+                pendingChangesButton
+            }
+        });
         var resetHeading = new Label { Text = "Reset family data", FontSize = 18, FontAttributes = FontAttributes.Bold };
         resetHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
         var resetCard = new Border
@@ -175,7 +187,7 @@ public sealed class SettingsPage : ContentPage
                 {
                     Padding = new Thickness(18, 12),
                     Spacing = 14,
-                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, notificationCard, resetCard }
+                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, notificationCard, pendingChangesCard, resetCard }
                 }
             },
             Command = new Command(async () => await LoadAsync())

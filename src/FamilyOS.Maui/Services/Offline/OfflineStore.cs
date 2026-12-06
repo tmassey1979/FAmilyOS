@@ -292,6 +292,21 @@ public sealed class OfflineStore
         SaveQueue(q, scopeKey);
     }
 
+    public void PrepareForRetry(string id, string? expectedScopeKey = null)
+    {
+        var scopeKey = expectedScopeKey ?? ScopeKey;
+        if (scopeKey is null) return;
+        var queue = GetQueue(scopeKey);
+        foreach (var item in queue.Where(x => x.Id == id))
+        {
+            item.Attempts = 0;
+            item.NextAttemptAtUtc = null;
+            item.LastFailureStatusCode = null;
+            item.RequiresUserAction = false;
+        }
+        SaveQueue(queue, scopeKey);
+    }
+
     public void ClearQueue()
     {
         if (ScopeKey is { } scopeKey)
