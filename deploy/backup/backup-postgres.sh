@@ -12,45 +12,54 @@ require BACKUP_S3_BUCKET
 require BACKUP_AGE_RECIPIENT
 require AWS_REGION
 
+BACKUP_DATABASES="${BACKUP_DATABASES:-${POSTGRES_DB},keycloak}"
+IFS=',' read -r -a databases <<< "$BACKUP_DATABASES"
+(("${#databases[@]}" > 0)) || fail "BACKUP_DATABASES contains no databases."
+
 command -v docker >/dev/null 2>&1 || fail "docker is not installed."
 command -v age >/dev/null 2>&1 || fail "age is not installed."
 command -v aws >/dev/null 2>&1 || fail "AWS CLI is not installed."
 
-docker inspect "$BACKUP_POSTGRES_CONTAINER" >/dev/null 2>&1   || fail "PostgreSQL container '$BACKUP_POSTGRES_CONTAINER' was not found."
-docker exec -u postgres "$BACKUP_POSTGRES_CONTAINER" \
-  pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null \
-  || fail "PostgreSQL is not ready."
-
+docker inspect "$BACKUP_POSTGRES_CONTAINER" >/dev/null 2>&1 \
+  || fail "PostgreSQL container '$BACKUP_POSTGRES_CONTAINER' was not found."
 aws sts get-caller-identity >/dev/null \
   || fail "AWS credentials are unavailable. Attach a least-privilege EC2 instance role."
 
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
-daily_key="familyos/daily/${timestamp}.dump.age"
-daily_uri="s3://${BACKUP_S3_BUCKET}/${daily_key}"
+is_month_start="$(date -u +%d)"
+for database in "${databases[@]}"; do
+  database="$(printf '%s' "$database" | tr -d '[:space:]')"
+  [[ "$database" =~ ^[A-Za-z0-9_]+$ ]] || fail "Invalid database name in BACKUP_DATABASES."
+  docker exec -u postgres "$BACKUP_POSTGRES_CONTAINER" \
+    pg_isready -U "$POSTGRES_USER" -d "$database" >/dev/null \
+    || fail "PostgreSQL database '$database' is not ready."
 
-log "Creating encrypted PostgreSQL backup for database '$POSTGRES_DB'."
-# Stream directly from pg_dump through age to S3: no plaintext dump is written to disk.
-docker exec -u postgres "$BACKUP_POSTGRES_CONTAINER" \
-  pg_dump --format=custom --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  | age --recipient "$BACKUP_AGE_RECIPIENT" \
-  | aws s3 cp - "$daily_uri" --region "$AWS_REGION" --sse AES256 --only-show-errors
+  daily_key="familyos/daily/${database}/${timestamp}.dump.age"
+  daily_uri="s3://${BACKUP_S3_BUCKET}/${daily_key}"
+  log "Creating encrypted PostgreSQL backup for database '$database'."
 
-daily_size="$(aws s3api head-object --bucket "$BACKUP_S3_BUCKET" --key "$daily_key" \
-  --region "$AWS_REGION" --query ContentLength --output text)"
-[[ "$daily_size" =~ ^[0-9]+$ ]] && (( daily_size > 0 )) \
-  || fail "Uploaded backup failed the S3 object-size verification."
+  # Stream directly from pg_dump through age to S3: no plaintext dump is written to disk.
+  docker exec -u postgres "$BACKUP_POSTGRES_CONTAINER" \
+    pg_dump --format=custom --no-owner --no-acl -U "$POSTGRES_USER" -d "$database" \
+    | age --recipient "$BACKUP_AGE_RECIPIENT" \
+    | aws s3 cp - "$daily_uri" --region "$AWS_REGION" --sse AES256 --only-show-errors
 
-log "Verified daily backup: $daily_uri ($daily_size bytes encrypted)."
-
-if [[ "$(date -u +%d)" == "01" ]]; then
-  monthly_key="familyos/monthly/${timestamp}.dump.age"
-  monthly_uri="s3://${BACKUP_S3_BUCKET}/${monthly_key}"
-  aws s3 cp "$daily_uri" "$monthly_uri" --region "$AWS_REGION" --sse AES256 --only-show-errors
-  monthly_size="$(aws s3api head-object --bucket "$BACKUP_S3_BUCKET" --key "$monthly_key" \
+  daily_size="$(aws s3api head-object --bucket "$BACKUP_S3_BUCKET" --key "$daily_key" \
     --region "$AWS_REGION" --query ContentLength --output text)"
-  [[ "$monthly_size" =~ ^[0-9]+$ ]] && (( monthly_size > 0 )) \
-    || fail "Monthly archive failed the S3 object-size verification."
-  log "Verified monthly archive: $monthly_uri ($monthly_size bytes encrypted)."
-fi
+  [[ "$daily_size" =~ ^[0-9]+$ ]] && (( daily_size > 0 )) \
+    || fail "Uploaded backup for '$database' failed S3 object-size verification."
+  log "Verified daily backup for '$database': $daily_uri ($daily_size encrypted bytes)."
 
-log "Backup completed successfully."
+  if [[ "$is_month_start" == "01" ]]; then
+    monthly_key="familyos/monthly/${database}/${timestamp}.dump.age"
+    monthly_uri="s3://${BACKUP_S3_BUCKET}/${monthly_key}"
+    aws s3 cp "$daily_uri" "$monthly_uri" --region "$AWS_REGION" --sse AES256 --only-show-errors
+    monthly_size="$(aws s3api head-object --bucket "$BACKUP_S3_BUCKET" --key "$monthly_key" \
+      --region "$AWS_REGION" --query ContentLength --output text)"
+    [[ "$monthly_size" =~ ^[0-9]+$ ]] && (( monthly_size > 0 )) \
+      || fail "Monthly archive for '$database' failed S3 object-size verification."
+    log "Verified monthly archive for '$database': $monthly_uri ($monthly_size encrypted bytes)."
+  fi
+done
+
+log "All configured database backups completed successfully."
