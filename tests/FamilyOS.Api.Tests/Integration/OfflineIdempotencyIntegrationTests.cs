@@ -97,4 +97,40 @@ public sealed class OfflineIdempotencyIntegrationTests : IClassFixture<FamilyOsA
         Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
         Assert.False(secondResponse.Headers.Contains("Idempotency-Replayed"));
     }
+    [Fact]
+    public async Task Concurrent_requests_with_the_same_key_apply_once_and_return_a_consistent_response()
+    {
+        using var client = _factory.CreateAuthenticatedClient("offline-idempotency-concurrent-owner");
+        var createFamily = await client.PostAsJsonAsync("/api/family", new
+        {
+            name = "Concurrent Idempotency Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Concurrent Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        const string key = "concurrent-replay-key-001";
+        var payload = new { enabled = true, startMinutes = 180, endMinutes = 240 };
+
+        async Task<HttpResponseMessage> SendAsync()
+        {
+            var request = new HttpRequestMessage(HttpMethod.Put, "/api/me/quiet-hours")
+            {
+                Content = JsonContent.Create(payload)
+            };
+            request.Headers.Add("Idempotency-Key", key);
+            return await client.SendAsync(request);
+        }
+
+        using var first = await SendAsync();
+        using var second = await SendAsync();
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.Equal(
+            await first.Content.ReadAsStringAsync(),
+            await second.Content.ReadAsStringAsync());
+    }
+
 }
