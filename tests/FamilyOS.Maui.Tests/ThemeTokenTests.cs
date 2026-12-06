@@ -78,13 +78,13 @@ public class ThemeTokenTests
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Resources/Themes/LightTheme.xaml");
         var xaml = File.ReadAllText(path);
-        Assert.Contains("x:Key=\"BgPage\">#FFF7EF", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"BgPage\">#F8FAFF", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"BgSurface\">#FFFFFF", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"BgInset\">#E5F0EC", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"HeroSurface\">#183F49", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"AccentPrimary\">#C94B40", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"AccentSecondary\">#087F75", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"BgGlow\">#FFF0E8", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"BgInset\">#E6EDFF", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"HeroSurface\">#2848C7", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"AccentPrimary\">#315BFF", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"AccentSecondary\">#009F91", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"BgGlow\">#FFF0D1", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class ThemeTokenTests
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Services/ThemeService.cs");
         var source = File.ReadAllText(path);
-        Assert.Contains("[\"BgPage\"] = Color.FromArgb(\"#FFF7EF\")", source, StringComparison.Ordinal);
+        Assert.Contains("[\"BgPage\"] = Color.FromArgb(\"#F8FAFF\")", source, StringComparison.Ordinal);
         Assert.Contains("[\"BgSurface\"] = Color.FromArgb(\"#FFFFFF\")", source, StringComparison.Ordinal);
     }
 
