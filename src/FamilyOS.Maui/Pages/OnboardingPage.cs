@@ -10,6 +10,7 @@ public sealed class OnboardingPage : ContentPage
     private readonly OnboardingApiClient _api;
     private readonly StartupDiagnosticsService _diagnostics;
     private readonly ISubscriptionPurchaseService _subscriptions;
+    private readonly PendingInviteLinkService _pendingInviteLinks;
     private readonly Entry _familyName = new() { Placeholder = "Family name" };
     private readonly Entry _displayName = new() { Placeholder = "Your display name (optional)" };
     private readonly Entry _email = new() { Placeholder = "Email (optional)", Keyboard = Keyboard.Email };
@@ -46,12 +47,14 @@ public sealed class OnboardingPage : ContentPage
         IAuthSessionService auth,
         OnboardingApiClient api,
         StartupDiagnosticsService diagnostics,
-        ISubscriptionPurchaseService subscriptions)
+        ISubscriptionPurchaseService subscriptions,
+        PendingInviteLinkService pendingInviteLinks)
     {
         _auth = auth;
         _api = api;
         _diagnostics = diagnostics;
         _subscriptions = subscriptions;
+        _pendingInviteLinks = pendingInviteLinks;
         Title = "Get started";
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         _signIn.Clicked += async (_, _) => await SignInAsync();
@@ -142,7 +145,16 @@ public sealed class OnboardingPage : ContentPage
             }
             _diagnostics.RecordCheckpoint($"AUTH onboarding session check completed; signed_in={_signedIn}; demo_plan_active={_activePlan is not null}");
             _status.Text = _signedIn ? "You're signed in. Choose how you want to get started." : "Sign in to get started.";
-            if (_signedIn) ShowChoiceStep();
+            if (_signedIn && _pendingInviteLinks.PendingInviteCode is { } inviteCode)
+            {
+                SetPendingInviteCode(inviteCode);
+                ShowInviteStep();
+                await PreviewInviteAsync();
+            }
+            else if (_signedIn)
+            {
+                ShowChoiceStep();
+            }
         }
         catch (Exception ex)
         {
@@ -166,7 +178,16 @@ public sealed class OnboardingPage : ContentPage
             _activePlan = await _subscriptions.GetCurrentPlanAsync();
             _diagnostics.RecordCheckpoint("AUTH onboarding sign-in succeeded; UI state updated to signed_in=true");
             _status.Text = "You're signed in. Choose how you want to get started.";
-            ShowChoiceStep();
+            if (_pendingInviteLinks.PendingInviteCode is { } inviteCode)
+            {
+                SetPendingInviteCode(inviteCode);
+                ShowInviteStep();
+                await PreviewInviteAsync();
+            }
+            else
+            {
+                ShowChoiceStep();
+            }
         }
         catch (OperationCanceledException)
         {
@@ -266,6 +287,20 @@ public sealed class OnboardingPage : ContentPage
         }
     }
 
+    public void SetPendingInviteCode(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            return;
+
+        _inviteCode.Text = code;
+        _currentInvite = null;
+        _invitePreview.IsVisible = false;
+        if (_signedIn)
+            ShowInviteStep();
+        else
+            _status.Text = "An invitation is ready. Sign in to preview and join the household.";
+    }
+
     private async Task PreviewInviteAsync()
     {
         if (_busy) return;
@@ -320,6 +355,7 @@ public sealed class OnboardingPage : ContentPage
         try
         {
             await _api.AcceptInviteAsync(_inviteCode.Text, _joinName.Text);
+            _pendingInviteLinks.Clear();
             _diagnostics.RecordCheckpoint("AUTH accept-invitation API succeeded");
             await FinishAsync($"You've joined {_currentInvite.FamilyName}.", "//family");
         }
