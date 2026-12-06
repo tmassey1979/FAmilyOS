@@ -14,6 +14,7 @@ public partial class App : Application
     private readonly IAuthSessionService _auth;
     private readonly MeApiClient _meApi;
     private readonly OfflineStore _offlineStore;
+    private readonly PendingInviteLinkService _pendingInviteLinks;
     private readonly FirebasePushNotificationRegistrationService _pushRegistration;
     private readonly StartupPermissionService _startupPermissions;
     private OnboardingPage? _onboarding;
@@ -25,6 +26,7 @@ public partial class App : Application
         IAuthSessionService auth,
         MeApiClient meApi,
         OfflineStore offlineStore,
+        PendingInviteLinkService pendingInviteLinks,
         FirebasePushNotificationRegistrationService pushRegistration,
         StartupPermissionService startupPermissions)
     {
@@ -33,6 +35,7 @@ public partial class App : Application
         _auth = auth;
         _meApi = meApi;
         _offlineStore = offlineStore;
+        _pendingInviteLinks = pendingInviteLinks;
         _pushRegistration = pushRegistration;
         _startupPermissions = startupPermissions;
         _diagnostics.RecordCheckpoint("App constructor entered");
@@ -81,6 +84,7 @@ public partial class App : Application
             return _onboarding;
 
         _onboarding = _services.GetRequiredService<OnboardingPage>();
+        _onboarding.SetPendingInviteCode(_pendingInviteLinks.PendingInviteCode);
         _onboarding.HouseholdReady += async (_, _) =>
         {
             try
@@ -103,6 +107,19 @@ public partial class App : Application
 
         _diagnostics.RecordCheckpoint("OnboardingPage service resolved after application resources loaded");
         return _onboarding;
+    }
+
+    protected override void OnAppLinkRequestReceived(Uri uri)
+    {
+        base.OnAppLinkRequestReceived(uri);
+        if (!_pendingInviteLinks.Capture(uri))
+            return;
+
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (_startupWindow?.Page is OnboardingPage onboarding)
+                onboarding.SetPendingInviteCode(_pendingInviteLinks.PendingInviteCode);
+        });
     }
 
     protected override Window CreateWindow(IActivationState? activationState)
