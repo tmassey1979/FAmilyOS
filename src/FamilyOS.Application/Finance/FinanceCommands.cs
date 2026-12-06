@@ -206,6 +206,17 @@ public class FinanceCommandHandlers :
                 throw new NotFoundException("PhysicalAccount", cmd.PhysicalAccountId.Value);
         }
 
+        if (cmd.OwnerMemberId.HasValue)
+        {
+            var ownerIsActiveFamilyMember = await _db.FamilyMembers.AnyAsync(
+                member => member.Id == cmd.OwnerMemberId.Value
+                    && member.FamilyId == familyId
+                    && member.IsActive,
+                ct);
+            if (!ownerIsActiveFamilyMember)
+                throw new NotFoundException("FamilyMember", cmd.OwnerMemberId.Value);
+        }
+
         var env = BudgetEnvelope.Create(
             familyId, cmd.Name, memberId,
             cmd.Category, cmd.Notes, cmd.OwnerMemberId,
@@ -327,6 +338,14 @@ public class FinanceCommandHandlers :
 
         if (!Enum.TryParse<AllowanceCadence>(cmd.Cadence, ignoreCase: true, out var cadence))
             throw new ValidationException("Cadence", "Cadence must be Weekly, BiWeekly, or Monthly.");
+
+        var beneficiaryIsActiveFamilyMember = await _db.FamilyMembers.AnyAsync(
+            member => member.Id == cmd.BeneficiaryMemberId
+                && member.FamilyId == familyId
+                && member.IsActive,
+            ct);
+        if (!beneficiaryIsActiveFamilyMember)
+            throw new NotFoundException("FamilyMember", cmd.BeneficiaryMemberId);
 
         await LoadEnvelopeAsync(cmd.TargetEnvelopeId, familyId, ct);
         if (cmd.SourceEnvelopeId.HasValue)
