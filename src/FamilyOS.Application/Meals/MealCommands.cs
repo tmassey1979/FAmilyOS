@@ -119,7 +119,8 @@ public class MealCommandHandlers :
             operationId, entry.Id, entry.MealPlanId, entry.DayUtc, entry.Slot, entry.IsDeleted);
         var plan = await _db.MealPlans
             .Include(p => p.Entries)
-            .FirstOrDefaultAsync(p => p.Id == entry.MealPlanId, ct)
+            .FirstOrDefaultAsync(p => p.Id == entry.MealPlanId
+                && p.FamilyId == _current.FamilyId, ct)
             ?? throw new NotFoundException("MealPlan", entry.MealPlanId);
         _logger.LogInformation("Meal remove {OperationId}: plan loaded. MealPlanId={MealPlanId}, EntryCount={EntryCount}, TargetInAggregate={TargetInAggregate}",
             operationId, plan.Id, plan.Entries.Count, plan.Entries.Any(e => e.Id == cmd.EntryId));
