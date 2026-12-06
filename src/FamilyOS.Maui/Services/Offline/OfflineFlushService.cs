@@ -50,6 +50,7 @@ public sealed class OfflineFlushService
                     using var req = new HttpRequestMessage(new HttpMethod(item.Method), OfflineMutationUrl.Create(FamilyOsEndpointConfiguration.Current.ApiBaseUri, item.Path));
                     req.Headers.Accept.ParseAdd("application/json");
                     req.Headers.TryAddWithoutValidation(OfflineQueueingHandler.ReplayBypassHeader, "true");
+                    req.Headers.TryAddWithoutValidation(OfflineQueueingHandler.IdempotencyHeader, item.Id);
                     var token = await _auth.GetAccessTokenAsync(ct).ConfigureAwait(false);
                     if (string.IsNullOrWhiteSpace(token))
                     {
