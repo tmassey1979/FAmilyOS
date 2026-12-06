@@ -14,7 +14,7 @@ All values live in MAUI resource dictionaries under `src/FamilyOS.Maui/Resources
 | `TextPrimary` | `#293746` | `#FFF7EF` |
 | `TextSecondary` | `#4D5E6D` | `#E0E4DF` |
 | `TextMuted` | `#687786` | `#C2C8C9` |
-| `TextOnAccent` | `#FFFFFF` | `#FFFFFF` |
+| `TextOnAccent` | `#FFFFFF` | `#252B32` |
 | `AccentPrimary` | `#C94B40` | `#FF8A73` |
 | `AccentSecondary` | `#087F75` | `#62CDBA` |
 | `AccentGlow` | `#287F9C` | `#79C7DB` |
