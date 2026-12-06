@@ -34,20 +34,29 @@ for database in "${databases[@]}"; do
     pg_isready -U "$POSTGRES_USER" -d "$database" >/dev/null \
     || fail "PostgreSQL database '$database' is not ready."
 
+  staging_key="familyos/staging/${database}/${timestamp}.dump.age"
+  staging_uri="s3://${BACKUP_S3_BUCKET}/${staging_key}"
   daily_key="familyos/daily/${database}/${timestamp}.dump.age"
   daily_uri="s3://${BACKUP_S3_BUCKET}/${daily_key}"
   log "Creating encrypted PostgreSQL backup for database '$database'."
 
   # Stream directly from pg_dump through age to S3: no plaintext dump is written to disk.
+  # Upload under staging first so a failed/partial stream is never selected as the latest backup.
   docker exec -u postgres "$BACKUP_POSTGRES_CONTAINER" \
     pg_dump --format=custom --no-owner --no-acl -U "$POSTGRES_USER" -d "$database" \
     | age --recipient "$BACKUP_AGE_RECIPIENT" \
-    | aws s3 cp - "$daily_uri" --region "$AWS_REGION" --sse AES256 --only-show-errors
+    | aws s3 cp - "$staging_uri" --region "$AWS_REGION" --sse AES256 --only-show-errors
 
+  staging_size="$(aws s3api head-object --bucket "$BACKUP_S3_BUCKET" --key "$staging_key" \
+    --region "$AWS_REGION" --query ContentLength --output text)"
+  [[ "$staging_size" =~ ^[0-9]+$ ]] && (( staging_size > 0 )) \
+    || fail "Staged backup for '$database' failed S3 object-size verification."
+
+  aws s3 cp "$staging_uri" "$daily_uri" --region "$AWS_REGION" --sse AES256 --only-show-errors
   daily_size="$(aws s3api head-object --bucket "$BACKUP_S3_BUCKET" --key "$daily_key" \
     --region "$AWS_REGION" --query ContentLength --output text)"
   [[ "$daily_size" =~ ^[0-9]+$ ]] && (( daily_size > 0 )) \
-    || fail "Uploaded backup for '$database' failed S3 object-size verification."
+    || fail "Published backup for '$database' failed S3 object-size verification."
   log "Verified daily backup for '$database': $daily_uri ($daily_size encrypted bytes)."
 
   if [[ "$is_month_start" == "01" ]]; then
