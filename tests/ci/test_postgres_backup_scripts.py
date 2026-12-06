@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import subprocess
 import unittest
@@ -22,6 +23,7 @@ class PostgresBackupScriptsTests(unittest.TestCase):
     def test_backup_streams_database_dump_through_client_side_encryption(self):
         script = (BACKUP_DIR / "backup-postgres.sh").read_text(encoding="utf-8")
         self.assertIn("BACKUP_DATABASES", script)
+        self.assertIn("keycloak", script)
         self.assertIn('familyos/daily/${database}/${timestamp}.dump.age', script)
         self.assertIn('familyos/monthly/${database}/${timestamp}.dump.age', script)
         self.assertIn("pg_dump --format=custom --no-owner --no-acl", script)
@@ -48,6 +50,20 @@ class PostgresBackupScriptsTests(unittest.TestCase):
         self.assertIn('"Prefix": "familyos/monthly/"', lifecycle)
         self.assertIn('"Days": 400', lifecycle)
         self.assertIn('"NoncurrentVersionExpiration"', lifecycle)
+
+    def test_lifecycle_configuration_is_valid_json(self):
+        lifecycle = json.loads((BACKUP_DIR / "s3-lifecycle.json").read_text(encoding="utf-8"))
+        self.assertEqual(2, len(lifecycle["Rules"]))
+        self.assertEqual("Enabled", lifecycle["Rules"][0]["Status"])
+        self.assertEqual("Enabled", lifecycle["Rules"][1]["Status"])
+
+    def test_environment_template_configures_both_databases_without_credentials(self):
+        env = (ROOT / "deploy" / "familyos" / ".env.example").read_text(encoding="utf-8")
+        self.assertIn("BACKUP_DATABASES=familyos,keycloak", env)
+        self.assertIn("BACKUP_S3_BUCKET=", env)
+        self.assertIn("BACKUP_AGE_RECIPIENT=", env)
+        self.assertNotIn("AWS_ACCESS_KEY_ID=", env)
+        self.assertNotIn("AWS_SECRET_ACCESS_KEY=", env)
 
     def test_documentation_requires_real_restore_evidence_before_p0_closure(self):
         readme = (BACKUP_DIR / "README.md").read_text(encoding="utf-8")
