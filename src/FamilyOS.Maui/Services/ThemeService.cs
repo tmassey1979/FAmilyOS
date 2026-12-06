@@ -55,7 +55,7 @@ public sealed class ThemeService : IThemeService
         ["TextPrimary"] = Color.FromArgb("#FFF7EF"),
         ["TextMuted"] = Color.FromArgb("#C2C8C9"),
         ["TextSecondary"] = Color.FromArgb("#E0E4DF"),
-        ["TextOnAccent"] = Color.FromArgb("#FFFFFF"),
+        ["TextOnAccent"] = Color.FromArgb("#252B32"),
         ["AccentPrimary"] = Color.FromArgb("#FF8A73"),
         ["AccentSecondary"] = Color.FromArgb("#62CDBA"),
         ["AccentGlow"] = Color.FromArgb("#79C7DB"),
