@@ -30,7 +30,6 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi.Models;
 using Prometheus;
@@ -55,23 +54,6 @@ try
         cfg.RegisterServicesFromAssembly(typeof(TaskCommandHandlers).Assembly));
     builder.Services.AddControllers()
         .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-    builder.Services.AddHttpLogging(logging =>
-    {
-        // Temporary full HTTP diagnostics: request/response properties, headers,
-        // JSON bodies, and duration. Authorization and other unapproved header
-        // values remain redacted by ASP.NET Core's default header policy.
-        logging.LoggingFields = HttpLoggingFields.All;
-        logging.RequestBodyLogLimit = 64 * 1024;
-        logging.ResponseBodyLogLimit = 64 * 1024;
-        logging.CombineLogs = true;
-        logging.MediaTypeOptions.AddText("application/json");
-        logging.MediaTypeOptions.AddText("application/problem+json");
-        logging.RequestHeaders.Add("Accept");
-        logging.RequestHeaders.Add("Content-Type");
-        logging.RequestHeaders.Add("User-Agent");
-        logging.ResponseHeaders.Add("Content-Type");
-    });
-
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(c =>
     {
@@ -212,7 +194,6 @@ try
     // Catch application exceptions and emit structured diagnostics before request logging.
     // Keep this outermost so the request logger records the mapped HTTP status.
     app.UseMiddleware<ExceptionHandlingMiddleware>();
-    app.UseHttpLogging();
     app.UseSerilogRequestLogging();
     app.UseCors();
     app.UseAuthentication();
