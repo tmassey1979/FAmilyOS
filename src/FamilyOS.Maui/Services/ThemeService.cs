@@ -42,6 +42,11 @@ public sealed class ThemeService : IThemeService
         ["AccentSuccess"] = Color.FromArgb("#247A55"),
         ["AccentWarning"] = Color.FromArgb("#8A5A0A"),
         ["OverlayScrim"] = Color.FromArgb("#29374666"),
+        ["AccentPrimarySoft"] = Color.FromArgb("#FCE6E1"),
+        ["AccentSecondarySoft"] = Color.FromArgb("#DDF3EC"),
+        ["AccentSunshineSoft"] = Color.FromArgb("#FFF1CB"),
+        ["AccentSkySoft"] = Color.FromArgb("#E0F1F7"),
+        ["AccentDangerSoft"] = Color.FromArgb("#FBE5E9"),
     };
 
     private static readonly Dictionary<string, Color> Dark = new(StringComparer.Ordinal)
@@ -63,6 +68,11 @@ public sealed class ThemeService : IThemeService
         ["AccentSuccess"] = Color.FromArgb("#75D1A0"),
         ["AccentWarning"] = Color.FromArgb("#F3C36F"),
         ["OverlayScrim"] = Color.FromArgb("#111820AA"),
+        ["AccentPrimarySoft"] = Color.FromArgb("#65423E"),
+        ["AccentSecondarySoft"] = Color.FromArgb("#294C48"),
+        ["AccentSunshineSoft"] = Color.FromArgb("#55472E"),
+        ["AccentSkySoft"] = Color.FromArgb("#2D4A56"),
+        ["AccentDangerSoft"] = Color.FromArgb("#5A343D"),
     };
 
     public AppThemePreference Preference { get; private set; }
