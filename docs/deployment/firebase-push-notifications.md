@@ -29,9 +29,11 @@ On macOS, use:
 
     base64 < service-account.json | tr -d '\n'
 
-Paste the resulting single-line value directly into the Portainer secret/environment
-configuration. Do not put the value in the repository or build arguments. Restart/redeploy
-the API container after updating the secret.
+Paste the resulting single-line value into Portainer → Stacks → familyos → Environment variables
+as `FIREBASE_SERVICE_ACCOUNT_JSON_BASE64`. Add `FIREBASE_PROJECT_ID` with value
+`familyos-65edf` if it is not already present. Save the stack's environment variables;
+then trigger a GitOps update/redeploy so the API container receives the new environment.
+Do not put the value in the repository, `.env` file, or build arguments.
 
 The API accepts the base64 environment variable so multiline private-key formatting
 does not need to be escaped. It also supports Firebase__ServiceAccountJson for secret
