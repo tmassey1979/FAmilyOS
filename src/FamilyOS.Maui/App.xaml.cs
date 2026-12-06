@@ -116,10 +116,7 @@ public partial class App : Application
             return;
 
         MainThread.BeginInvokeOnMainThread(() =>
-        {
-            if (_startupWindow?.Page is OnboardingPage onboarding)
-                onboarding.SetPendingInviteCode(_pendingInviteLinks.PendingInviteCode);
-        });
+            _onboarding?.SetPendingInviteCode(_pendingInviteLinks.PendingInviteCode));
     }
 
     protected override Window CreateWindow(IActivationState? activationState)
