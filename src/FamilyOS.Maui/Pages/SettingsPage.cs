@@ -144,7 +144,9 @@ public sealed class SettingsPage : ContentPage
             Children =
             {
                 new Label { Text = "Send a test push notification to this account's registered devices. Your phone must have notification permission enabled.", FontSize = 13 },
-                _sendTestNotification
+                _sendTestNotification,
+                new Label { Text = "Approved permissions remain granted across normal app updates. To change a permission later, use Android app settings.", FontSize = 12 },
+                _managePermissions
             }
         });
         var resetHeading = new Label { Text = "Reset family data", FontSize = 18, FontAttributes = FontAttributes.Bold };
