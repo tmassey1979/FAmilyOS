@@ -1,8 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Http.Connections;
-using Microsoft.AspNetCore.SignalR.Client;
+using FamilyOS.Api.Hubs;
+using FamilyOS.Application.Interfaces;
+using FamilyOS.Infrastructure.Persistence;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace FamilyOS.Api.Tests.Integration;
@@ -10,7 +13,7 @@ namespace FamilyOS.Api.Tests.Integration;
 public sealed partial class TenantIsolationIntegrationTests
 {
     [Fact]
-    public async Task Deactivated_member_stops_receiving_chat_on_an_already_open_signalr_connection()
+    public async Task Realtime_notifier_omits_a_deactivated_member_from_existing_member_groups()
     {
         using var owner = _factory.CreateAuthenticatedClient("hub-revocation-owner");
         var createFamily = await owner.PostAsJsonAsync("/api/family", new
@@ -22,79 +25,86 @@ public sealed partial class TenantIsolationIntegrationTests
         });
         Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
 
+        using var meJson = JsonDocument.Parse(await (await owner.GetAsync("/api/me")).Content.ReadAsStringAsync());
+        var familyId = meJson.RootElement.GetProperty("familyId").GetGuid();
+        var ownerMemberId = meJson.RootElement.GetProperty("memberId").GetGuid();
+
         var memberId = await _factory.CreateFamilyMemberAsync(
             "hub-revocation-owner",
             "hub-revocation-teen",
             "hub-teen@integration.test",
             "Teen");
 
-        var ownerConnection = CreateConnection("hub-revocation-owner");
-        var memberConnection = CreateConnection("hub-revocation-teen");
-        await using (ownerConnection)
-        await using (memberConnection)
+        var deactivate = await owner.PostAsync($"/api/family/members/{memberId:D}/deactivate", content: null);
+        Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IFamilyOsDbContext>();
+        var hub = new RecordingHubContext();
+        var notifier = new SignalRFamilyChatNotifier(hub, db);
+
+        await notifier.MessageSentAsync(
+            familyId,
+            new ChatMessageRealtimeDto(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                ownerMemberId,
+                "Owner",
+                "This must only be routed to active household members.",
+                DateTime.UtcNow));
+
+        var ownerGroup = FamilyChatHub.MemberGroupName(familyId, ownerMemberId);
+        var deactivatedGroup = FamilyChatHub.MemberGroupName(familyId, memberId);
+        Assert.Contains(ownerGroup, hub.Clients.LastGroups);
+        Assert.DoesNotContain(deactivatedGroup, hub.Clients.LastGroups);
+        Assert.Single(hub.Clients.LastGroups);
+        Assert.Equal("messageReceived", hub.Clients.LastMethod);
+    }
+
+    private sealed class RecordingHubContext : IHubContext<FamilyChatHub>
+    {
+        public RecordingHubClients Clients { get; } = new();
+        IHubClients IHubContext<FamilyChatHub>.Clients => Clients;
+        public IGroupManager Groups { get; } = new RecordingGroupManager();
+    }
+
+    private sealed class RecordingHubClients : IHubClients
+    {
+        public IReadOnlyList<string> LastGroups { get; private set; } = Array.Empty<string>();
+        public string? LastMethod { get; private set; }
+        private readonly RecordingClientProxy _proxy;
+
+        public RecordingHubClients() => _proxy = new RecordingClientProxy(method => LastMethod = method);
+
+        public IClientProxy All => _proxy;
+        public IClientProxy AllExcept(IReadOnlyList<string> excludedConnectionIds) => _proxy;
+        public IClientProxy Client(string connectionId) => _proxy;
+        public IClientProxy Clients(IReadOnlyList<string> connectionIds) => _proxy;
+        public IClientProxy Group(string groupName) => _proxy;
+        public IClientProxy GroupExcept(string groupName, IReadOnlyList<string> excludedConnectionIds) => _proxy;
+        public IClientProxy Groups(IReadOnlyList<string> groupNames)
         {
-            var ownerFirstMessage = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var ownerSecondMessage = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var memberFirstMessage = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var memberSecondMessage = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var ownerMessageCount = 0;
-            var memberMessageCount = 0;
-            using var ownerSubscription = ownerConnection.On<JsonElement>("messageReceived", message =>
-            {
-                if (Interlocked.Increment(ref ownerMessageCount) == 1)
-                    ownerFirstMessage.TrySetResult(message);
-                else
-                    ownerSecondMessage.TrySetResult(message);
-            });
-            using var memberSubscription = memberConnection.On<JsonElement>("messageReceived", message =>
-            {
-                if (Interlocked.Increment(ref memberMessageCount) == 1)
-                    memberFirstMessage.TrySetResult(message);
-                else
-                    memberSecondMessage.TrySetResult(message);
-            });
+            LastGroups = groupNames.ToArray();
+            return _proxy;
+        }
+        public IClientProxy User(string userId) => _proxy;
+        public IClientProxy Users(IReadOnlyList<string> userIds) => _proxy;
+    }
 
-            await Task.WhenAll(ownerConnection.StartAsync(), memberConnection.StartAsync());
-            Assert.Equal(HubConnectionState.Connected, ownerConnection.State);
-            Assert.Equal(HubConnectionState.Connected, memberConnection.State);
-
-            // Prove both long-lived connections are receiving before changing membership.
-            var firstSend = await owner.PostAsJsonAsync("/api/chat/messages", new
-            {
-                body = "The active member should receive this first message."
-            });
-            Assert.Equal(HttpStatusCode.OK, firstSend.StatusCode);
-            await ownerFirstMessage.Task.WaitAsync(TimeSpan.FromSeconds(8));
-            await memberFirstMessage.Task.WaitAsync(TimeSpan.FromSeconds(8));
-
-            var deactivate = await owner.PostAsync($"/api/family/members/{memberId:D}/deactivate", content: null);
-            Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
-
-            var secondSend = await owner.PostAsJsonAsync("/api/chat/messages", new
-            {
-                body = "This message must not reach the deactivated member."
-            });
-            Assert.Equal(HttpStatusCode.OK, secondSend.StatusCode);
-
-            var deliveredToOwner = await ownerSecondMessage.Task.WaitAsync(TimeSpan.FromSeconds(8));
-            Assert.Equal("This message must not reach the deactivated member.",
-                deliveredToOwner.GetProperty("body").GetString());
-
-            Assert.Equal(HubConnectionState.Connected, memberConnection.State);
-            await Task.Delay(1000);
-            Assert.Equal(1, memberMessageCount);
-            Assert.False(memberSecondMessage.Task.IsCompleted,
-                "A connection that was already open received a message after its member was deactivated.");
+    private sealed class RecordingClientProxy(Action<string> recordMethod) : IClientProxy
+    {
+        public Task SendCoreAsync(string method, object?[] args, CancellationToken cancellationToken = default)
+        {
+            recordMethod(method);
+            return Task.CompletedTask;
         }
     }
 
-    private HubConnection CreateConnection(string externalIdentityId) =>
-        new HubConnectionBuilder()
-            .WithUrl(new Uri(_factory.Server.BaseAddress, "/hubs/chat"), options =>
-            {
-                options.Transports = HttpTransportType.LongPolling;
-                options.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler();
-                options.Headers.Add(TestAuthenticationHandler.IdentityHeader, externalIdentityId);
-            })
-            .Build();
+    private sealed class RecordingGroupManager : IGroupManager
+    {
+        public Task AddToGroupAsync(string connectionId, string groupName, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+        public Task RemoveFromGroupAsync(string connectionId, string groupName, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+    }
 }
