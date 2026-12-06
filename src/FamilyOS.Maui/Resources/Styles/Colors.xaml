@@ -4,7 +4,6 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
     <!-- FamilyOS: warm, lively accents with friendly pastel surfaces. -->
-    <Color x:Key="PaletteCream">#FFF7EF</Color>
     <Color x:Key="PaletteCoral">#C94B40</Color>
     <Color x:Key="PaletteSunshine">#F3B64B</Color>
     <Color x:Key="PaletteMint">#087F75</Color>
@@ -36,12 +35,12 @@
     <Color x:Key="PaletteScrimDark">#111820AA</Color>
 
     <!-- Legacy aliases kept for any remaining references -->
-    <Color x:Key="PaletteSky400">#22D3EE</Color>
-    <Color x:Key="PaletteRed400">#FB7185</Color>
-    <Color x:Key="PaletteGreen400">#34D399</Color>
-    <Color x:Key="PaletteCream">#EEF2F7</Color>
-    <Color x:Key="PaletteNavyText">#0B1220</Color>
-    <Color x:Key="PaletteSlate500">#64748B</Color>
-    <Color x:Key="PaletteCreamAlt">#E2E8F0</Color>
+    <Color x:Key="PaletteSky400">#79C7DB</Color>
+    <Color x:Key="PaletteRed400">#FF8A98</Color>
+    <Color x:Key="PaletteGreen400">#75D1A0</Color>
+    <Color x:Key="PaletteCream">#FFF7EF</Color>
+    <Color x:Key="PaletteNavyText">#293746</Color>
+    <Color x:Key="PaletteSlate500">#687786</Color>
+    <Color x:Key="PaletteCreamAlt">#EAF7F2</Color>
 
 </ResourceDictionary>
