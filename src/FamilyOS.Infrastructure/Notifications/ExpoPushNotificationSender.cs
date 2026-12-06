@@ -118,6 +118,7 @@ public sealed class ExpoPushNotificationSender : IPushNotificationSender
 /// <summary>No-op for unit tests / hosts without push.</summary>
 public sealed class NullPushNotificationSender : IPushNotificationSender
 {
+    public bool IsConfigured => false;
     public Task SendToMemberAsync(
         Guid memberId, string title, string body,
         IReadOnlyDictionary<string, string>? data = null, CancellationToken ct = default) =>
