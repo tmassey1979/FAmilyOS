@@ -3,33 +3,33 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
-    <!-- Preserve the established warm light canvas; add contrast through distinct surfaces. -->
-    <Color x:Key="BgPage">#FFF7EF</Color>
+    <!-- Bright, clean canvas; color comes from confident accents and playful module surfaces. -->
+    <Color x:Key="BgPage">#F8FAFF</Color>
     <Color x:Key="BgSurface">#FFFFFF</Color>
     <Color x:Key="BgElevated">#FFFFFF</Color>
-    <Color x:Key="BgSurfaceAlt">#EAF7F2</Color>
-    <Color x:Key="BgInset">#E5F0EC</Color>
-    <Color x:Key="BgGlow">#FFF0E8</Color>
-    <Color x:Key="HeroSurface">#183F49</Color>
+    <Color x:Key="BgSurfaceAlt">#EEF3FF</Color>
+    <Color x:Key="BgInset">#E6EDFF</Color>
+    <Color x:Key="BgGlow">#FFF0D1</Color>
+    <Color x:Key="HeroSurface">#2848C7</Color>
     <Color x:Key="HeroText">#FFFFFF</Color>
-    <Color x:Key="HeroAccent">#FFAA87</Color>
-    <Color x:Key="BorderSubtle">#E4D9D0</Color>
-    <Color x:Key="BorderAccent">#C94B4033</Color>
-    <Color x:Key="TextPrimary">#293746</Color>
-    <Color x:Key="TextMuted">#687786</Color>
-    <Color x:Key="TextSecondary">#4D5E6D</Color>
+    <Color x:Key="HeroAccent">#FFE16B</Color>
+    <Color x:Key="BorderSubtle">#DCE4F4</Color>
+    <Color x:Key="BorderAccent">#315BFF40</Color>
+    <Color x:Key="TextPrimary">#202B45</Color>
+    <Color x:Key="TextMuted">#66738D</Color>
+    <Color x:Key="TextSecondary">#465574</Color>
     <Color x:Key="TextOnAccent">#FFFFFF</Color>
-    <Color x:Key="AccentPrimary">#C94B40</Color>
-    <Color x:Key="AccentSecondary">#087F75</Color>
-    <Color x:Key="AccentGlow">#287F9C</Color>
-    <Color x:Key="AccentDanger">#C84455</Color>
-    <Color x:Key="AccentSuccess">#247A55</Color>
-    <Color x:Key="AccentWarning">#8A5A0A</Color>
-    <Color x:Key="OverlayScrim">#29374666</Color>
-    <Color x:Key="AccentPrimarySoft">#FCE6E1</Color>
-    <Color x:Key="AccentSecondarySoft">#DDF3EC</Color>
-    <Color x:Key="AccentSunshineSoft">#FFF1CB</Color>
-    <Color x:Key="AccentSkySoft">#E0F1F7</Color>
-    <Color x:Key="AccentDangerSoft">#FBE5E9</Color>
+    <Color x:Key="AccentPrimary">#315BFF</Color>
+    <Color x:Key="AccentSecondary">#009F91</Color>
+    <Color x:Key="AccentGlow">#7954E8</Color>
+    <Color x:Key="AccentDanger">#E44859</Color>
+    <Color x:Key="AccentSuccess">#16845B</Color>
+    <Color x:Key="AccentWarning">#946000</Color>
+    <Color x:Key="OverlayScrim">#17233D70</Color>
+    <Color x:Key="AccentPrimarySoft">#E8EEFF</Color>
+    <Color x:Key="AccentSecondarySoft">#DDF8F1</Color>
+    <Color x:Key="AccentSunshineSoft">#FFF3C4</Color>
+    <Color x:Key="AccentSkySoft">#DFF4FF</Color>
+    <Color x:Key="AccentDangerSoft">#FFE7EA</Color>
 
 </ResourceDictionary>
