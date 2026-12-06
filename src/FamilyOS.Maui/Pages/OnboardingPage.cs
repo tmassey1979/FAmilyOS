@@ -182,7 +182,6 @@ public sealed class OnboardingPage : ContentPage
             {
                 SetPendingInviteCode(inviteCode);
                 ShowInviteStep();
-                await PreviewInviteAsync();
             }
             else
             {
@@ -203,6 +202,9 @@ public sealed class OnboardingPage : ContentPage
         {
             SetBusy(false);
         }
+
+        if (_signedIn && _pendingInviteLinks.PendingInviteCode is not null)
+            await PreviewInviteAsync();
     }
 
     private async Task ActivateTestPlanAsync()
