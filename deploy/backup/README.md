@@ -57,7 +57,7 @@ Set these values in `deploy/familyos/.env` (or the equivalent host environment f
 Then run:
 
 ```bash
-sudo deploy/backup/install-backup-schedule.sh
+sudo bash deploy/backup/install-backup-schedule.sh
 ```
 
 The installer checks the container, age identity, AWS caller identity and configuration, performs an initial backup, and only then enables the daily systemd timer.
