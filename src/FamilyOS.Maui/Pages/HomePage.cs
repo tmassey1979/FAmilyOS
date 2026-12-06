@@ -25,6 +25,8 @@ public sealed class HomePage : ContentPage
         LineBreakMode = LineBreakMode.WordWrap
     };
     private readonly Label _roleHint = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
+    private readonly Label _welcomeFamilyName = new() { FontSize = 14, LineBreakMode = LineBreakMode.WordWrap };
+    private readonly Label _welcomePeople = new() { FontSize = 11, FontAttributes = FontAttributes.Bold };
     private readonly VerticalStackLayout _nextUpHost = new() { Spacing = 8 };
     private readonly Grid _statsGrid = new()
     {
@@ -223,27 +225,14 @@ public sealed class HomePage : ContentPage
         };
         title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
 
-        var familyName = new Label
-        {
-            Text = HomeDashboardPresentation.FormatFamilyWelcome(_family?.Name),
-            FontSize = 14,
-            LineBreakMode = LineBreakMode.WordWrap
-        };
-        familyName.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-
-        var count = _family?.Members.Count(member => member.IsActive) ?? 0;
-        var people = new Label
-        {
-            Text = HomeDashboardPresentation.FormatPeopleSummary(count),
-            FontSize = 11,
-            FontAttributes = FontAttributes.Bold
-        };
-        people.SetDynamicResource(Label.TextColorProperty, "AccentSecondary");
+        _welcomeFamilyName.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+        _welcomePeople.SetDynamicResource(Label.TextColorProperty, "AccentSecondary");
+        BindWelcomeSummary(_family);
 
         var copy = new VerticalStackLayout
         {
             Spacing = 7,
-            Children = { date, title, familyName, people }
+            Children = { date, title, _welcomeFamilyName, _welcomePeople }
         };
 
         var sparkle = new Label
@@ -392,8 +381,16 @@ public sealed class HomePage : ContentPage
         _members.Children.Clear();
     }
 
+    private void BindWelcomeSummary(FamilyDto? family)
+    {
+        _welcomeFamilyName.Text = HomeDashboardPresentation.FormatFamilyWelcome(family?.Name);
+        var activeMemberCount = family?.Members.Count(member => member.IsActive) ?? 0;
+        _welcomePeople.Text = HomeDashboardPresentation.FormatPeopleSummary(activeMemberCount);
+    }
+
     private void BindMembers(FamilyDto? family)
     {
+        BindWelcomeSummary(family);
         _members.Children.Clear();
         if (family is null || family.Members.All(m => !m.IsActive))
         {
