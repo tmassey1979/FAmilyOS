@@ -1,0 +1,116 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using FamilyOS.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace FamilyOS.Api.Tests.Integration;
+
+public sealed partial class TenantIsolationIntegrationTests
+{
+    [Fact]
+    public async Task Expired_invite_is_previewable_as_closed_but_cannot_be_accepted()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("invite-expiry-owner");
+        using var invitee = _factory.CreateAuthenticatedClient("invite-expiry-user");
+
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Expired Invite Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        var createInvite = await owner.PostAsJsonAsync("/api/invites", new { role = "Teen" });
+        Assert.Equal(HttpStatusCode.OK, createInvite.StatusCode);
+        using var inviteJson = JsonDocument.Parse(await createInvite.Content.ReadAsStringAsync());
+        var inviteId = inviteJson.RootElement.GetProperty("id").GetGuid();
+        var code = inviteJson.RootElement.GetProperty("code").GetString()
+            ?? throw new InvalidOperationException("Invite code was missing.");
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+            var updated = await db.FamilyInvites
+                .Where(invite => invite.Id == inviteId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(
+                    invite => invite.ExpiresAtUtc,
+                    DateTime.UtcNow.AddMinutes(-1)));
+            Assert.Equal(1, updated);
+        }
+
+        var preview = await invitee.GetAsync($"/api/invites/{Uri.EscapeDataString(code)}");
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        using var previewJson = JsonDocument.Parse(await preview.Content.ReadAsStringAsync());
+        Assert.False(previewJson.RootElement.GetProperty("isOpen").GetBoolean());
+
+        var accept = await invitee.PostAsJsonAsync(
+            $"/api/invites/{Uri.EscapeDataString(code)}/accept",
+            new { displayName = "Expired Invitee" });
+        Assert.Equal(HttpStatusCode.Conflict, accept.StatusCode);
+    }
+
+    [Fact]
+    public async Task Existing_member_cannot_accept_a_new_or_previously_used_invite_again()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("invite-repeat-owner");
+        using var invitee = _factory.CreateAuthenticatedClient("invite-repeat-user");
+
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Repeat Invite Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        var firstInviteResponse = await owner.PostAsJsonAsync("/api/invites", new { role = "Teen" });
+        Assert.Equal(HttpStatusCode.OK, firstInviteResponse.StatusCode);
+        using var firstInviteJson = JsonDocument.Parse(await firstInviteResponse.Content.ReadAsStringAsync());
+        var firstCode = firstInviteJson.RootElement.GetProperty("code").GetString()
+            ?? throw new InvalidOperationException("First invite code was missing.");
+
+        var firstAccept = await invitee.PostAsJsonAsync(
+            $"/api/invites/{Uri.EscapeDataString(firstCode)}/accept",
+            new { displayName = "Invitee" });
+        Assert.Equal(HttpStatusCode.OK, firstAccept.StatusCode);
+
+        var repeatedAccept = await invitee.PostAsJsonAsync(
+            $"/api/invites/{Uri.EscapeDataString(firstCode)}/accept",
+            new { displayName = "Invitee" });
+        Assert.Equal(HttpStatusCode.Conflict, repeatedAccept.StatusCode);
+
+        var secondInviteResponse = await owner.PostAsJsonAsync("/api/invites", new { role = "Child" });
+        Assert.Equal(HttpStatusCode.OK, secondInviteResponse.StatusCode);
+        using var secondInviteJson = JsonDocument.Parse(await secondInviteResponse.Content.ReadAsStringAsync());
+        var secondCode = secondInviteJson.RootElement.GetProperty("code").GetString()
+            ?? throw new InvalidOperationException("Second invite code was missing.");
+
+        var alreadyMemberAccept = await invitee.PostAsJsonAsync(
+            $"/api/invites/{Uri.EscapeDataString(secondCode)}/accept",
+            new { displayName = "Invitee" });
+        Assert.Equal(HttpStatusCode.Conflict, alreadyMemberAccept.StatusCode);
+
+        var members = await owner.GetAsync("/api/family");
+        Assert.Equal(HttpStatusCode.OK, members.StatusCode);
+        var membersJson = await members.Content.ReadAsStringAsync();
+        Assert.Equal(1, CountOccurrences(membersJson, "Invitee"));
+    }
+
+    private static int CountOccurrences(string value, string search)
+    {
+        var count = 0;
+        var index = 0;
+        while ((index = value.IndexOf(search, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += search.Length;
+        }
+        return count;
+    }
+}
