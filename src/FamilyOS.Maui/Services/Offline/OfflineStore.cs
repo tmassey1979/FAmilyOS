@@ -235,7 +235,7 @@ public sealed class OfflineStore
         }
     }
 
-    public QueuedMutation Enqueue(string path, string method, string? body)
+    public QueuedMutation Enqueue(string path, string method, string? body, string? idempotencyKey = null)
     {
         var scopeKey = ScopeKey;
         if (!HasScope || scopeKey is null)
@@ -243,7 +243,7 @@ public sealed class OfflineStore
 
         var item = new QueuedMutation
         {
-            Id = $"q_{DateTime.UtcNow.Ticks:x}_{Guid.NewGuid().ToString("N")[..6]}",
+            Id = string.IsNullOrWhiteSpace(idempotencyKey) ? Guid.NewGuid().ToString("N") : idempotencyKey,
             Path = path,
             Method = method.ToUpperInvariant(),
             Body = body,
