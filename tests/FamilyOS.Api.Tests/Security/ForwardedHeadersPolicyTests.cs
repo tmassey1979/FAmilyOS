@@ -24,6 +24,19 @@ public sealed class ForwardedHeadersPolicyTests
     }
 
     [Fact]
+    public void Empty_optional_proxy_network_keeps_loopback_only_defaults()
+    {
+        var configuration = CreateConfiguration(("ForwardedHeaders:KnownNetworks:0", ""));
+
+        var options = ForwardedHeadersPolicy.Create(configuration);
+
+        Assert.Contains(IPAddress.IPv6Loopback, options.KnownProxies);
+        Assert.Contains(options.KnownNetworks,
+            network => network.Prefix.Equals(IPAddress.Loopback) && network.PrefixLength == 8);
+        Assert.Single(options.KnownNetworks);
+    }
+
+    [Fact]
     public void Explicit_proxy_addresses_and_networks_are_added_without_clearing_defaults()
     {
         var configuration = CreateConfiguration(

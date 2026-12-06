@@ -74,6 +74,23 @@ server IP. Do not expose Loki, Prometheus, or Alloy ports publicly.
 4. Copy the webhook URL
 5. GitHub → Settings → Secrets → Actions → `PORTAINER_WEBHOOK_URL` = that URL
 
+## API forwarded-header trust
+
+`FORWARDED_HEADERS_KNOWN_NETWORKS` is optional so a fresh Portainer GitOps deployment can load
+its Compose file without an undocumented environment variable. When it is blank, the API keeps
+ASP.NET Core's loopback-only trusted proxy defaults; forwarded headers from Traefik are therefore
+ignored until the real proxy subnet is configured. This is intentionally fail-closed rather than
+trusting an assumed or overly broad private network.
+
+On the Docker host, identify the actual subnet of the external `proxy` network:
+
+```bash
+docker network inspect proxy --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'
+```
+
+Set `FORWARDED_HEADERS_KNOWN_NETWORKS` to that exact CIDR in Portainer → Stacks → familyos →
+Environment variables, then trigger the GitOps update. Do not use `0.0.0.0/0` or guess the subnet.
+
 ## Firebase push notification credentials
 
 The `familyos` GitOps stack reads Firebase values from its Portainer stack environment variables.
