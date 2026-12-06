@@ -171,6 +171,7 @@ try
 
     builder.Services.AddCors(options => options.AddDefaultPolicy(
         FamilyOsCorsPolicy.Configure(builder.Configuration, builder.Environment.EnvironmentName)));
+    builder.Services.AddRateLimiter(ApiRateLimitPolicy.Configure);
     builder.Services.AddSignalR();
     builder.Services.AddScoped<IFamilyChatNotifier, SignalRFamilyChatNotifier>();
 
@@ -215,6 +216,7 @@ try
     app.UseSerilogRequestLogging();
     app.UseCors();
     app.UseAuthentication();
+    app.UseRateLimiter();
     app.UseAuthorization();
     app.UseHttpMetrics();
 

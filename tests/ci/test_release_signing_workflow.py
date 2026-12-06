@@ -29,7 +29,7 @@ class ReleaseSigningWorkflowTests(unittest.TestCase):
         self.assertIn("Run database-backed API authorization and tenant-isolation tests", self.workflow)
 
     def test_release_validation_enforces_domain_coverage(self):
-        self.assertIn('DOMAIN_COVERAGE_MIN: "80"', self.workflow)
+        self.assertIn('DOMAIN_COVERAGE_MIN: "90"', self.workflow)
         self.assertIn("Enforce domain coverage release gate", self.workflow)
         self.assertIn("tests/ci/check_domain_coverage.py", self.workflow)
 
