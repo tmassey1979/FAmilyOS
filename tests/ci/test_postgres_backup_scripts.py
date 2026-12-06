@@ -24,6 +24,7 @@ class PostgresBackupScriptsTests(unittest.TestCase):
         script = (BACKUP_DIR / "backup-postgres.sh").read_text(encoding="utf-8")
         self.assertIn("BACKUP_DATABASES", script)
         self.assertIn("keycloak", script)
+        self.assertIn('familyos/staging/${database}/${timestamp}.dump.age', script)
         self.assertIn('familyos/daily/${database}/${timestamp}.dump.age', script)
         self.assertIn('familyos/monthly/${database}/${timestamp}.dump.age', script)
         self.assertIn("pg_dump --format=custom --no-owner --no-acl", script)
@@ -45,6 +46,8 @@ class PostgresBackupScriptsTests(unittest.TestCase):
 
     def test_backup_retention_keeps_daily_and_monthly_archives_for_distinct_periods(self):
         lifecycle = (BACKUP_DIR / "s3-lifecycle.json").read_text(encoding="utf-8")
+        self.assertIn('"Prefix": "familyos/staging/"', lifecycle)
+        self.assertIn('"Days": 7', lifecycle)
         self.assertIn('"Prefix": "familyos/daily/"', lifecycle)
         self.assertIn('"Days": 35', lifecycle)
         self.assertIn('"Prefix": "familyos/monthly/"', lifecycle)
