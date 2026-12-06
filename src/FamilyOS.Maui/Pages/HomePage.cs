@@ -267,7 +267,7 @@ public sealed class HomePage : ContentPage
                 Brush = Color.FromArgb("#183F49"),
                 Offset = new Point(0, 8),
                 Radius = 20,
-                Opacity = 0.24
+                Opacity = 0.24f
             },
             Content = content
         };
