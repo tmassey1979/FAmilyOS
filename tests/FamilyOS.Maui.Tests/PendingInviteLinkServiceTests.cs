@@ -25,6 +25,9 @@ public sealed class PendingInviteLinkServiceTests
     [InlineData("familyos://invite/ABCDEFGH?redirect=https://example.test")]
     [InlineData("familyos://invite/ABCDEFGH#fragment")]
     [InlineData("familyos://invite/ABCD0FGH")]
+    [InlineData("familyos://invite//ABCDEFGH")]
+    [InlineData("familyos://invite/%2FABCDEFGH")]
+    [InlineData("familyos://user@invite/ABCDEFGH")]
     public void Rejects_unrecognized_or_malformed_links(string value)
     {
         var service = new PendingInviteLinkService();
