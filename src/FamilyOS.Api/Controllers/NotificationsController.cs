@@ -85,25 +85,11 @@ public class NotificationsController : ControllerBase
             && !string.Equals(request.Platform, "ios", StringComparison.OrdinalIgnoreCase))
             return BadRequest(new { error = "Platform must be android or ios." });
 
-        var (familyId, memberId, _) = await _currentUser.RequireFamilyAsync(ct);
-        var token = request.Token.Trim();
-        var registration = await _db.DeviceRegistrations
-            .FirstOrDefaultAsync(device => device.Token == token, ct);
+        await _mediator.Send(new RegisterDeviceCommand(
+            request.Token.Trim(),
+            request.Platform,
+            request.DeviceName), ct);
 
-        if (registration is not null)
-        {
-            if (registration.MemberId != memberId || registration.FamilyId != familyId)
-                return Conflict(new { error = "This device token is already registered to another family member." });
-
-            registration.Touch(request.Platform, request.DeviceName);
-        }
-        else
-        {
-            _db.DeviceRegistrations.Add(DeviceRegistration.Create(
-                familyId, memberId, token, request.Platform, request.DeviceName));
-        }
-
-        await _db.SaveChangesAsync(ct);
         return NoContent();
     }
 
