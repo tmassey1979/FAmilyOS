@@ -207,7 +207,7 @@ public sealed class HomePage : ContentPage
     {
         var date = new Label
         {
-            Text = DateTime.Now.ToString("dddd, MMMM d"),
+            Text = HomeDashboardPresentation.FormatDate(DateTime.Now),
             FontSize = 12,
             FontAttributes = FontAttributes.Bold,
             CharacterSpacing = 0.4
@@ -225,7 +225,7 @@ public sealed class HomePage : ContentPage
 
         var familyName = new Label
         {
-            Text = _family is null ? "Your family, all in one place." : $"Welcome to {_family.Name}.",
+            Text = HomeDashboardPresentation.FormatFamilyWelcome(_family?.Name),
             FontSize = 14,
             LineBreakMode = LineBreakMode.WordWrap
         };
@@ -234,7 +234,7 @@ public sealed class HomePage : ContentPage
         var count = _family?.Members.Count(member => member.IsActive) ?? 0;
         var people = new Label
         {
-            Text = count == 0 ? "Your family space is ready" : $"{count} {(count == 1 ? "person" : "people")} in your family space",
+            Text = HomeDashboardPresentation.FormatPeopleSummary(count),
             FontSize = 11,
             FontAttributes = FontAttributes.Bold
         };
