@@ -5,45 +5,46 @@ namespace FamilyOS.Maui.Tests;
 
 /// <summary>
 /// Validates design-token contract without requiring a MAUI device host.
-/// FamilyOS palette (warm cream, coral, mint and softened warm-charcoal).
+/// FamilyOS palette (cool neutral layers, confident coral/teal accents and charcoal dark mode).
 /// </summary>
 public class ThemeTokenTests
 {
     public static readonly IReadOnlyDictionary<string, string> AuroraDarkColors =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["bg"] = "#252B32",
-            ["surface"] = "#303943",
-            ["surfaceAlt"] = "#3B474B",
-            ["border"] = "#4A555C",
-            ["primary"] = "#FF8A73",
-            ["onAccent"] = "#252B32",
-            ["text"] = "#FFF7EF",
-            ["textMuted"] = "#C2C8C9",
-            ["danger"] = "#FF8A98",
-            ["success"] = "#75D1A0",
-            ["warning"] = "#F3C36F",
+            ["bg"] = "#202831",
+            ["surface"] = "#2B3540",
+            ["surfaceAlt"] = "#303D48",
+            ["border"] = "#485766",
+            ["primary"] = "#FF927B",
+            ["onAccent"] = "#202831",
+            ["text"] = "#F5F7FA",
+            ["textMuted"] = "#B7C2CC",
+            ["danger"] = "#FF8294",
+            ["success"] = "#69D5A0",
+            ["warning"] = "#F5C46C",
         };
 
     public static readonly IReadOnlyDictionary<string, string> MauiDarkSemantic =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["BgPage"] = "#252B32",
-            ["BgSurface"] = "#303943",
-            ["BgSurfaceAlt"] = "#3B474B",
-            ["BorderSubtle"] = "#4A555C",
-            ["AccentPrimary"] = "#FF8A73",
-            ["TextOnAccent"] = "#252B32",
-            ["TextPrimary"] = "#FFF7EF",
-            ["TextMuted"] = "#C2C8C9",
-            ["AccentDanger"] = "#FF8A98",
-            ["AccentSuccess"] = "#75D1A0",
-            ["AccentWarning"] = "#F3C36F",
+            ["BgPage"] = "#202831",
+            ["BgSurface"] = "#2B3540",
+            ["BgSurfaceAlt"] = "#303D48",
+            ["BorderSubtle"] = "#485766",
+            ["AccentPrimary"] = "#FF927B",
+            ["TextOnAccent"] = "#202831",
+            ["TextPrimary"] = "#F5F7FA",
+            ["TextMuted"] = "#B7C2CC",
+            ["AccentDanger"] = "#FF8294",
+            ["AccentSuccess"] = "#69D5A0",
+            ["AccentWarning"] = "#F5C46C",
         };
 
     public static readonly IReadOnlyList<string> RequiredSemanticKeys =
     [
-        "BgPage", "BgSurface", "BgSurfaceAlt", "BorderSubtle",
+        "BgPage", "BgSurface", "BgElevated", "BgSurfaceAlt", "BgInset", "BgGlow",
+        "HeroSurface", "HeroText", "HeroAccent", "BorderSubtle",
         "TextPrimary", "TextMuted", "TextOnAccent",
         "AccentPrimary", "AccentDanger", "AccentSuccess", "AccentWarning",
         "AccentPrimarySoft", "AccentSecondarySoft", "AccentSunshineSoft", "AccentSkySoft", "AccentDangerSoft",
@@ -73,17 +74,45 @@ public class ThemeTokenTests
     }
 
     [Fact]
-    public void Family_friendly_light_palette_uses_expected_brand_colors()
+    public void Light_palette_uses_neutral_layers_and_confident_brand_colors()
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Resources/Themes/LightTheme.xaml");
         var xaml = File.ReadAllText(path);
         Assert.Contains("x:Key=\"BgPage\">#FFF7EF", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"BgSurface\">#FFFFFF", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"BgInset\">#E5F0EC", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"HeroSurface\">#183F49", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"AccentPrimary\">#C94B40", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"AccentSecondary\">#087F75", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"BgGlow\">#FFF0E8", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
+    public void App_starts_with_the_light_theme_dictionary()
+    {
+        var path = FindRepoFile("src/FamilyOS.Maui/App.xaml");
+        var xaml = File.ReadAllText(path);
+        Assert.Contains("Resources/Themes/LightTheme.xaml", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Resources/Themes/DarkTheme.xaml", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Page_background_tracks_the_active_runtime_theme_resource()
+    {
+        var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Styles.xaml");
+        var xaml = File.ReadAllText(path);
+        Assert.Contains("Value=\"{DynamicResource BgPage}\"", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Runtime_light_palette_matches_the_original_light_canvas()
+    {
+        var path = FindRepoFile("src/FamilyOS.Maui/Services/ThemeService.cs");
+        var source = File.ReadAllText(path);
+        Assert.Contains("[\"BgPage\"] = Color.FromArgb(\"#FFF7EF\")", source, StringComparison.Ordinal);
+        Assert.Contains("[\"BgSurface\"] = Color.FromArgb(\"#FFFFFF\")", source, StringComparison.Ordinal);
+    }
+
     public void Palette_resource_keys_are_unique()
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Colors.xaml");

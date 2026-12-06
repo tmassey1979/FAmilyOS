@@ -3,12 +3,17 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
-    <!-- FamilyOS: warm cream surfaces with coral, mint, sunshine and sky accents -->
+    <!-- Preserve the established warm light canvas; add contrast through distinct surfaces. -->
     <Color x:Key="BgPage">#FFF7EF</Color>
     <Color x:Key="BgSurface">#FFFFFF</Color>
-    <Color x:Key="BgGlow">#FFF0E8</Color>
+    <Color x:Key="BgElevated">#FFFFFF</Color>
     <Color x:Key="BgSurfaceAlt">#EAF7F2</Color>
-    <Color x:Key="BorderSubtle">#F0DCCF</Color>
+    <Color x:Key="BgInset">#E5F0EC</Color>
+    <Color x:Key="BgGlow">#FFF0E8</Color>
+    <Color x:Key="HeroSurface">#183F49</Color>
+    <Color x:Key="HeroText">#FFFFFF</Color>
+    <Color x:Key="HeroAccent">#FFAA87</Color>
+    <Color x:Key="BorderSubtle">#E4D9D0</Color>
     <Color x:Key="BorderAccent">#C94B4033</Color>
     <Color x:Key="TextPrimary">#293746</Color>
     <Color x:Key="TextMuted">#687786</Color>

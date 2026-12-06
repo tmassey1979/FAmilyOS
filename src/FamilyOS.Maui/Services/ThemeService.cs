@@ -2,8 +2,7 @@ namespace FamilyOS.Maui.Services;
 
 /// <summary>
 /// Runtime theme preference. Applies the semantic palette without requiring a restart.
-/// FamilyOS uses a light-first, warm cream interface with coral and mint accents, plus a softened
-/// warm-charcoal dark alternative. Existing explicit user preferences are preserved.
+/// Light mode uses a cool neutral canvas with crisp raised surfaces; dark mode uses layered charcoal.
 /// </summary>
 public enum AppThemePreference
 {
@@ -27,9 +26,14 @@ public sealed class ThemeService : IThemeService
     {
         ["BgPage"] = Color.FromArgb("#FFF7EF"),
         ["BgSurface"] = Color.FromArgb("#FFFFFF"),
+        ["BgElevated"] = Color.FromArgb("#FFFFFF"),
         ["BgSurfaceAlt"] = Color.FromArgb("#EAF7F2"),
+        ["BgInset"] = Color.FromArgb("#E5F0EC"),
         ["BgGlow"] = Color.FromArgb("#FFF0E8"),
-        ["BorderSubtle"] = Color.FromArgb("#F0DCCF"),
+        ["HeroSurface"] = Color.FromArgb("#183F49"),
+        ["HeroText"] = Color.FromArgb("#FFFFFF"),
+        ["HeroAccent"] = Color.FromArgb("#FFAA87"),
+        ["BorderSubtle"] = Color.FromArgb("#E4D9D0"),
         ["BorderAccent"] = Color.FromArgb("#C94B4033"),
         ["TextPrimary"] = Color.FromArgb("#293746"),
         ["TextMuted"] = Color.FromArgb("#687786"),
@@ -51,28 +55,33 @@ public sealed class ThemeService : IThemeService
 
     private static readonly Dictionary<string, Color> Dark = new(StringComparer.Ordinal)
     {
-        ["BgPage"] = Color.FromArgb("#252B32"),
-        ["BgSurface"] = Color.FromArgb("#303943"),
-        ["BgSurfaceAlt"] = Color.FromArgb("#3B474B"),
-        ["BgGlow"] = Color.FromArgb("#3A4149"),
-        ["BorderSubtle"] = Color.FromArgb("#4A555C"),
-        ["BorderAccent"] = Color.FromArgb("#FF8A733D"),
-        ["TextPrimary"] = Color.FromArgb("#FFF7EF"),
-        ["TextMuted"] = Color.FromArgb("#C2C8C9"),
-        ["TextSecondary"] = Color.FromArgb("#E0E4DF"),
-        ["TextOnAccent"] = Color.FromArgb("#252B32"),
-        ["AccentPrimary"] = Color.FromArgb("#FF8A73"),
-        ["AccentSecondary"] = Color.FromArgb("#62CDBA"),
-        ["AccentGlow"] = Color.FromArgb("#79C7DB"),
-        ["AccentDanger"] = Color.FromArgb("#FF8A98"),
-        ["AccentSuccess"] = Color.FromArgb("#75D1A0"),
-        ["AccentWarning"] = Color.FromArgb("#F3C36F"),
-        ["OverlayScrim"] = Color.FromArgb("#111820AA"),
-        ["AccentPrimarySoft"] = Color.FromArgb("#65423E"),
-        ["AccentSecondarySoft"] = Color.FromArgb("#294C48"),
-        ["AccentSunshineSoft"] = Color.FromArgb("#55472E"),
-        ["AccentSkySoft"] = Color.FromArgb("#2D4A56"),
-        ["AccentDangerSoft"] = Color.FromArgb("#5A343D"),
+        ["BgPage"] = Color.FromArgb("#202831"),
+        ["BgSurface"] = Color.FromArgb("#2B3540"),
+        ["BgElevated"] = Color.FromArgb("#35414D"),
+        ["BgSurfaceAlt"] = Color.FromArgb("#303D48"),
+        ["BgInset"] = Color.FromArgb("#1A222A"),
+        ["BgGlow"] = Color.FromArgb("#354650"),
+        ["HeroSurface"] = Color.FromArgb("#102F38"),
+        ["HeroText"] = Color.FromArgb("#FFFFFF"),
+        ["HeroAccent"] = Color.FromArgb("#FFAA87"),
+        ["BorderSubtle"] = Color.FromArgb("#485766"),
+        ["BorderAccent"] = Color.FromArgb("#FF9A7860"),
+        ["TextPrimary"] = Color.FromArgb("#F5F7FA"),
+        ["TextMuted"] = Color.FromArgb("#B7C2CC"),
+        ["TextSecondary"] = Color.FromArgb("#D5DDE4"),
+        ["TextOnAccent"] = Color.FromArgb("#202831"),
+        ["AccentPrimary"] = Color.FromArgb("#FF927B"),
+        ["AccentSecondary"] = Color.FromArgb("#58D0B8"),
+        ["AccentGlow"] = Color.FromArgb("#69BFE5"),
+        ["AccentDanger"] = Color.FromArgb("#FF8294"),
+        ["AccentSuccess"] = Color.FromArgb("#69D5A0"),
+        ["AccentWarning"] = Color.FromArgb("#F5C46C"),
+        ["OverlayScrim"] = Color.FromArgb("#111820B8"),
+        ["AccentPrimarySoft"] = Color.FromArgb("#573B3B"),
+        ["AccentSecondarySoft"] = Color.FromArgb("#244A46"),
+        ["AccentSunshineSoft"] = Color.FromArgb("#51432C"),
+        ["AccentSkySoft"] = Color.FromArgb("#294655"),
+        ["AccentDangerSoft"] = Color.FromArgb("#55333C"),
     };
 
     public AppThemePreference Preference { get; private set; }
