@@ -4,7 +4,7 @@ using Android.Content.PM;
 using Android.OS;
 using Android.Views;
 using Android.Widget;
-using Plugin.Firebase.CloudMessaging.Platforms.Android;
+using Plugin.Firebase.CloudMessaging;
 using NativeView = Android.Views.View;
 
 namespace FamilyOS.Maui;

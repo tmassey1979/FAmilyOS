@@ -3,6 +3,7 @@ using FamilyOS.Maui.Configuration;
 using FamilyOS.Maui.Services;
 using FamilyOS.Maui.Services.Offline;
 using Microsoft.Extensions.Logging;
+using Microsoft.Maui.LifecycleEvents;
 #if ANDROID
 using Plugin.Firebase.Core.Platforms.Android;
 using Plugin.Firebase.CloudMessaging;
