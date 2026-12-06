@@ -100,6 +100,7 @@ public static class MauiProgram
         builder.Services.AddTransient<FamilyMapPage>();
         builder.Services.AddTransient<SavedPlacesPage>();
         builder.Services.AddSingleton<MeApiClient>();
+        builder.Services.AddSingleton<PendingInviteLinkService>();
         builder.Services.AddTransient<FamilyPage>();
         builder.Services.AddTransient<DesignSystemGalleryPage>();
         builder.Services.AddTransient<RequestsPage>();
