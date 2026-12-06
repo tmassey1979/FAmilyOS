@@ -249,6 +249,29 @@ public class ThemeTokenTests
         Assert.DoesNotContain("Enter one as YYYY-MM-DD", assignSource, StringComparison.Ordinal);
     }
 
+
+    [Fact]
+    public void Maui_launcher_icon_uses_a_single_foreground_mark_on_a_plain_background()
+    {
+        var generator = File.ReadAllText(FindRepoFile("scripts/expand-maui-graphics.py"));
+
+        Assert.Contains("Image.new(\"RGB\", (1024, 1024), NAVY[:3]).save(appicon_dir / \"appicon.png\"", generator, StringComparison.Ordinal);
+        Assert.Contains("foreground_path = find_src(", generator, StringComparison.Ordinal);
+        Assert.Contains("\"mobile/assets/adaptive-icon.png\"", generator, StringComparison.Ordinal);
+        Assert.Contains("fit_logo(foreground, 1024, 0.72, (0, 0, 0, 0))", generator, StringComparison.Ordinal);
+        Assert.DoesNotContain("fit_logo(icon, 1024, 0.92, NAVY)", generator, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Shell_header_uses_wordmark_only_without_repeating_the_app_mark()
+    {
+        var generator = File.ReadAllText(FindRepoFile("scripts/expand-maui-graphics.py"));
+
+        Assert.Contains("header_src = word_navy or word_black", generator, StringComparison.Ordinal);
+        Assert.Contains("Header wordmark", generator, StringComparison.Ordinal);
+        Assert.DoesNotContain("src = lockup or word_navy or word_black", generator, StringComparison.Ordinal);
+    }
+
     private static string FindRepoFile(string relative)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
