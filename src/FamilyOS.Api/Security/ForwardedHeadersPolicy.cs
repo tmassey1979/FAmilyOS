@@ -23,7 +23,7 @@ public static class ForwardedHeadersPolicy
 
         var knownProxies = configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>()
             ?? Array.Empty<string>();
-        foreach (var value in knownProxies)
+        foreach (var value in knownProxies.Where(value => !string.IsNullOrWhiteSpace(value)))
         {
             if (!IPAddress.TryParse(value, out var address))
                 throw new InvalidOperationException($"Forwarded header proxy '{value}' is not a valid IP address.");
@@ -32,7 +32,7 @@ public static class ForwardedHeadersPolicy
 
         var knownNetworks = configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>()
             ?? Array.Empty<string>();
-        foreach (var value in knownNetworks)
+        foreach (var value in knownNetworks.Where(value => !string.IsNullOrWhiteSpace(value)))
         {
             var parts = value.Split('/', StringSplitOptions.TrimEntries);
             if (parts.Length != 2
