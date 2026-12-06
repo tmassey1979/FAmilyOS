@@ -29,7 +29,7 @@ class PostgresBackupScriptsTests(unittest.TestCase):
         self.assertIn('familyos/monthly/${database}/${timestamp}.dump.age', script)
         self.assertIn("pg_dump --format=custom --no-owner --no-acl", script)
         self.assertIn('age --recipient "$BACKUP_AGE_RECIPIENT"', script)
-        self.assertIn('aws s3 cp - "$daily_uri"', script)
+        self.assertIn('aws s3 cp - "$staging_uri"', script)
         self.assertIn("head-object", script)
         self.assertNotIn("pg_dumpfile", script)
         self.assertNotIn("PGPASSWORD=", script)
@@ -56,7 +56,7 @@ class PostgresBackupScriptsTests(unittest.TestCase):
 
     def test_lifecycle_configuration_is_valid_json(self):
         lifecycle = json.loads((BACKUP_DIR / "s3-lifecycle.json").read_text(encoding="utf-8"))
-        self.assertEqual(2, len(lifecycle["Rules"]))
+        self.assertEqual(3, len(lifecycle["Rules"]))
         self.assertEqual("Enabled", lifecycle["Rules"][0]["Status"])
         self.assertEqual("Enabled", lifecycle["Rules"][1]["Status"])
 
