@@ -489,29 +489,11 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             DateTime? dueDate = task.DueDate;
             if (!dueDate.HasValue)
             {
-                var enteredDate = await DisplayPromptAsync(
-                    "Due date required",
-                    "This older task has no due date. Enter one as YYYY-MM-DD to assign it:",
-                    "Save date",
-                    "Cancel",
-                    "YYYY-MM-DD",
-                    initialValue: DateTime.Today.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-
-                if (string.IsNullOrWhiteSpace(enteredDate))
+                var selectedDate = await PickTaskDueDateAsync(DateTime.Today.AddDays(1), isRequired: true);
+                if (!selectedDate.HasValue)
                     return;
 
-                if (!DateTime.TryParseExact(
-                    enteredDate.Trim(),
-                    "yyyy-MM-dd",
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.None,
-                    out var parsedDate))
-                {
-                    await DisplayAlert("Invalid date", "Enter the date in YYYY-MM-DD format.", "OK");
-                    return;
-                }
-
-                dueDate = DateTime.SpecifyKind(parsedDate.Date.AddHours(17), DateTimeKind.Local).ToUniversalTime();
+                dueDate = selectedDate.Value;
                 await _tasks.UpdateDetailsAsync(task.Id, new UpdateTaskDetailsBody(DueDate: dueDate));
             }
 
