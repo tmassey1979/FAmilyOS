@@ -488,7 +488,22 @@ public class RequestCommandHandlers :
 
         plan.Commit(_current.MemberId!.Value);
 
-        var request = await _db.Requests.FirstOrDefaultAsync(r => r.Id == plan.RequestId, ct);
+        var request = await _db.Requests.FirstOrDefaultAsync(r =>
+            r.Id == plan.RequestId && r.FamilyId == _current.FamilyId, ct)
+            ?? throw new NotFoundException("Request", plan.RequestId);
+
+        foreach (var assigneeId in plan.Items
+                     .Where(item => item.IsSelected && item.AssigneeMemberId.HasValue)
+                     .Select(item => item.AssigneeMemberId!.Value)
+                     .Distinct())
+        {
+            var assigneeIsActiveInFamily = await _db.FamilyMembers.AnyAsync(member =>
+                member.Id == assigneeId
+                && member.FamilyId == _current.FamilyId
+                && member.IsActive, ct);
+            if (!assigneeIsActiveInFamily)
+                throw new NotFoundException("Family member", assigneeId);
+        }
         foreach (var item in plan.Items.Where(i => i.IsSelected))
         {
             switch (item.Type)
