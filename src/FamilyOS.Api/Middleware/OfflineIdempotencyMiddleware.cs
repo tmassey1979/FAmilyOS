@@ -166,9 +166,42 @@ public sealed class OfflineIdempotencyMiddleware
         }
     }
 
-    private static bool IsReplayableMutation(HttpRequest request) =>
-        (HttpMethods.IsPut(request.Method) || HttpMethods.IsDelete(request.Method))
-        && request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase);
+    private static bool IsReplayableMutation(HttpRequest request)
+    {
+        var isPut = HttpMethods.IsPut(request.Method);
+        var isDelete = HttpMethods.IsDelete(request.Method);
+        if (!isPut && !isDelete)
+            return false;
+
+        var segments = (request.Path.Value ?? string.Empty)
+            .Trim('/')
+            .Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length < 2 || !string.Equals(segments[0], "api", StringComparison.Ordinal))
+            return false;
+
+        if (segments.Length == 2 && segments[1] == "family")
+            return isPut;
+
+        if (segments.Length == 3 && segments[1] == "me"
+            && segments[2] is "profile" or "quiet-hours")
+            return isPut;
+
+        if (segments.Length == 3 && segments[1] == "tasks"
+            && Guid.TryParse(segments[2], out _))
+            return isPut || isDelete;
+
+        if (segments.Length == 4 && segments[1] == "tasks"
+            && Guid.TryParse(segments[2], out _) && segments[3] == "planned-times")
+            return isPut;
+
+        if (segments.Length == 3 && segments[1] == "requests"
+            && Guid.TryParse(segments[2], out _))
+            return isPut;
+
+        return segments.Length == 5 && isPut
+            && segments[1] == "family" && segments[2] == "members"
+            && Guid.TryParse(segments[3], out _) && segments[4] == "role";
+    }
 
     private static bool IsValidKey(string key) =>
         key.Length is > 0 and <= 128
