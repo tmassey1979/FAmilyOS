@@ -4,7 +4,7 @@ This adds a host-managed daily backup and an isolated restore-verification comma
 
 ## What it does
 
-- Runs `pg_dump -Fc` inside the existing PostgreSQL container.
+- Runs `pg_dump -Fc` inside the existing PostgreSQL container for both the FamilyOS and Keycloak databases (configurable with `BACKUP_DATABASES`).
 - Streams the dump through `age` directly to S3. Plaintext dumps are never written to the EC2 host.
 - Uses S3 server-side AES-256 encryption in addition to client-side age encryption.
 - Verifies each uploaded object with `head-object` and a non-zero content length.
@@ -75,10 +75,12 @@ Run this after the first successful backup and periodically thereafter:
 
 ```bash
 sudo BACKUP_AGE_IDENTITY_FILE=/etc/familyos/backup.agekey \
-  deploy/backup/restore-verify.sh
+  deploy/backup/restore-verify.sh familyos
+sudo BACKUP_AGE_IDENTITY_FILE=/etc/familyos/backup.agekey \
+  deploy/backup/restore-verify.sh keycloak
 ```
 
-Optionally pass a specific object URI:
+Optionally pass a specific object URI as the second argument:
 
 ```bash
 sudo BACKUP_AGE_IDENTITY_FILE=/etc/familyos/backup.agekey \
@@ -86,7 +88,7 @@ sudo BACKUP_AGE_IDENTITY_FILE=/etc/familyos/backup.agekey \
   s3://YOUR_BUCKET/familyos/daily/YYYYMMDDTHHMMSSZ.dump.age
 ```
 
-The script restores into a disposable PostgreSQL 16 container on an isolated Docker network, verifies that the `familyos` schema contains tables, reports elapsed time, and removes the temporary container. It does not modify the production database.
+The script restores the selected database into a disposable PostgreSQL 16 container on an isolated Docker network, verifies that the FamilyOS `familyos` schema or Keycloak `public` schema contains tables, reports elapsed time, and removes the temporary container. It does not modify the production database. Run it once for each configured database.
 
 ## Operational acceptance still required
 
