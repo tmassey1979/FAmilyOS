@@ -265,6 +265,7 @@ def build_from_mobile() -> int:
     lockup = find_src("mobile/assets/brand/logo-lockup-light.png")
 
     icon = Image.open(icon_path).convert("RGBA") if icon_path else None
+    foreground = Image.open(foreground_path).convert("RGBA") if foreground_path else icon
     splash_src = Image.open(splash_path).convert("RGBA") if splash_path else icon
 
     appicon_dir = MAUI_RES / "AppIcon"
