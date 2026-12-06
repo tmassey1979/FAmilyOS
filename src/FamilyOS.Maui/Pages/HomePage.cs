@@ -153,7 +153,7 @@ public sealed class HomePage : ContentPage
                 HorizontalOptions = LayoutOptions.Fill,
                 VerticalOptions = LayoutOptions.Center
             };
-            header.SetDynamicResource(Grid.BackgroundColorProperty, "BgSurface");
+            header.SetDynamicResource(Grid.BackgroundColorProperty, "HeroSurface");
             header.Add(logo, 0, 0);
             header.Add(_editToggle, 1, 0);
 
