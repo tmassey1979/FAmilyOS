@@ -15,6 +15,7 @@ public partial class App : Application
     private readonly MeApiClient _meApi;
     private readonly OfflineStore _offlineStore;
     private readonly FirebasePushNotificationRegistrationService _pushRegistration;
+    private readonly StartupPermissionService _startupPermissions;
     private OnboardingPage? _onboarding;
     private Window? _startupWindow;
 
@@ -24,7 +25,8 @@ public partial class App : Application
         IAuthSessionService auth,
         MeApiClient meApi,
         OfflineStore offlineStore,
-        FirebasePushNotificationRegistrationService pushRegistration)
+        FirebasePushNotificationRegistrationService pushRegistration,
+        StartupPermissionService startupPermissions)
     {
         _services = services;
         _diagnostics = diagnostics;
@@ -32,6 +34,7 @@ public partial class App : Application
         _meApi = meApi;
         _offlineStore = offlineStore;
         _pushRegistration = pushRegistration;
+        _startupPermissions = startupPermissions;
         _diagnostics.RecordCheckpoint("App constructor entered");
 
         try
@@ -148,6 +151,9 @@ public partial class App : Application
 
                 try
                 {
+                    _diagnostics.RecordCheckpoint("STARTUP device permission checks started");
+                    await _startupPermissions.RequestAtStartupAsync();
+                    _diagnostics.RecordCheckpoint("STARTUP device permission checks completed");
                     _diagnostics.RecordCheckpoint("STARTUP session restore started");
                     var offlineReady = await _offlineStore.InitializeAsync();
                     if (!offlineReady)
