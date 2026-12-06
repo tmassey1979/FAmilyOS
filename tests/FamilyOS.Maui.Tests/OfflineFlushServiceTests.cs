@@ -202,8 +202,28 @@ public sealed class OfflineFlushServiceTests
         var retained = Assert.Single(fixture.Store.GetQueue());
         Assert.Equal(1, retained.Attempts);
         Assert.NotNull(retained.NextAttemptAtUtc);
-        Assert.True(retained.NextAttemptAtUtc > DateTime.UtcNow);
+        Assert.True(retained.NextAttemptAtUtc!.Value > DateTime.UtcNow);
         Assert.Equal(0, handler.RequestCount);
+    }
+
+
+    [Theory]
+    [InlineData(1, 30)]
+    [InlineData(2, 60)]
+    [InlineData(3, 120)]
+    [InlineData(8, 3600)]
+    [InlineData(20, 3600)]
+    public void OfflineRetryPolicy_UsesBoundedExponentialDelay(int attempts, int expectedSeconds)
+    {
+        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), OfflineRetryPolicy.GetDelay(attempts));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void OfflineRetryPolicy_RejectsInvalidAttemptCounts(int attempts)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => OfflineRetryPolicy.GetDelay(attempts));
     }
 
     private sealed class FlushFixture
