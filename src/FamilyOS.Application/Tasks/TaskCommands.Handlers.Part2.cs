@@ -272,6 +272,17 @@ public partial class TaskCommandHandlers :
         if (task.RecurrenceDefinitionId is not Guid rid) return;
         var def = await _db.RecurrenceDefinitions.FirstOrDefaultAsync(r => r.Id == rid && r.FamilyId == _current.FamilyId, ct);
         if (def is null || !def.IsActive) return;
+
+        if (def.DefaultAssigneeMemberId is Guid defaultAssigneeId)
+        {
+            var assigneeIsActiveInFamily = await _db.FamilyMembers.AnyAsync(member =>
+                member.Id == defaultAssigneeId
+                && member.FamilyId == _current.FamilyId
+                && member.IsActive, ct);
+            if (!assigneeIsActiveInFamily)
+                def.SetDefaultAssignee(null);
+        }
+
         var next = def.GenerateInstance(_current.MemberId!.Value);
         _db.Tasks.Add(next);
         if (next.AssigneeMemberId is Guid aid && aid != _current.MemberId)
