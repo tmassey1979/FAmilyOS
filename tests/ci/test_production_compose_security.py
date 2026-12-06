@@ -42,11 +42,12 @@ class ProductionComposeSecurityTests(unittest.TestCase):
         )
         self.assertNotIn('AllowedHosts: "*"', self.compose)
 
-    def test_production_requires_an_explicit_trusted_proxy_network(self):
+    def test_missing_trusted_proxy_network_does_not_block_gitops_compose_loading(self):
         self.assertIn(
-            "ForwardedHeaders__KnownNetworks__0: ${FORWARDED_HEADERS_KNOWN_NETWORKS:?set FORWARDED_HEADERS_KNOWN_NETWORKS}",
+            "ForwardedHeaders__KnownNetworks__0: ${FORWARDED_HEADERS_KNOWN_NETWORKS:-}",
             self.compose,
         )
+        self.assertIn("FORWARDED_HEADERS_KNOWN_NETWORKS=", (REPOSITORY_ROOT / "deploy" / "familyos" / ".env.example").read_text(encoding="utf-8"))
 
     def test_base_appsettings_does_not_supply_a_production_keycloak_client(self):
         self.assertNotIn("Audience", self.app_settings.get("Keycloak", {}))
