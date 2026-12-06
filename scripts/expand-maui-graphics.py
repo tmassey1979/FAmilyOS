@@ -298,6 +298,45 @@ def build_from_mobile() -> int:
         print("  AppIcon transparent foreground placeholder")
     written += 2
 
+    # MAUI's current Android package did not contain launcher mipmap resources,
+    # even though the MauiIcon source files existed. Generate native Android
+    # launcher resources explicitly and point the manifest at them.
+    android_res = ROOT / "src" / "FamilyOS.Maui" / "Platforms" / "Android" / "Resources"
+    adaptive_dir = android_res / "mipmap-anydpi-v26"
+    foreground_dir = android_res / "drawable-nodpi"
+    values_dir = android_res / "values"
+    adaptive_dir.mkdir(parents=True, exist_ok=True)
+    foreground_dir.mkdir(parents=True, exist_ok=True)
+    values_dir.mkdir(parents=True, exist_ok=True)
+
+    launcher_foreground = Image.open(appicon_dir / "appicon_foreground.png").convert("RGBA")
+    launcher_foreground.save(foreground_dir / "familyos_launcher_foreground.png", optimize=True)
+    (adaptive_dir / "familyos_launcher.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\\n'
+        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\\n'
+        '    <background android:drawable="@color/familyos_launcher_background" />\\n'
+        '    <foreground android:drawable="@drawable/familyos_launcher_foreground" />\\n'
+        '</adaptive-icon>\\n',
+        encoding="utf-8",
+    )
+    (values_dir / "familyos_launcher_colors.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\\n'
+        '<resources><color name="familyos_launcher_background">#0F172A</color></resources>\\n',
+        encoding="utf-8",
+    )
+
+    # Pre-Android 8 devices require density-specific raster launcher icons.
+    launcher_background = Image.new("RGBA", (1024, 1024), NAVY)
+    launcher_background.alpha_composite(launcher_foreground)
+    for density, pixels in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+        density_dir = android_res / f"mipmap-{density}"
+        density_dir.mkdir(parents=True, exist_ok=True)
+        launcher_background.resize((pixels, pixels), Image.Resampling.LANCZOS).save(
+            density_dir / "familyos_launcher.png", optimize=True
+        )
+    written += 8
+    print("  Native Android adaptive + legacy launcher icons ready")
+
     if splash_src is not None:
         fit_logo(splash_src, 512, 0.55, (0, 0, 0, 0)).save(splash_dir / "splash.png", optimize=True)
     else:
