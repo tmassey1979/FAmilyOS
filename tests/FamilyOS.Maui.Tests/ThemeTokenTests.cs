@@ -272,6 +272,22 @@ public class ThemeTokenTests
         Assert.DoesNotContain("src = lockup or word_navy or word_black", generator, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Firebase_notifications_use_the_generated_FamilyOs_monochrome_icon()
+    {
+        var manifest = XDocument.Load(FindRepoFile("src/FamilyOS.Maui/Platforms/Android/AndroidManifest.xml"));
+        XNamespace android = "http://schemas.android.com/apk/res/android";
+        var metadata = manifest.Descendants("meta-data").FirstOrDefault(element =>
+            (string?)element.Attribute(android + "name") == "com.google.firebase.messaging.default_notification_icon");
+
+        Assert.NotNull(metadata);
+        Assert.Equal("@drawable/familyos_notification", (string?)metadata!.Attribute(android + "resource"));
+
+        var generator = File.ReadAllText(FindRepoFile("scripts/expand-maui-graphics.py"));
+        Assert.Contains("familyos_notification.png", generator, StringComparison.Ordinal);
+        Assert.Contains("notification_glyph = Image.new(\"RGBA\", notification_mark.size, (255, 255, 255, 0))", generator, StringComparison.Ordinal);
+    }
+
     private static string FindRepoFile(string relative)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
