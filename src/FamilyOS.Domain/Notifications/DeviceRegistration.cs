@@ -48,6 +48,22 @@ public class DeviceRegistration : Entity
         MarkUpdated();
     }
 
+    /// <summary>
+    /// Rebinds this installation token to the currently authenticated member.
+    /// A physical installation has one active notification recipient at a time.
+    /// </summary>
+    public void ReassignTo(Guid familyId, Guid memberId, string? platform = null, string? deviceName = null)
+    {
+        if (familyId == Guid.Empty)
+            throw new ArgumentException("Family ID is required.", nameof(familyId));
+        if (memberId == Guid.Empty)
+            throw new ArgumentException("Member ID is required.", nameof(memberId));
+
+        FamilyId = familyId;
+        MemberId = memberId;
+        Touch(platform, deviceName);
+    }
+
     public void Deactivate()
     {
         IsActive = false;
