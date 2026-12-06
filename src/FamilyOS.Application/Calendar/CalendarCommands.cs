@@ -56,6 +56,10 @@ public class CalendarCommandHandlers :
             && !await _db.Tasks.AnyAsync(t => t.Id == cmd.LinkedTaskId.Value && t.FamilyId == familyId, ct))
             throw new NotFoundException("Task", cmd.LinkedTaskId.Value);
 
+        if (cmd.LinkedRequestId.HasValue
+            && !await _db.Requests.AnyAsync(r => r.Id == cmd.LinkedRequestId.Value && r.FamilyId == familyId, ct))
+            throw new NotFoundException("Request", cmd.LinkedRequestId.Value);
+
         var ev = CalendarEvent.Create(
             familyId,
             cmd.Title,
