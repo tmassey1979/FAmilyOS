@@ -291,10 +291,12 @@ public class ThemeTokenTests
         Assert.Equal("@mipmap/familyos_launcher", (string?)application.Attribute(android + "icon"));
         Assert.Equal("@mipmap/familyos_launcher", (string?)application.Attribute(android + "roundIcon"));
 
-        var generator = File.ReadAllText(FindRepoFile("scripts/expand-maui-graphics.py"));
-        Assert.Contains("mipmap-anydpi-v26", generator, StringComparison.Ordinal);
-        Assert.Contains("familyos_launcher_foreground.png", generator, StringComparison.Ordinal);
-        Assert.Contains("Pre-Android 8 devices require density-specific raster launcher icons", generator, StringComparison.Ordinal);
+        var stagingScript = File.ReadAllText(FindRepoFile("scripts/stage-maui-brand-assets.sh"));
+        Assert.Contains("mipmap-anydpi-v26", stagingScript, StringComparison.Ordinal);
+        Assert.Contains("familyos_launcher_foreground.png", stagingScript, StringComparison.Ordinal);
+        Assert.Contains("mipmap-xxxhdpi/familyos_launcher.png", stagingScript, StringComparison.Ordinal);
+        Assert.Contains("familyos_launcher_background", stagingScript, StringComparison.Ordinal);
+        Assert.Contains("Validated FamilyOS adaptive and legacy Android launcher resources.", stagingScript, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -308,10 +310,13 @@ public class ThemeTokenTests
         Assert.NotNull(metadata);
         Assert.Equal("@drawable/familyos_notification", (string?)metadata!.Attribute(android + "resource"));
 
-        var generator = File.ReadAllText(FindRepoFile("scripts/expand-maui-graphics.py"));
-        Assert.Contains("familyos_notification.png", generator, StringComparison.Ordinal);
-        Assert.Contains("android_drawable_dir / \"familyos_notification.png\"", generator, StringComparison.Ordinal);
-        Assert.Contains("notification_glyph = Image.new(\"RGBA\", notification_mark.size, (255, 255, 255, 0))", generator, StringComparison.Ordinal);
+        var notificationDrawable = FindRepoFile("src/FamilyOS.Maui/Platforms/Android/Resources/drawable/familyos_notification.xml");
+        Assert.True(File.Exists(notificationDrawable));
+        var drawable = XDocument.Load(notificationDrawable);
+        Assert.Equal("vector", drawable.Root?.Name.LocalName);
+        Assert.Contains(drawable.Descendants(), element =>
+            element.Name.LocalName == "path" &&
+            (string?)element.Attribute(XName.Get("fillColor", "http://schemas.android.com/apk/res/android")) == "#FFFFFFFF");
     }
 
     private static string FindRepoFile(string relative)

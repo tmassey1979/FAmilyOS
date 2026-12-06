@@ -282,6 +282,71 @@ for raw in sys.argv[1:]:
     print(f"validated {path} ({width}x{height}, {len(data)} bytes)")
 PY
 
+
+# AndroidManifest.xml explicitly references @mipmap/familyos_launcher. MAUI's
+# MauiIcon pipeline does not reliably emit this custom name in CI, so stage the
+# adaptive icon and legacy density resources from the exact foreground used by
+# the app icon before dotnet publish runs.
+ANDROID_RES="$ROOT/src/FamilyOS.Maui/Platforms/Android/Resources"
+ADAPTIVE_DIR="$ANDROID_RES/mipmap-anydpi-v26"
+FOREGROUND_DIR="$ANDROID_RES/drawable-nodpi"
+VALUES_DIR="$ANDROID_RES/values"
+mkdir -p "$ADAPTIVE_DIR" "$FOREGROUND_DIR" "$VALUES_DIR"
+
+cp "$APPICON_DIR/appicon_foreground.png" "$FOREGROUND_DIR/familyos_launcher_foreground.png"
+
+cat > "$ADAPTIVE_DIR/familyos_launcher.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/familyos_launcher_background" />
+    <foreground android:drawable="@drawable/familyos_launcher_foreground" />
+</adaptive-icon>
+XML
+
+cat > "$VALUES_DIR/familyos_launcher_colors.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="familyos_launcher_background">#0F172A</color>
+</resources>
+XML
+
+python3 - "$APPICON_DIR/appicon_foreground.png" "$ANDROID_RES" <<'PY'
+import sys
+from pathlib import Path
+from PIL import Image
+
+foreground_path = Path(sys.argv[1])
+android_res = Path(sys.argv[2])
+foreground = Image.open(foreground_path).convert("RGBA")
+background = Image.new("RGBA", foreground.size, (15, 23, 42, 255))
+launcher = Image.alpha_composite(background, foreground)
+
+# Android 7 and earlier use density-specific raster launcher resources.
+for density, pixels in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+    density_dir = android_res / f"mipmap-{density}"
+    density_dir.mkdir(parents=True, exist_ok=True)
+    launcher.resize((pixels, pixels), Image.Resampling.LANCZOS).save(
+        density_dir / "familyos_launcher.png", format="PNG", optimize=True
+    )
+    print(f"staged {density_dir / 'familyos_launcher.png'}")
+PY
+
+for resource in \
+  "$ADAPTIVE_DIR/familyos_launcher.xml" \
+  "$FOREGROUND_DIR/familyos_launcher_foreground.png" \
+  "$VALUES_DIR/familyos_launcher_colors.xml" \
+  "$ANDROID_RES/mipmap-mdpi/familyos_launcher.png" \
+  "$ANDROID_RES/mipmap-hdpi/familyos_launcher.png" \
+  "$ANDROID_RES/mipmap-xhdpi/familyos_launcher.png" \
+  "$ANDROID_RES/mipmap-xxhdpi/familyos_launcher.png" \
+  "$ANDROID_RES/mipmap-xxxhdpi/familyos_launcher.png"; do
+  if [[ ! -s "$resource" ]]; then
+    echo "::error::Android launcher resource was not staged: $resource"
+    exit 1
+  fi
+done
+echo "Validated FamilyOS adaptive and legacy Android launcher resources."
+
 python3 "$ROOT/scripts/generate-maui-menu-icons.py"
 
 echo "Staged MAUI brand + menu assets:"
