@@ -18,15 +18,22 @@ public sealed class PendingInviteLinkService
             || !uri.IsAbsoluteUri
             || !string.Equals(uri.Scheme, Scheme, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(uri.Host, InviteHost, StringComparison.OrdinalIgnoreCase)
+            || !string.IsNullOrEmpty(uri.UserInfo)
             || !string.IsNullOrEmpty(uri.Query)
             || !string.IsNullOrEmpty(uri.Fragment))
             return false;
 
-        var path = Uri.UnescapeDataString(uri.AbsolutePath).Trim('/');
-        if (path.Length != 8 || path.Any(character => !AllowedCodeCharacters.Contains(char.ToUpperInvariant(character))))
+        // Require one literal path segment. Do not normalize encoded separators or
+        // accept extra slashes; invite codes are generated from this exact alphabet.
+        var absolutePath = uri.AbsolutePath;
+        if (absolutePath.Length != 9 || absolutePath[0] != '/')
             return false;
 
-        PendingInviteCode = path.ToUpperInvariant();
+        var code = absolutePath[1..];
+        if (code.Any(character => !AllowedCodeCharacters.Contains(char.ToUpperInvariant(character))))
+            return false;
+
+        PendingInviteCode = code.ToUpperInvariant();
         return true;
     }
 
