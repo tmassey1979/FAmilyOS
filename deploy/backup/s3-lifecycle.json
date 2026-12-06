@@ -1,0 +1,28 @@
+{
+  "Rules": [
+    {
+      "ID": "familyos-staging-retention",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "familyos/staging/" },
+      "Expiration": { "Days": 7 },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 7 },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+    },
+    {
+      "ID": "familyos-daily-retention",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "familyos/daily/" },
+      "Expiration": { "Days": 35 },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 35 },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 7 }
+    },
+    {
+      "ID": "familyos-monthly-retention",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "familyos/monthly/" },
+      "Expiration": { "Days": 400 },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 400 },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 7 }
+    }
+  ]
+}
