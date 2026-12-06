@@ -37,6 +37,38 @@ public class DeviceRegistrationTests
     }
 
     [Fact]
+    public void ReassignTo_moves_installation_to_the_current_member_and_household()
+    {
+        var originalFamily = Guid.NewGuid();
+        var originalMember = Guid.NewGuid();
+        var nextFamily = Guid.NewGuid();
+        var nextMember = Guid.NewGuid();
+        var registration = DeviceRegistration.Create(
+            originalFamily, originalMember, "fcm-token", "android", "Old device name");
+
+        registration.ReassignTo(nextFamily, nextMember, "ios", "Current device");
+
+        registration.FamilyId.Should().Be(nextFamily);
+        registration.MemberId.Should().Be(nextMember);
+        registration.Token.Should().Be("fcm-token");
+        registration.Platform.Should().Be("ios");
+        registration.DeviceName.Should().Be("Current device");
+        registration.IsActive.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ReassignTo_rejects_empty_family_or_member_ids()
+    {
+        var registration = DeviceRegistration.Create(Guid.NewGuid(), Guid.NewGuid(), "fcm-token", "android");
+
+        var emptyFamily = () => registration.ReassignTo(Guid.Empty, Guid.NewGuid());
+        var emptyMember = () => registration.ReassignTo(Guid.NewGuid(), Guid.Empty);
+
+        emptyFamily.Should().Throw<ArgumentException>();
+        emptyMember.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
     public void Deactivate_sets_inactive()
     {
         var d = DeviceRegistration.Create(Guid.NewGuid(), Guid.NewGuid(), "token-1", "ios");
