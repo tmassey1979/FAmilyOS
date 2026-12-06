@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using Xunit;
 
 namespace FamilyOS.Maui.Tests;
@@ -65,6 +66,31 @@ public class ThemeTokenTests
         Assert.Equal(AuroraDarkColors["danger"], MauiDarkSemantic["AccentDanger"]);
         Assert.Equal(AuroraDarkColors["success"], MauiDarkSemantic["AccentSuccess"]);
         Assert.Equal(AuroraDarkColors["warning"], MauiDarkSemantic["AccentWarning"]);
+    }
+
+    [Fact]
+    public void Family_friendly_light_palette_uses_expected_brand_colors()
+    {
+        var path = FindRepoFile("src/FamilyOS.Maui/Resources/Themes/LightTheme.xaml");
+        var xaml = File.ReadAllText(path);
+        Assert.Contains("x:Key=\"BgPage\">#FFF7EF", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"AccentPrimary\">#C94B40", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"AccentSecondary\">#087F75", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"BgGlow\">#FFF0E8", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Palette_resource_keys_are_unique()
+    {
+        var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Colors.xaml");
+        var document = XDocument.Load(path);
+        XNamespace x = "http://schemas.microsoft.com/winfx/2009/xaml";
+        var keys = document.Descendants()
+            .Attributes(x + "Key")
+            .Select(attribute => attribute.Value)
+            .ToArray();
+
+        Assert.Equal(keys.Length, keys.Distinct(StringComparer.Ordinal).Count());
     }
 
     [Fact]
