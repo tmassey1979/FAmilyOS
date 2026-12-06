@@ -25,8 +25,8 @@ public sealed class HomePage : ContentPage
         LineBreakMode = LineBreakMode.WordWrap
     };
     private readonly Label _roleHint = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
-    private readonly Label _welcomeFamilyName = new() { FontSize = 14, LineBreakMode = LineBreakMode.WordWrap };
-    private readonly Label _welcomePeople = new() { FontSize = 11, FontAttributes = FontAttributes.Bold };
+    private readonly Label _welcomeFamilyName = new() { Text = "Your family, all in one place.", FontSize = 14, LineBreakMode = LineBreakMode.WordWrap };
+    private readonly Label _welcomePeople = new() { Text = "Your family space is ready", FontSize = 11, FontAttributes = FontAttributes.Bold };
     private readonly VerticalStackLayout _nextUpHost = new() { Spacing = 8 };
     private readonly Grid _statsGrid = new()
     {
@@ -379,6 +379,7 @@ public sealed class HomePage : ContentPage
         _statsGrid.Children.Clear();
         _moduleGrid.Children.Clear();
         _members.Children.Clear();
+        BindWelcomeSummary(null);
     }
 
     private void BindWelcomeSummary(FamilyDto? family)
