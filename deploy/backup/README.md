@@ -27,7 +27,7 @@ This adds a host-managed daily backup and an isolated restore-verification comma
      --bucket YOUR_BUCKET \
      --lifecycle-configuration file://deploy/backup/s3-lifecycle.json
    ```
-   It keeps daily backups for 35 days and monthly copies for 400 days, including noncurrent versions.
+   It expires incomplete/staged uploads after 7 days, keeps daily backups for 35 days, and monthly copies for 400 days, including noncurrent versions.
 
 ## One-time age key setup
 
