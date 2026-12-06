@@ -4,11 +4,8 @@ using Xunit;
 
 namespace FamilyOS.Api.Tests.Integration;
 
-public sealed class OfflineIdempotencyIntegrationTests : IClassFixture<FamilyOsApiFactory>
+public sealed partial class TenantIsolationIntegrationTests
 {
-    private readonly FamilyOsApiFactory _factory;
-
-    public OfflineIdempotencyIntegrationTests(FamilyOsApiFactory factory) => _factory = factory;
 
     [Fact]
     public async Task Replaying_same_mutation_returns_original_response_and_different_payload_conflicts()
