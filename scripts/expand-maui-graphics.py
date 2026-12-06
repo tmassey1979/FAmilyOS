@@ -312,16 +312,16 @@ def build_from_mobile() -> int:
     launcher_foreground = Image.open(appicon_dir / "appicon_foreground.png").convert("RGBA")
     launcher_foreground.save(foreground_dir / "familyos_launcher_foreground.png", optimize=True)
     (adaptive_dir / "familyos_launcher.xml").write_text(
-        '<?xml version="1.0" encoding="utf-8"?>\\n'
-        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\\n'
-        '    <background android:drawable="@color/familyos_launcher_background" />\\n'
-        '    <foreground android:drawable="@drawable/familyos_launcher_foreground" />\\n'
-        '</adaptive-icon>\\n',
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <background android:drawable="@color/familyos_launcher_background" />\n'
+        '    <foreground android:drawable="@drawable/familyos_launcher_foreground" />\n'
+        '</adaptive-icon>\n',
         encoding="utf-8",
     )
     (values_dir / "familyos_launcher_colors.xml").write_text(
-        '<?xml version="1.0" encoding="utf-8"?>\\n'
-        '<resources><color name="familyos_launcher_background">#0F172A</color></resources>\\n',
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<resources><color name="familyos_launcher_background">#0F172A</color></resources>\n',
         encoding="utf-8",
     )
 
