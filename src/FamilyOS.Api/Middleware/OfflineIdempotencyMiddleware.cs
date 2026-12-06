@@ -66,7 +66,7 @@ public sealed class OfflineIdempotencyMiddleware
 
         var requestBytes = requestBuffer.ToArray();
         context.Request.Body.Position = 0;
-        var requestPath = context.Request.Path + context.Request.QueryString;
+        var requestPath = context.Request.Path.ToString() + context.Request.QueryString.ToString();
         if (requestPath.Length > 1024)
         {
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
