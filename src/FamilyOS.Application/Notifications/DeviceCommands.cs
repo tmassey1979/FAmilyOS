@@ -41,13 +41,24 @@ public class DeviceHandlers :
         if (!_current.IsAuthenticated || !_current.FamilyId.HasValue || !_current.MemberId.HasValue)
             throw new ForbiddenException("Not authenticated.");
 
+        if (string.IsNullOrWhiteSpace(cmd.Token))
+            throw new ArgumentException("Device token is required.", nameof(cmd.Token));
+
         var token = cmd.Token.Trim();
+        // The database enforces global token uniqueness. Look up by token alone:
+        // an installation that signs into another member/household must transfer
+        // its notification ownership instead of retaining a stale recipient or
+        // failing on the unique index.
         var existing = await _db.DeviceRegistrations
-            .FirstOrDefaultAsync(d => d.Token == token && d.FamilyId == _current.FamilyId, ct);
+            .FirstOrDefaultAsync(d => d.Token == token, ct);
 
         if (existing is not null)
         {
-            existing.Touch(cmd.Platform, cmd.DeviceName);
+            existing.ReassignTo(
+                _current.FamilyId.Value,
+                _current.MemberId.Value,
+                cmd.Platform,
+                cmd.DeviceName);
             await _db.SaveChangesAsync(ct);
             return ToDto(existing);
         }
