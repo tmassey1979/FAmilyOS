@@ -77,6 +77,9 @@ public sealed class FirebasePushNotificationSender : IPushNotificationSender
                 var response = await _messaging.SendEachForMulticastAsync(message, ct);
                 sentCount += response.SuccessCount;
 
+                if (IsTestNotification(data) && response.SuccessCount == 0 && response.FailureCount > 0)
+                    throw new InvalidOperationException("Firebase rejected the test notification for every registered device.");
+
                 for (var index = 0; index < response.Responses.Count; index++)
                 {
                     var exception = response.Responses[index].Exception;
@@ -91,6 +94,9 @@ public sealed class FirebasePushNotificationSender : IPushNotificationSender
             }
             catch (FirebaseMessagingException ex)
             {
+                if (IsTestNotification(data))
+                    throw;
+
                 _logger.LogWarning(ex, "Firebase rejected a push batch for {DeviceCount} device(s)", batch.Length);
             }
         }
@@ -106,4 +112,9 @@ public sealed class FirebasePushNotificationSender : IPushNotificationSender
             sentCount,
             invalidRegistrations.Count);
     }
+
+    private static bool IsTestNotification(IReadOnlyDictionary<string, string>? data) =>
+        data is not null
+        && data.TryGetValue("type", out var type)
+        && string.Equals(type, "notification_test", StringComparison.Ordinal);
 }
