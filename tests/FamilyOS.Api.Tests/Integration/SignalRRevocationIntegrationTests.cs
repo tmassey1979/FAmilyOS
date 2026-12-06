@@ -33,31 +33,57 @@ public sealed partial class TenantIsolationIntegrationTests
         await using (ownerConnection)
         await using (memberConnection)
         {
-            var ownerMessage = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var memberMessage = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-            using var ownerSubscription = ownerConnection.On<JsonElement>(
-                "messageReceived", message => ownerMessage.TrySetResult(message));
-            using var memberSubscription = memberConnection.On<JsonElement>(
-                "messageReceived", message => memberMessage.TrySetResult(message));
+            var ownerFirstMessage = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var ownerSecondMessage = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var memberFirstMessage = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var memberSecondMessage = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var ownerMessageCount = 0;
+            var memberMessageCount = 0;
+            using var ownerSubscription = ownerConnection.On<JsonElement>("messageReceived", message =>
+            {
+                if (Interlocked.Increment(ref ownerMessageCount) == 1)
+                    ownerFirstMessage.TrySetResult(message);
+                else
+                    ownerSecondMessage.TrySetResult(message);
+            });
+            using var memberSubscription = memberConnection.On<JsonElement>("messageReceived", message =>
+            {
+                if (Interlocked.Increment(ref memberMessageCount) == 1)
+                    memberFirstMessage.TrySetResult(message);
+                else
+                    memberSecondMessage.TrySetResult(message);
+            });
 
             await Task.WhenAll(ownerConnection.StartAsync(), memberConnection.StartAsync());
+            Assert.Equal(HubConnectionState.Connected, ownerConnection.State);
+            Assert.Equal(HubConnectionState.Connected, memberConnection.State);
+
+            // Prove both long-lived connections are receiving before changing membership.
+            var firstSend = await owner.PostAsJsonAsync("/api/chat/messages", new
+            {
+                body = "The active member should receive this first message."
+            });
+            Assert.Equal(HttpStatusCode.OK, firstSend.StatusCode);
+            await ownerFirstMessage.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            await memberFirstMessage.Task.WaitAsync(TimeSpan.FromSeconds(8));
 
             var deactivate = await owner.PostAsync($"/api/family/members/{memberId:D}/deactivate", content: null);
             Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
 
-            var send = await owner.PostAsJsonAsync("/api/chat/messages", new
+            var secondSend = await owner.PostAsJsonAsync("/api/chat/messages", new
             {
                 body = "This message must not reach the deactivated member."
             });
-            Assert.Equal(HttpStatusCode.OK, send.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, secondSend.StatusCode);
 
-            var deliveredToOwner = await ownerMessage.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            var deliveredToOwner = await ownerSecondMessage.Task.WaitAsync(TimeSpan.FromSeconds(8));
             Assert.Equal("This message must not reach the deactivated member.",
                 deliveredToOwner.GetProperty("body").GetString());
 
             Assert.Equal(HubConnectionState.Connected, memberConnection.State);
             await Task.Delay(1000);
-            Assert.False(memberMessage.Task.IsCompleted,
+            Assert.Equal(1, memberMessageCount);
+            Assert.False(memberSecondMessage.Task.IsCompleted,
                 "A connection that was already open received a message after its member was deactivated.");
         }
     }
