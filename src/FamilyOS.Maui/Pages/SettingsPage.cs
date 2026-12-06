@@ -9,6 +9,7 @@ public sealed class SettingsPage : ContentPage
 {
     private readonly MeApiClient _me;
     private readonly FamilyApiClient _family;
+    private readonly NotificationsApiClient _notifications;
     private readonly IThemeService _theme;
     private readonly Picker _themePreference = new() { Title = "Choose appearance" };
     private readonly Label _account = new() { FontSize = 14 };
@@ -32,6 +33,7 @@ public sealed class SettingsPage : ContentPage
     private readonly Button _googleConnect = new() { Text = "Connect Google Calendar" };
     private readonly Button _googleSync = new() { Text = "Sync now" };
     private readonly Button _googleDisconnect = new() { Text = "Disconnect" };
+    private readonly Button _sendTestNotification = new() { Text = "Send test notification" };
     private readonly Switch _enabled = new();
     private readonly TimePicker _start = new() { Time = new TimeSpan(22, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
     private readonly TimePicker _end = new() { Time = new TimeSpan(7, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
@@ -45,11 +47,12 @@ public sealed class SettingsPage : ContentPage
     private const bool IsDebugBuild = false;
 #endif
 
-    public SettingsPage(MeApiClient me, FamilyApiClient family, IThemeService theme)
+    public SettingsPage(MeApiClient me, FamilyApiClient family, IThemeService theme, NotificationsApiClient notifications)
     {
         _me = me;
         _family = family;
         _theme = theme;
+        _notifications = notifications;
         Title = "Settings";
         _save.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         _resetFamily.Clicked += async (_, _) => await ResetFamilyAsync();
@@ -60,6 +63,8 @@ public sealed class SettingsPage : ContentPage
         _googleConnect.Clicked += async (_, _) => await ConnectGoogleCalendarAsync();
         _googleSync.Clicked += async (_, _) => await SyncGoogleCalendarAsync();
         _googleDisconnect.Clicked += async (_, _) => await DisconnectGoogleCalendarAsync();
+        _sendTestNotification.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        _sendTestNotification.Clicked += async (_, _) => await SendTestNotificationAsync();
         _themePreference.ItemsSource = SettingsThemePreferencePolicy.Options.ToList();
         _themePreference.SelectedIndex = SettingsThemePreferencePolicy.GetSelectedIndex(_theme.Preference.ToString());
         _themePreference.SelectedIndexChanged += (_, _) =>
@@ -130,6 +135,15 @@ public sealed class SettingsPage : ContentPage
             false,
             _googleStatus,
             new HorizontalStackLayout { Spacing = 8, Children = { _googleConnect, _googleSync, _googleDisconnect } });
+        var notificationCard = Card("Push notifications", new VerticalStackLayout
+        {
+            Spacing = 8,
+            Children =
+            {
+                new Label { Text = "Send a test push notification to this account's registered devices. Your phone must have notification permission enabled.", FontSize = 13 },
+                _sendTestNotification
+            }
+        });
         var resetHeading = new Label { Text = "Reset family data", FontSize = 18, FontAttributes = FontAttributes.Bold };
         resetHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
         var resetCard = new Border
@@ -156,7 +170,7 @@ public sealed class SettingsPage : ContentPage
                 {
                     Padding = new Thickness(18, 12),
                     Spacing = 14,
-                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, resetCard }
+                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, notificationCard, resetCard }
                 }
             },
             Command = new Command(async () => await LoadAsync())
@@ -335,6 +349,38 @@ public sealed class SettingsPage : ContentPage
         }
         catch (Exception ex) { _status.Text = ex is FamilyApiException ? ex.Message : "Could not disconnect Google Calendar."; }
         finally { _busy = false; _googleDisconnect.IsEnabled = true; }
+    }
+
+    private async Task SendTestNotificationAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        _sendTestNotification.IsEnabled = false;
+        _status.Text = "Sending test notification…";
+        try
+        {
+            var result = await _notifications.SendTestNotificationAsync();
+            _status.Text = result.Sent
+                ? "Test notification sent. Check your notification shade."
+                : "FamilyOS did not confirm the test notification.";
+        }
+        catch (FamilyApiException ex)
+        {
+            _status.Text = ex.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _status.Text = "FamilyOS could not be reached. Check your connection.";
+        }
+        catch (Exception)
+        {
+            _status.Text = "Could not send the test notification. Try again.";
+        }
+        finally
+        {
+            _busy = false;
+            _sendTestNotification.IsEnabled = true;
+        }
     }
 
     private async Task ResetFamilyAsync()

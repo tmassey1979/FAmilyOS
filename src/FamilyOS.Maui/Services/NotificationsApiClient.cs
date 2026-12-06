@@ -41,6 +41,9 @@ public sealed class NotificationsApiClient
             JsonContent.Create(new RegisterNotificationDeviceRequest(token, platform, deviceName)),
             ct);
 
+    public Task<TestNotificationResult> SendTestNotificationAsync(CancellationToken ct = default)
+        => SendAsync<TestNotificationResult>(HttpMethod.Post, "api/notifications/test", null, ct);
+
     public Task UnregisterDeviceAsync(string token, CancellationToken ct = default)
         => SendNoContentAsync(
             HttpMethod.Delete,
@@ -98,5 +101,7 @@ public sealed record FamilyNotificationDto(
     string? RelatedEntityType, bool IsRead, DateTime? ReadAtUtc, DateTime CreatedAtUtc);
 
 public sealed record MarkNotificationsReadDto(int Marked);
+
+public sealed record TestNotificationResult(bool Sent);
 
 public sealed record RegisterNotificationDeviceRequest(string Token, string Platform, string? DeviceName);
