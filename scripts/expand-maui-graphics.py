@@ -391,7 +391,6 @@ def build_from_mobile() -> int:
         notification_glyph,
         ((96 - notification_glyph.width) // 2, (96 - notification_glyph.height) // 2),
     )
-    notification_canvas.save(images_dir / "familyos_notification.png", optimize=True)
     # Android native notification builders resolve Resource.Drawable identifiers
     # from Platforms/Android/Resources/drawable, not MAUI's generated image set.
     android_drawable_dir = ROOT / "src" / "FamilyOS.Maui" / "Platforms" / "Android" / "Resources" / "drawable"
