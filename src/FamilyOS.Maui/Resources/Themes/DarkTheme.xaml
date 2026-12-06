@@ -13,7 +13,7 @@
     <Color x:Key="TextPrimary">#FFF7EF</Color>
     <Color x:Key="TextMuted">#C2C8C9</Color>
     <Color x:Key="TextSecondary">#E0E4DF</Color>
-    <Color x:Key="TextOnAccent">#FFFFFF</Color>
+    <Color x:Key="TextOnAccent">#252B32</Color>
     <Color x:Key="AccentPrimary">#FF8A73</Color>
     <Color x:Key="AccentSecondary">#62CDBA</Color>
     <Color x:Key="AccentGlow">#79C7DB</Color>
