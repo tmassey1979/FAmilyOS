@@ -78,16 +78,42 @@ public class ThemeTokenTests
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Resources/Themes/LightTheme.xaml");
         var xaml = File.ReadAllText(path);
-        Assert.Contains("x:Key=\"BgPage\">#E9EDF2", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"BgPage\">#FFF7EF", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"BgSurface\">#FFFFFF", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"BgInset\">#E1E7EE", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"BgInset\">#E5F0EC", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"HeroSurface\">#183F49", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"AccentPrimary\">#D94336", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"AccentPrimary\">#C94B40", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"AccentSecondary\">#087F75", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"BgGlow\">#E3EAF2", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"BgGlow\">#FFF0E8", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
+    [Fact]
+    public void App_starts_with_the_light_theme_dictionary()
+    {
+        var path = FindRepoFile("src/FamilyOS.Maui/App.xaml");
+        var xaml = File.ReadAllText(path);
+        Assert.Contains("Resources/Themes/LightTheme.xaml", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Resources/Themes/DarkTheme.xaml", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Page_background_tracks_the_active_runtime_theme_resource()
+    {
+        var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Styles.xaml");
+        var xaml = File.ReadAllText(path);
+        Assert.Contains("Value=\"{DynamicResource BgPage}\"", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Runtime_light_palette_matches_the_original_light_canvas()
+    {
+        var path = FindRepoFile("src/FamilyOS.Maui/Services/ThemeService.cs");
+        var source = File.ReadAllText(path);
+        Assert.Contains("[\"BgPage\"] = Color.FromArgb(\"#FFF7EF\")", source, StringComparison.Ordinal);
+        Assert.Contains("[\"BgSurface\"] = Color.FromArgb(\"#FFFFFF\")", source, StringComparison.Ordinal);
+    }
+
     public void Palette_resource_keys_are_unique()
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Colors.xaml");
