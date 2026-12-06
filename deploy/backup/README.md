@@ -49,6 +49,7 @@ Copy the printed `age1...` public recipient into `BACKUP_AGE_RECIPIENT`. Keep th
 Set these values in `deploy/familyos/.env` (or the equivalent host environment file):
 
 - `BACKUP_POSTGRES_CONTAINER`: actual running PostgreSQL container name (default Compose name: `familyos-postgres-1`; verify with `docker ps`).
+- `BACKUP_DATABASES`: comma-separated databases to protect; default `familyos,keycloak`.
 - `BACKUP_S3_BUCKET`: private S3 bucket name.
 - `BACKUP_AGE_RECIPIENT`: public age recipient.
 - `AWS_REGION`: bucket region.
