@@ -310,6 +310,7 @@ public class ThemeTokenTests
 
         var generator = File.ReadAllText(FindRepoFile("scripts/expand-maui-graphics.py"));
         Assert.Contains("familyos_notification.png", generator, StringComparison.Ordinal);
+        Assert.Contains('android_drawable_dir / "familyos_notification.png"', generator, StringComparison.Ordinal);
         Assert.Contains("notification_glyph = Image.new(\"RGBA\", notification_mark.size, (255, 255, 255, 0))", generator, StringComparison.Ordinal);
     }
 
