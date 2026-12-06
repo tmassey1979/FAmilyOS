@@ -3,7 +3,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
-    <!-- FamilyOS: warm, lively accents with friendly pastel surfaces. -->
+    <!-- Brand accents and neutral palette aliases. Semantic surfaces live in theme dictionaries. -->
     <Color x:Key="PaletteCoral">#C94B40</Color>
     <Color x:Key="PaletteSunshine">#F3B64B</Color>
     <Color x:Key="PaletteMint">#087F75</Color>
@@ -12,7 +12,7 @@
     <Color x:Key="PalettePeach">#FFF0E8</Color>
     <Color x:Key="PaletteInk">#293746</Color>
     <Color x:Key="PaletteWhite">#FFFFFF</Color>
-    <Color x:Key="PaletteSlate50">#FFF7EF</Color>
+    <Color x:Key="PaletteSlate50">#F2F5F8</Color>
     <Color x:Key="PaletteSlate400">#687786</Color>
     <Color x:Key="PaletteVoid">#252B32</Color>
     <Color x:Key="PaletteNavy950">#303943</Color>
@@ -27,10 +27,10 @@
     <Color x:Key="PaletteRose400">#FF8A98</Color>
     <Color x:Key="PaletteEmerald400">#75D1A0</Color>
     <Color x:Key="PaletteAmber400">#F3C36F</Color>
-    <Color x:Key="PaletteCoolPage">#FFF7EF</Color>
+    <Color x:Key="PaletteCoolPage">#E9EDF2</Color>
     <Color x:Key="PaletteCoolSurface">#FFFFFF</Color>
-    <Color x:Key="PaletteCoolAlt">#EAF7F2</Color>
-    <Color x:Key="PaletteBorderLight">#F0DCCF</Color>
+    <Color x:Key="PaletteCoolAlt">#E1E7EE</Color>
+    <Color x:Key="PaletteBorderLight">#D3DCE6</Color>
     <Color x:Key="PaletteScrimLight">#29374666</Color>
     <Color x:Key="PaletteScrimDark">#111820AA</Color>
 
@@ -38,9 +38,9 @@
     <Color x:Key="PaletteSky400">#79C7DB</Color>
     <Color x:Key="PaletteRed400">#FF8A98</Color>
     <Color x:Key="PaletteGreen400">#75D1A0</Color>
-    <Color x:Key="PaletteCream">#FFF7EF</Color>
+    <Color x:Key="PaletteCream">#E9EDF2</Color>
     <Color x:Key="PaletteNavyText">#293746</Color>
     <Color x:Key="PaletteSlate500">#687786</Color>
-    <Color x:Key="PaletteCreamAlt">#EAF7F2</Color>
+    <Color x:Key="PaletteCreamAlt">#E1E7EE</Color>
 
 </ResourceDictionary>
