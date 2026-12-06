@@ -117,6 +117,7 @@ public static class MauiProgram
         builder.Services.AddTransient<FinanceEnvelopesPage>();
         builder.Services.AddTransient<FinanceBillsPage>();
         builder.Services.AddTransient<SettingsPage>();
+        builder.Services.AddTransient<PendingChangesPage>();
         // Shell routes resolve page types through the MAUI service provider.
         builder.Services.AddTransient<StartupDiagnosticsPage>();
         builder.Services.AddTransient<AccessTokenPage>();
