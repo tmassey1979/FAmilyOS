@@ -7,6 +7,7 @@ namespace FamilyOS.Maui.Services.Offline;
 public sealed class OfflineQueueingHandler : DelegatingHandler
 {
     public const string ReplayBypassHeader = "X-FamilyOS-Offline-Replay";
+    public const string IdempotencyHeader = "Idempotency-Key";
     private readonly OfflineStore _store;
     private readonly Uri _apiBaseUri;
 
@@ -26,29 +27,36 @@ public sealed class OfflineQueueingHandler : DelegatingHandler
             || !HasSupportedContent(request.Content))
             return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
+        var idempotencyKey = request.Headers.TryGetValues(IdempotencyHeader, out var existingKeys)
+            ? existingKeys.FirstOrDefault()
+            : null;
+        idempotencyKey ??= Guid.NewGuid().ToString("N");
+        request.Headers.Remove(IdempotencyHeader);
+        request.Headers.TryAddWithoutValidation(IdempotencyHeader, idempotencyKey);
+
         try
         {
             return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (HttpRequestException ex) when (_store.HasScope)
         {
-            await QueueAsync(request, cancellationToken, ex).ConfigureAwait(false);
+            await QueueAsync(request, cancellationToken, ex, idempotencyKey).ConfigureAwait(false);
             throw;
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested && _store.HasScope)
         {
-            await QueueAsync(request, cancellationToken, ex).ConfigureAwait(false);
+            await QueueAsync(request, cancellationToken, ex, idempotencyKey).ConfigureAwait(false);
             throw;
         }
     }
 
-    private async Task QueueAsync(HttpRequestMessage request, CancellationToken cancellationToken, Exception transportException)
+    private async Task QueueAsync(HttpRequestMessage request, CancellationToken cancellationToken, Exception transportException, string idempotencyKey)
     {
         var path = GetRelativePath(request.RequestUri!);
         var body = request.Content is null
             ? null
             : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var mutation = _store.Enqueue(path, request.Method.Method, body);
+        var mutation = _store.Enqueue(path, request.Method.Method, body, idempotencyKey);
         throw new OfflineMutationQueuedException(mutation.Id, transportException);
     }
 
