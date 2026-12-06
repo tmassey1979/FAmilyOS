@@ -59,6 +59,24 @@ public sealed partial class TenantIsolationIntegrationTests
             foreignRequestId = foreignRequest.Id;
         }
 
+        Guid localRequestId;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+            var localMemberId = await db.FamilyMembers
+                .Where(member => member.FamilyId == firstFamilyId && member.IsActive)
+                .Select(member => member.Id)
+                .SingleAsync();
+            var localRequest = Request.Create(
+                firstFamilyId,
+                localMemberId,
+                RequestTypeCode.General,
+                "Local household request");
+            db.Requests.Add(localRequest);
+            await db.SaveChangesAsync();
+            localRequestId = localRequest.Id;
+        }
+
         var response = await firstOwner.PostAsJsonAsync("/api/calendar", new
         {
             title = "Cross-household calendar link",
@@ -72,6 +90,23 @@ public sealed partial class TenantIsolationIntegrationTests
         });
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        var validResponse = await firstOwner.PostAsJsonAsync("/api/calendar", new
+        {
+            title = "Local household calendar link",
+            startUtc = DateTime.UtcNow.AddHours(2),
+            endUtc = (DateTime?)null,
+            allDay = false,
+            location = (string?)null,
+            description = (string?)null,
+            linkedTaskId = (Guid?)null,
+            linkedRequestId = localRequestId
+        });
+        Assert.Equal(HttpStatusCode.OK, validResponse.StatusCode);
+        using var validEvent = System.Text.Json.JsonDocument.Parse(
+            await validResponse.Content.ReadAsStringAsync());
+        Assert.Equal(localRequestId,
+            validEvent.RootElement.GetProperty("linkedRequestId").GetGuid());
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
