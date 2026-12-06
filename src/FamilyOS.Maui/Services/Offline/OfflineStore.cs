@@ -17,6 +17,7 @@ public sealed class QueuedMutation
     public string? Body { get; set; }
     public DateTime EnqueuedAtUtc { get; set; }
     public int Attempts { get; set; }
+    public DateTime? NextAttemptAtUtc { get; set; }
     public int? LastFailureStatusCode { get; set; }
     public bool RequiresUserAction { get; set; }
 }
@@ -271,7 +272,10 @@ public sealed class OfflineStore
         if (scopeKey is null) return;
         var q = GetQueue(scopeKey);
         foreach (var item in q.Where(x => x.Id == id))
+        {
             item.Attempts++;
+            item.NextAttemptAtUtc = DateTime.UtcNow.Add(OfflineRetryPolicy.GetDelay(item.Attempts));
+        }
         SaveQueue(q, scopeKey);
     }
 
