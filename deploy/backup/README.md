@@ -76,17 +76,17 @@ Run this after the first successful backup and periodically thereafter:
 
 ```bash
 sudo BACKUP_AGE_IDENTITY_FILE=/etc/familyos/backup.agekey \
-  deploy/backup/restore-verify.sh familyos
+  bash deploy/backup/restore-verify.sh familyos
 sudo BACKUP_AGE_IDENTITY_FILE=/etc/familyos/backup.agekey \
-  deploy/backup/restore-verify.sh keycloak
+  bash deploy/backup/restore-verify.sh keycloak
 ```
 
 Optionally pass a specific object URI as the second argument:
 
 ```bash
 sudo BACKUP_AGE_IDENTITY_FILE=/etc/familyos/backup.agekey \
-  deploy/backup/restore-verify.sh \
-  s3://YOUR_BUCKET/familyos/daily/YYYYMMDDTHHMMSSZ.dump.age
+  bash deploy/backup/restore-verify.sh familyos \
+  s3://YOUR_BUCKET/familyos/daily/familyos/YYYYMMDDTHHMMSSZ.dump.age
 ```
 
 The script restores the selected database into a disposable PostgreSQL 16 container on an isolated Docker network, verifies that the FamilyOS `familyos` schema or Keycloak `public` schema contains tables, reports elapsed time, and removes the temporary container. It does not modify the production database. Run it once for each configured database.
