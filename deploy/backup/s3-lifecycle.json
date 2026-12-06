@@ -1,6 +1,14 @@
 {
   "Rules": [
     {
+      "ID": "familyos-staging-retention",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "familyos/staging/" },
+      "Expiration": { "Days": 7 },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 7 },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+    },
+    {
       "ID": "familyos-daily-retention",
       "Status": "Enabled",
       "Filter": { "Prefix": "familyos/daily/" },
