@@ -2,8 +2,8 @@ namespace FamilyOS.Maui.Services;
 
 /// <summary>
 /// Runtime theme preference. Applies the semantic palette without requiring a restart.
-/// FamilyOS uses a light-first, warm cream interface with coral and mint accents, plus a softened warm-charcoal
-/// dark alternative. Existing explicit user preferences are preserved.
+/// FamilyOS uses a light-first, warm cream interface with coral and mint accents, plus a softened
+/// warm-charcoal dark alternative. Existing explicit user preferences are preserved.
 /// </summary>
 public enum AppThemePreference
 {
