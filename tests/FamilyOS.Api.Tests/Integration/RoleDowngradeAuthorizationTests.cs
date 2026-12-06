@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using FamilyOS.Api.Controllers;
 using Xunit;
 
 namespace FamilyOS.Api.Tests.Integration;
