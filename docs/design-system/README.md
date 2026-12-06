@@ -2,7 +2,7 @@
 
 Single source of truth for the .NET MAUI client visual language.
 
-**Brand direction:** Aurora — bright, calm, welcoming surfaces with confident blue, teal and restrained violet accents. Dark mode uses softened blue-charcoal rather than near-black.
+**Brand direction:** FamilyOS is colorful, warm and family-friendly: cream surfaces, coral primary actions, mint/teal support accents, sunshine highlights and friendly sky tones. Cards use layered surfaces, generous rounding and restrained elevation. Dark mode uses warm charcoal with softened coral and mint.
 
 ## Contents
 
