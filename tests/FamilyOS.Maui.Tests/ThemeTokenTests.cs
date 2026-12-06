@@ -17,6 +17,7 @@ public class ThemeTokenTests
             ["surfaceAlt"] = "#3B474B",
             ["border"] = "#4A555C",
             ["primary"] = "#FF8A73",
+            ["onAccent"] = "#252B32",
             ["text"] = "#FFF7EF",
             ["textMuted"] = "#C2C8C9",
             ["danger"] = "#FF8A98",
@@ -32,6 +33,7 @@ public class ThemeTokenTests
             ["BgSurfaceAlt"] = "#3B474B",
             ["BorderSubtle"] = "#4A555C",
             ["AccentPrimary"] = "#FF8A73",
+            ["TextOnAccent"] = "#252B32",
             ["TextPrimary"] = "#FFF7EF",
             ["TextMuted"] = "#C2C8C9",
             ["AccentDanger"] = "#FF8A98",
@@ -61,6 +63,7 @@ public class ThemeTokenTests
         Assert.Equal(AuroraDarkColors["surfaceAlt"], MauiDarkSemantic["BgSurfaceAlt"]);
         Assert.Equal(AuroraDarkColors["border"], MauiDarkSemantic["BorderSubtle"]);
         Assert.Equal(AuroraDarkColors["primary"], MauiDarkSemantic["AccentPrimary"]);
+        Assert.Equal(AuroraDarkColors["onAccent"], MauiDarkSemantic["TextOnAccent"]);
         Assert.Equal(AuroraDarkColors["text"], MauiDarkSemantic["TextPrimary"]);
         Assert.Equal(AuroraDarkColors["textMuted"], MauiDarkSemantic["TextMuted"]);
         Assert.Equal(AuroraDarkColors["danger"], MauiDarkSemantic["AccentDanger"]);
