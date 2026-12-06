@@ -97,7 +97,7 @@ public partial class AppShell : Shell
             Children = { logo }
         };
 
-        header.BackgroundColor = Color.FromArgb("#22344A");
+        header.BackgroundColor = Color.FromArgb("#2848C7");
         Shell.SetTitleView(page, header);
     }
 }
