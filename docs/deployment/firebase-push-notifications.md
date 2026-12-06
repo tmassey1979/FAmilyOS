@@ -57,3 +57,13 @@ If a key has been exposed outside its intended client configuration, rotate it. 
 service-account private key is a separate, highly privileged credential: rotate it if
 it is ever committed or disclosed. Prefer a secret manager over ordinary container
 environment variables when one is available.
+
+
+## Send a test notification
+
+After an Android installation has granted notification permission and registered its FCM token
+with the signed-in FamilyOS member, open **Settings → Push notifications → Send test notification**.
+The authenticated POST /api/notifications/test endpoint targets only the current member's
+active device registrations. It returns a clear configuration or device-registration error
+instead of reporting success when push delivery is unavailable. The test bypasses quiet hours
+because it is an explicit user-initiated diagnostic action.
