@@ -9,11 +9,11 @@ using Xunit;
 
 namespace FamilyOS.Api.Tests.Integration;
 
-public sealed class ExecutionPlanTenantIsolationTests : IClassFixture<FamilyOsWebApplicationFactory>
+public sealed class ExecutionPlanTenantIsolationTests : IClassFixture<FamilyOsApiFactory>
 {
-    private readonly FamilyOsWebApplicationFactory _factory;
+    private readonly FamilyOsApiFactory _factory;
 
-    public ExecutionPlanTenantIsolationTests(FamilyOsWebApplicationFactory factory) => _factory = factory;
+    public ExecutionPlanTenantIsolationTests(FamilyOsApiFactory factory) => _factory = factory;
 
     [Fact]
     public async Task Execution_plan_cannot_commit_against_a_request_from_another_household()
