@@ -516,7 +516,16 @@ public sealed class HomePage : ContentPage
             HorizontalTextAlignment = TextAlignment.Center,
             VerticalTextAlignment = TextAlignment.Center
         };
-        glyph.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+        var (badgeBackground, badgeForeground) = group.Key switch
+        {
+            "daily" => ("AccentPrimarySoft", "AccentPrimary"),
+            "family" => ("AccentSecondarySoft", "AccentSecondary"),
+            "home" => ("AccentSunshineSoft", "AccentWarning"),
+            "places" => ("AccentSkySoft", "AccentGlow"),
+            "safety" => ("AccentDangerSoft", "AccentDanger"),
+            _ => ("BgSurfaceAlt", "AccentPrimary")
+        };
+        glyph.SetDynamicResource(Label.TextColorProperty, badgeForeground);
 
         var badge = new Border
         {
@@ -527,7 +536,7 @@ public sealed class HomePage : ContentPage
             Content = glyph,
             VerticalOptions = LayoutOptions.Center
         };
-        badge.SetDynamicResource(Border.BackgroundColorProperty, "BgSurfaceAlt");
+        badge.SetDynamicResource(Border.BackgroundColorProperty, badgeBackground);
 
         var title = new Label { Text = group.Title, FontSize = 16, FontAttributes = FontAttributes.Bold };
         title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
