@@ -102,7 +102,7 @@ public sealed class HomePage : ContentPage
         _greeting.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         _roleHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
 
-        _editToggle.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+        _editToggle.SetDynamicResource(Button.TextColorProperty, "AccentPrimary");
         _editToggle.Clicked += async (_, _) => await OpenFeaturePickerAsync();
 
         _modules = LoadModuleOrder();
