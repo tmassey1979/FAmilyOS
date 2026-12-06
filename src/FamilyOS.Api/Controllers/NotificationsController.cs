@@ -17,15 +17,18 @@ public class NotificationsController : ControllerBase
     private readonly IMediator _mediator;
     private readonly IFamilyOsDbContext _db;
     private readonly ICurrentUserService _currentUser;
+    private readonly IPushNotificationSender _pushSender;
 
     public NotificationsController(
         IMediator mediator,
         IFamilyOsDbContext db,
-        ICurrentUserService currentUser)
+        ICurrentUserService currentUser,
+        IPushNotificationSender pushSender)
     {
         _mediator = mediator;
         _db = db;
         _currentUser = currentUser;
+        _pushSender = pushSender;
     }
 
     [HttpGet]
@@ -41,6 +44,30 @@ public class NotificationsController : ControllerBase
     {
         var count = await _mediator.Send(new MarkAllNotificationsReadCommand(), ct);
         return Ok(new { marked = count });
+    }
+
+    [HttpPost("test")]
+    public async Task<IActionResult> SendTestNotification(CancellationToken ct)
+    {
+        if (!_pushSender.IsConfigured)
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { error = "Push notifications are not configured on this server." });
+
+        var (familyId, memberId, _) = await _currentUser.RequireFamilyAsync(ct);
+        var hasActiveDevice = await _db.DeviceRegistrations.AnyAsync(
+            device => device.FamilyId == familyId && device.MemberId == memberId && device.IsActive,
+            ct);
+        if (!hasActiveDevice)
+            return Conflict(new { error = "This account has no registered notification device. Open FamilyOS on your phone and allow notifications first." });
+
+        await _pushSender.SendToMemberAsync(
+            memberId,
+            "FamilyOS test notification",
+            "Your FamilyOS push notifications are working.",
+            new Dictionary<string, string> { ["type"] = "notification_test" },
+            ct);
+
+        return Ok(new { sent = true });
     }
 
     [HttpPut("devices")]
