@@ -215,6 +215,40 @@ public class ThemeTokenTests
                       (string?)setter.Attribute("Value") == "sans-serif-rounded");
     }
 
+
+    [Fact]
+    public void Shared_typography_applies_rounded_font_to_text_and_date_time_controls()
+    {
+        var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Styles.xaml");
+        var document = XDocument.Load(path);
+        XNamespace maui = "http://schemas.microsoft.com/dotnet/2021/maui";
+
+        foreach (var targetType in new[] { "Label", "Button", "Entry", "Editor", "SearchBar", "Picker", "DatePicker", "TimePicker" })
+        {
+            var style = document.Descendants(maui + "Style")
+                .FirstOrDefault(candidate => (string?)candidate.Attribute("TargetType") == targetType);
+            Assert.NotNull(style);
+            Assert.Contains(style!.Elements(maui + "Setter"),
+                setter => (string?)setter.Attribute("Property") == "FontFamily" &&
+                          (string?)setter.Attribute("Value") == "sans-serif-rounded");
+        }
+    }
+
+    [Fact]
+    public void Task_due_dates_use_native_date_picker_instead_of_typed_date_prompts()
+    {
+        var createPath = FindRepoFile("src/FamilyOS.Maui/Pages/TasksPage.Create.cs");
+        var assignPath = FindRepoFile("src/FamilyOS.Maui/Pages/TasksPage.cs");
+        var createSource = File.ReadAllText(createPath);
+        var assignSource = File.ReadAllText(assignPath);
+
+        Assert.Contains("new DatePicker", createSource, StringComparison.Ordinal);
+        Assert.Contains("PickTaskDueDateAsync", createSource, StringComparison.Ordinal);
+        Assert.DoesNotContain("Due date (yyyy-MM-dd)", createSource, StringComparison.Ordinal);
+        Assert.Contains("PickTaskDueDateAsync", assignSource, StringComparison.Ordinal);
+        Assert.DoesNotContain("Enter one as YYYY-MM-DD", assignSource, StringComparison.Ordinal);
+    }
+
     private static string FindRepoFile(string relative)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
