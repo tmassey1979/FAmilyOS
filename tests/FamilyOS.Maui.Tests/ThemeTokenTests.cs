@@ -88,7 +88,6 @@ public class ThemeTokenTests
     }
 
     [Fact]
-    [Fact]
     public void App_starts_with_the_light_theme_dictionary()
     {
         var path = FindRepoFile("src/FamilyOS.Maui/App.xaml");
