@@ -199,6 +199,7 @@ try
     app.UseAuthentication();
     app.UseRateLimiter();
     app.UseAuthorization();
+    app.UseMiddleware<OfflineIdempotencyMiddleware>();
     app.UseHttpMetrics();
 
     app.MapControllers();
@@ -320,6 +321,7 @@ try
         await EnsureChatSchema.RunAsync(db, schemaLog);
         await EnsureDeviceRegistrationSchema.RunAsync(db, schemaLog);
         await EnsureFinanceSchema.RunAsync(db, schemaLog);
+        await EnsureOfflineIdempotencySchema.RunAsync(db, schemaLog);
     }
 
     var seedEnabled = DevelopmentSeedPolicy.IsEnabled(app.Environment, app.Configuration);
