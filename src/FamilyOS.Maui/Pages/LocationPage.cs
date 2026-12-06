@@ -742,7 +742,7 @@ public sealed class LocationPage : ContentPage
             }
             if (OperatingSystem.IsAndroidVersionAtLeast(33))
             {
-                var notificationPermission = await Permissions.RequestAsync<Permissions.PostNotifications>();
+                var notificationPermission = await Permissions.CheckStatusAsync<Permissions.PostNotifications>();
                 if (notificationPermission != PermissionStatus.Granted)
                 {
                     _trackingStatus.Text = "Notification permission is required so tracking remains visible. Enable notifications in Android settings and try again.";
