@@ -212,61 +212,66 @@ public sealed class HomePage : ContentPage
             Text = HomeDashboardPresentation.FormatDate(DateTime.Now),
             FontSize = 12,
             FontAttributes = FontAttributes.Bold,
-            CharacterSpacing = 0.4
+            CharacterSpacing = 0.6
         };
-        date.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+        date.SetDynamicResource(Label.TextColorProperty, "HeroAccent");
 
         var title = new Label
         {
             Text = "A little more together.",
-            FontSize = 25,
+            FontSize = 27,
             FontAttributes = FontAttributes.Bold,
             LineBreakMode = LineBreakMode.WordWrap
         };
-        title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        title.SetDynamicResource(Label.TextColorProperty, "HeroText");
 
-        _welcomeFamilyName.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        _welcomePeople.SetDynamicResource(Label.TextColorProperty, "AccentSecondary");
+        _welcomeFamilyName.SetDynamicResource(Label.TextColorProperty, "HeroText");
+        _welcomePeople.SetDynamicResource(Label.TextColorProperty, "HeroAccent");
         BindWelcomeSummary(_family);
 
         var copy = new VerticalStackLayout
         {
-            Spacing = 7,
+            Spacing = 8,
             Children = { date, title, _welcomeFamilyName, _welcomePeople }
         };
 
         var sparkle = new Label
         {
             Text = "✦",
-            FontSize = 38,
+            FontSize = 44,
             FontAttributes = FontAttributes.Bold,
             HorizontalTextAlignment = TextAlignment.Center,
             VerticalTextAlignment = TextAlignment.Center
         };
-        sparkle.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+        sparkle.SetDynamicResource(Label.TextColorProperty, "HeroAccent");
 
         var content = new Grid
         {
-            Padding = new Thickness(18, 18),
+            Padding = new Thickness(20, 22),
             ColumnDefinitions =
             {
                 new ColumnDefinition(GridLength.Star),
                 new ColumnDefinition(GridLength.Auto)
             },
-            ColumnSpacing = 10
+            ColumnSpacing = 12
         };
         content.Add(copy, 0, 0);
         content.Add(sparkle, 1, 0);
 
         var card = new Border
         {
-            StrokeThickness = 1,
+            StrokeThickness = 0,
             Padding = 0,
-            Shadow = CreateCardShadow(),
+            Shadow = new Shadow
+            {
+                Brush = Color.FromArgb("#183F49"),
+                Offset = new Point(0, 8),
+                Radius = 20,
+                Opacity = 0.24
+            },
             Content = content
         };
-        card.SetDynamicResource(Border.BackgroundColorProperty, "AccentPrimarySoft");
-        card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
+        card.SetDynamicResource(Border.BackgroundColorProperty, "HeroSurface");
         card.StrokeShape = new RoundRectangle { CornerRadius = 26 };
         return card;
     }
@@ -275,26 +280,26 @@ public sealed class HomePage : ContentPage
     {
         var eyebrow = new Label
         {
-            Text = "STATUS",
+            Text = "YOUR DAY",
             FontSize = 11,
             FontAttributes = FontAttributes.Bold,
-            CharacterSpacing = 1.6
+            CharacterSpacing = 1.5
         };
-        eyebrow.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
+        eyebrow.SetDynamicResource(Label.TextColorProperty, "AccentSecondary");
 
         var body = new VerticalStackLayout
         {
-            Spacing = 8,
+            Spacing = 9,
             Children = { eyebrow, _greeting, _roleHint, _nextUpHost }
         };
 
-        var rail = new BoxView { WidthRequest = 4 };
-        rail.SetDynamicResource(BoxView.ColorProperty, "AccentPrimary");
+        var rail = new BoxView { WidthRequest = 5 };
+        rail.SetDynamicResource(BoxView.ColorProperty, "AccentSecondary");
 
         var inner = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
-            ColumnSpacing = 12
+            ColumnSpacing = 14
         };
         inner.Add(rail, 0, 0);
         inner.Add(body, 1, 0);
@@ -306,7 +311,7 @@ public sealed class HomePage : ContentPage
             Shadow = CreateCardShadow(),
             Content = inner
         };
-        border.SetDynamicResource(Border.BackgroundColorProperty, "BgGlow");
+        border.SetDynamicResource(Border.BackgroundColorProperty, "BgElevated");
         border.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
         border.StrokeShape = new RoundRectangle { CornerRadius = 22 };
         return border;
@@ -319,10 +324,10 @@ public sealed class HomePage : ContentPage
             Text = text,
             FontSize = 11,
             FontAttributes = FontAttributes.Bold,
-            CharacterSpacing = 1.4,
-            Margin = new Thickness(2, 4, 0, 0)
+            CharacterSpacing = 1.5,
+            Margin = new Thickness(2, 7, 0, 0)
         };
-        label.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
+        label.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
         return label;
     }
 
@@ -521,7 +526,7 @@ public sealed class HomePage : ContentPage
         var v = new Label
         {
             Text = value,
-            FontSize = 25,
+            FontSize = 27,
             FontAttributes = FontAttributes.Bold,
             HorizontalTextAlignment = TextAlignment.Start
         };
@@ -531,25 +536,43 @@ public sealed class HomePage : ContentPage
         {
             Text = label,
             FontSize = 12,
+            FontAttributes = FontAttributes.Bold,
             HorizontalTextAlignment = TextAlignment.Start
         };
         l.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
 
         var content = new VerticalStackLayout
         {
-            Spacing = 4,
+            Spacing = 5,
             Children = { v, l }
         };
+        var rail = new BoxView { WidthRequest = 5, VerticalOptions = LayoutOptions.Fill };
+        rail.SetDynamicResource(BoxView.ColorProperty, accentResource);
+
+        var layout = new Grid
+        {
+            Padding = new Thickness(14, 14),
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star)
+            },
+            ColumnSpacing = 12,
+            Children = { rail, content }
+        };
+        Grid.SetColumn(rail, 0);
+        Grid.SetColumn(content, 1);
+
         var box = new Border
         {
-            Padding = new Thickness(14, 12),
+            Padding = 0,
             StrokeThickness = 1,
             Shadow = CreateCardShadow(),
-            Content = content
+            Content = layout
         };
-        box.SetDynamicResource(Border.BackgroundColorProperty, backgroundResource);
+        box.SetDynamicResource(Border.BackgroundColorProperty, "BgElevated");
         box.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
-        box.StrokeShape = new RoundRectangle { CornerRadius = 20 };
+        box.StrokeShape = new RoundRectangle { CornerRadius = 18 };
         _statsGrid.Add(box, col, row);
     }
 
