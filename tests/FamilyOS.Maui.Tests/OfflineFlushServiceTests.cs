@@ -187,6 +187,25 @@ public sealed class OfflineFlushServiceTests
         Assert.Empty(fixture.Store.GetQueue());
     }
 
+
+    [Fact]
+    public async Task FlushAsync_BackedOffMutation_IsNotRetriedBeforeItsScheduledTime()
+    {
+        var handler = new RecordingHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
+        var fixture = await FlushFixture.CreateAsync(handler);
+        var item = fixture.Store.Enqueue("/api/tasks", "POST", "{}");
+        fixture.Store.BumpAttempt(item.Id);
+
+        Assert.Equal(0, await fixture.Service.FlushAsync());
+
+        var retained = Assert.Single(fixture.Store.GetQueue());
+        Assert.Equal(1, retained.Attempts);
+        Assert.NotNull(retained.NextAttemptAtUtc);
+        Assert.True(retained.NextAttemptAtUtc > DateTime.UtcNow);
+        Assert.Equal(0, handler.RequestCount);
+    }
+
     private sealed class FlushFixture
     {
         private FlushFixture(OfflineStore store, FakeAuthSession auth, OfflineFlushService service, Guid userId, Guid familyId)
