@@ -45,7 +45,14 @@ public sealed partial class TenantIsolationIntegrationTests
                 RecurrenceFrequency.Daily,
                 interval: 1,
                 defaultAssignee: assigneeId);
-            var firstTask = recurrence.GenerateInstance(ownerMemberId);
+            var firstTask = TaskItem.Create(
+                familyId,
+                recurrence.Title,
+                ownerMemberId,
+                dueDate: recurrence.NextOccurrenceUtc,
+                recurrenceDefinitionId: recurrence.Id);
+            firstTask.Assign(ownerMemberId, ownerMemberId);
+            firstTask.Accept(ownerMemberId);
             db.RecurrenceDefinitions.Add(recurrence);
             db.Tasks.Add(firstTask);
             await db.SaveChangesAsync();
