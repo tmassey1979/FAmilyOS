@@ -120,6 +120,9 @@ services:
       Seed__Enabled: ${SEED_ENABLED:-false}
       Database__MigrateOnStartup: ${DATABASE_MIGRATE_ON_STARTUP:-true}
       Auth__UseDevBypass: ${AUTH_USE_DEV_BYPASS:-false}
+      # Firebase Admin SDK credentials are supplied as Portainer stack environment variables.
+      Firebase__ProjectId: ${FIREBASE_PROJECT_ID:-familyos-65edf}
+      Firebase__ServiceAccountJsonBase64: ${FIREBASE_SERVICE_ACCOUNT_JSON_BASE64:-}
     depends_on:
       postgres:
         condition: service_healthy
