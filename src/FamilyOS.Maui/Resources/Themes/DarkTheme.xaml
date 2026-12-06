@@ -21,5 +21,10 @@
     <Color x:Key="AccentSuccess">#75D1A0</Color>
     <Color x:Key="AccentWarning">#F3C36F</Color>
     <Color x:Key="OverlayScrim">#111820AA</Color>
+    <Color x:Key="AccentPrimarySoft">#65423E</Color>
+    <Color x:Key="AccentSecondarySoft">#294C48</Color>
+    <Color x:Key="AccentSunshineSoft">#55472E</Color>
+    <Color x:Key="AccentSkySoft">#2D4A56</Color>
+    <Color x:Key="AccentDangerSoft">#5A343D</Color>
 
 </ResourceDictionary>
