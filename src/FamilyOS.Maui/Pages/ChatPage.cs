@@ -270,7 +270,7 @@ public sealed class ChatPage : ContentPage
 
     private async Task RefreshAfterReconnectAsync()
     {
-        if (_loading || _channel is null)
+        if (_channel is null)
             return;
 
         try
