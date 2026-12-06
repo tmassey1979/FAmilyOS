@@ -33,6 +33,7 @@
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/IOfflineStorage.cs" Link="Services/Offline/IOfflineStorage.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineStore.cs" Link="Services/Offline/OfflineStore.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineReplayResponsePolicy.cs" Link="Services/Offline/OfflineReplayResponsePolicy.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineRetryPolicy.cs" Link="Services/Offline/OfflineRetryPolicy.cs" />
   </ItemGroup>
 
   <ItemGroup>
