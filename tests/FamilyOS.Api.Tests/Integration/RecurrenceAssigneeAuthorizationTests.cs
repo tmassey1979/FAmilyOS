@@ -74,11 +74,11 @@ public sealed partial class TenantIsolationIntegrationTests
 
             var occurrences = await db.Tasks
                 .Where(task => task.RecurrenceDefinitionId == recurrenceId)
-                .OrderBy(task => task.CreatedAtUtc)
                 .ToListAsync();
             Assert.Equal(2, occurrences.Count);
-            Assert.Equal(assigneeId, occurrences[0].AssigneeMemberId);
-            Assert.Null(occurrences[1].AssigneeMemberId);
+            Assert.Equal(assigneeId,
+                occurrences.Single(task => task.Id == firstTaskId).AssigneeMemberId);
+            Assert.Null(occurrences.Single(task => task.Id != firstTaskId).AssigneeMemberId);
         }
     }
 }
