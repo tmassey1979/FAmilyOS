@@ -46,6 +46,7 @@ public class ThemeTokenTests
         "BgPage", "BgSurface", "BgSurfaceAlt", "BorderSubtle",
         "TextPrimary", "TextMuted", "TextOnAccent",
         "AccentPrimary", "AccentDanger", "AccentSuccess", "AccentWarning",
+        "AccentPrimarySoft", "AccentSecondarySoft", "AccentSunshineSoft", "AccentSkySoft", "AccentDangerSoft",
         "OverlayScrim"
     ];
 
