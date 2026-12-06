@@ -34,6 +34,7 @@ public sealed class SettingsPage : ContentPage
     private readonly Button _googleSync = new() { Text = "Sync now" };
     private readonly Button _googleDisconnect = new() { Text = "Disconnect" };
     private readonly Button _sendTestNotification = new() { Text = "Send test notification" };
+    private readonly Button _managePermissions = new() { Text = "Manage app permissions" };
     private readonly Switch _enabled = new();
     private readonly TimePicker _start = new() { Time = new TimeSpan(22, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
     private readonly TimePicker _end = new() { Time = new TimeSpan(7, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
@@ -65,6 +66,8 @@ public sealed class SettingsPage : ContentPage
         _googleDisconnect.Clicked += async (_, _) => await DisconnectGoogleCalendarAsync();
         _sendTestNotification.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         _sendTestNotification.Clicked += async (_, _) => await SendTestNotificationAsync();
+        _managePermissions.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        _managePermissions.Clicked += (_, _) => AppInfo.ShowSettingsUI();
         _themePreference.ItemsSource = SettingsThemePreferencePolicy.Options.ToList();
         _themePreference.SelectedIndex = SettingsThemePreferencePolicy.GetSelectedIndex(_theme.Preference.ToString());
         _themePreference.SelectedIndexChanged += (_, _) =>
