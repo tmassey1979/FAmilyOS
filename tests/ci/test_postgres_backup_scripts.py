@@ -21,6 +21,9 @@ class PostgresBackupScriptsTests(unittest.TestCase):
 
     def test_backup_streams_database_dump_through_client_side_encryption(self):
         script = (BACKUP_DIR / "backup-postgres.sh").read_text(encoding="utf-8")
+        self.assertIn("BACKUP_DATABASES", script)
+        self.assertIn('familyos/daily/${database}/${timestamp}.dump.age', script)
+        self.assertIn('familyos/monthly/${database}/${timestamp}.dump.age', script)
         self.assertIn("pg_dump --format=custom --no-owner --no-acl", script)
         self.assertIn('age --recipient "$BACKUP_AGE_RECIPIENT"', script)
         self.assertIn('aws s3 cp - "$daily_uri"', script)
@@ -31,6 +34,8 @@ class PostgresBackupScriptsTests(unittest.TestCase):
     def test_restore_verification_uses_an_isolated_temporary_database(self):
         script = (BACKUP_DIR / "restore-verify.sh").read_text(encoding="utf-8")
         self.assertIn("--network none", script)
+        self.assertIn("BACKUP_DATABASES", script)
+        self.assertIn('schema="public"', script)
         self.assertIn("age --decrypt --identity", script)
         self.assertIn("pg_restore --exit-on-error --no-owner --no-acl", script)
         self.assertIn("information_schema.tables", script)
