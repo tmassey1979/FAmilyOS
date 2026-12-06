@@ -17,6 +17,7 @@
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineMutationQueuedException.cs" Link="Services/Offline/OfflineMutationQueuedException.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineQueueingHandler.cs" Link="Services/Offline/OfflineQueueingHandler.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/FamilyChatHubEndpoint.cs" Link="Services/FamilyChatHubEndpoint.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/ChatMessageOrdering.cs" Link="Services/ChatMessageOrdering.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineMutationUrl.cs" Link="Services/OfflineMutationUrl.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Api/FamilyApiErrorParser.cs" Link="Services/Api/FamilyApiErrorParser.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Pkce.cs" Link="Services/Pkce.cs" />

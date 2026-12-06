@@ -17,11 +17,12 @@ public sealed class ChatPage : ContentPage
     private readonly Button _refresh = new() { Text = "Refresh" };
     private readonly Button _older = new() { Text = "Load older messages" };
     private readonly ScrollView _scroll = new() { VerticalOptions = LayoutOptions.FillAndExpand };
-    private readonly HashSet<Guid> _knownMessageIds = new();
+    private readonly List<ChatMessageOrderKey> _messageOrder = new();
     private ChatChannelDto? _channel;
     private DateTime? _oldestMessage;
     private bool _loading;
     private bool _sending;
+    private bool _wasReconnecting;
 
     public ChatPage(ChatApiClient api, FamilyChatRealtimeClient realtime)
     {
@@ -124,10 +125,8 @@ public sealed class ChatPage : ContentPage
     {
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            if (_channel is null || message.ChannelId != _channel.Id || !_knownMessageIds.Add(message.Id))
+            if (_channel is null || message.ChannelId != _channel.Id || !AddMessage(message))
                 return;
-
-            AddMessage(message);
             _status.Text = $"{_channel.Name} · New message";
             _ = ScrollToLatestAsync();
         });
@@ -139,6 +138,14 @@ public sealed class ChatPage : ContentPage
         {
             if (_channel is null)
                 return;
+
+            if (state == HubConnectionState.Reconnecting)
+                _wasReconnecting = true;
+            else if (state == HubConnectionState.Connected && _wasReconnecting)
+            {
+                _wasReconnecting = false;
+                _ = RefreshAfterReconnectAsync();
+            }
 
             _status.Text = state switch
             {
@@ -159,8 +166,8 @@ public sealed class ChatPage : ContentPage
         {
             _channel ??= await _api.GetChannelAsync();
             var rows = await _api.GetMessagesAsync(_channel.Id, 50);
-            _messages.Children.Clear();
-            _knownMessageIds.Clear();
+            // Merge rather than replace: SignalR events may arrive while the REST
+            // refresh is in flight. The shared ordering policy deduplicates both paths.
             foreach (var item in rows) AddMessage(item);
             _oldestMessage = rows.Count == 0 ? null : rows[0].SentAtUtc;
             _older.IsEnabled = rows.Count == 50;
@@ -204,8 +211,7 @@ public sealed class ChatPage : ContentPage
                 return;
             }
             foreach (var item in rows)
-                if (_knownMessageIds.Add(item.Id))
-                    _messages.Children.Insert(0, BuildMessage(item));
+                AddMessage(item);
             _oldestMessage = rows[0].SentAtUtc;
             _older.IsEnabled = rows.Count == 50;
             _status.Text = $"Loaded {rows.Count} older message(s).";
@@ -233,7 +239,7 @@ public sealed class ChatPage : ContentPage
             _channel ??= await _api.GetChannelAsync();
             var sent = await _api.SendAsync(body, _channel.Id);
             _composer.Text = string.Empty;
-            if (_knownMessageIds.Add(sent.Id)) AddMessage(sent);
+            AddMessage(sent);
             _status.Text = $"Sent · {sent.SentAtUtc.ToLocalTime():t}";
             await ScrollToLatestAsync();
         }
@@ -250,7 +256,43 @@ public sealed class ChatPage : ContentPage
         }
     }
 
-    private void AddMessage(ChatMessageDto item) => _messages.Children.Add(BuildMessage(item));
+    private bool AddMessage(ChatMessageDto item)
+    {
+        var key = new ChatMessageOrderKey(item.Id, item.SentAtUtc);
+        var index = ChatMessageOrdering.FindInsertionIndex(_messageOrder, key);
+        if (index < 0)
+            return false;
+
+        _messageOrder.Insert(index, key);
+        _messages.Children.Insert(index, BuildMessage(item));
+        return true;
+    }
+
+    private async Task RefreshAfterReconnectAsync()
+    {
+        if (_channel is null)
+            return;
+
+        try
+        {
+            var rows = await _api.GetMessagesAsync(_channel.Id, 50);
+            foreach (var item in rows)
+                AddMessage(item);
+
+            if (rows.Count > 0 && (_oldestMessage is null || rows[0].SentAtUtc < _oldestMessage))
+                _oldestMessage = rows[0].SentAtUtc;
+
+            _older.IsEnabled = rows.Count == 50 || _oldestMessage is not null;
+            _status.Text = $"{_channel.Name} · Live · Messages synchronized";
+            await ScrollToLatestAsync();
+        }
+        catch (Exception)
+        {
+            // The live connection is restored; keep existing messages and let the
+            // user refresh manually if the REST backfill is temporarily unavailable.
+            _status.Text = $"{_channel.Name} · Live · Some messages may be missing. Refresh to sync.";
+        }
+    }
 
     private static Border BuildMessage(ChatMessageDto item)
     {
