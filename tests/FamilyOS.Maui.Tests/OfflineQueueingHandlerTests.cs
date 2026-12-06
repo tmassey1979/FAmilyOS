@@ -21,6 +21,7 @@ public sealed class OfflineQueueingHandlerTests
 
         var queued = Assert.Single(fixture.Store.GetQueue());
         Assert.Equal(exception.MutationId, queued.Id);
+        Assert.Equal(queued.Id, fixture.LastIdempotencyKey);
         Assert.Equal("PUT", queued.Method);
         Assert.Equal("api/tasks/00000000-0000-0000-0000-000000000001", queued.Path);
         Assert.Equal("{\"title\":\"Updated\"}", queued.Body);
@@ -89,14 +90,17 @@ public sealed class OfflineQueueingHandlerTests
 
     private sealed class Fixture
     {
-        private Fixture(OfflineStore store, HttpClient client)
+        private Fixture(OfflineStore store, HttpClient client, CallbackHandler callback)
         {
             Store = store;
             Client = client;
+            Callback = callback;
         }
 
         public OfflineStore Store { get; }
         public HttpClient Client { get; }
+        private CallbackHandler Callback { get; }
+        public string? LastIdempotencyKey => Callback.LastIdempotencyKey;
 
         public static async Task<Fixture> CreateAsync(
             Func<CancellationToken, Task<HttpResponseMessage>> send,
@@ -109,18 +113,24 @@ public sealed class OfflineQueueingHandlerTests
             if (activateScope)
                 store.SetScope(Guid.NewGuid(), Guid.NewGuid());
 
-            var handler = new OfflineQueueingHandler(store, new Uri("https://api.example.com/"),
-                new CallbackHandler(send));
-            return new Fixture(store, new HttpClient(handler));
+            var callback = new CallbackHandler(send);
+            var handler = new OfflineQueueingHandler(store, new Uri("https://api.example.com/"), callback);
+            return new Fixture(store, new HttpClient(handler), callback);
         }
     }
 
     private sealed class CallbackHandler : HttpMessageHandler
     {
         private readonly Func<CancellationToken, Task<HttpResponseMessage>> _send;
+        public string? LastIdempotencyKey { get; private set; }
         public CallbackHandler(Func<CancellationToken, Task<HttpResponseMessage>> send) => _send = send;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => _send(cancellationToken);
+        {
+            LastIdempotencyKey = request.Headers.TryGetValues(OfflineQueueingHandler.IdempotencyHeader, out var values)
+                ? values.Single()
+                : null;
+            return _send(cancellationToken);
+        }
     }
 
     private sealed class FakePreferences : IOfflinePreferences
