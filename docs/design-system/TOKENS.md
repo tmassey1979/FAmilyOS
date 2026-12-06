@@ -2,25 +2,29 @@
 
 All values live in MAUI resource dictionaries under `src/FamilyOS.Maui/Resources/`.
 
-## Semantic colors (theme-aware) — Aurora
+## Semantic colors — Brightside
+
+The light theme uses a clean near-white blue-tinted canvas with bold cobalt, coral, sunshine yellow, teal, sky and violet accents. Keep large surfaces calm; use vivid color to distinguish actions, cards and modules.
 
 | Resource | Light | Dark |
 |----------|-------|------|
-| `BgPage` | `#FFF7EF` | `#252B32` |
-| `BgSurface` | `#FFFFFF` | `#303943` |
-| `BgSurfaceAlt` | `#EAF7F2` | `#3B474B` |
-| `BorderSubtle` | `#F0DCCF` | `#4A555C` |
-| `BorderAccent` | `#C94B4033` | `#FF8A733D` |
-| `TextPrimary` | `#293746` | `#FFF7EF` |
-| `TextSecondary` | `#4D5E6D` | `#E0E4DF` |
-| `TextMuted` | `#687786` | `#C2C8C9` |
-| `TextOnAccent` | `#FFFFFF` | `#252B32` |
-| `AccentPrimary` | `#C94B40` | `#FF8A73` |
-| `AccentSecondary` | `#087F75` | `#62CDBA` |
-| `AccentGlow` | `#287F9C` | `#79C7DB` |
-| `AccentDanger` | `#C84455` | `#FF8A98` |
-| `AccentSuccess` | `#247A55` | `#75D1A0` |
-| `AccentWarning` | `#8A5A0A` | `#F3C36F` |
+| `BgPage` | `#F8FAFF` | `#202831` |
+| `BgSurface` | `#FFFFFF` | `#2B3540` |
+| `BgSurfaceAlt` | `#EEF3FF` | `#303D48` |
+| `BorderSubtle` | `#DCE4F4` | `#485766` |
+| `TextPrimary` | `#202B45` | `#F5F7FA` |
+| `TextSecondary` | `#465574` | `#D5DDE4` |
+| `TextMuted` | `#66738D` | `#B7C2CC` |
+| `AccentPrimary` | `#315BFF` | `#FF927B` |
+| `AccentSecondary` | `#009F91` | `#58D0B8` |
+| `AccentGlow` | `#7954E8` | `#69BFE5` |
+| `AccentDanger` | `#E44859` | `#FF8294` |
+| `AccentSuccess` | `#16845B` | `#69D5A0` |
+| `AccentWarning` | `#946000` | `#F5C46C` |
+
+## Typography
+
+Use the platform's rounded sans-serif face (`sans-serif-rounded`) for a crisp, friendly voice. Keep body copy highly legible, headings bold and compact, and avoid overly decorative display fonts.
 
 ## Spacing & radii
 
