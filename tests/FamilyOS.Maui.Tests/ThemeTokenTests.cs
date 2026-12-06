@@ -12,10 +12,10 @@ public class ThemeTokenTests
     public static readonly IReadOnlyDictionary<string, string> AuroraDarkColors =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["bg"] = "#252B32",
-            ["surface"] = "#303943",
-            ["surfaceAlt"] = "#3B474B",
-            ["border"] = "#4A555C",
+            ["bg"] = "#202831",
+            ["surface"] = "#2B3540",
+            ["surfaceAlt"] = "#303D48",
+            ["border"] = "#485766",
             ["primary"] = "#FF927B",
             ["onAccent"] = "#202831",
             ["text"] = "#F5F7FA",
@@ -43,7 +43,8 @@ public class ThemeTokenTests
 
     public static readonly IReadOnlyList<string> RequiredSemanticKeys =
     [
-        "BgPage", "BgSurface", "BgElevated", "BgSurfaceAlt", "BgInset", "BgGlow",\n        "HeroSurface", "HeroText", "HeroAccent", "BorderSubtle",
+        "BgPage", "BgSurface", "BgElevated", "BgSurfaceAlt", "BgInset", "BgGlow",
+        "HeroSurface", "HeroText", "HeroAccent", "BorderSubtle",
         "TextPrimary", "TextMuted", "TextOnAccent",
         "AccentPrimary", "AccentDanger", "AccentSuccess", "AccentWarning",
         "AccentPrimarySoft", "AccentSecondarySoft", "AccentSunshineSoft", "AccentSkySoft", "AccentDangerSoft",
@@ -77,10 +78,13 @@ public class ThemeTokenTests
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Resources/Themes/LightTheme.xaml");
         var xaml = File.ReadAllText(path);
-        Assert.Contains("x:Key=\"BgPage\">#FFF7EF", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"AccentPrimary\">#C94B40", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"BgPage\">#E9EDF2", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"BgSurface\">#FFFFFF", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"BgInset\">#E1E7EE", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"HeroSurface\">#183F49", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"AccentPrimary\">#D94336", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"AccentSecondary\">#087F75", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"BgGlow\">#FFF0E8", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"BgGlow\">#E3EAF2", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
