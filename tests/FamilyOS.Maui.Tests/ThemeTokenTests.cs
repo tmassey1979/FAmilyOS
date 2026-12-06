@@ -215,6 +215,104 @@ public class ThemeTokenTests
                       (string?)setter.Attribute("Value") == "sans-serif-rounded");
     }
 
+
+    [Fact]
+    public void Shared_typography_applies_rounded_font_to_text_and_date_time_controls()
+    {
+        var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Styles.xaml");
+        var document = XDocument.Load(path);
+        XNamespace maui = "http://schemas.microsoft.com/dotnet/2021/maui";
+
+        foreach (var targetType in new[] { "Label", "Button", "Entry", "Editor", "SearchBar", "Picker", "DatePicker", "TimePicker" })
+        {
+            var style = document.Descendants(maui + "Style")
+                .FirstOrDefault(candidate => (string?)candidate.Attribute("TargetType") == targetType);
+            Assert.NotNull(style);
+            Assert.Contains(style!.Elements(maui + "Setter"),
+                setter => (string?)setter.Attribute("Property") == "FontFamily" &&
+                          (string?)setter.Attribute("Value") == "sans-serif-rounded");
+        }
+    }
+
+    [Fact]
+    public void Task_due_dates_use_native_date_picker_instead_of_typed_date_prompts()
+    {
+        var createPath = FindRepoFile("src/FamilyOS.Maui/Pages/TasksPage.Create.cs");
+        var assignPath = FindRepoFile("src/FamilyOS.Maui/Pages/TasksPage.cs");
+        var createSource = File.ReadAllText(createPath);
+        var assignSource = File.ReadAllText(assignPath);
+
+        Assert.Contains("new DatePicker", createSource, StringComparison.Ordinal);
+        Assert.Contains("PickTaskDueDateAsync", createSource, StringComparison.Ordinal);
+        Assert.DoesNotContain("Due date (yyyy-MM-dd)", createSource, StringComparison.Ordinal);
+        Assert.Contains("PickTaskDueDateAsync", assignSource, StringComparison.Ordinal);
+        Assert.DoesNotContain("Enter one as YYYY-MM-DD", assignSource, StringComparison.Ordinal);
+    }
+
+
+    [Fact]
+    public void Maui_launcher_icon_uses_a_single_foreground_mark_on_a_plain_background()
+    {
+        var generator = File.ReadAllText(FindRepoFile("scripts/expand-maui-graphics.py"));
+
+        Assert.Contains("Image.new(\"RGB\", (1024, 1024), NAVY[:3]).save(appicon_dir / \"appicon.png\"", generator, StringComparison.Ordinal);
+        Assert.Contains("foreground_path = find_src(", generator, StringComparison.Ordinal);
+        Assert.Contains("\"mobile/assets/adaptive-icon.png\"", generator, StringComparison.Ordinal);
+        Assert.Contains("fit_logo(foreground, 1024, 0.72, (0, 0, 0, 0))", generator, StringComparison.Ordinal);
+        Assert.DoesNotContain("fit_logo(icon, 1024, 0.92, NAVY)", generator, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Shell_header_uses_wordmark_only_without_repeating_the_app_mark()
+    {
+        var generator = File.ReadAllText(FindRepoFile("scripts/expand-maui-graphics.py"));
+
+        Assert.Contains("header_src = word_navy or word_black", generator, StringComparison.Ordinal);
+        Assert.Contains("Header wordmark", generator, StringComparison.Ordinal);
+        Assert.DoesNotContain("src = lockup or word_navy or word_black", generator, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Location_tracking_notification_uses_the_FamilyOs_notification_glyph()
+    {
+        var service = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Platforms/Android/LocationTrackingForegroundService.cs"));
+
+        Assert.Contains("SetSmallIcon(global::FamilyOS.Maui.Resource.Drawable.familyos_notification)", service, StringComparison.Ordinal);
+        Assert.DoesNotContain("Android.Resource.Drawable.IcMenuMyLocation", service, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Android_launcher_uses_explicit_FamilyOs_adaptive_and_legacy_resources()
+    {
+        var manifest = XDocument.Load(FindRepoFile("src/FamilyOS.Maui/Platforms/Android/AndroidManifest.xml"));
+        XNamespace android = "http://schemas.android.com/apk/res/android";
+        var application = manifest.Descendants("application").Single();
+
+        Assert.Equal("@mipmap/familyos_launcher", (string?)application.Attribute(android + "icon"));
+        Assert.Equal("@mipmap/familyos_launcher", (string?)application.Attribute(android + "roundIcon"));
+
+        var generator = File.ReadAllText(FindRepoFile("scripts/expand-maui-graphics.py"));
+        Assert.Contains("mipmap-anydpi-v26", generator, StringComparison.Ordinal);
+        Assert.Contains("familyos_launcher_foreground.png", generator, StringComparison.Ordinal);
+        Assert.Contains("Pre-Android 8 devices require density-specific raster launcher icons", generator, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Firebase_notifications_use_the_generated_FamilyOs_monochrome_icon()
+    {
+        var manifest = XDocument.Load(FindRepoFile("src/FamilyOS.Maui/Platforms/Android/AndroidManifest.xml"));
+        XNamespace android = "http://schemas.android.com/apk/res/android";
+        var metadata = manifest.Descendants("meta-data").FirstOrDefault(element =>
+            (string?)element.Attribute(android + "name") == "com.google.firebase.messaging.default_notification_icon");
+
+        Assert.NotNull(metadata);
+        Assert.Equal("@drawable/familyos_notification", (string?)metadata!.Attribute(android + "resource"));
+
+        var generator = File.ReadAllText(FindRepoFile("scripts/expand-maui-graphics.py"));
+        Assert.Contains("familyos_notification.png", generator, StringComparison.Ordinal);
+        Assert.Contains("notification_glyph = Image.new(\"RGBA\", notification_mark.size, (255, 255, 255, 0))", generator, StringComparison.Ordinal);
+    }
+
     private static string FindRepoFile(string relative)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

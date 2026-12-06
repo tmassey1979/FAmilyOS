@@ -243,7 +243,15 @@ def build_from_mobile() -> int:
     icon_path = find_src(
         "mobile/assets/brand/icon-app-1024.png",
         "mobile/assets/icon.png",
+        "mobile/assets/brand/play-icon-512.png",
+    )
+    # Android adaptive foreground must be the mark-only asset, not the full
+    # square app icon. Layering the full icon over itself creates a doubled mark.
+    foreground_path = find_src(
         "mobile/assets/adaptive-icon.png",
+        "mobile/assets/brand/icon-mark-48.png",
+        "mobile/assets/brand/icon-app-1024.png",
+        "mobile/assets/icon.png",
         "mobile/assets/brand/play-icon-512.png",
     )
     splash_path = find_src(
@@ -257,6 +265,7 @@ def build_from_mobile() -> int:
     lockup = find_src("mobile/assets/brand/logo-lockup-light.png")
 
     icon = Image.open(icon_path).convert("RGBA") if icon_path else None
+    foreground = Image.open(foreground_path).convert("RGBA") if foreground_path else icon
     splash_src = Image.open(splash_path).convert("RGBA") if splash_path else icon
 
     appicon_dir = MAUI_RES / "AppIcon"
@@ -274,19 +283,59 @@ def build_from_mobile() -> int:
         legacy.unlink()
         print("  removed legacy familyos-wordmark.png")
 
-    if icon is not None:
-        full = fit_logo(icon, 1024, 0.92, NAVY)
-        bg = Image.new("RGB", full.size, NAVY[:3])
-        bg.paste(full, mask=full.split()[-1])
-        bg.save(appicon_dir / "appicon.png", optimize=True)
-        fit_logo(icon, 1024, 0.72, (0, 0, 0, 0)).save(appicon_dir / "appicon_foreground.png", optimize=True)
-        written += 2
-        print("  AppIcon from", icon_path)
+    # MAUI combines these two layers for adaptive launcher icons. Keep the
+    # background mark-free; the symbol belongs only in the foreground layer.
+    Image.new("RGB", (1024, 1024), NAVY[:3]).save(appicon_dir / "appicon.png", optimize=True)
+    if foreground is not None:
+        fit_logo(foreground, 1024, 0.72, (0, 0, 0, 0)).save(
+            appicon_dir / "appicon_foreground.png", optimize=True
+        )
+        print("  AppIcon foreground from", foreground_path)
     else:
-        Image.new("RGB", (512, 512), NAVY[:3]).save(appicon_dir / "appicon.png")
-        Image.new("RGBA", (512, 512), NAVY).save(appicon_dir / "appicon_foreground.png")
-        written += 2
-        print("  AppIcon navy placeholder")
+        Image.new("RGBA", (1024, 1024), (0, 0, 0, 0)).save(
+            appicon_dir / "appicon_foreground.png", optimize=True
+        )
+        print("  AppIcon transparent foreground placeholder")
+    written += 2
+
+    # MAUI's current Android package did not contain launcher mipmap resources,
+    # even though the MauiIcon source files existed. Generate native Android
+    # launcher resources explicitly and point the manifest at them.
+    android_res = ROOT / "src" / "FamilyOS.Maui" / "Platforms" / "Android" / "Resources"
+    adaptive_dir = android_res / "mipmap-anydpi-v26"
+    foreground_dir = android_res / "drawable-nodpi"
+    values_dir = android_res / "values"
+    adaptive_dir.mkdir(parents=True, exist_ok=True)
+    foreground_dir.mkdir(parents=True, exist_ok=True)
+    values_dir.mkdir(parents=True, exist_ok=True)
+
+    launcher_foreground = Image.open(appicon_dir / "appicon_foreground.png").convert("RGBA")
+    launcher_foreground.save(foreground_dir / "familyos_launcher_foreground.png", optimize=True)
+    (adaptive_dir / "familyos_launcher.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <background android:drawable="@color/familyos_launcher_background" />\n'
+        '    <foreground android:drawable="@drawable/familyos_launcher_foreground" />\n'
+        '</adaptive-icon>\n',
+        encoding="utf-8",
+    )
+    (values_dir / "familyos_launcher_colors.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<resources><color name="familyos_launcher_background">#0F172A</color></resources>\n',
+        encoding="utf-8",
+    )
+
+    # Pre-Android 8 devices require density-specific raster launcher icons.
+    launcher_background = Image.new("RGBA", (1024, 1024), NAVY)
+    launcher_background.alpha_composite(launcher_foreground)
+    for density, pixels in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+        density_dir = android_res / f"mipmap-{density}"
+        density_dir.mkdir(parents=True, exist_ok=True)
+        launcher_background.resize((pixels, pixels), Image.Resampling.LANCZOS).save(
+            density_dir / "familyos_launcher.png", optimize=True
+        )
+    written += 8
+    print("  Native Android adaptive + legacy launcher icons ready")
 
     if splash_src is not None:
         fit_logo(splash_src, 512, 0.55, (0, 0, 0, 0)).save(splash_dir / "splash.png", optimize=True)
@@ -294,6 +343,57 @@ def build_from_mobile() -> int:
         Image.new("RGBA", (512, 512), (0, 0, 0, 0)).save(splash_dir / "splash.png")
     written += 1
     print("  Splash ready")
+
+    # Firebase/Android status-bar notifications require a dedicated monochrome
+    # silhouette. A launcher icon is full-colour and must not be used here.
+    notification_source = find_src(
+        "mobile/assets/adaptive-icon.png",
+        "mobile/assets/brand/icon-mark-48.png",
+    )
+    if notification_source is None:
+        raise RuntimeError("Required FamilyOS notification mark is missing")
+
+    notification_mark = Image.open(notification_source).convert("RGBA")
+    alpha = notification_mark.getchannel("A")
+    if alpha.getextrema() == (255, 255):
+        # Opaque source: remove only edge-connected background pixels before
+        # turning the remaining mark into Android's required white glyph.
+        from collections import deque
+        source_pixels = notification_mark.load()
+        width, height = notification_mark.size
+        corners = [source_pixels[0, 0], source_pixels[width - 1, 0], source_pixels[0, height - 1], source_pixels[width - 1, height - 1]]
+        background_rgb = tuple(sum(pixel[channel] for pixel in corners) // 4 for channel in range(3))
+        background = [[False] * width for _ in range(height)]
+        queue = deque(
+            [(x, 0) for x in range(width)] + [(x, height - 1) for x in range(width)]
+            + [(0, y) for y in range(height)] + [(width - 1, y) for y in range(height)]
+        )
+        while queue:
+            x, y = queue.popleft()
+            if x < 0 or y < 0 or x >= width or y >= height or background[y][x]:
+                continue
+            pixel = source_pixels[x, y]
+            if sum(abs(pixel[channel] - background_rgb[channel]) for channel in range(3)) <= 75:
+                background[y][x] = True
+                queue.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+        alpha = Image.new("L", notification_mark.size, 0)
+        alpha_pixels = alpha.load()
+        for y in range(height):
+            for x in range(width):
+                if not background[y][x]:
+                    alpha_pixels[x, y] = 255
+
+    notification_glyph = Image.new("RGBA", notification_mark.size, (255, 255, 255, 0))
+    notification_glyph.putalpha(alpha)
+    notification_glyph.thumbnail((72, 72), Image.Resampling.LANCZOS)
+    notification_canvas = Image.new("RGBA", (96, 96), (0, 0, 0, 0))
+    notification_canvas.alpha_composite(
+        notification_glyph,
+        ((96 - notification_glyph.width) // 2, (96 - notification_glyph.height) // 2),
+    )
+    notification_canvas.save(images_dir / "familyos_notification.png", optimize=True)
+    written += 1
+    print(f"  Notification glyph from {notification_source}")
 
     mark = Image.open(mark_path).convert("RGBA") if mark_path else (icon.copy() if icon else None)
     if mark is not None:
@@ -317,14 +417,53 @@ def build_from_mobile() -> int:
         written += 1
         print(f"  Brand {dest_name} from {src}")
 
-    # AppShell TitleView loads familyos_wordmark.png (underscore — Android-safe).
-    if lockup is None and word_navy is None and word_black is None:
-        raise RuntimeError("Required FamilyOS wordmark source is missing under mobile/assets/brand")
-    src = lockup or word_navy or word_black
+    # AppShell TitleView needs a wordmark-only asset. Using the full lockup
+    # repeats the app symbol beside the wordmark in the header.
+    header_src = word_navy or word_black
+    if header_src is None:
+        raise RuntimeError("Required wordmark-only source is missing under mobile/assets/brand")
+    header_image = Image.open(header_src).convert("RGBA")
+    # Recolor the wordmark white while preserving its alpha; remove any solid
+    # edge-connected source background so it sits cleanly on HeroSurface.
+    pixels = header_image.load()
+    width, height = header_image.size
+    corners = [pixels[0, 0], pixels[width - 1, 0], pixels[0, height - 1], pixels[width - 1, height - 1]]
+    bg = tuple(sum(pixel[channel] for pixel in corners) // 4 for channel in range(3))
+    tolerance = 90 if sum(bg) > 400 else 55
+    from collections import deque
+    background = [[False] * width for _ in range(height)]
+    queue = deque(
+        [(x, 0) for x in range(width)] +
+        [(x, height - 1) for x in range(width)] +
+        [(0, y) for y in range(height)] +
+        [(width - 1, y) for y in range(height)]
+    )
+    while queue:
+        x, y = queue.popleft()
+        if x < 0 or y < 0 or x >= width or y >= height or background[y][x]:
+            continue
+        red, green, blue, alpha = pixels[x, y]
+        if alpha < 8 or sum(abs(value - bg[index]) for index, value in enumerate((red, green, blue))) <= tolerance:
+            background[y][x] = True
+            queue.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+    white_wordmark = Image.new("RGBA", header_image.size, (0, 0, 0, 0))
+    output_pixels = white_wordmark.load()
+    for y in range(height):
+        for x in range(width):
+            if background[y][x]:
+                continue
+            alpha = pixels[x, y][3]
+            if alpha:
+                output_pixels[x, y] = (255, 255, 255, alpha)
+    bounds = white_wordmark.getbbox()
+    if not bounds:
+        raise RuntimeError(f"Wordmark processing produced an empty image: {header_src}")
+    white_wordmark = white_wordmark.crop(bounds)
+    white_wordmark.thumbnail((480, 120), Image.Resampling.LANCZOS)
     header_logo = images_dir / HEADER_WORDMARK
-    Image.open(src).convert("RGBA").save(header_logo, optimize=True)
+    white_wordmark.save(header_logo, optimize=True)
     written += 1
-    print(f"  Header logo {header_logo.relative_to(ROOT)} from {src}")
+    print(f"  Header wordmark {header_logo.relative_to(ROOT)} from {header_src}")
 
     return written
 

@@ -1,5 +1,4 @@
 using FamilyOS.Maui.Services;
-using System.Globalization;
 
 namespace FamilyOS.Maui.Pages;
 
@@ -15,11 +14,12 @@ public sealed partial class TasksPage
             string? notes = null;
             Guid? assigneeId = null;
             DateTime? due = null;
+            var cancelled = false;
 
             await MainThread.InvokeOnMainThreadAsync(async () =>
             {
                 title = await DisplayPromptAsync("New task", "Title", accept: "Next", cancel: "Cancel", maxLength: 120);
-                if (string.IsNullOrWhiteSpace(title)) return;
+                if (cancelled || string.IsNullOrWhiteSpace(title)) return;
                 notes = await DisplayPromptAsync("New task", "Notes (optional)", accept: "Next", cancel: "Skip", maxLength: 500);
                 if (members.Count > 0)
                 {
@@ -31,31 +31,11 @@ public sealed partial class TasksPage
                         assigneeId = match?.Id;
                     }
                 }
-                var dueRaw = await DisplayPromptAsync("New task", "Due date (yyyy-MM-dd) optional", accept: "Create", cancel: "Skip", maxLength: 20);
-                if (!string.IsNullOrWhiteSpace(dueRaw) && DateTime.TryParseExact(
-                    dueRaw.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
-                    due = DateTime.SpecifyKind(parsed.Date.AddHours(17), DateTimeKind.Local).ToUniversalTime();
-
-                // The API requires a due date for assigned tasks. Do not send a
-                // request that is guaranteed to fail validation.
+                due = await PickTaskDueDateAsync(initialDate: null, isRequired: assigneeId.HasValue);
                 if (assigneeId.HasValue && !due.HasValue)
                 {
-                    var requiredDue = await DisplayPromptAsync(
-                        "Due date required",
-                        "Assigned tasks need a due date. Enter it as YYYY-MM-DD:",
-                        accept: "Continue",
-                        cancel: "Cancel",
-                        placeholder: "YYYY-MM-DD",
-                        initialValue: DateTime.Today.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                        maxLength: 20);
-                    if (string.IsNullOrWhiteSpace(requiredDue)) return;
-                    if (!DateTime.TryParseExact(requiredDue.Trim(), "yyyy-MM-dd",
-                        CultureInfo.InvariantCulture, DateTimeStyles.None, out var requiredDate))
-                    {
-                        await DisplayAlert("Invalid date", "Enter the due date in YYYY-MM-DD format.", "OK");
-                        return;
-                    }
-                    due = DateTime.SpecifyKind(requiredDate.Date.AddHours(17), DateTimeKind.Local).ToUniversalTime();
+                    cancelled = true;
+                    return;
                 }
             });
 
@@ -68,6 +48,54 @@ public sealed partial class TasksPage
         {
             await DisplayAlert("Could not create task", ex.Message, "OK");
         }
+    }
+
+
+    /// <summary>Uses the platform-native date selector for optional or required task due dates.</summary>
+    private async Task<DateTime?> PickTaskDueDateAsync(DateTime? initialDate, bool isRequired)
+    {
+        var completion = new TaskCompletionSource<DateTime?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var datePicker = new DatePicker
+        {
+            Date = initialDate?.Date ?? DateTime.Today.AddDays(1),
+            Format = "ddd, MMM d, yyyy"
+        };
+        var page = new ContentPage { Title = isRequired ? "Due date required" : "Task due date" };
+        var cancel = new Button { Text = isRequired ? "Cancel" : "No due date" };
+        cancel.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+        cancel.Clicked += async (_, _) =>
+        {
+            completion.TrySetResult(null);
+            await Navigation.PopModalAsync();
+        };
+        var save = new Button { Text = "Use date" };
+        save.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
+        save.Clicked += async (_, _) =>
+        {
+            var localDue = DateTime.SpecifyKind(datePicker.Date.GetValueOrDefault(DateTime.Today).Date.AddHours(17), DateTimeKind.Local);
+            completion.TrySetResult(localDue.ToUniversalTime());
+            await Navigation.PopModalAsync();
+        };
+        page.Disappearing += (_, _) => completion.TrySetResult(null);
+        page.Content = new VerticalStackLayout
+        {
+            Padding = 24,
+            Spacing = 16,
+            VerticalOptions = LayoutOptions.Center,
+            Children =
+            {
+                new Label
+                {
+                    Text = isRequired ? "Assigned tasks need a due date." : "Choose a due date, or leave it unset.",
+                    FontSize = 16
+                },
+                datePicker,
+                new HorizontalStackLayout { Spacing = 10, Children = { cancel, save } }
+            }
+        };
+
+        await Navigation.PushModalAsync(new NavigationPage(page));
+        return await completion.Task;
     }
 
     private Button CreateRecurrenceButton()

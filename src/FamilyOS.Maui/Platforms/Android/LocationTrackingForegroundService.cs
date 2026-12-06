@@ -402,7 +402,7 @@ public sealed class LocationTrackingForegroundService : Service
         return builder
             .SetContentTitle("FamilyOS location sharing is active")
             .SetContentText(status)
-            .SetSmallIcon(global::Android.Resource.Drawable.IcMenuMyLocation)
+            .SetSmallIcon(global::FamilyOS.Maui.Resource.Drawable.familyos_notification)
             .SetOngoing(true)
             .SetCategory(Notification.CategoryService)
             .AddAction(new Notification.Action.Builder(null, "Stop", stopPendingIntent).Build())

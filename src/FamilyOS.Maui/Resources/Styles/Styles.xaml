@@ -13,6 +13,10 @@
         <Setter Property="BackgroundColor" Value="{DynamicResource BgPage}" />
     </Style>
 
+    <Style TargetType="Button">
+        <Setter Property="FontFamily" Value="sans-serif-rounded" />
+    </Style>
+
     <Style x:Key="FoPrimaryButtonStyle" TargetType="Button">
         <Setter Property="FontFamily" Value="sans-serif-rounded" />
         <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource AccentPrimary}, Dark={StaticResource AccentPrimary}}" />
@@ -108,6 +112,7 @@
     </Style>
 
     <Style x:Key="FoEntryStyle" TargetType="Entry">
+        <Setter Property="FontFamily" Value="sans-serif-rounded" />
         <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BgSurface}, Dark={StaticResource BgSurfaceAlt}}" />
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimary}}" />
         <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource TextMuted}}" />
@@ -116,6 +121,7 @@
     </Style>
 
     <Style TargetType="Entry" ApplyToDerivedTypes="True">
+        <Setter Property="FontFamily" Value="sans-serif-rounded" />
         <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BgSurface}, Dark={StaticResource BgSurfaceAlt}}" />
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimary}}" />
         <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource TextMuted}}" />
@@ -124,6 +130,7 @@
     </Style>
 
     <Style TargetType="Editor" ApplyToDerivedTypes="True">
+        <Setter Property="FontFamily" Value="sans-serif-rounded" />
         <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BgSurface}, Dark={StaticResource BgSurfaceAlt}}" />
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimary}}" />
         <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource TextMuted}, Dark={StaticResource TextMuted}}" />
@@ -132,6 +139,7 @@
 
     <!-- Shared form controls: friendly surfaces and consistent contrast across every module. -->
     <Style TargetType="SearchBar" ApplyToDerivedTypes="True">
+        <Setter Property="FontFamily" Value="sans-serif-rounded" />
         <Setter Property="BackgroundColor" Value="{DynamicResource BgSurface}" />
         <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="PlaceholderColor" Value="{DynamicResource TextMuted}" />
@@ -141,6 +149,7 @@
     </Style>
 
     <Style TargetType="Picker" ApplyToDerivedTypes="True">
+        <Setter Property="FontFamily" Value="sans-serif-rounded" />
         <Setter Property="BackgroundColor" Value="{DynamicResource BgSurface}" />
         <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="TitleColor" Value="{DynamicResource TextMuted}" />
@@ -149,6 +158,7 @@
     </Style>
 
     <Style TargetType="DatePicker" ApplyToDerivedTypes="True">
+        <Setter Property="FontFamily" Value="sans-serif-rounded" />
         <Setter Property="BackgroundColor" Value="{DynamicResource BgSurface}" />
         <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="FontSize" Value="16" />
@@ -156,6 +166,7 @@
     </Style>
 
     <Style TargetType="TimePicker" ApplyToDerivedTypes="True">
+        <Setter Property="FontFamily" Value="sans-serif-rounded" />
         <Setter Property="BackgroundColor" Value="{DynamicResource BgSurface}" />
         <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="FontSize" Value="16" />
