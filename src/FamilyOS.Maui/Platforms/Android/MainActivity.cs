@@ -17,11 +17,11 @@ namespace FamilyOS.Maui;
         | ConfigChanges.UiMode
         | ConfigChanges.ScreenLayout
         | ConfigChanges.SmallestScreenSize
-        | ConfigChanges.Density,
-    IntentFilter(new[] { Intent.ActionView },
-        Categories = new[] { Intent.CategoryDefault, Intent.CategoryBrowsable },
-        DataScheme = "familyos",
-        DataHost = "invite")]
+        | ConfigChanges.Density)]
+[IntentFilter(new[] { Intent.ActionView },
+    Categories = new[] { Intent.CategoryDefault, Intent.CategoryBrowsable },
+    DataScheme = "familyos",
+    DataHost = "invite")]
 public class MainActivity : MauiAppCompatActivity
 {
     private NavigationLayoutListener? _navigationLayoutListener;
