@@ -23,10 +23,6 @@ public sealed partial class TenantIsolationIntegrationTests
             ownerDisplayName = "First Owner"
         });
         Assert.Equal(HttpStatusCode.OK, firstFamilyResponse.StatusCode);
-        using var firstFamilyJson = System.Text.Json.JsonDocument.Parse(
-            await firstFamilyResponse.Content.ReadAsStringAsync());
-        var firstFamilyId = firstFamilyJson.RootElement.GetProperty("id").GetGuid();
-
         var secondFamilyResponse = await secondOwner.PostAsJsonAsync("/api/family", new
         {
             name = "Meal Plan Tenant Two",
