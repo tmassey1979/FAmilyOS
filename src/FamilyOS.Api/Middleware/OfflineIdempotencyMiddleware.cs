@@ -52,7 +52,7 @@ public sealed class OfflineIdempotencyMiddleware
         var readBuffer = new byte[81920];
         while (true)
         {
-            var read = await context.Request.Body.ReadAsync(readBuffer, context.RequestAborted);
+            var read = await context.Request.Body.ReadAsync(readBuffer.AsMemory(), context.RequestAborted);
             if (read == 0)
                 break;
             if (requestBuffer.Length + read > MaxRequestBytes)
