@@ -43,12 +43,11 @@ public static class MauiProgram
             });
 
 #if ANDROID
+        // Plugin.Firebase.Core 4.x replaced the legacy CrossFirebaseSettings overload.
+        // Cloud Messaging is enabled by its package and Android manifest service.
         builder.ConfigureLifecycleEvents(events =>
             events.AddAndroid(android => android.OnCreate((activity, _) =>
-                CrossFirebase.Initialize(
-                    activity,
-                    () => Platform.CurrentActivity,
-                    new CrossFirebaseSettings()))));
+                CrossFirebase.Initialize(activity, () => Platform.CurrentActivity))));
         builder.Services.AddSingleton<IFirebaseCloudMessaging>(_ => CrossFirebaseCloudMessaging.Current);
 #endif
 
