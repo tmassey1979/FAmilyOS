@@ -305,6 +305,57 @@ def build_from_mobile() -> int:
     written += 1
     print("  Splash ready")
 
+    # Firebase/Android status-bar notifications require a dedicated monochrome
+    # silhouette. A launcher icon is full-colour and must not be used here.
+    notification_source = find_src(
+        "mobile/assets/adaptive-icon.png",
+        "mobile/assets/brand/icon-mark-48.png",
+    )
+    if notification_source is None:
+        raise RuntimeError("Required FamilyOS notification mark is missing")
+
+    notification_mark = Image.open(notification_source).convert("RGBA")
+    alpha = notification_mark.getchannel("A")
+    if alpha.getextrema() == (255, 255):
+        # Opaque source: remove only edge-connected background pixels before
+        # turning the remaining mark into Android's required white glyph.
+        from collections import deque
+        source_pixels = notification_mark.load()
+        width, height = notification_mark.size
+        corners = [source_pixels[0, 0], source_pixels[width - 1, 0], source_pixels[0, height - 1], source_pixels[width - 1, height - 1]]
+        background_rgb = tuple(sum(pixel[channel] for pixel in corners) // 4 for channel in range(3))
+        background = [[False] * width for _ in range(height)]
+        queue = deque(
+            [(x, 0) for x in range(width)] + [(x, height - 1) for x in range(width)]
+            + [(0, y) for y in range(height)] + [(width - 1, y) for y in range(height)]
+        )
+        while queue:
+            x, y = queue.popleft()
+            if x < 0 or y < 0 or x >= width or y >= height or background[y][x]:
+                continue
+            pixel = source_pixels[x, y]
+            if sum(abs(pixel[channel] - background_rgb[channel]) for channel in range(3)) <= 75:
+                background[y][x] = True
+                queue.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+        alpha = Image.new("L", notification_mark.size, 0)
+        alpha_pixels = alpha.load()
+        for y in range(height):
+            for x in range(width):
+                if not background[y][x]:
+                    alpha_pixels[x, y] = 255
+
+    notification_glyph = Image.new("RGBA", notification_mark.size, (255, 255, 255, 0))
+    notification_glyph.putalpha(alpha)
+    notification_glyph.thumbnail((72, 72), Image.Resampling.LANCZOS)
+    notification_canvas = Image.new("RGBA", (96, 96), (0, 0, 0, 0))
+    notification_canvas.alpha_composite(
+        notification_glyph,
+        ((96 - notification_glyph.width) // 2, (96 - notification_glyph.height) // 2),
+    )
+    notification_canvas.save(images_dir / "familyos_notification.png", optimize=True)
+    written += 1
+    print(f"  Notification glyph from {notification_source}")
+
     mark = Image.open(mark_path).convert("RGBA") if mark_path else (icon.copy() if icon else None)
     if mark is not None:
         m = mark.copy()
