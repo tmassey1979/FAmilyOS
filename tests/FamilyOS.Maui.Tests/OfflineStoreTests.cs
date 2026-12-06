@@ -74,6 +74,28 @@ public sealed class OfflineStoreTests
     }
 
     [Fact]
+    public async Task PrepareForRetry_ClearsFailureAndBackoffWithoutChangingMutation()
+    {
+        var fixture = await StoreFixture.CreateAsync();
+        fixture.Store.SetScope(fixture.UserId, fixture.FamilyId);
+        var original = fixture.Store.Enqueue("/api/tasks/00000000-0000-0000-0000-000000000001", "PUT", "{\\"title\\":\\"keep me\\"}");
+        fixture.Store.BumpAttempt(original.Id);
+        fixture.Store.MarkRequiresUserAction(original.Id, 409);
+
+        fixture.Store.PrepareForRetry(original.Id);
+
+        var retried = Assert.Single(fixture.Store.GetQueue());
+        Assert.Equal(original.Id, retried.Id);
+        Assert.Equal(original.Path, retried.Path);
+        Assert.Equal(original.Method, retried.Method);
+        Assert.Equal(original.Body, retried.Body);
+        Assert.Equal(0, retried.Attempts);
+        Assert.Null(retried.NextAttemptAtUtc);
+        Assert.Null(retried.LastFailureStatusCode);
+        Assert.False(retried.RequiresUserAction);
+    }
+
+    [Fact]
     public async Task Cache_and_queue_survive_store_recreation_for_the_same_account_and_household()
     {
         var preferences = new FakePreferences();
