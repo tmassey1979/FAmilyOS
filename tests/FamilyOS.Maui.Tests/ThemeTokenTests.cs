@@ -273,6 +273,15 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Location_tracking_notification_uses_the_FamilyOs_notification_glyph()
+    {
+        var service = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Platforms/Android/LocationTrackingForegroundService.cs"));
+
+        Assert.Contains("SetSmallIcon(global::FamilyOS.Maui.Resource.Drawable.familyos_notification)", service, StringComparison.Ordinal);
+        Assert.DoesNotContain("Android.Resource.Drawable.IcMenuMyLocation", service, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Android_launcher_uses_explicit_FamilyOs_adaptive_and_legacy_resources()
     {
         var manifest = XDocument.Load(FindRepoFile("src/FamilyOS.Maui/Platforms/Android/AndroidManifest.xml"));
