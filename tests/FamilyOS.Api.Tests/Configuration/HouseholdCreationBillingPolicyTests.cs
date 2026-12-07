@@ -12,7 +12,7 @@ public sealed class HouseholdCreationBillingPolicyTests
     [InlineData("Production", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
-    public void Unverified_household_creation_is_allowed_only_in_development(
+    public void Paid_household_access_without_verified_entitlement_is_allowed_only_in_development(
         string? environmentName,
         bool expected)
     {
