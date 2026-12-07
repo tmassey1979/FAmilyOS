@@ -25,10 +25,11 @@ read_env_value() {
   [[ -n "$line" ]] || return 1
   value="${line#*=}"
   value="${value%$'\r'}"
-  case "$value" in
-    \"*\") value="${value:1:${#value}-2}" ;;
-    \'*\') value="${value:1:${#value}-2}" ;;
-  esac
+  if [[ "${value:0:1}" == '"' && "${value: -1}" == '"' ]]; then
+    value="${value:1:${#value}-2}"
+  elif [[ "${value:0:1}" == "'" && "${value: -1}" == "'" ]]; then
+    value="${value:1:${#value}-2}"
+  fi
   printf -v "$name" '%s' "$value"
   export "$name"
 }
