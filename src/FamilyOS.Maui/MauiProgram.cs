@@ -95,8 +95,11 @@ public static class MauiProgram
         builder.Services.AddSingleton<OnboardingApiClient>();
 #if DEBUG
         builder.Services.AddSingleton<ISubscriptionPurchaseService, DemoSubscriptionPurchaseService>();
+#elif ANDROID
+        builder.Services.AddSingleton<IGooglePlayBillingClient, PluginGooglePlayBillingClient>();
+        builder.Services.AddSingleton<ISubscriptionPurchaseService, GooglePlaySubscriptionPurchaseService>();
 #else
-        // Release builds fail closed until real Play purchase verification is configured.
+        // Non-Android release builds fail closed until a platform store provider is implemented.
         builder.Services.AddSingleton<ISubscriptionPurchaseService, BillingNotConfiguredSubscriptionPurchaseService>();
 #endif
         builder.Services.AddTransient<OnboardingPage>();
