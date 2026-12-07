@@ -170,10 +170,17 @@ public sealed class KeycloakAuthService : IAuthSessionService
         }
         finally
         {
-            // ISecureStorage in .NET 11 exposes synchronous Remove(string), not RemoveAsync.
-            SecureStorage.Default.Remove(AccessTokenKey);
-            SecureStorage.Default.Remove(RefreshTokenKey);
-            SecureStorage.Default.Remove(ExpiresAtKey);
+            // Serialize token removal with refresh so a late refresh response cannot
+            // restore credentials after the user has signed out.
+            await _refreshGate.WaitAsync();
+            try
+            {
+                ClearLocalTokens();
+            }
+            finally
+            {
+                _refreshGate.Release();
+            }
             _diagnostics.RecordCheckpoint("AUTH sign-out completed; local token keys cleared");
         }
     }
@@ -215,7 +222,10 @@ public sealed class KeycloakAuthService : IAuthSessionService
             catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
             {
                 _diagnostics.RecordCheckpoint($"AUTH refresh rejected; http_status={(int?)ex.StatusCode}");
-                await SignOutAsync();
+                // Refresh rejection is a non-interactive session expiry, not a
+                // user-requested sign-out. Never launch the browser logout flow
+                // during startup or an API token lookup.
+                ClearLocalTokens();
                 return null;
             }
 
@@ -323,6 +333,14 @@ public sealed class KeycloakAuthService : IAuthSessionService
         if (string.IsNullOrWhiteSpace(value)) return "empty";
         var text = value.Replace("\r", " ").Replace("\n", " ");
         return text.Length <= 180 ? text : text[..180];
+    }
+
+    private static void ClearLocalTokens()
+    {
+        // ISecureStorage in .NET 11 exposes synchronous Remove(string).
+        SecureStorage.Default.Remove(AccessTokenKey);
+        SecureStorage.Default.Remove(RefreshTokenKey);
+        SecureStorage.Default.Remove(ExpiresAtKey);
     }
 
     private static async Task SaveTokensAsync(TokenResponse tokens, string? fallbackRefreshToken)
