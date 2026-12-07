@@ -87,6 +87,28 @@ public sealed class OnboardingApiClient
             new StringContent(body, Encoding.UTF8, "application/json"), authenticated: true, ct);
     }
 
+    public Task<GooglePlayBillingCatalogDto> GetGooglePlayBillingCatalogAsync(CancellationToken ct = default)
+        => SendAsync<GooglePlayBillingCatalogDto>(
+            HttpMethod.Get,
+            "api/billing/google-play/catalog",
+            null,
+            authenticated: true,
+            ct);
+
+    public Task<GooglePlayPurchaseVerificationDto> VerifyGooglePlayPurchaseAsync(
+        string purchaseToken,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(purchaseToken);
+        var body = JsonSerializer.Serialize(new { purchaseToken }, JsonOptions);
+        return SendAsync<GooglePlayPurchaseVerificationDto>(
+            HttpMethod.Post,
+            "api/billing/google-play/verify",
+            new StringContent(body, Encoding.UTF8, "application/json"),
+            authenticated: true,
+            ct);
+    }
+
     private async Task<T> SendAsync<T>(
         HttpMethod method, string path, HttpContent? content, bool authenticated, CancellationToken ct)
     {
@@ -179,3 +201,24 @@ public sealed class OnboardingApiClient
 }
 
 public sealed record InvitePreviewDto(string Code, string FamilyName, string Role, DateTime ExpiresAtUtc, bool IsOpen);
+
+
+public sealed record GooglePlayBillingCatalogDto(
+    string PackageName,
+    IReadOnlyList<GooglePlayCatalogProductDto> Products);
+
+public sealed record GooglePlayCatalogProductDto(
+    string ProductId,
+    string[] Entitlements,
+    string? MonthlyBasePlanId,
+    string? AnnualBasePlanId,
+    string[] BasePlanIds,
+    string[] PublicOfferIds,
+    string? TrialOfferId);
+
+public sealed record GooglePlayPurchaseVerificationDto(
+    bool Verified,
+    string SubscriptionState,
+    string ProductId,
+    DateTimeOffset ExpiresAtUtc,
+    string[] Entitlements);
