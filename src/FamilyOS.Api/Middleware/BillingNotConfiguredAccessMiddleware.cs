@@ -50,7 +50,7 @@ public sealed class BillingNotConfiguredAccessMiddleware
         var isInvitePreview = HttpMethods.IsGet(context.Request.Method)
             && path.StartsWithSegments("/api/invites", out var inviteRemainder)
             && !string.IsNullOrWhiteSpace(inviteRemainder.Value)
-            && !inviteRemainder.Value.Trim('/').Contains('/', StringComparison.Ordinal);
+            && !inviteRemainder.Value.Trim('/').Contains("/", StringComparison.Ordinal);
 
         // These endpoints are required to create the household shell and complete
         // the purchase that unlocks it. Their own endpoint authorization remains active.
