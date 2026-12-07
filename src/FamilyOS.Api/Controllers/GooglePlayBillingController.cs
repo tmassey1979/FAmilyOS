@@ -47,6 +47,64 @@ public sealed class GooglePlayBillingController : ControllerBase
     }
 
     /// <summary>
+    /// Returns the non-secret product catalog needed by the authenticated household owner
+    /// to query localized Play prices and choose the configured base plan/offer.
+    /// </summary>
+    [HttpGet("google-play/catalog")]
+    [Authorize]
+    public async Task<IActionResult> GetGooglePlayCatalog(CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        if (!_current.IsAuthenticated || !_current.UserId.HasValue
+            || !_current.FamilyId.HasValue || _current.Role != FamilyRole.Owner)
+            return Forbid();
+
+        if (!IsBillingVerificationConfigured())
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { code = "billing_not_configured" });
+
+        var packageName = _configuration["Billing:GooglePlay:PackageName"];
+        if (string.IsNullOrWhiteSpace(packageName))
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { code = "billing_not_configured" });
+
+        var products = _configuration.GetSection("Billing:GooglePlay:Products")
+            .GetChildren()
+            .Select(section =>
+            {
+                var monthlyBasePlanId = section["MonthlyBasePlanId"];
+                var annualBasePlanId = section["AnnualBasePlanId"];
+                var entitlements = SplitSetting(section["Entitlements"]);
+                var basePlans = SplitSetting(section["BasePlans"])
+                    .Concat(new[] { monthlyBasePlanId, annualBasePlanId }
+                        .Where(x => !string.IsNullOrWhiteSpace(x))!)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray();
+                var offers = SplitSetting(section["Offers"]);
+                return new GooglePlayCatalogProduct(
+                    section.Key,
+                    entitlements,
+                    monthlyBasePlanId,
+                    annualBasePlanId,
+                    basePlans,
+                    offers,
+                    section["TrialOfferId"]);
+            })
+            .Where(x => !string.IsNullOrWhiteSpace(x.ProductId)
+                && x.Entitlements.Length > 0
+                && x.BasePlanIds.Length > 0
+                && x.Entitlements.All(IsSafeEntitlementKey))
+            .OrderBy(x => x.ProductId, StringComparer.Ordinal)
+            .ToArray();
+
+        if (products.Length == 0)
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { code = "billing_catalog_not_configured" });
+
+        return Ok(new GooglePlayBillingCatalog(packageName, products));
+    }
+
+    /// <summary>
     /// Verifies a purchase directly with Google before persisting any entitlement.
     /// Only the household owner can claim a token; the token is never returned or logged.
     /// </summary>
@@ -102,7 +160,11 @@ public sealed class GooglePlayBillingController : ControllerBase
             .GetChildren()
             .FirstOrDefault(x => string.Equals(x.Key, lineItem.ProductId, StringComparison.Ordinal));
         var entitlementKeys = SplitSetting(productSetting?["Entitlements"]);
-        var allowedBasePlans = SplitSetting(productSetting?["BasePlans"]);
+        var allowedBasePlans = SplitSetting(productSetting?["BasePlans"])
+            .Concat(new[] { productSetting?["MonthlyBasePlanId"], productSetting?["AnnualBasePlanId"] }
+                .Where(x => !string.IsNullOrWhiteSpace(x))!)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
         var allowedOffers = SplitSetting(productSetting?["Offers"]);
         if (entitlementKeys.Length == 0
             || entitlementKeys.Any(x => x.Length > 100 || !IsSafeEntitlementKey(x))
@@ -224,6 +286,11 @@ public sealed class GooglePlayBillingController : ControllerBase
         });
     }
 
+    private bool IsBillingVerificationConfigured()
+        => _googlePlay.IsConfigured
+            && _tokenProtector is not null
+            && string.Equals(_configuration["Billing:DataProtection:Enabled"], "true", StringComparison.OrdinalIgnoreCase);
+
     public static string ComputeObfuscatedAccountId(Guid userId)
     {
         if (userId == Guid.Empty)
@@ -242,3 +309,12 @@ public sealed class GooglePlayBillingController : ControllerBase
 }
 
 public sealed record VerifyGooglePlayPurchaseBody(string PurchaseToken);
+public sealed record GooglePlayBillingCatalog(string PackageName, IReadOnlyList<GooglePlayCatalogProduct> Products);
+public sealed record GooglePlayCatalogProduct(
+    string ProductId,
+    string[] Entitlements,
+    string? MonthlyBasePlanId,
+    string? AnnualBasePlanId,
+    string[] BasePlanIds,
+    string[] OfferIds,
+    string? TrialOfferId);
