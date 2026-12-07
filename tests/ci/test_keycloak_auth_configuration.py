@@ -46,6 +46,17 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("BillingNotConfiguredSubscriptionPurchaseService", program)
         self.assertIn("A verified store purchase is required", purchase_service)
 
+    def test_push_cleanup_failure_cannot_skip_local_sign_out(self):
+        app = (ROOT / "src/FamilyOS.Maui/App.xaml.cs").read_text(encoding="utf-8")
+        unlock_page = (ROOT / "src/FamilyOS.Maui/Pages/AppUnlockPage.cs").read_text(encoding="utf-8")
+        handler = app.split("page.SignOutRequested += async", 1)[1].split("return page;", 1)[0]
+
+        self.assertLess(handler.index("_pushRegistration.StopAsync()"), handler.index("_auth.SignOutAsync()"))
+        self.assertIn("APP_LOCK push unregistration failed during sign-out", handler)
+        self.assertIn("APP_LOCK local sign-out failed", handler)
+        self.assertIn("ShowSignOutFailure", handler)
+        self.assertIn("FamilyOS will remain locked", unlock_page)
+
     def test_keycloak_entrypoint_has_retry_verify_and_existing_realm_security_apply(self):
         entrypoint = ROOT / "docker/keycloak/entrypoint.sh"
         script = entrypoint.read_text(encoding="utf-8")
