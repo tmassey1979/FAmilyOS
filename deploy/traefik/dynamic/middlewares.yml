@@ -1,5 +1,8 @@
 http:
   middlewares:
+    hide-internal-api-endpoints:
+      replacePath:
+        path: /__familyos_internal_endpoint_not_exposed
     https-redirect:
       redirectScheme:
         scheme: https
