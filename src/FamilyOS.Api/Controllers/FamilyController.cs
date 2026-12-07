@@ -86,7 +86,7 @@ public class FamilyController : ControllerBase
         await _db.TaskTimingRecords.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
 
         // Finance data is household-owned and must be physically removed before
-        // its parent records. Reset preserves the user's sign-in identity only.
+        // its parent records. Billing ownership/audit records are deliberately retained.
         await _db.Bills.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.EnvelopeLedgerEntries.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.Allowances.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
@@ -133,7 +133,13 @@ public class FamilyController : ControllerBase
         await _db.Tasks.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.Requests.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.FamilyMembers.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
-        await _db.Families.IgnoreQueryFilters().Where(x => x.Id == familyId).ExecuteDeleteAsync(ct);
+
+        // Keep the family row as the immutable ownership anchor for verified
+        // Google Play purchase and entitlement records. Hard-deleting it would
+        // violate their restrictive foreign keys and discard subscription history.
+        var archivedFamily = await _db.Families.IgnoreQueryFilters()
+            .SingleAsync(x => x.Id == familyId, ct);
+        archivedFamily.SoftDelete();
 
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
