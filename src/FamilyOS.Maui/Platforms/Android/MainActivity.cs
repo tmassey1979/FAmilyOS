@@ -5,6 +5,7 @@ using Android.OS;
 using Android.Views;
 using Android.Widget;
 using Plugin.Firebase.CloudMessaging;
+using Plugin.Fingerprint;
 using NativeView = Android.Views.View;
 
 namespace FamilyOS.Maui;
@@ -29,6 +30,7 @@ public class MainActivity : MauiAppCompatActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        CrossFingerprint.SetCurrentActivityResolver(() => this);
         CreateNotificationChannel();
         FirebaseCloudMessagingImplementation.OnNewIntent(Intent);
 
