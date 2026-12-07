@@ -85,6 +85,20 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
                 ? await GetCurrentPlanAsync(ct)
                 : null;
             var isAnnual = existingPlan?.IsAnnual ?? plan.IsAnnual;
+            var needsExistingModulePurchase = (plan.LocationEnabled && !account.HasLocationEntitlement)
+                || (plan.FinanceEnabled && !account.HasFinanceEntitlement);
+            if (account.HasCoreEntitlement && needsExistingModulePurchase)
+            {
+                var coreProduct = FindCoreProduct(catalog);
+                if (coreProduct is null
+                    || string.IsNullOrWhiteSpace(account.CoreBasePlanId)
+                    || (!string.Equals(account.CoreBasePlanId, coreProduct.MonthlyBasePlanId, StringComparison.Ordinal)
+                        && !string.Equals(account.CoreBasePlanId, coreProduct.AnnualBasePlanId, StringComparison.Ordinal)))
+                    return Failed("FamilyOS could not match the current Core billing period to the configured add-on plans.");
+
+                isAnnual = string.Equals(
+                    account.CoreBasePlanId, coreProduct.AnnualBasePlanId, StringComparison.Ordinal);
+            }
 
             if (!account.HasCoreEntitlement)
             {
