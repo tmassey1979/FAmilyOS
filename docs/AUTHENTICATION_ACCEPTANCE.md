@@ -13,6 +13,12 @@ This checklist is the manual/device acceptance companion to PR #174 and GitHub i
 - [ ] Browser sign-in cancellation, malformed callback, state mismatch and expired callback fail safely.
 - [ ] Expired/revoked refresh tokens route to sign-in without exposing cached household content.
 
+## API session rejection
+- [ ] Revoke an access token at the identity provider while its local expiry is still in the future; the next FamilyOS API 401 clears local credentials without launching browser logout and returns the app to sign-in.
+- [ ] Confirm concurrent API 401 responses trigger only one session-expiry transition.
+- [ ] Confirm Keycloak token-endpoint 401 responses are not mistaken for FamilyOS API session expiry.
+- [ ] Confirm HTTP 403 (forbidden/entitlement) does not sign the user out.
+
 ## Device unlock and session privacy
 Test on a physical Android device with a secure screen lock configured.
 - [ ] Fresh authenticated app launch displays the device authentication gate before Shell or cached family/finance data is visible.
