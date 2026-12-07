@@ -276,10 +276,16 @@ public partial class App : Application
                         SetSignOutRequired(false);
                     MeDto? me = null;
 
-                    if (hasSession)
+                    if (hasSession && !_signOutRequired)
                     {
                         _diagnostics.RecordCheckpoint("STARTUP session restored; verifying household context");
                         me = await _meApi.GetAsync();
+                    }
+                    else if (hasSession)
+                    {
+                        // A persisted sign-out request takes precedence over restoring
+                        // household scope, offline cache or push registration.
+                        _diagnostics.RecordCheckpoint("STARTUP sign-out intent restored; skipping household context");
                     }
 
                     var hasHousehold = me?.UserId.HasValue == true
