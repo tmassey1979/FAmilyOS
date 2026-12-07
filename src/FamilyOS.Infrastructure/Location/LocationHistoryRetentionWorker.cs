@@ -8,10 +8,11 @@ namespace FamilyOS.Infrastructure.Location;
 
 /// <summary>
 /// Enforces the location-history retention boundary even when a member stops uploading
-/// or nobody opens the history screen. Runs immediately at startup and hourly thereafter.
+/// or nobody opens the history screen. Runs after startup and hourly thereafter.
 /// </summary>
 public sealed class LocationHistoryRetentionWorker : BackgroundService
 {
+    private const int DeleteBatchSize = 1000;
     private static readonly TimeSpan CleanupInterval = TimeSpan.FromHours(1);
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<LocationHistoryRetentionWorker> _logger;
@@ -65,15 +66,36 @@ public sealed class LocationHistoryRetentionWorker : BackgroundService
         }
     }
 
-    public static Task<int> PurgeExpiredAsync(
+    public static async Task<int> PurgeExpiredAsync(
         FamilyOsDbContext db,
         DateTime utcNow,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(db);
         var cutoffUtc = DateTime.SpecifyKind(utcNow, DateTimeKind.Utc).AddDays(-30);
-        return db.MemberLocationHistory
-            .Where(point => point.RecordedAtUtc < cutoffUtc)
-            .ExecuteDeleteAsync(cancellationToken);
+        var totalDeleted = 0;
+
+        // Delete in bounded transactions so a large backlog does not become one
+        // long-running DELETE that holds locks and creates a large WAL burst.
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var batchIds = await db.MemberLocationHistory
+                .AsNoTracking()
+                .Where(point => point.RecordedAtUtc < cutoffUtc)
+                .OrderBy(point => point.RecordedAtUtc)
+                .ThenBy(point => point.Id)
+                .Select(point => point.Id)
+                .Take(DeleteBatchSize)
+                .ToListAsync(cancellationToken);
+
+            if (batchIds.Count == 0)
+                return totalDeleted;
+
+            var deleted = await db.MemberLocationHistory
+                .Where(point => batchIds.Contains(point.Id) && point.RecordedAtUtc < cutoffUtc)
+                .ExecuteDeleteAsync(cancellationToken);
+            totalDeleted += deleted;
+        }
     }
 }
