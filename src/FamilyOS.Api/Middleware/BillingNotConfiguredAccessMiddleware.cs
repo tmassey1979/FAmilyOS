@@ -45,6 +45,8 @@ public sealed class BillingNotConfiguredAccessMiddleware
             && path.Equals("/api/family/reset", StringComparison.OrdinalIgnoreCase);
         var isPurchaseVerification = HttpMethods.IsPost(context.Request.Method)
             && path.Equals("/api/billing/google-play/verify", StringComparison.OrdinalIgnoreCase);
+        var isBillingCatalogRead = HttpMethods.IsGet(context.Request.Method)
+            && path.Equals("/api/billing/google-play/catalog", StringComparison.OrdinalIgnoreCase);
         var isClientLogIngestion = HttpMethods.IsPost(context.Request.Method)
             && path.Equals("/api/client-logs", StringComparison.OrdinalIgnoreCase);
         var isGoogleCalendarOAuthCallback = HttpMethods.IsGet(context.Request.Method)
@@ -103,7 +105,8 @@ public sealed class BillingNotConfiguredAccessMiddleware
 
         // These endpoints are required to create the household shell and complete
         // the purchase that unlocks it. Their own endpoint authorization remains active.
-        if (isIdentityBootstrap || isHouseholdCreation || isOwnerConfirmedFamilyReset || isPurchaseVerification
+        if (isIdentityBootstrap || isHouseholdCreation || isOwnerConfirmedFamilyReset
+            || isPurchaseVerification || isBillingCatalogRead
             || isClientLogIngestion || isGoogleCalendarOAuthCallback || isInvitePreview)
         {
             await _next(context);
