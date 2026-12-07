@@ -2,6 +2,7 @@ using System.Security.Claims;
 using FamilyOS.Api.Middleware;
 using FamilyOS.Application.Interfaces;
 using FamilyOS.Domain.Billing;
+using FamilyOS.Domain.Family;
 using FamilyOS.Domain.Common;
 using FamilyOS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -101,6 +102,59 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
 
         var (_, nextCalled) = await InvokeAsync(
             "Production", "/api/tasks", "GET", entitlements: [entitlement]);
+
+        Assert.True(nextCalled);
+    }
+
+    [Fact]
+    public async Task Invitee_without_membership_can_accept_invite_to_paid_household()
+    {
+        var invite = FamilyInvite.Create(
+            HouseholdId,
+            Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"),
+            FamilyRole.Teen);
+
+        var (_, nextCalled) = await InvokeAsync(
+            "Production",
+            $"/api/invites/{invite.Code}/accept",
+            "POST",
+            entitlements: [ActiveEntitlement("core")],
+            hasHousehold: false,
+            invite: invite);
+
+        Assert.True(nextCalled);
+    }
+
+    [Fact]
+    public async Task Invitee_cannot_join_household_without_active_core_entitlement()
+    {
+        var invite = FamilyInvite.Create(
+            HouseholdId,
+            Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"),
+            FamilyRole.Teen);
+
+        var (context, nextCalled) = await InvokeAsync(
+            "Production",
+            $"/api/invites/{invite.Code}/accept",
+            "POST",
+            hasHousehold: false,
+            invite: invite);
+
+        Assert.False(nextCalled);
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+        context.Response.Body.Position = 0;
+        using var reader = new StreamReader(context.Response.Body);
+        Assert.Contains("core_subscription_required", await reader.ReadToEndAsync());
+    }
+
+    [Fact]
+    public async Task Unknown_invite_code_reaches_handler_for_normal_not_found_response()
+    {
+        var (_, nextCalled) = await InvokeAsync(
+            "Production",
+            "/api/invites/UNKNOWNCODE23456/accept",
+            "POST",
+            hasHousehold: false);
 
         Assert.True(nextCalled);
     }
@@ -267,17 +321,19 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
         IReadOnlyCollection<FamilyEntitlement>? entitlements = null,
         Guid? familyId = null,
         bool isAuthenticated = true,
-        bool hasHousehold = true)
+        bool hasHousehold = true,
+        FamilyInvite? invite = null)
     {
         var options = new DbContextOptionsBuilder<FamilyOsDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
             .Options;
         await using var db = new TestFamilyOsDbContext(options);
         if (entitlements is not null)
-        {
             db.FamilyEntitlements.AddRange(entitlements);
+        if (invite is not null)
+            db.FamilyInvites.Add(invite);
+        if (entitlements is not null || invite is not null)
             await db.SaveChangesAsync();
-        }
 
         var context = new DefaultHttpContext();
         context.Request.Path = path;
@@ -323,6 +379,12 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
             {
                 entity.HasKey(x => x.Id);
                 entity.HasIndex(x => new { x.FamilyId, x.EntitlementKey }).IsUnique();
+            });
+            modelBuilder.Entity<FamilyInvite>(entity =>
+            {
+                entity.HasKey(x => x.Id);
+                entity.HasIndex(x => x.Code).IsUnique();
+                entity.Property(x => x.Code).HasMaxLength(16).IsRequired();
             });
         }
     }
