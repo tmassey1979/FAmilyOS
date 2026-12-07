@@ -97,6 +97,54 @@ apply_smtp() {
   return 1
 }
 
+apply_auth_security_defaults() {
+  echo "entrypoint: applying optional MFA policy and disabling password-grant flow..."
+  if ! wait_for_http; then
+    echo "entrypoint: ERROR: Keycloak is not reachable; auth security defaults were not applied"
+    return 1
+  fi
+
+  if ! "\${KC_HOME}/bin/kcadm.sh" config credentials \
+      --server "http://127.0.0.1:\${KC_PORT}" \
+      --realm master \
+      --user "$ADMIN_USER" \
+      --password "$ADMIN_PASS" >/dev/null 2>&1; then
+    echo "entrypoint: ERROR: unable to authenticate to Keycloak admin API for auth security defaults"
+    return 1
+  fi
+
+  if ! "\${KC_HOME}/bin/kcadm.sh" update "realms/\${REALM}" \
+      -s "otpPolicyType=totp" \
+      -s "otpPolicyAlgorithm=HmacSHA1" \
+      -s "otpPolicyDigits=6" \
+      -s "otpPolicyPeriod=30" \
+      -s "otpPolicyLookAheadWindow=1" \
+      -s "otpPolicyCodeReusable=false" >/dev/null 2>&1; then
+    echo "entrypoint: ERROR: unable to apply optional TOTP policy to realm \${REALM}"
+    return 1
+  fi
+
+  local clients client_id
+  if ! clients=$("\${KC_HOME}/bin/kcadm.sh" get clients -q "clientId=familyos-mobile" 2>/dev/null); then
+    echo "entrypoint: ERROR: unable to find the FamilyOS mobile client"
+    return 1
+  fi
+  client_id=$(printf '%s' "$clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
+  if [ -z "$client_id" ]; then
+    echo "entrypoint: ERROR: FamilyOS mobile client ID was not returned by Keycloak"
+    return 1
+  fi
+
+  if ! "\${KC_HOME}/bin/kcadm.sh" update "clients/\${client_id}" \
+      -s "directAccessGrantsEnabled=false" >/dev/null 2>&1; then
+    echo "entrypoint: ERROR: unable to disable Direct Access Grants for FamilyOS mobile client"
+    return 1
+  fi
+
+  echo "entrypoint: optional TOTP policy applied; Direct Access Grants disabled for FamilyOS mobile client"
+  return 0
+}
+
 if [ "$#" -eq 0 ]; then
   set -- start --import-realm --hostname-strict=false
 fi
@@ -112,6 +160,10 @@ trap cleanup TERM INT
 
 if ! apply_smtp; then
   echo "entrypoint: WARNING: Keycloak is staying online, but email verification and password recovery may be unavailable"
+fi
+
+if ! apply_auth_security_defaults; then
+  echo "entrypoint: WARNING: verify realm MFA and mobile-client grant settings before production use"
 fi
 
 wait "$KC_PID"
