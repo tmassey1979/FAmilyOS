@@ -166,6 +166,23 @@ public sealed class OnboardingPage : ContentPage
         UpdateEnabledState();
     }
 
+    public void ResetForSignedOut()
+    {
+        _signedIn = false;
+        _activePlan = null;
+        _currentInvite = null;
+        _signInCard!.IsVisible = true;
+        _choiceCard!.IsVisible = false;
+        _joinCard!.IsVisible = false;
+        _createCard!.IsVisible = false;
+        _subscriptionCard!.IsVisible = false;
+        _inviteCode.Text = string.Empty;
+        _invitePreview.Text = string.Empty;
+        _invitePreview.IsVisible = false;
+        _status.Text = "Sign in to get started.";
+        UpdateEnabledState();
+    }
+
     private async Task SignInAsync()
     {
         if (_busy) return;
