@@ -9,7 +9,6 @@ namespace FamilyOS.Api.Tests.Security;
 public sealed class BillingNotConfiguredAccessMiddlewareTests
 {
     [Theory]
-    [InlineData("Production", "/api/family", "POST")]
     [InlineData("Staging", "/api/tasks", "GET")]
     [InlineData("Testing", "/hubs/chat", "GET")]
     [InlineData("Production", "/avatars/profile.png", "GET")]
@@ -27,6 +26,15 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
         using var reader = new StreamReader(context.Response.Body);
         var body = await reader.ReadToEndAsync();
         Assert.Contains("billing_not_configured", body);
+    }
+
+    [Fact]
+    public async Task Household_creation_remains_available_before_subscription_in_production()
+    {
+        var (context, nextCalled) = await InvokeAsync("Production", "/api/family", "POST");
+
+        Assert.True(nextCalled);
+        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
     }
 
     [Fact]
