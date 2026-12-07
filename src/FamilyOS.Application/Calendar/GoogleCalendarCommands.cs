@@ -301,7 +301,7 @@ public static class GoogleCalendarSync
         }
     }
 
-    private static Task<bool> HasActiveMembershipAsync(
+    public static Task<bool> HasActiveMembershipAsync(
         IFamilyOsDbContext db,
         Guid familyId,
         Guid memberId,
