@@ -19,6 +19,9 @@ public partial class App : Application
     private readonly StartupPermissionService _startupPermissions;
     private OnboardingPage? _onboarding;
     private Window? _startupWindow;
+    private bool _hasAuthenticatedSession;
+    private bool _hasHousehold;
+    private bool _shouldLockOnResume;
 
     public App(
         IServiceProvider services,
@@ -94,6 +97,9 @@ public partial class App : Application
                     throw new InvalidOperationException("The API did not confirm an active household membership.");
 
                 _offlineStore.SetScope(userId, familyId);
+                _hasAuthenticatedSession = true;
+                _hasHousehold = true;
+                _shouldLockOnResume = false;
                 await StartPushRegistrationAsync();
                 if (_startupWindow is { } startupWindow)
                     await MainThread.InvokeOnMainThreadAsync(() => startupWindow.Page = _shell);
@@ -107,6 +113,42 @@ public partial class App : Application
 
         _diagnostics.RecordCheckpoint("OnboardingPage service resolved after application resources loaded");
         return _onboarding;
+    }
+
+    private AppUnlockPage CreateUnlockPage(Window window)
+    {
+        var page = _services.GetRequiredService<AppUnlockPage>();
+        page.Unlocked += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _shouldLockOnResume = false;
+            window.Page = _hasHousehold ? _shell : GetOnboardingPage();
+        });
+        page.SignOutRequested += async (_, _) =>
+        {
+            try
+            {
+                await _pushRegistration.StopAsync();
+                await _auth.SignOutAsync();
+            }
+            catch (Exception ex)
+            {
+                _diagnostics.RecordException("APP_LOCK sign-out failed", ex);
+            }
+            finally
+            {
+                _offlineStore.ClearScope();
+                _hasAuthenticatedSession = false;
+                _hasHousehold = false;
+                _shouldLockOnResume = false;
+            }
+
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                _onboarding?.ResetForSignedOut();
+                window.Page = GetOnboardingPage();
+            });
+        };
+        return page;
     }
 
     protected override void OnAppLinkRequestReceived(Uri uri)
@@ -197,13 +239,16 @@ public partial class App : Application
                         _offlineStore.ClearScope();
                     }
 
+                    _hasAuthenticatedSession = hasSession;
+                    _hasHousehold = hasHousehold;
+                    _shouldLockOnResume = false;
                     var destination = StartupRouteResolver.Resolve(hasSession, hasHousehold);
-                    _diagnostics.RecordCheckpoint($"STARTUP route resolved; destination={destination}");
+                    _diagnostics.RecordCheckpoint($"STARTUP route resolved; destination={destination}; app_unlock_required={hasSession}");
 
                     await MainThread.InvokeOnMainThreadAsync(() =>
                     {
-                        window.Page = destination == StartupDestination.HouseholdShell
-                            ? _shell
+                        window.Page = hasSession
+                            ? CreateUnlockPage(window)
                             : GetOnboardingPage();
                     });
                 }
@@ -224,6 +269,17 @@ public partial class App : Application
                     checkGate.Release();
                 }
             }
+
+            window.Stopped += (_, _) =>
+            {
+                if (_hasAuthenticatedSession)
+                    _shouldLockOnResume = true;
+            };
+            window.Resumed += (_, _) =>
+            {
+                if (_shouldLockOnResume && _hasAuthenticatedSession)
+                    MainThread.BeginInvokeOnMainThread(() => window.Page = CreateUnlockPage(window));
+            };
 
             retry.Clicked += async (_, _) => await RouteFromStartupAsync();
             signIn.Clicked += async (_, _) =>
