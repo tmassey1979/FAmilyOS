@@ -78,6 +78,29 @@ public class FamilyController : ControllerBase
         await _db.FamilyInvites.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.DeclineReasons.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.TaskTimingRecords.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+
+        // Finance data is household-owned and must be physically removed before
+        // its parent records. Reset preserves the user's sign-in identity only.
+        await _db.Bills.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.Allowances.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.EnvelopeLedgerEntries.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.BudgetEnvelopes.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.PhysicalAccounts.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+
+        // Remove meal-voting and normalized recipe children before their parents.
+        await _db.MealNominationVotes.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.MealNominations.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.RecipeIngredients.IgnoreQueryFilters().Where(x =>
+            _db.Recipes.IgnoreQueryFilters().Any(recipe => recipe.Id == x.RecipeId && recipe.FamilyId == familyId))
+            .ExecuteDeleteAsync(ct);
+        await _db.RecipeInstructionSteps.IgnoreQueryFilters().Where(x =>
+            _db.Recipes.IgnoreQueryFilters().Any(recipe => recipe.Id == x.RecipeId && recipe.FamilyId == familyId))
+            .ExecuteDeleteAsync(ct);
+        await _db.RecipeTagLinks.IgnoreQueryFilters().Where(x =>
+            _db.Recipes.IgnoreQueryFilters().Any(recipe => recipe.Id == x.RecipeId && recipe.FamilyId == familyId))
+            .ExecuteDeleteAsync(ct);
+        await _db.RecipeTags.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.IngredientCatalog.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.RecurrenceDefinitions.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.CalendarEvents.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.GoogleCalendarConnections.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
