@@ -182,6 +182,9 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("GetRequiredModuleEntitlement(path)", middleware)
         self.assertIn('return "finance";', middleware)
         self.assertIn('return "location";', middleware)
+        self.assertIn("GetInviteAcceptanceCode(path)", middleware)
+        self.assertIn("db.FamilyInvites", middleware)
+        self.assertIn("targetHouseholdHasCore", middleware)
         self.assertIn("if (!isApiRequest && !isRealtimeRequest && !isAvatarRequest)", middleware)
 
     def test_release_billing_gate_does_not_expose_household_context(self):
