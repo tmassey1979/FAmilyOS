@@ -148,7 +148,7 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
     public async Task Authenticated_user_without_household_membership_cannot_use_paid_routes()
     {
         var (context, nextCalled) = await InvokeAsync(
-            "Production", "/api/tasks", "GET", familyId: null);
+            "Production", "/api/tasks", "GET", hasHousehold: false);
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
@@ -176,7 +176,8 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
         string method,
         IReadOnlyCollection<FamilyEntitlement>? entitlements = null,
         Guid? familyId = null,
-        bool isAuthenticated = true)
+        bool isAuthenticated = true,
+        bool hasHousehold = true)
     {
         var options = new DbContextOptionsBuilder<FamilyOsDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
@@ -196,7 +197,7 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
             context.User = new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim("sub", "familyos-test-user")], "test"));
 
-        var currentUser = new TestCurrentUserService(familyId ?? (familyId is null ? HouseholdId : null), isAuthenticated);
+        var currentUser = new TestCurrentUserService(hasHousehold ? familyId ?? HouseholdId : null, isAuthenticated);
         var nextCalled = false;
         var middleware = new BillingNotConfiguredAccessMiddleware(
             _ =>
