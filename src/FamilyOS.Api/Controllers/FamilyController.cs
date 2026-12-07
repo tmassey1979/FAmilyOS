@@ -1,5 +1,3 @@
-using FamilyOS.Api.Security;
-using Microsoft.Extensions.Hosting;
 using FamilyOS.Application.Family;
 using FamilyOS.Domain.Common;
 using FamilyOS.Infrastructure.Identity;
@@ -20,20 +18,17 @@ public class FamilyController : ControllerBase
     private readonly FamilyOsDbContext _db;
     private readonly ICurrentUserService _current;
     private readonly ILogger<FamilyController> _logger;
-    private readonly IHostEnvironment _environment;
 
     public FamilyController(
         IMediator mediator,
         FamilyOsDbContext db,
         ICurrentUserService current,
-        ILogger<FamilyController> logger,
-        IHostEnvironment environment)
+        ILogger<FamilyController> logger)
     {
         _mediator = mediator;
         _db = db;
         _current = current;
         _logger = logger;
-        _environment = environment;
     }
 
     /// <summary>Onboarding: create a new household. Requires auth but not existing family membership.</summary>
@@ -41,19 +36,8 @@ public class FamilyController : ControllerBase
     [Authorize]
     public async Task<ActionResult<FamilyDto>> Create([FromBody] CreateFamilyBody body, CancellationToken ct)
     {
-        // Until Google Play verification and persisted entitlements are implemented,
-        // production must not create paid households from a client-selected/demo plan.
-        // Development remains available for local work and integration tests.
-        if (!HouseholdCreationBillingPolicy.CanCreateWithoutVerifiedBilling(_environment.EnvironmentName))
-        {
-            _logger.LogWarning("Household creation denied because verified billing is not configured.");
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
-            {
-                code = "billing_not_configured",
-                detail = "Household creation is temporarily unavailable until verified Google Play billing is configured."
-            });
-        }
-
+        // Household creation precedes subscription signup. This endpoint only creates
+        // the household shell; paid features remain locked until server verification.
         var dto = await _mediator.Send(new CreateFamilyCommand(
             body.Name,
             body.TimeZone,
