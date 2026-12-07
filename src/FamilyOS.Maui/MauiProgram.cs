@@ -4,6 +4,8 @@ using FamilyOS.Maui.Services;
 using FamilyOS.Maui.Services.Offline;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.LifecycleEvents;
+using Plugin.Fingerprint;
+using Plugin.Fingerprint.Abstractions;
 #if ANDROID
 using Plugin.Firebase.Core.Platforms.Android;
 using Plugin.Firebase.CloudMessaging;
@@ -53,6 +55,8 @@ public static class MauiProgram
 
         builder.Services.AddSingleton<FirebasePushNotificationRegistrationService>();
         builder.Services.AddSingleton<StartupPermissionService>();
+        builder.Services.AddSingleton<IFingerprint>(_ => CrossFingerprint.Current);
+        builder.Services.AddSingleton<IDeviceUnlockService, BiometricDeviceUnlockService>();
         builder.Services.AddSingleton<IThemeService, ThemeService>();
         builder.Services.AddSingleton<PulseRefreshSignal>();
 
