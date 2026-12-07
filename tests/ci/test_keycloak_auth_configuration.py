@@ -89,6 +89,25 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("STARTUP sign-out intent restored; skipping household context", app)
         self.assertIn('signIn.Text = _signOutRequired ? "Retry sign out" : "Return to sign in";', app)
 
+    def test_household_is_created_before_subscription_activation(self):
+        onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
+        create = onboarding.split("private async Task CreateHouseholdAsync()", 1)[1].split("public void SetPendingInviteCode", 1)[0]
+        activate = onboarding.split("private async Task ActivateTestPlanAsync()", 1)[1].split("private async Task ContinueAfterSubscriptionAsync", 1)[0]
+
+        self.assertIn("_continueToSubscription.Clicked += async (_, _) => await CreateHouseholdAsync();", onboarding)
+        self.assertIn("_householdCreated = true;", create)
+        self.assertIn("_subscriptionCard!.IsVisible = true;", create)
+        self.assertIn("if (_busy || !_signedIn || !_householdCreated) return;", activate)
+        self.assertIn("Continue to FamilyOS", activate)
+
+    def test_production_billing_gate_allows_household_shell_creation_only(self):
+        middleware = (ROOT / "src/FamilyOS.Api/Middleware/BillingNotConfiguredAccessMiddleware.cs").read_text(encoding="utf-8")
+
+        self.assertIn("var isHouseholdCreation = HttpMethods.IsPost(context.Request.Method)", middleware)
+        self.assertIn('path.Equals("/api/family", StringComparison.OrdinalIgnoreCase)', middleware)
+        self.assertIn("!isIdentityBootstrap && !isHouseholdCreation", middleware)
+        self.assertIn("isRealtimeRequest || isAvatarRequest", middleware)
+
     def test_release_billing_gate_does_not_expose_household_context(self):
         program = (ROOT / "src/FamilyOS.Api/Program.cs").read_text(encoding="utf-8")
 
