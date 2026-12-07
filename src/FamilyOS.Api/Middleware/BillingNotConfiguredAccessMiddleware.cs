@@ -35,8 +35,12 @@ public sealed class BillingNotConfiguredAccessMiddleware
         var isAvatarRequest = path.StartsWithSegments("/avatars", StringComparison.OrdinalIgnoreCase);
         var isIdentityBootstrap = HttpMethods.IsGet(context.Request.Method)
             && path.Equals("/api/me", StringComparison.OrdinalIgnoreCase);
+        // Onboarding creates the household shell first. The endpoint itself requires
+        // authentication; every paid household feature remains gated until billing verifies.
+        var isHouseholdCreation = HttpMethods.IsPost(context.Request.Method)
+            && path.Equals("/api/family", StringComparison.OrdinalIgnoreCase);
 
-        if ((isApiRequest && !isIdentityBootstrap) || isRealtimeRequest || isAvatarRequest)
+        if ((isApiRequest && !isIdentityBootstrap && !isHouseholdCreation) || isRealtimeRequest || isAvatarRequest)
         {
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             await context.Response.WriteAsJsonAsync(new
