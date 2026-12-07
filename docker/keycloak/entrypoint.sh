@@ -117,7 +117,8 @@ apply_auth_security_defaults() {
         -s "otpPolicyDigits=6" \
         -s "otpPolicyPeriod=30" \
         -s "otpPolicyLookAheadWindow=1" \
-        -s "otpPolicyCodeReusable=false" >/dev/null 2>&1 \
+        -s "otpPolicyCodeReusable=false" \
+        -s "verifyEmail=true" >/dev/null 2>&1 \
       && clients=$("\${KC_HOME}/bin/kcadm.sh" get clients -q "clientId=familyos-mobile" 2>/dev/null); then
       client_id=$(printf '%s' "$clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
       if [ -n "$client_id" ] \
