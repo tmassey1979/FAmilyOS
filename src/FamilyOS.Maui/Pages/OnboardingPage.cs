@@ -110,7 +110,7 @@ public sealed class OnboardingPage : ContentPage
             locationRow,
             financeRow,
             _planSummary,
-            new Label { Text = "30 days free, cancel anytime. The 30-day free trial applies to Core. Optional modules are billed when selected. Final price and billing period are shown before confirmation in the production Google Play flow.", FontSize = 12 },
+            new Label { Text = "Eligible new Core subscriptions receive a 30-day free trial. Optional modules are billed when selected. Google Play displays the exact localized price and billing period before you confirm.", FontSize = 12 },
 #if DEBUG
             new Label { Text = "TEST MODE · No payment is collected. This local simulator does not create a real subscription or server entitlement.", FontSize = 12, TextColor = (Color)Application.Current!.Resources["AccentWarning"] },
             _activateTestPlan,
