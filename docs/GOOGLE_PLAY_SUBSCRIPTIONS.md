@@ -53,7 +53,9 @@ Until the server-side Google Play verifier and persisted entitlement service are
 The existing Settings page already exposes an owner-only, double-confirmed **Reset family data** action. Keep that action. The server-side reset must erase household-owned records and detach the user's current household membership, while preserving:
 - the user's authentication account and identity-provider account;
 - verified Google Play purchase records, subscription ownership and billing audit history;
-- the active subscription and effective entitlements, unless the owner separately cancels the subscription through Google Play.
+- the verified entitlement history and its validity window.
+
+The old family row is retained as a soft-deleted billing ownership anchor. It is excluded from normal family queries, but must not be physically deleted while purchase or entitlement records reference it. Reset does not cancel the Google Play subscription. The retained entitlement is not automatically transferred to a newly created household: restore/transfer must be an explicit server-side operation that re-verifies the purchase, enforces account ownership and atomically attaches the entitlement to the new household.
 
 After reset, the authenticated user returns to onboarding and can create a new household or join an existing one. Subscription ownership/transfer rules must be enforced server-side; a reset must not silently cancel or discard a paid subscription.
 
