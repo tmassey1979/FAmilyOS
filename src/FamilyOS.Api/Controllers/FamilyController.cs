@@ -112,6 +112,25 @@ public class FamilyController : ControllerBase
         return NoContent();
     }
 
+    [HttpPut]
+    [Authorize(Policy = FamilyAuthPolicies.OwnerOnly)]
+    public async Task<ActionResult<FamilyDto>> Update([FromBody] UpdateFamilyBody body, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        if (!_current.FamilyId.HasValue || _current.Role != FamilyRole.Owner)
+            return Forbid();
+        if (string.IsNullOrWhiteSpace(body.Name))
+            return BadRequest(new { detail = "Household name is required." });
+
+        var family = await _db.Families.FirstOrDefaultAsync(x => x.Id == _current.FamilyId.Value, ct);
+        if (family is null)
+            return NotFound();
+
+        family.UpdateDetails(body.Name, body.TimeZone, body.Currency);
+        await _db.SaveChangesAsync(ct);
+        return Ok(await _mediator.Send(new GetMyFamilyQuery(), ct));
+    }
+
     [HttpGet]
     [Authorize(Policy = FamilyAuthPolicies.FamilyMember)]
     public async Task<ActionResult<FamilyDto>> Get(CancellationToken ct)
@@ -163,6 +182,7 @@ public class FamilyController : ControllerBase
         => Ok(await _mediator.Send(new GetDeclineReasonsQuery(), ct));
 
     public record ResetFamilyBody(string Confirmation);
+    public record UpdateFamilyBody(string Name, string? TimeZone, string? Currency);
 
     public record CreateFamilyBody(
         string Name,
