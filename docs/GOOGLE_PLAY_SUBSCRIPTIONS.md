@@ -74,3 +74,25 @@ Never commit service-account JSON, private keys, purchase tokens or other billin
 - Tests prove reset preserves authentication and verified subscription ownership while deleting household data.
 - Google Play license-test purchases pass on an app installed from an eligible Play test track.
 - Legal terms, privacy policy, support/refund contact and clear renewal disclosures are ready before commercial activation.
+
+## Promotional offers, referral codes and marketing attribution (#175)
+
+Promotional eligibility is a layer over the existing subscription catalogue and verified entitlement system; it is not a second subscription system.
+
+- A **product/plan** defines the subscription and modules being purchased (Core, Location, Finance or the existing bundle).
+- An **offer** defines visibility and eligible commercial terms for that product: introductory pricing, discount, duration, eligibility and its Google Play offer mapping.
+- A **referral code** grants access to a specific offer/campaign after server-side validation. Campaign-wide codes and unique partner/referrer codes are supported by the planned design.
+- **Attribution** records the marketing source and referral touchpoints so verified subscription conversions and later billing lifecycle events can be measured by campaign/partner.
+
+Public catalogue responses continue to show only public plans and explicitly public offers. Hidden offers must not be exposed by catalogue enumeration or guessed IDs; they are returned only after an authenticated, rate-limited server validation of a valid code. Code validation never creates an entitlement and never bypasses Play checkout or server purchase verification.
+
+The server must validate campaign status, offer mapping, start/end times, redemption limits, account/household eligibility and applicable Play offer eligibility. The client displays only the server-approved offer. The final purchase must match the configured Google Play product/base plan/offer and verified purchase details; any mismatch fails closed. Google Play is authoritative for available billing mechanics, pricing and offer eligibility. Do not assume arbitrary recurring discounts or custom price overrides can be applied outside Play Console configuration.
+
+Marketing attribution should survive the existing household-first onboarding and interrupted subscription setup. Record UTM-compatible source/medium/campaign/content/term, referral/campaign/partner identifiers and timestamps with documented first-touch/last-touch and attribution-window rules. Link conversion and renewal/cancellation/refund/revocation events only after the billing provider event or purchase is verified. Never store or log raw purchase tokens, service credentials or unnecessary personal data.
+
+Planned reporting includes referral validations, household creation, offer selection, checkout starts, verified paid conversions, conversion rates, recurring revenue, refunds/cancellations and retention by channel/campaign/partner. Customer acquisition cost is meaningful only when campaign spend is entered. Distinguish observed clicks from inferred visits and do not report CAC without spend data.
+
+Campaign administration must be restricted to authorized operators, audited, rate-limited and able to disable codes/offers immediately. Redemption caps must be concurrency-safe. Raw event retention and access controls must be defined before analytics launch.
+
+Implementation is tracked in #175 and depends on the verified billing catalogue, purchase verification and entitlement lifecycle in #17. It will plug into the post-household subscription step in PR #174; it must not delay or weaken the current authentication/onboarding release gate. Keep existing public prices unchanged unless the owner explicitly approves a commercial change. Use Google Play license testers/test payment methods for testing; never create a $0.01 production subscription to avoid test charges.
+
