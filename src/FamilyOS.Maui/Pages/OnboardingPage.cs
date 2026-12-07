@@ -240,6 +240,12 @@ public sealed class OnboardingPage : ContentPage
             var account = await _meApi.GetAsync();
             _householdCreated = account.HasHousehold;
             _activePlan = _householdCreated ? await _subscriptions.GetCurrentPlanAsync() : null;
+            if (_activePlan is not null)
+            {
+                _annualBilling.IsToggled = _activePlan.IsAnnual;
+                _locationModule.IsToggled = _activePlan.LocationEnabled;
+                _financeModule.IsToggled = _activePlan.FinanceEnabled;
+            }
             _diagnostics.RecordCheckpoint("AUTH onboarding sign-in succeeded; household state reconciled");
             _status.Text = "You're signed in. Choose how you want to get started.";
             if (_householdCreated)
