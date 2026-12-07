@@ -39,12 +39,22 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
                 }
                 self.assertNotIn("CONFIGURE_TOTP", forced_actions)
 
-    def test_release_build_cannot_activate_a_local_demo_subscription(self):
+    def test_release_build_uses_server_verified_play_checkout_and_cannot_activate_demo(self):
         program = (ROOT / "src/FamilyOS.Maui/MauiProgram.cs").read_text(encoding="utf-8")
         purchase_service = (ROOT / "src/FamilyOS.Maui/Services/SubscriptionPurchaseService.cs").read_text(encoding="utf-8")
-        self.assertIn("#if DEBUG\n        builder.Services.AddSingleton<ISubscriptionPurchaseService, DemoSubscriptionPurchaseService>();\n#else", program)
+        play_service = (ROOT / "src/FamilyOS.Maui/Services/GooglePlaySubscriptionPurchaseService.cs").read_text(encoding="utf-8")
+        onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
+
+        self.assertIn("#if DEBUG\n        builder.Services.AddSingleton<ISubscriptionPurchaseService, DemoSubscriptionPurchaseService>();\n#elif ANDROID", program)
+        self.assertIn("PluginGooglePlayBillingClient", program)
+        self.assertIn("GooglePlaySubscriptionPurchaseService", program)
         self.assertIn("BillingNotConfiguredSubscriptionPurchaseService", program)
         self.assertIn("A verified store purchase is required", purchase_service)
+        self.assertIn("VerifyGooglePlayPurchaseAsync", play_service)
+        self.assertIn("ComputeObfuscatedAccountId", play_service)
+        self.assertIn("PurchaseSubscriptionAsync()", onboarding)
+        self.assertIn("RestorePurchasesAsync()", onboarding)
+        self.assertNotIn("ActivateTestPlanAsync(CurrentSelection())", play_service)
 
     def test_startup_sign_out_failure_keeps_session_gate_locked(self):
         app = (ROOT / "src/FamilyOS.Maui/App.xaml.cs").read_text(encoding="utf-8")
