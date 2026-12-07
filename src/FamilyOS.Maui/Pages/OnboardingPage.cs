@@ -42,6 +42,7 @@ public sealed class OnboardingPage : ContentPage
     private SubscriptionPlan? _activePlan;
 
     public event EventHandler? HouseholdReady;
+    public event EventHandler? SessionAuthenticated;
 
     public OnboardingPage(
         IAuthSessionService auth,
@@ -196,6 +197,7 @@ public sealed class OnboardingPage : ContentPage
         {
             await _auth.SignInAsync();
             _signedIn = true;
+            SessionAuthenticated?.Invoke(this, EventArgs.Empty);
             _activePlan = await _subscriptions.GetCurrentPlanAsync();
             _diagnostics.RecordCheckpoint("AUTH onboarding sign-in succeeded; UI state updated to signed_in=true");
             _status.Text = "You're signed in. Choose how you want to get started.";
