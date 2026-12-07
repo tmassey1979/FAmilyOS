@@ -149,14 +149,14 @@ public partial class App : Application
             catch (Exception ex)
             {
                 _diagnostics.RecordException("APP_LOCK local sign-out failed", ex);
+                await MainThread.InvokeOnMainThreadAsync(page.ShowSignOutFailure);
+                return;
             }
-            finally
-            {
-                _offlineStore.ClearScope();
-                _hasAuthenticatedSession = false;
-                _hasHousehold = false;
-                _shouldLockOnResume = false;
-            }
+
+            _offlineStore.ClearScope();
+            _hasAuthenticatedSession = false;
+            _hasHousehold = false;
+            _shouldLockOnResume = false;
 
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
