@@ -1,6 +1,14 @@
 # Static routes — works even when Docker provider fails (Engine 29 API floor)
 http:
   routers:
+    familyos-api-private-endpoints:
+      rule: "Host(`api.18.226.226.118.sslip.io`) && (Path(`/metrics`) || Path(`/health/ready`))"
+      entryPoints:
+        - websecure
+      priority: 100
+      service: familyos-api
+      middlewares:
+        - hide-internal-api-endpoints@file
     familyos-api:
       rule: "Host(`api.18.226.226.118.sslip.io`)"
       entryPoints:
