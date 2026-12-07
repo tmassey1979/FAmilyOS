@@ -51,11 +51,13 @@ public sealed class BillingNotConfiguredAccessMiddleware
             && path.StartsWithSegments("/api/invites", out var inviteRemainder)
             && !string.IsNullOrWhiteSpace(inviteRemainder.Value)
             && !inviteRemainder.Value.Trim('/').Contains("/", StringComparison.Ordinal);
+        var isInviteAcceptance = HttpMethods.IsPost(context.Request.Method)
+            && IsInviteAcceptancePath(path);
 
         // These endpoints are required to create the household shell and complete
         // the purchase that unlocks it. Their own endpoint authorization remains active.
         if (isIdentityBootstrap || isHouseholdCreation || isPurchaseVerification
-            || isClientLogIngestion || isGoogleCalendarOAuthCallback || isInvitePreview)
+            || isClientLogIngestion || isGoogleCalendarOAuthCallback || isInvitePreview || isInviteAcceptance)
         {
             await _next(context);
             return;
@@ -126,6 +128,16 @@ public sealed class BillingNotConfiguredAccessMiddleware
         }
 
         await _next(context);
+    }
+
+    private static bool IsInviteAcceptancePath(PathString path)
+    {
+        if (!path.StartsWithSegments("/api/invites", out var remainder))
+            return false;
+
+        var segments = remainder.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return segments is { Length: 2 }
+            && string.Equals(segments[1], "accept", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? GetRequiredModuleEntitlement(PathString path)
