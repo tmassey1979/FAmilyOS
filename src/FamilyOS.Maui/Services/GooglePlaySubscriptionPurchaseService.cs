@@ -264,9 +264,19 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
     private static GooglePlayCatalogProductDto? FindModuleProduct(
         GooglePlayBillingCatalogDto catalog,
         params string[] entitlementKeys)
-        => catalog.Products.FirstOrDefault(product =>
-            !product.Entitlements.Contains("core", StringComparer.Ordinal)
-            && entitlementKeys.All(key => product.Entitlements.Contains(key, StringComparer.Ordinal)));
+    {
+        var requested = entitlementKeys.ToHashSet(StringComparer.Ordinal);
+        return catalog.Products.FirstOrDefault(product =>
+        {
+            if (product.Entitlements.Contains("core", StringComparer.Ordinal))
+                return false;
+
+            var productModules = product.Entitlements
+                .Where(key => key is "location" or "finance")
+                .ToHashSet(StringComparer.Ordinal);
+            return productModules.SetEquals(requested);
+        });
+    }
 
     private async Task<SubscriptionPurchaseResult> PurchaseAndVerifyAsync(
         GooglePlayCatalogProductDto product,
