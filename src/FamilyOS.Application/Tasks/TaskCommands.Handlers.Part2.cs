@@ -251,6 +251,11 @@ public partial class TaskCommandHandlers :
         await _current.EnsureLoadedAsync(ct);
         EnsureAuthenticated();
         var task = await GetTaskForFamily(cmd.TaskId, ct);
+        var canManageSchedule = _current.Role is FamilyRole.Owner or FamilyRole.Adult
+            || task.AssigneeMemberId == _current.MemberId;
+        if (!canManageSchedule)
+            throw new ForbiddenException("Only Adults/Owners or the assigned member can change planned task times.");
+
         static DateTime? ParseTime(string? s)
         {
             if (string.IsNullOrWhiteSpace(s)) return null;
