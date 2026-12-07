@@ -72,6 +72,21 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
         Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("GET", "/api/invites/invite-code")]
+    [InlineData("POST", "/api/client-logs")]
+    [InlineData("GET", "/api/integrations/google/callback")]
+    public async Task Explicit_public_endpoints_remain_available_without_a_subscription(
+        string method,
+        string path)
+    {
+        var (context, nextCalled) = await InvokeAsync(
+            "Production", path, method, isAuthenticated: false);
+
+        Assert.True(nextCalled);
+        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+    }
+
     [Fact]
     public async Task Active_current_core_entitlement_allows_household_access()
     {
