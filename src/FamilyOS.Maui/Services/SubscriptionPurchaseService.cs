@@ -8,8 +8,24 @@ public interface ISubscriptionPurchaseService
 {
     Task<SubscriptionPlan?> GetCurrentPlanAsync(CancellationToken ct = default);
     Task<SubscriptionPlan> ActivateTestPlanAsync(SubscriptionPlan plan, CancellationToken ct = default);
+    Task<SubscriptionPurchaseResult> PurchaseAsync(SubscriptionPlan plan, CancellationToken ct = default);
+    Task<SubscriptionPurchaseResult> RestoreAsync(CancellationToken ct = default);
     Task ClearTestPlanAsync(CancellationToken ct = default);
 }
+
+public enum SubscriptionPurchaseOutcome
+{
+    Completed,
+    Pending,
+    Cancelled,
+    PartiallyCompleted,
+    Failed
+}
+
+public sealed record SubscriptionPurchaseResult(
+    SubscriptionPurchaseOutcome Outcome,
+    SubscriptionPlan? ActivePlan,
+    string? Message = null);
 
 public sealed record SubscriptionPlan(bool IsAnnual, bool LocationEnabled, bool FinanceEnabled)
 {
@@ -50,6 +66,19 @@ public sealed class DemoSubscriptionPurchaseService : ISubscriptionPurchaseServi
         return Task.FromResult(plan);
     }
 
+    public async Task<SubscriptionPurchaseResult> PurchaseAsync(
+        SubscriptionPlan plan,
+        CancellationToken ct = default)
+    {
+        var active = await ActivateTestPlanAsync(plan, ct);
+        return new SubscriptionPurchaseResult(SubscriptionPurchaseOutcome.Completed, active);
+    }
+
+    public Task<SubscriptionPurchaseResult> RestoreAsync(CancellationToken ct = default)
+        => Task.FromResult(_activePlan is null
+            ? new SubscriptionPurchaseResult(SubscriptionPurchaseOutcome.Failed, null, "No test subscription is active.")
+            : new SubscriptionPurchaseResult(SubscriptionPurchaseOutcome.Completed, _activePlan));
+
     public Task ClearTestPlanAsync(CancellationToken ct = default)
     {
         _activePlan = null;
@@ -70,6 +99,20 @@ public sealed class BillingNotConfiguredSubscriptionPurchaseService : ISubscript
     public Task<SubscriptionPlan> ActivateTestPlanAsync(SubscriptionPlan plan, CancellationToken ct = default)
         => throw new InvalidOperationException(
             "Google Play Billing is not configured. A verified store purchase is required.");
+
+    public Task<SubscriptionPurchaseResult> PurchaseAsync(
+        SubscriptionPlan plan,
+        CancellationToken ct = default)
+        => Task.FromResult(new SubscriptionPurchaseResult(
+            SubscriptionPurchaseOutcome.Failed,
+            null,
+            "Google Play Billing is not configured. A verified store purchase is required."));
+
+    public Task<SubscriptionPurchaseResult> RestoreAsync(CancellationToken ct = default)
+        => Task.FromResult(new SubscriptionPurchaseResult(
+            SubscriptionPurchaseOutcome.Failed,
+            null,
+            "Google Play Billing is not configured. A verified store purchase is required."));
 
     public Task ClearTestPlanAsync(CancellationToken ct = default)
         => Task.CompletedTask;
