@@ -216,16 +216,19 @@ try
         ResponseWriter = WriteDetailedHealth
     }).AllowAnonymous();
 
-    app.MapGet("/api/me", async (ICurrentUserService current, CancellationToken ct) =>
+    app.MapGet("/api/me", async (ICurrentUserService current, IHostEnvironment environment, CancellationToken ct) =>
     {
         await current.EnsureLoadedAsync(ct);
+        var householdAccessAvailable = HouseholdCreationBillingPolicy.CanCreateWithoutVerifiedBilling(environment.EnvironmentName);
         return Results.Ok(new
         {
             current.ExternalIdentityId,
             current.UserId,
-            current.FamilyId,
-            current.MemberId,
-            Role = current.Role?.ToString()
+            // Do not expose household scope while billing is unverified. The MAUI
+            // client must not restore a cached household shell in a gated environment.
+            FamilyId = householdAccessAvailable ? current.FamilyId : null,
+            MemberId = householdAccessAvailable ? current.MemberId : null,
+            Role = householdAccessAvailable ? current.Role?.ToString() : null
         });
     }).RequireAuthorization();
 
