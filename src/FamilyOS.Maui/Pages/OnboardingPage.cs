@@ -25,7 +25,7 @@ public sealed class OnboardingPage : ContentPage
     private readonly FoButton _signIn = new() { Title = "Sign in with FamilyOS" };
     private readonly FoButton _haveInvite = new() { Title = "I have an invite code" };
     private readonly FoButton _createNew = new() { Title = "Create a new family", Variant = FoButtonVariant.Secondary };
-    private readonly FoButton _continueToSubscription = new() { Title = "Continue to subscriptions" };
+    private readonly FoButton _continueToSubscription = new() { Title = "Create household" };
     private readonly FoButton _activateTestPlan = new() { Title = "Activate test plan — no charge" };
     private readonly FoButton _create = new() { Title = "Create household" };
     private readonly FoButton _preview = new() { Title = "Check invite", Variant = FoButtonVariant.Secondary };
