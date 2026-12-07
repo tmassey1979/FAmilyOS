@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using FamilyOS.Application.Interfaces;
 using FamilyOS.Domain.Common;
 using FamilyOS.Domain.Notifications;
@@ -16,7 +17,7 @@ public sealed class NotificationPushInterceptor : SaveChangesInterceptor
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<NotificationPushInterceptor> _logger;
-    private List<Notification>? _pending;
+    private readonly ConditionalWeakTable<DbContext, PendingNotificationBatch> _pendingByContext = new();
 
     public NotificationPushInterceptor(
         IServiceScopeFactory scopeFactory,
@@ -46,10 +47,14 @@ public sealed class NotificationPushInterceptor : SaveChangesInterceptor
     private void Capture(DbContext? ctx)
     {
         if (ctx is null) return;
-        _pending = ctx.ChangeTracker.Entries<Notification>()
+        var pending = ctx.ChangeTracker.Entries<Notification>()
             .Where(e => e.State == EntityState.Added)
             .Select(e => e.Entity)
             .ToList();
+
+        _pendingByContext.Remove(ctx);
+        if (pending.Count > 0)
+            _pendingByContext.Add(ctx, new PendingNotificationBatch(pending));
     }
 
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
@@ -57,7 +62,7 @@ public sealed class NotificationPushInterceptor : SaveChangesInterceptor
         // Sync path rarely used; still attempt push without blocking forever
         try
         {
-            PushPendingAsync(CancellationToken.None).GetAwaiter().GetResult();
+            PushPendingAsync(eventData.Context, CancellationToken.None).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {
@@ -71,15 +76,18 @@ public sealed class NotificationPushInterceptor : SaveChangesInterceptor
         int result,
         CancellationToken cancellationToken = default)
     {
-        await PushPendingAsync(cancellationToken);
+        await PushPendingAsync(eventData.Context, cancellationToken);
         return await base.SavedChangesAsync(eventData, result, cancellationToken);
     }
 
-    private async Task PushPendingAsync(CancellationToken ct)
+    private async Task PushPendingAsync(DbContext? context, CancellationToken ct)
     {
-        var list = _pending;
-        _pending = null;
-        if (list is null || list.Count == 0) return;
+        if (context is null || !_pendingByContext.TryGetValue(context, out var batch))
+            return;
+
+        _pendingByContext.Remove(context);
+        var list = batch.Notifications;
+        if (list.Count == 0) return;
 
         try
         {
@@ -150,4 +158,6 @@ public sealed class NotificationPushInterceptor : SaveChangesInterceptor
             _logger.LogWarning(ex, "Notification push interceptor failed");
         }
     }
+
+    private sealed record PendingNotificationBatch(List<Notification> Notifications);
 }
