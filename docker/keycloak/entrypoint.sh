@@ -98,51 +98,44 @@ apply_smtp() {
 }
 
 apply_auth_security_defaults() {
-  echo "entrypoint: applying optional MFA policy and disabling password-grant flow..."
+  echo "entrypoint: waiting to apply optional MFA policy and disable password-grant flow..."
   if ! wait_for_http; then
     echo "entrypoint: ERROR: Keycloak is not reachable; auth security defaults were not applied"
     return 1
   fi
 
-  if ! "\${KC_HOME}/bin/kcadm.sh" config credentials \
-      --server "http://127.0.0.1:\${KC_PORT}" \
-      --realm master \
-      --user "$ADMIN_USER" \
-      --password "$ADMIN_PASS" >/dev/null 2>&1; then
-    echo "entrypoint: ERROR: unable to authenticate to Keycloak admin API for auth security defaults"
-    return 1
-  fi
+  local attempt clients client_id
+  for attempt in $(seq 1 "$SMTP_ATTEMPTS"); do
+    if "\${KC_HOME}/bin/kcadm.sh" config credentials \
+        --server "http://127.0.0.1:\${KC_PORT}" \
+        --realm master \
+        --user "$ADMIN_USER" \
+        --password "$ADMIN_PASS" >/dev/null 2>&1 \
+      && "\${KC_HOME}/bin/kcadm.sh" update "realms/\${REALM}" \
+        -s "otpPolicyType=totp" \
+        -s "otpPolicyAlgorithm=HmacSHA1" \
+        -s "otpPolicyDigits=6" \
+        -s "otpPolicyPeriod=30" \
+        -s "otpPolicyLookAheadWindow=1" \
+        -s "otpPolicyCodeReusable=false" >/dev/null 2>&1 \
+      && clients=$("\${KC_HOME}/bin/kcadm.sh" get clients -q "clientId=familyos-mobile" 2>/dev/null); then
+      client_id=$(printf '%s' "$clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
+      if [ -n "$client_id" ] \
+        && "\${KC_HOME}/bin/kcadm.sh" update "clients/\${client_id}" \
+          -s "directAccessGrantsEnabled=false" >/dev/null 2>&1; then
+        echo "entrypoint: optional TOTP policy applied; Direct Access Grants disabled for FamilyOS mobile client"
+        return 0
+      fi
+    fi
 
-  if ! "\${KC_HOME}/bin/kcadm.sh" update "realms/\${REALM}" \
-      -s "otpPolicyType=totp" \
-      -s "otpPolicyAlgorithm=HmacSHA1" \
-      -s "otpPolicyDigits=6" \
-      -s "otpPolicyPeriod=30" \
-      -s "otpPolicyLookAheadWindow=1" \
-      -s "otpPolicyCodeReusable=false" >/dev/null 2>&1; then
-    echo "entrypoint: ERROR: unable to apply optional TOTP policy to realm \${REALM}"
-    return 1
-  fi
+    echo "entrypoint: realm/client security defaults are not ready (attempt \${attempt}/\${SMTP_ATTEMPTS}); will retry"
+    if [ "$attempt" -lt "$SMTP_ATTEMPTS" ]; then
+      sleep "$SMTP_RETRY_SECONDS"
+    fi
+  done
 
-  local clients client_id
-  if ! clients=$("\${KC_HOME}/bin/kcadm.sh" get clients -q "clientId=familyos-mobile" 2>/dev/null); then
-    echo "entrypoint: ERROR: unable to find the FamilyOS mobile client"
-    return 1
-  fi
-  client_id=$(printf '%s' "$clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
-  if [ -z "$client_id" ]; then
-    echo "entrypoint: ERROR: FamilyOS mobile client ID was not returned by Keycloak"
-    return 1
-  fi
-
-  if ! "\${KC_HOME}/bin/kcadm.sh" update "clients/\${client_id}" \
-      -s "directAccessGrantsEnabled=false" >/dev/null 2>&1; then
-    echo "entrypoint: ERROR: unable to disable Direct Access Grants for FamilyOS mobile client"
-    return 1
-  fi
-
-  echo "entrypoint: optional TOTP policy applied; Direct Access Grants disabled for FamilyOS mobile client"
-  return 0
+  echo "entrypoint: ERROR: unable to apply optional TOTP policy and disable Direct Access Grants after \${SMTP_ATTEMPTS} attempts"
+  return 1
 }
 
 if [ "$#" -eq 0 ]; then
