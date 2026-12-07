@@ -68,7 +68,7 @@ public sealed class KeycloakAuthService : IAuthSessionService
         var hasCode = authResult.Properties.TryGetValue("code", out var code) && !string.IsNullOrWhiteSpace(code);
         var hasProviderError = authResult.Properties.TryGetValue("error", out var providerError)
             && !string.IsNullOrWhiteSpace(providerError);
-        _diagnostics.RecordCheckpoint($"AUTH browser callback received; property_count={authResult.Properties.Count}; has_state={hasState}; has_code={hasCode}; provider_error={(hasProviderError ? providerError : "none")}");
+        _diagnostics.RecordCheckpoint($"AUTH browser callback received; property_count={authResult.Properties.Count}; has_state={hasState}; has_code={hasCode}; provider_error_present={hasProviderError}");
 
         if (!authResult.Properties.TryGetValue("state", out var returnedState)
             || returnedState.Length != state.Length
@@ -88,7 +88,7 @@ public sealed class KeycloakAuthService : IAuthSessionService
                 "temporarily_unavailable" or "server_error" => "The sign-in service is temporarily unavailable. Try again shortly.",
                 _ => "The identity provider could not complete sign-in. Check your account and try again."
             };
-            _diagnostics.RecordCheckpoint($"AUTH identity provider returned OAuth error; error={providerError}; description_omitted=true");
+            _diagnostics.RecordCheckpoint($"AUTH identity provider returned OAuth error; details_omitted=true");
             throw new AuthenticationFlowException(safeMessage);
         }
 
