@@ -76,11 +76,14 @@ public sealed class GooglePlayBillingController : ControllerBase
                 var annualBasePlanId = section["AnnualBasePlanId"];
                 var entitlements = SplitSetting(section["Entitlements"]);
                 var basePlans = SplitSetting(section["BasePlans"])
-                    .Concat(new[] { monthlyBasePlanId, annualBasePlanId }
-                        .Where(x => !string.IsNullOrWhiteSpace(x))!)
+                    .Concat(new[] { monthlyBasePlanId, annualBasePlanId }.OfType<string>())
                     .Distinct(StringComparer.Ordinal)
                     .ToArray();
-                var offers = SplitSetting(section["Offers"]);
+                var trialOfferId = section["TrialOfferId"];
+                var offers = SplitSetting(section["Offers"])
+                    .Concat(string.IsNullOrWhiteSpace(trialOfferId) ? [] : [trialOfferId])
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray();
                 return new GooglePlayCatalogProduct(
                     section.Key,
                     entitlements,
@@ -88,7 +91,7 @@ public sealed class GooglePlayBillingController : ControllerBase
                     annualBasePlanId,
                     basePlans,
                     offers,
-                    section["TrialOfferId"]);
+                    trialOfferId);
             })
             .Where(x => !string.IsNullOrWhiteSpace(x.ProductId)
                 && x.Entitlements.Length > 0
@@ -161,11 +164,13 @@ public sealed class GooglePlayBillingController : ControllerBase
             .FirstOrDefault(x => string.Equals(x.Key, lineItem.ProductId, StringComparison.Ordinal));
         var entitlementKeys = SplitSetting(productSetting?["Entitlements"]);
         var allowedBasePlans = SplitSetting(productSetting?["BasePlans"])
-            .Concat(new[] { productSetting?["MonthlyBasePlanId"], productSetting?["AnnualBasePlanId"] }
-                .Where(x => !string.IsNullOrWhiteSpace(x))!)
+            .Concat(new[] { productSetting?["MonthlyBasePlanId"], productSetting?["AnnualBasePlanId"] }.OfType<string>())
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-        var allowedOffers = SplitSetting(productSetting?["Offers"]);
+        var allowedOffers = SplitSetting(productSetting?["Offers"])
+            .Concat(string.IsNullOrWhiteSpace(productSetting?["TrialOfferId"]) ? [] : [productSetting!["TrialOfferId"]!])
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
         if (entitlementKeys.Length == 0
             || entitlementKeys.Any(x => x.Length > 100 || !IsSafeEntitlementKey(x))
             || string.IsNullOrWhiteSpace(lineItem.BasePlanId)
