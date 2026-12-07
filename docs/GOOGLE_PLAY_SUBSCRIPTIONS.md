@@ -29,7 +29,11 @@ Configure these deployment values before enabling verification:
 
 - `Billing__GooglePlay__PackageName`: the exact Android application ID registered in Play Console.
 - `Billing__GooglePlay__ServiceAccountJson`: the complete service-account JSON as a deployment secret. Enable the Android Publisher API and grant this account the minimum Play Console permissions needed to view and acknowledge subscriptions.
-- `Billing__GooglePlay__Products__<exact-product-id>`: a comma-separated allowlist of entitlement keys granted by that Play product (for example, `core` or `location,finance`). Add only exact product IDs created in Play Console; do not infer or invent IDs.
+- `Billing__GooglePlay__Products__<exact-product-id>__Entitlements`: comma-separated entitlement keys granted by the product (for example, `core` or `location,finance`).
+- `Billing__GooglePlay__Products__<exact-product-id>__BasePlans`: comma-separated exact base-plan IDs allowed for that product. At least one must be configured and the verified purchase must match it.
+- `Billing__GooglePlay__Products__<exact-product-id>__Offers`: optional comma-separated exact offer IDs allowed for that product. If Google reports an offer ID, it must appear in this allowlist.
+
+Add only exact product, base-plan and offer IDs created in Play Console; do not infer or invent IDs. Every product mapping must explicitly define its entitlement and base-plan allowlists.
 - `Billing__DataProtection__Enabled=true` plus the persistent key-ring and certificate settings in the section above. Verification refuses to persist a purchase if token protection is unavailable.
 
 The Android BillingClient must set `obfuscatedAccountId` to the lowercase hexadecimal SHA-256 hash of the signed-in FamilyOS user's GUID formatted with `N` (32-character, no-hyphen form). The server independently computes and compares this value with Google's `externalAccountIdentifiers.obfuscatedExternalAccountId`. Do not use email addresses, names or other personal data for this binding. This is the mobile/server contract for the forthcoming real Play Billing client.
