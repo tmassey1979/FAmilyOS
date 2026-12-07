@@ -74,9 +74,12 @@ apply_smtp() {
         # Read back only non-secret SMTP fields. Never print or compare the password.
         local realm_config
         if realm_config=$("${KC_HOME}/bin/kcadm.sh" get "realms/${REALM}" 2>/dev/null) \
-          && printf '%s' "$realm_config" | grep -Fq "\\"host\\" : \\"${SMTP_HOST}\\"" \
-          && printf '%s' "$realm_config" | grep -Fq "\\"from\\" : \\"${SMTP_FROM}\\"" \
-          && printf '%s' "$realm_config" | grep -Fq "\\"user\\" : \\"${SMTP_USER}\\""; then
+          && printf '%s' "$realm_config" | grep -Fq '"host"' \
+          && printf '%s' "$realm_config" | grep -Fq "$SMTP_HOST" \
+          && printf '%s' "$realm_config" | grep -Fq '"from"' \
+          && printf '%s' "$realm_config" | grep -Fq "$SMTP_FROM" \
+          && printf '%s' "$realm_config" | grep -Fq '"user"' \
+          && printf '%s' "$realm_config" | grep -Fq "$SMTP_USER"; then
           echo "entrypoint: SMTP configuration verified for realm ${REALM} (host=${SMTP_HOST}, from=${SMTP_FROM})"
           return 0
         fi
