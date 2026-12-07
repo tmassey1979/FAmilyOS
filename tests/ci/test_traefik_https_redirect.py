@@ -28,6 +28,20 @@ class TraefikHttpsRedirectTests(unittest.TestCase):
                 self.assertIn("https-redirect@file", section)
                 self.assertIn("service:", section)
 
+    def test_public_api_router_hides_metrics_and_detailed_readiness(self):
+        routes = ROUTES.read_text(encoding="utf-8")
+        section = section_for(routes, "familyos-api-private-endpoints")
+        self.assertIn("Path(`/metrics`)", section)
+        self.assertIn("Path(`/health/ready`)", section)
+        self.assertIn("priority: 100", section)
+        self.assertIn("hide-internal-api-endpoints@file", section)
+
+    def test_edge_middleware_rewrites_private_paths_to_an_unmapped_path(self):
+        middlewares = MIDDLEWARES.read_text(encoding="utf-8")
+        section = section_for(middlewares, "hide-internal-api-endpoints")
+        self.assertIn("replacePath:", section)
+        self.assertIn("path: /__familyos_internal_endpoint_not_exposed", section)
+
     def test_https_redirect_is_permanent(self):
         middlewares = MIDDLEWARES.read_text(encoding="utf-8")
         section = section_for(middlewares, "https-redirect")
