@@ -134,11 +134,21 @@ public partial class App : Application
             try
             {
                 await _pushRegistration.StopAsync();
+            }
+            catch (Exception ex)
+            {
+                // Push cleanup is best-effort and must never prevent credential removal.
+                _diagnostics.RecordException("APP_LOCK push unregistration failed during sign-out", ex);
+            }
+
+            try
+            {
+                // KeycloakAuthService clears local tokens even if browser-session logout fails.
                 await _auth.SignOutAsync();
             }
             catch (Exception ex)
             {
-                _diagnostics.RecordException("APP_LOCK sign-out failed", ex);
+                _diagnostics.RecordException("APP_LOCK local sign-out failed", ex);
             }
             finally
             {
