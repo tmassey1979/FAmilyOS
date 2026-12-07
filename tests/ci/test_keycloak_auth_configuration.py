@@ -68,6 +68,15 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("ShowSignOutFailure", handler)
         self.assertIn("FamilyOS will remain locked", unlock_page)
 
+    def test_explicit_sign_out_failure_does_not_offer_unlock_path(self):
+        unlock_page = (ROOT / "src/FamilyOS.Maui/Pages/AppUnlockPage.cs").read_text(encoding="utf-8")
+        handler = unlock_page.split("public void ShowSignOutFailure()", 1)[1].split("protected override", 1)[0]
+
+        self.assertIn('_unlock.IsVisible = false;', handler)
+        self.assertIn('_unlock.IsEnabled = false;', handler)
+        self.assertIn('_signOut.Text = "Retry sign out";', handler)
+        self.assertIn('_signOut.IsEnabled = true;', handler)
+
     def test_keycloak_entrypoint_has_retry_verify_and_existing_realm_security_apply(self):
         entrypoint = ROOT / "docker/keycloak/entrypoint.sh"
         script = entrypoint.read_text(encoding="utf-8")
