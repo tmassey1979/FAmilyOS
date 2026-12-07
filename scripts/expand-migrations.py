@@ -38,7 +38,7 @@ def patch_billing_snapshot(name: str, raw: bytes) -> bytes:
 
     # The compressed snapshot predates the billing entities. Keep the source
     # snapshot reproducible by adding the same model metadata that DbContext uses.
-    marker = "\\n    }\\n}"
+    marker = "\n    }\n}"
     insert_at = text.rfind(marker)
     if insert_at < 0:
         raise ValueError("Could not locate the end of BuildModel in the EF snapshot.")
