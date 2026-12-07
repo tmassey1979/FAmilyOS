@@ -378,7 +378,7 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         {
             purchase = (await _billing.GetPurchasesAsync(ct)).FirstOrDefault(existing =>
                 string.Equals(existing.ProductId, product.ProductId, StringComparison.Ordinal)
-                && existing.State is GooglePlayStorePurchaseState.Purchased or GooglePlayStorePurchaseState.Restored);
+                && (existing.State is GooglePlayStorePurchaseState.Purchased or GooglePlayStorePurchaseState.Restored));
             if (purchase is null)
                 return Failed("Google Play reports this subscription is already owned. Use Restore purchases to reconcile it with FamilyOS.");
         }
