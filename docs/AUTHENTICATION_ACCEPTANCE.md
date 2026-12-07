@@ -22,7 +22,7 @@ Test on a physical Android device with a secure screen lock configured.
 - [ ] Sending FamilyOS to the background and returning requires device authentication again.
 - [ ] Process kill/restart requires device authentication before protected content is shown.
 - [ ] Choosing Sign out clears local credentials and scoped offline state before onboarding appears.
-- [ ] If local sign-out fails, the screen offers only Retry sign out; background/resume must not restore an unlock path.
+- [ ] If local sign-out fails, the screen offers only Retry sign out; background/resume and process kill/restart must not restore an unlock path while sign-out remains required.
 
 Biometrics are a local operating-system privacy gate, not server authentication. No biometric material is stored by FamilyOS.
 
