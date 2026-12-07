@@ -93,6 +93,16 @@ public class ConditionHandlers :
             if (!exists) throw new NotFoundException("Request", cmd.RequestId.Value);
         }
 
+        if (cmd.Type == ConditionType.TaskCompletion && !cmd.TaskId.HasValue)
+            throw new ValidationException("TaskId", "A task-completion condition must reference a task.");
+
+        if (cmd.TaskId.HasValue)
+        {
+            var taskExists = await _db.Tasks.AnyAsync(
+                t => t.Id == cmd.TaskId.Value && t.FamilyId == familyId, ct);
+            if (!taskExists) throw new NotFoundException("Task", cmd.TaskId.Value);
+        }
+
         var condition = Condition.Create(
             familyId,
             cmd.Name,
