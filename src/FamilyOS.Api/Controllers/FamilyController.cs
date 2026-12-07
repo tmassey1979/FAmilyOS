@@ -42,7 +42,7 @@ public class FamilyController : ControllerBase
         // Until Google Play verification and persisted entitlements are implemented,
         // production must not create paid households from a client-selected/demo plan.
         // Development remains available for local work and integration tests.
-        if (!_environment.IsDevelopment())
+        if (!HouseholdCreationBillingPolicy.CanCreateWithoutVerifiedBilling(_environment.EnvironmentName))
         {
             _logger.LogWarning("Household creation denied because verified billing is not configured.");
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new
