@@ -295,9 +295,7 @@ public sealed class GooglePlayBillingController : ControllerBase
             && string.Equals(_configuration["Billing:DataProtection:Enabled"], "true", StringComparison.OrdinalIgnoreCase);
 
     public static string ComputeObfuscatedAccountId(Guid userId)
-    {
         => GooglePlayAccountBinding.ComputeObfuscatedAccountId(userId);
-    }
 
     private static string[] SplitSetting(string? value)
         => value?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
