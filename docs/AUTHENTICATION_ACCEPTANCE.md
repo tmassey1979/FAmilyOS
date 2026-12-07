@@ -31,6 +31,8 @@ Until verified Google Play entitlements are implemented, run these against a non
 - [ ] Authenticated `GET /api/me` returns the user's identity but withholds `FamilyId`, `MemberId` and `Role`.
 - [ ] MAUI routes to onboarding rather than restoring the household Shell.
 - [ ] Previously cached household and finance data are not exposed after a gated startup.
+- [ ] `GET /api/me` reports only `HasHousehold` and `HasCoreEntitlement` flags while withholding household/member identifiers.
+- [ ] If the app is killed after household creation but before purchase, the next launch resumes the subscription screen instead of offering duplicate household creation.
 - [ ] Authenticated `POST /api/family` creates the household shell before subscription signup.
 - [ ] After household creation, onboarding presents subscription selection; no paid feature is unlocked by household creation alone.
 - [ ] All other `/api/*` requests return HTTP 503 with code `billing_not_configured`.
