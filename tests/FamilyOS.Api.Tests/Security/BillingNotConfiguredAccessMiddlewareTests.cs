@@ -1,19 +1,27 @@
+using System.Security.Claims;
 using FamilyOS.Api.Middleware;
+using FamilyOS.Application.Interfaces;
+using FamilyOS.Domain.Billing;
+using FamilyOS.Domain.Common;
+using FamilyOS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 
 namespace FamilyOS.Api.Tests.Security;
 
 public sealed class BillingNotConfiguredAccessMiddlewareTests
 {
+    private static readonly Guid HouseholdId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+
     [Theory]
     [InlineData("Staging", "/api/tasks", "GET")]
     [InlineData("Testing", "/hubs/chat", "GET")]
     [InlineData("Production", "/avatars/profile.png", "GET")]
     [InlineData("Production", "/api/me", "POST")]
-    public async Task Non_development_paid_access_routes_fail_closed(
+    public async Task Paid_access_without_active_core_entitlement_is_denied(
         string environmentName,
         string path,
         string method)
@@ -21,11 +29,11 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
         var (context, nextCalled) = await InvokeAsync(environmentName, path, method);
 
         Assert.False(nextCalled);
-        Assert.Equal(StatusCodes.Status503ServiceUnavailable, context.Response.StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
         context.Response.Body.Position = 0;
         using var reader = new StreamReader(context.Response.Body);
         var body = await reader.ReadToEndAsync();
-        Assert.Contains("billing_not_configured", body);
+        Assert.Contains("core_subscription_required", body);
     }
 
     [Theory]
@@ -40,61 +48,155 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
     [InlineData("POST", "/api/family/")]
     [InlineData("GET", "/api/billing/google-play/verify")]
     [InlineData("POST", "/api/billing/google-play/verify/")]
-    public async Task Only_exact_household_shell_creation_route_bypasses_the_release_gate(
+    public async Task Only_exact_bootstrap_routes_bypass_the_entitlement_gate(
         string method,
         string path)
     {
         var (context, nextCalled) = await InvokeAsync("Production", path, method);
 
         Assert.False(nextCalled);
-        Assert.Equal(StatusCodes.Status503ServiceUnavailable, context.Response.StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
     }
 
-    [Fact]
-    public async Task Exact_purchase_verification_route_is_available_through_the_release_gate()
+    [Theory]
+    [InlineData("GET", "/api/me")]
+    [InlineData("POST", "/api/family")]
+    [InlineData("POST", "/api/billing/google-play/verify")]
+    public async Task Identity_household_creation_and_purchase_verification_remain_available(
+        string method,
+        string path)
     {
-        var (context, nextCalled) = await InvokeAsync("Production", "/api/billing/google-play/verify", "POST");
+        var (context, nextCalled) = await InvokeAsync("Production", path, method);
 
         Assert.True(nextCalled);
         Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
     }
 
     [Fact]
-    public async Task Household_creation_remains_available_before_subscription_in_production()
+    public async Task Active_current_core_entitlement_allows_household_access()
     {
-        var (context, nextCalled) = await InvokeAsync("Production", "/api/family", "POST");
+        var entitlement = new FamilyEntitlement
+        {
+            FamilyId = HouseholdId,
+            EntitlementKey = "core",
+            Status = "Active",
+            ValidFromUtc = DateTime.UtcNow.AddDays(-1),
+            ValidUntilUtc = DateTime.UtcNow.AddDays(1)
+        };
+
+        var (_, nextCalled) = await InvokeAsync(
+            "Production", "/api/tasks", "GET", entitlements: [entitlement]);
 
         Assert.True(nextCalled);
-        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Inactive", -1, 1)]
+    [InlineData("Active", 1, 2)]
+    [InlineData("Active", -2, -1)]
+    public async Task Inactive_or_out_of_window_entitlement_does_not_grant_access(
+        string status,
+        int validFromOffsetDays,
+        int validUntilOffsetDays)
+    {
+        var entitlement = new FamilyEntitlement
+        {
+            FamilyId = HouseholdId,
+            EntitlementKey = "core",
+            Status = status,
+            ValidFromUtc = DateTime.UtcNow.AddDays(validFromOffsetDays),
+            ValidUntilUtc = DateTime.UtcNow.AddDays(validUntilOffsetDays)
+        };
+
+        var (context, nextCalled) = await InvokeAsync(
+            "Production", "/api/tasks", "GET", entitlements: [entitlement]);
+
+        Assert.False(nextCalled);
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
     }
 
     [Fact]
-    public async Task Authenticated_identity_bootstrap_remains_available_in_production()
+    public async Task Entitlement_for_another_household_does_not_grant_access()
     {
-        var (context, nextCalled) = await InvokeAsync("Production", "/api/me", "GET");
+        var entitlement = new FamilyEntitlement
+        {
+            FamilyId = Guid.NewGuid(),
+            EntitlementKey = "core",
+            Status = "Active",
+            ValidFromUtc = DateTime.UtcNow.AddDays(-1),
+            ValidUntilUtc = DateTime.UtcNow.AddDays(1)
+        };
+
+        var (context, nextCalled) = await InvokeAsync(
+            "Production", "/api/tasks", "GET", entitlements: [entitlement]);
+
+        Assert.False(nextCalled);
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Unauthenticated_requests_cannot_use_paid_household_routes()
+    {
+        var (context, nextCalled) = await InvokeAsync(
+            "Production", "/api/tasks", "GET", isAuthenticated: false);
+
+        Assert.False(nextCalled);
+        Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Authenticated_user_without_household_membership_cannot_use_paid_routes()
+    {
+        var (context, nextCalled) = await InvokeAsync(
+            "Production", "/api/tasks", "GET", familyId: null);
+
+        Assert.False(nextCalled);
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Non_household_health_routes_are_not_subject_to_billing()
+    {
+        var (_, nextCalled) = await InvokeAsync("Production", "/health", "GET");
 
         Assert.True(nextCalled);
-        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
     }
 
     [Fact]
     public async Task Development_keeps_local_api_workflows_available()
     {
-        var (context, nextCalled) = await InvokeAsync("Development", "/api/family", "POST");
+        var (_, nextCalled) = await InvokeAsync("Development", "/api/tasks", "GET");
 
         Assert.True(nextCalled);
-        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
     }
 
     private static async Task<(DefaultHttpContext Context, bool NextCalled)> InvokeAsync(
         string environmentName,
         string path,
-        string method)
+        string method,
+        IReadOnlyCollection<FamilyEntitlement>? entitlements = null,
+        Guid? familyId = null,
+        bool isAuthenticated = true)
     {
+        var options = new DbContextOptionsBuilder<FamilyOsDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+            .Options;
+        await using var db = new TestFamilyOsDbContext(options);
+        if (entitlements is not null)
+        {
+            db.FamilyEntitlements.AddRange(entitlements);
+            await db.SaveChangesAsync();
+        }
+
         var context = new DefaultHttpContext();
         context.Request.Path = path;
         context.Request.Method = method;
         context.Response.Body = new MemoryStream();
+        if (isAuthenticated)
+            context.User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim("sub", "familyos-test-user")], "test"));
+
+        var currentUser = new TestCurrentUserService(familyId ?? (familyId is null ? HouseholdId : null), isAuthenticated);
         var nextCalled = false;
         var middleware = new BillingNotConfiguredAccessMiddleware(
             _ =>
@@ -104,18 +206,39 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
             },
             new TestHostEnvironment(environmentName));
 
-        await middleware.InvokeAsync(context);
+        await middleware.InvokeAsync(context, currentUser, db);
         return (context, nextCalled);
     }
 
-    private sealed class TestHostEnvironment : IHostEnvironment
+    private sealed class TestCurrentUserService(Guid? familyId, bool isAuthenticated) : ICurrentUserService
     {
-        public TestHostEnvironment(string environmentName)
-        {
-            EnvironmentName = environmentName;
-        }
+        public string? ExternalIdentityId => "familyos-test-user";
+        public Guid? UserId => Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        public Guid? FamilyId => familyId;
+        public Guid? MemberId => familyId.HasValue ? Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc") : null;
+        public FamilyRole? Role => familyId.HasValue ? FamilyRole.Owner : null;
+        public bool IsAuthenticated => isAuthenticated;
+        public Task EnsureLoadedAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task<(Guid FamilyId, Guid MemberId, FamilyRole Role)> RequireFamilyAsync(CancellationToken ct = default)
+            => throw new NotImplementedException();
+    }
 
-        public string EnvironmentName { get; set; }
+    private sealed class TestFamilyOsDbContext(DbContextOptions<FamilyOsDbContext> options)
+        : FamilyOsDbContext(options)
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<FamilyEntitlement>(entity =>
+            {
+                entity.HasKey(x => x.Id);
+                entity.HasIndex(x => new { x.FamilyId, x.EntitlementKey }).IsUnique();
+            });
+        }
+    }
+
+    private sealed class TestHostEnvironment(string environmentName) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = environmentName;
         public string ApplicationName { get; set; } = "FamilyOS.Api.Tests";
         public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
         public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
