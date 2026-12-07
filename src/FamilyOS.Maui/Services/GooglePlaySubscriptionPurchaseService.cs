@@ -179,11 +179,23 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         }
         catch (FamilyApiException)
         {
-            return Failed("FamilyOS could not verify the Google Play purchase. You can retry or restore purchases.");
+            var activePlan = await GetCurrentPlanAsync(ct);
+            return activePlan is null
+                ? Failed("FamilyOS could not verify the Google Play purchase. You can retry or restore purchases.")
+                : new SubscriptionPurchaseResult(
+                    SubscriptionPurchaseOutcome.PartiallyCompleted,
+                    activePlan,
+                    "Core is active, but FamilyOS could not verify one of the selected module purchases. Retry or restore purchases.");
         }
         catch (Exception)
         {
-            return Failed("Google Play is temporarily unavailable. Please try again.");
+            var activePlan = await GetCurrentPlanAsync(ct);
+            return activePlan is null
+                ? Failed("Google Play is temporarily unavailable. Please try again.")
+                : new SubscriptionPurchaseResult(
+                    SubscriptionPurchaseOutcome.PartiallyCompleted,
+                    activePlan,
+                    "Core is active, but a selected module purchase could not be completed. Retry or restore purchases.");
         }
         finally
         {
