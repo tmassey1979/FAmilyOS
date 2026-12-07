@@ -228,13 +228,31 @@ try
         await current.EnsureLoadedAsync(ct);
         var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environment.EnvironmentName);
         var now = DateTime.UtcNow;
-        var hasCoreEntitlement = current.FamilyId.HasValue && await db.FamilyEntitlements
-            .AsNoTracking()
-            .AnyAsync(x => x.FamilyId == current.FamilyId.Value
-                && x.EntitlementKey == "core"
-                && x.Status == "Active"
-                && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= now)
-                && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > now), ct);
+        var activeEntitlements = current.FamilyId.HasValue
+            ? await db.FamilyEntitlements
+                .AsNoTracking()
+                .Where(x => x.FamilyId == current.FamilyId.Value
+                    && x.Status == "Active"
+                    && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= now)
+                    && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > now))
+                .ToListAsync(ct)
+            : new List<FamilyEntitlement>();
+        var coreEntitlement = activeEntitlements.FirstOrDefault(x => x.EntitlementKey == "core");
+        var hasCoreEntitlement = coreEntitlement is not null;
+        var hasLocationEntitlement = hasCoreEntitlement
+            && activeEntitlements.Any(x => x.EntitlementKey == "location");
+        var hasFinanceEntitlement = hasCoreEntitlement
+            && activeEntitlements.Any(x => x.EntitlementKey == "finance");
+        string? coreBasePlanId = null;
+        if (coreEntitlement?.SourcePurchaseId is Guid sourcePurchaseId)
+        {
+            coreBasePlanId = await db.GooglePlayPurchaseRecords
+                .AsNoTracking()
+                .Where(x => x.Id == sourcePurchaseId)
+                .Select(x => x.BasePlanId)
+                .FirstOrDefaultAsync(ct);
+        }
+
         return Results.Ok(new
         {
             current.ExternalIdentityId,
@@ -245,6 +263,9 @@ try
             HasHousehold = current.FamilyId.HasValue,
             // Development access is a local bypass, never a server-owned entitlement.
             HasCoreEntitlement = hasCoreEntitlement,
+            HasLocationEntitlement = hasLocationEntitlement,
+            HasFinanceEntitlement = hasFinanceEntitlement,
+            CoreBasePlanId = coreBasePlanId,
             FamilyId = householdAccessAvailable ? current.FamilyId : null,
             MemberId = householdAccessAvailable ? current.MemberId : null,
             Role = householdAccessAvailable ? current.Role?.ToString() : null
