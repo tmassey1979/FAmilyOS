@@ -75,6 +75,9 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
             return Failed("Google Play billing is not configured on the FamilyOS server yet.");
         }
 
+        if (!string.Equals(catalog.PackageName, AppInfo.PackageName, StringComparison.Ordinal))
+            return Failed("The Google Play package configuration does not match this FamilyOS app.");
+
         try
         {
             if (!await _billing.ConnectAsync(ct))
@@ -228,6 +231,9 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         {
             return Failed("Google Play billing is not configured on the FamilyOS server yet.");
         }
+
+        if (!string.Equals(catalog.PackageName, AppInfo.PackageName, StringComparison.Ordinal))
+            return Failed("The Google Play package configuration does not match this FamilyOS app.");
 
         try
         {
