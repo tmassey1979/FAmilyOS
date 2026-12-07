@@ -38,9 +38,9 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
             try
             {
                 var catalog = await _onboarding.GetGooglePlayBillingCatalogAsync(ct);
-                isAnnual = catalog.Products.Any(product =>
-                    product.Entitlements.Contains("core", StringComparer.Ordinal)
-                    && string.Equals(product.AnnualBasePlanId, account.CoreBasePlanId, StringComparison.Ordinal));
+                var coreProduct = FindCoreProduct(catalog);
+                isAnnual = coreProduct is not null
+                    && string.Equals(coreProduct.AnnualBasePlanId, account.CoreBasePlanId, StringComparison.Ordinal);
             }
             catch (FamilyApiException)
             {
@@ -88,8 +88,7 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
 
             if (!account.HasCoreEntitlement)
             {
-                var coreProduct = catalog.Products.FirstOrDefault(product =>
-                    product.Entitlements.Contains("core", StringComparer.Ordinal));
+                var coreProduct = FindCoreProduct(catalog);
                 if (coreProduct is null)
                     return Failed("The Core subscription is not configured in Google Play.");
 
@@ -260,6 +259,10 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
             ? Failed($"The {entitlementKey} subscription is not configured in Google Play.")
             : await PurchaseAndVerifyAsync(product, isAnnual, userId, ct);
     }
+
+    private static GooglePlayCatalogProductDto? FindCoreProduct(GooglePlayBillingCatalogDto catalog)
+        => catalog.Products.FirstOrDefault(product =>
+            product.Entitlements.ToHashSet(StringComparer.Ordinal).SetEquals(["core"]));
 
     private static GooglePlayCatalogProductDto? FindModuleProduct(
         GooglePlayBillingCatalogDto catalog,
