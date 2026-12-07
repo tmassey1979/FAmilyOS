@@ -42,7 +42,6 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
     [InlineData("PUT", "/api/family")]
     [InlineData("DELETE", "/api/family")]
     [InlineData("POST", "/api/family/members")]
-    [InlineData("POST", "/api/family/reset")]
     [InlineData("POST", "/api/me")]
     [InlineData("GET", "/api/me/devices")]
     [InlineData("GET", "/api/me/quiet-hours")]
@@ -62,8 +61,9 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
     [Theory]
     [InlineData("GET", "/api/me")]
     [InlineData("POST", "/api/family")]
+    [InlineData("POST", "/api/family/reset")]
     [InlineData("POST", "/api/billing/google-play/verify")]
-    public async Task Identity_household_creation_and_purchase_verification_remain_available(
+    public async Task Explicit_nonpaid_household_lifecycle_endpoints_remain_available(
         string method,
         string path)
     {
