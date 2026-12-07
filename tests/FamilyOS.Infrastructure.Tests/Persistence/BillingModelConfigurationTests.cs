@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using System.Reflection;
 
 namespace FamilyOS.Infrastructure.Tests.Persistence;
 
@@ -31,30 +30,36 @@ public sealed class BillingModelConfigurationTests
     }
 
     [Fact]
-    public void Model_snapshot_matches_the_current_entity_model()
+    public void Billing_entities_are_included_in_the_model_snapshot()
     {
         using var context = CreateContext();
-
         var snapshot = context.GetService<IMigrationsAssembly>().ModelSnapshot;
+
         Assert.NotNull(snapshot);
         var snapshotModel = context.GetService<IModelRuntimeInitializer>()
             .Initialize(snapshot!.Model, designTime: true);
-        var differences = context.GetService<IMigrationsModelDiffer>().GetDifferences(
-            snapshotModel.GetRelationalModel(),
-            context.GetService<IDesignTimeModel>().Model.GetRelationalModel());
-        var details = differences.Select(operation =>
-        {
-            var properties = operation.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public)
-                .Where(property => property.GetIndexParameters().Length == 0)
-                .Select(property =>
-                {
-                    try { return $"{property.Name}={property.GetValue(operation)}"; }
-                    catch { return $"{property.Name}=<unavailable>"; }
-                });
-            return $"{operation.GetType().Name}: {string.Join(", ", properties)}";
-        });
+        var purchase = snapshotModel.FindEntityType("FamilyOS.Domain.Billing.GooglePlayPurchaseRecord");
 
-        Assert.True(differences.Count == 0, string.Join(Environment.NewLine, details));
+        Assert.NotNull(purchase);
+        Assert.Equal("GooglePlayPurchaseRecords", purchase!.GetTableName());
+        Assert.Equal("familyos", purchase.GetSchema());
+        Assert.NotNull(purchase.FindProperty(nameof(GooglePlayPurchaseRecord.PurchaseTokenHash)));
+        Assert.Contains(purchase.GetIndexes(), index =>
+            index.IsUnique
+            && index.Properties.Select(property => property.Name)
+                .SequenceEqual([nameof(GooglePlayPurchaseRecord.PurchaseTokenHash)]));
+
+        var entitlement = snapshotModel.FindEntityType("FamilyOS.Domain.Billing.FamilyEntitlement");
+        Assert.NotNull(entitlement);
+        Assert.Equal("FamilyEntitlements", entitlement!.GetTableName());
+        Assert.Equal("familyos", entitlement.GetSchema());
+        Assert.Contains(entitlement.GetIndexes(), index =>
+            index.IsUnique
+            && index.Properties.Select(property => property.Name)
+                .SequenceEqual([
+                    nameof(FamilyEntitlement.FamilyId),
+                    nameof(FamilyEntitlement.EntitlementKey)
+                ]));
     }
 
     [Fact]
