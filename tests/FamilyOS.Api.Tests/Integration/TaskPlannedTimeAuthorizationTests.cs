@@ -45,6 +45,21 @@ public sealed partial class TenantIsolationIntegrationTests
         });
         Assert.Equal(HttpStatusCode.Forbidden, unauthorizedAssignment.StatusCode);
 
+        var unauthorizedRecurrence = await otherMember.PostAsJsonAsync("/api/tasks", new
+        {
+            title = "Unauthorized recurring task",
+            description = "A teen cannot bypass recurrence role checks through task creation",
+            assignToMemberId = (Guid?)null,
+            priority = "Normal",
+            dueDate = DateTime.UtcNow.Date.AddDays(2),
+            category = (string?)null,
+            calendarBacked = false,
+            estimatedDurationMinutes = 30,
+            frequency = "Daily",
+            interval = 1
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, unauthorizedRecurrence.StatusCode);
+
         var createTask = await owner.PostAsJsonAsync("/api/tasks", new
         {
             title = "Assigned task",
