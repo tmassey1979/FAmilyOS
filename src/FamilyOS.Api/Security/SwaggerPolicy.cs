@@ -5,10 +5,15 @@ public static class SwaggerPolicy
 {
     public static bool IsEnabled(bool? configuredValue, string environmentName)
     {
-        if (configuredValue.HasValue)
-            return configuredValue.Value;
-
-        return string.Equals(environmentName, "Development", StringComparison.OrdinalIgnoreCase)
+        var isLocalEnvironment =
+            string.Equals(environmentName, "Development", StringComparison.OrdinalIgnoreCase)
             || string.Equals(environmentName, "Testing", StringComparison.OrdinalIgnoreCase);
+
+        // Explicit configuration must never expose interactive API documentation
+        // from a deployed environment.
+        if (!isLocalEnvironment)
+            return false;
+
+        return configuredValue ?? true;
     }
 }
