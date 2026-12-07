@@ -135,8 +135,8 @@ public sealed class BillingNotConfiguredAccessMiddleware
             .AnyAsync(x => x.FamilyId == currentUser.FamilyId.Value
                 && x.EntitlementKey == "core"
                 && x.Status == "Active"
-                && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= inviteCheckNow)
-                && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > inviteCheckNow), context.RequestAborted);
+                && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= now)
+                && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > now), context.RequestAborted);
 
         if (!hasCoreEntitlement)
         {
@@ -157,8 +157,8 @@ public sealed class BillingNotConfiguredAccessMiddleware
                 .AnyAsync(x => x.FamilyId == currentUser.FamilyId.Value
                     && x.EntitlementKey == requiredModule
                     && x.Status == "Active"
-                    && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= inviteCheckNow)
-                    && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > inviteCheckNow), context.RequestAborted);
+                    && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= now)
+                    && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > now), context.RequestAborted);
 
             if (!hasModuleEntitlement)
             {
