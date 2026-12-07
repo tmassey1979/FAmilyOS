@@ -216,10 +216,18 @@ try
         ResponseWriter = WriteDetailedHealth
     }).AllowAnonymous();
 
-    app.MapGet("/api/me", async (ICurrentUserService current, IHostEnvironment environment, CancellationToken ct) =>
+    app.MapGet("/api/me", async (ICurrentUserService current, IFamilyOsDbContext db, IHostEnvironment environment, CancellationToken ct) =>
     {
         await current.EnsureLoadedAsync(ct);
         var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environment.EnvironmentName);
+        var now = DateTime.UtcNow;
+        var hasCoreEntitlement = current.FamilyId.HasValue && await db.FamilyEntitlements
+            .AsNoTracking()
+            .AnyAsync(x => x.FamilyId == current.FamilyId.Value
+                && x.EntitlementKey == "core"
+                && x.Status == "Active"
+                && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= now)
+                && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > now), ct);
         return Results.Ok(new
         {
             current.ExternalIdentityId,
@@ -228,7 +236,8 @@ try
             // subscription setup after process death. Do not expose identifiers or
             // membership scope until verified paid access is available.
             HasHousehold = current.FamilyId.HasValue,
-            HasCoreEntitlement = householdAccessAvailable && current.FamilyId.HasValue,
+            // Development access is a local bypass, never a server-owned entitlement.
+            HasCoreEntitlement = hasCoreEntitlement,
             FamilyId = householdAccessAvailable ? current.FamilyId : null,
             MemberId = householdAccessAvailable ? current.MemberId : null,
             Role = householdAccessAvailable ? current.Role?.ToString() : null
