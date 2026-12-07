@@ -16,13 +16,6 @@ namespace FamilyOS.Api.Controllers;
 [Route("api/billing")]
 public sealed class GooglePlayBillingController : ControllerBase
 {
-    private static readonly HashSet<string> GrantingStates = new(StringComparer.Ordinal)
-    {
-        "SUBSCRIPTION_STATE_ACTIVE",
-        "SUBSCRIPTION_STATE_IN_GRACE_PERIOD",
-        "SUBSCRIPTION_STATE_CANCELED"
-    };
-
     private readonly FamilyOsDbContext _db;
     private readonly ICurrentUserService _current;
     private readonly IGooglePlayDeveloperApiClient _googlePlay;
@@ -173,13 +166,15 @@ public sealed class GooglePlayBillingController : ControllerBase
                 new { code = "billing_not_configured" });
         }
 
-        if (!GrantingStates.Contains(purchase.SubscriptionState)
-            || purchase.LineItems.Count != 1
-            || purchase.LineItems[0].ExpiresAtUtc is not { } expiry
-            || expiry <= DateTimeOffset.UtcNow)
+        if (purchase.LineItems.Count != 1)
             return UnprocessableEntity(new { code = "purchase_not_active" });
 
         var lineItem = purchase.LineItems[0];
+        if (!GooglePlaySubscriptionStatePolicy.GrantsAccess(
+            purchase.SubscriptionState, lineItem.ExpiresAtUtc, DateTimeOffset.UtcNow))
+            return UnprocessableEntity(new { code = "purchase_not_active" });
+
+        var expiry = lineItem.ExpiresAtUtc!.Value;
         var productSetting = _configuration.GetSection("Billing:GooglePlay:Products")
             .GetChildren()
             .FirstOrDefault(x => string.Equals(x.Key, lineItem.ProductId, StringComparison.Ordinal));
