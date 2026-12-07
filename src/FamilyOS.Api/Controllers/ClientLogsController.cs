@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -75,13 +74,6 @@ public sealed class ClientLogsController : ControllerBase
         }
 
         return Accepted(new { received = batch.Entries.Count });
-    }
-
-    private static string SafeField(string? value, int maxLength)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return "-";
-        var normalized = value.Trim().Replace('\r', ' ').Replace('\n', ' ');
-        return normalized.Length <= maxLength ? normalized : normalized[..maxLength];
     }
 
     private static string NormalizeLevel(string? level)
