@@ -43,6 +43,10 @@ The mobile client may launch a Play purchase flow and submit the resulting purch
 
 Do not create a household and show paid modules as active while purchase verification is pending or has failed. Provide a recoverable retry path.
 
+## Current release safety gate
+
+Until the server-side Google Play verifier and persisted entitlement service are implemented, `POST /api/family` is deliberately unavailable outside the Development environment and returns HTTP 503 with code `billing_not_configured`. This is a server-side safeguard: a modified Release APK, local Debug plan preference, or forged client callback cannot bypass it. Development remains available for local work and integration tests. Do not enable production household creation by setting a permissive environment variable; replace this gate only with verified entitlement enforcement.
+
 ## Settings and family reset
 
 The existing Settings page already exposes an owner-only, double-confirmed **Reset family data** action. Keep that action. The server-side reset must erase household-owned records and detach the user's current household membership, while preserving:
