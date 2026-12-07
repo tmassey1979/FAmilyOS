@@ -7,10 +7,10 @@ namespace FamilyOS.Api.Tests.Integration;
 public sealed partial class TenantIsolationIntegrationTests
 {
     [Fact]
-    public async Task Anonymous_client_log_ingestion_uses_global_rate_limit_without_missing_named_policy()
+    public async Task Anonymous_client_log_ingestion_uses_the_dedicated_per_ip_limit()
     {
         using var anonymous = _factory.CreateClient();
-        var response = await anonymous.PostAsJsonAsync("/api/client-logs", new
+        var payload = new
         {
             platform = "android",
             deviceId = "integration-device",
@@ -26,8 +26,15 @@ public sealed partial class TenantIsolationIntegrationTests
                     timestampUtc = DateTimeOffset.UtcNow
                 }
             }
-        });
+        };
 
-        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            using var accepted = await anonymous.PostAsJsonAsync("/api/client-logs", payload);
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        }
+
+        using var limited = await anonymous.PostAsJsonAsync("/api/client-logs", payload);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
     }
 }
