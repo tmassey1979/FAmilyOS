@@ -82,8 +82,8 @@ public class FamilyController : ControllerBase
         // Finance data is household-owned and must be physically removed before
         // its parent records. Reset preserves the user's sign-in identity only.
         await _db.Bills.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
-        await _db.Allowances.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.EnvelopeLedgerEntries.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.Allowances.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.BudgetEnvelopes.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.PhysicalAccounts.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
 
