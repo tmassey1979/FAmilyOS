@@ -77,6 +77,17 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn('_signOut.Text = "Retry sign out";', handler)
         self.assertIn('_signOut.IsEnabled = true;', handler)
 
+    def test_sign_out_only_lock_survives_background_resume(self):
+        app = (ROOT / "src/FamilyOS.Maui/App.xaml.cs").read_text(encoding="utf-8")
+        unlock_page = (ROOT / "src/FamilyOS.Maui/Pages/AppUnlockPage.cs").read_text(encoding="utf-8")
+
+        self.assertIn("private bool _signOutRequired;", app)
+        self.assertIn("if (_signOutRequired)", app)
+        self.assertIn("_signOutRequired = true;", app)
+        self.assertIn("_signOutRequired = false;", app)
+        self.assertIn("if (_attemptInProgress || _signOutOnly)", unlock_page)
+        self.assertIn("_signOutOnly = true;", unlock_page)
+
     def test_keycloak_entrypoint_has_retry_verify_and_existing_realm_security_apply(self):
         entrypoint = ROOT / "docker/keycloak/entrypoint.sh"
         script = entrypoint.read_text(encoding="utf-8")
