@@ -2,7 +2,7 @@
 http:
   routers:
     familyos-api-private-endpoints:
-      rule: "Host(`api.18.226.226.118.sslip.io`) && (Path(`/metrics`) || Path(`/health/ready`))"
+      rule: "Host(`api.18.226.226.118.sslip.io`) && (PathPrefix(`/metrics`) || PathPrefix(`/health/ready`))"
       entryPoints:
         - websecure
       priority: 100
