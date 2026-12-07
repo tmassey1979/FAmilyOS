@@ -38,6 +38,8 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
     [InlineData("GET", "/api/me/devices")]
     [InlineData("GET", "/api/me/quiet-hours")]
     [InlineData("POST", "/api/family/")]
+    [InlineData("GET", "/api/billing/google-play/verify")]
+    [InlineData("POST", "/api/billing/google-play/verify/")]
     public async Task Only_exact_household_shell_creation_route_bypasses_the_release_gate(
         string method,
         string path)
@@ -46,6 +48,15 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, context.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Exact_purchase_verification_route_is_available_through_the_release_gate()
+    {
+        var (context, nextCalled) = await InvokeAsync("Production", "/api/billing/google-play/verify", "POST");
+
+        Assert.True(nextCalled);
+        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
     }
 
     [Fact]
