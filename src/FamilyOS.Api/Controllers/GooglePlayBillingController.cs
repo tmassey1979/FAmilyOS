@@ -154,6 +154,10 @@ public sealed class GooglePlayBillingController : ControllerBase
             record.UpdatedAtUtc = now;
         }
 
+        if (!string.Equals(purchase.AcknowledgementState, "ACKNOWLEDGEMENT_STATE_PENDING", StringComparison.Ordinal)
+            && !string.Equals(purchase.AcknowledgementState, "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED", StringComparison.Ordinal))
+            return UnprocessableEntity(new { code = "purchase_acknowledgement_state_invalid" });
+
         if (string.Equals(purchase.AcknowledgementState, "ACKNOWLEDGEMENT_STATE_PENDING", StringComparison.Ordinal))
         {
             try
