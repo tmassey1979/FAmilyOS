@@ -199,6 +199,7 @@ try
     app.UseAuthentication();
     app.UseRateLimiter();
     app.UseAuthorization();
+    app.UseMiddleware<BillingNotConfiguredAccessMiddleware>();
     app.UseMiddleware<OfflineIdempotencyMiddleware>();
     app.UseHttpMetrics();
 
