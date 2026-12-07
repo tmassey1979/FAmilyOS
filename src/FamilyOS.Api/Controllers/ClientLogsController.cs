@@ -58,19 +58,9 @@ public sealed class ClientLogsController : ControllerBase
             var level = NormalizeLevel(entry.Level);
             ClientLogEvents.WithLabels(level, platform).Inc();
 
-            // Client log text and metadata are untrusted. Do not write their contents to
-            // server logs: even normalized text can contain secrets or trigger log-analysis
-            // rules. Keep only bounded, non-content diagnostics.
-            _logger.Log(
-                level is "error" or "critical" ? LogLevel.Error
-                    : level == "warning" ? LogLevel.Warning
-                    : level == "debug" ? LogLevel.Debug
-                    : LogLevel.Information,
-                "Client log received. Level={ClientLogLevel} Platform={Platform} MessageLength={MessageLength} StackTraceLength={StackTraceLength}",
-                level,
-                platform,
-                entry.Message?.Length ?? 0,
-                entry.StackTrace?.Length ?? 0);
+            // Client-provided values are untrusted and may contain secrets. Do not pass
+            // client-derived data, including lengths or normalized labels, to the logger.
+            _logger.LogInformation("Client log batch entry received.");
         }
 
         return Accepted(new { received = batch.Entries.Count });
