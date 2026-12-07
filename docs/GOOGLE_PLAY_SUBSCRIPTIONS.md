@@ -21,6 +21,23 @@ Google Play Billing is the only in-app purchase provider in this Android impleme
 
 The mobile client may launch a Play purchase flow and submit the resulting purchase token, but it must never grant entitlements itself. The API must verify purchase tokens with the Google Play Developer API using server-held credentials, persist the verified purchase and derive the household's effective entitlements from verified state.
 
+## Server-side purchase verification endpoint
+
+The API now exposes the owner-authenticated `POST /api/billing/google-play/verify` endpoint. Its request body is `{ "purchaseToken": "<Google Play purchase token>" }`. The endpoint calls the Android Publisher subscriptions v2 API using server-held service-account credentials; client-reported product, price, purchase state and expiry are never accepted as evidence.
+
+Configure these deployment values before enabling verification:
+
+- `Billing__GooglePlay__PackageName`: the exact Android application ID registered in Play Console.
+- `Billing__GooglePlay__ServiceAccountJson`: the complete service-account JSON as a deployment secret. Enable the Android Publisher API and grant this account the minimum Play Console permissions needed to view and acknowledge subscriptions.
+- `Billing__GooglePlay__Products__<exact-product-id>`: a comma-separated allowlist of entitlement keys granted by that Play product (for example, `core` or `location,finance`). Add only exact product IDs created in Play Console; do not infer or invent IDs.
+- `Billing__DataProtection__Enabled=true` plus the persistent key-ring and certificate settings in the section above. Verification refuses to persist a purchase if token protection is unavailable.
+
+The Android BillingClient must set `obfuscatedAccountId` to the lowercase hexadecimal SHA-256 hash of the signed-in FamilyOS user's GUID formatted with `N` (32-character, no-hyphen form). The server independently computes and compares this value with Google's `externalAccountIdentifiers.obfuscatedExternalAccountId`. Do not use email addresses, names or other personal data for this binding. This is the mobile/server contract for the forthcoming real Play Billing client.
+
+The endpoint is restricted to the authenticated household owner. It accepts only a single configured subscription line item with a recognized acknowledgement state and an unexpired Google subscription in ACTIVE, IN_GRACE_PERIOD or CANCELED state (cancellation retains access only through the verified paid expiry). Pending acknowledgement is completed server-side before entitlement persistence. A purchase token already claimed by another user or household is rejected. Only the encrypted token and its one-way hash are persisted; raw tokens are not returned or logged.
+
+This endpoint is the verification foundation, not the complete billing lifecycle. The release middleware still blocks paid household APIs, realtime and private media in non-Development environments. Do not remove that gate until entitlement checks are wired consistently into every protected API, SignalR and private-media route and lifecycle reconciliation can revoke access after refund, revocation, hold or expiry. The MAUI demo purchase service is not a real Play Billing client and must not be treated as one.
+
 ## Entitlement model
 
 - Core is mandatory for an active paid household.
