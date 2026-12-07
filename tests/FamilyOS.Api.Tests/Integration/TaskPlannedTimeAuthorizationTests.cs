@@ -32,6 +32,19 @@ public sealed partial class TenantIsolationIntegrationTests
         await _factory.CreateFamilyMemberAsync(
             ownerIdentity, otherIdentity, "planned-other@integration.test", "Other Teen");
 
+        var unauthorizedAssignment = await otherMember.PostAsJsonAsync("/api/tasks", new
+        {
+            title = "Unauthorized assignment",
+            description = "A teen cannot assign work to another member",
+            assignToMemberId = assignedMemberId,
+            priority = "Normal",
+            dueDate = DateTime.UtcNow.Date.AddDays(2),
+            category = (string?)null,
+            calendarBacked = false,
+            estimatedDurationMinutes = 30
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, unauthorizedAssignment.StatusCode);
+
         var createTask = await owner.PostAsJsonAsync("/api/tasks", new
         {
             title = "Assigned task",
