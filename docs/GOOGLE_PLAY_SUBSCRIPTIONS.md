@@ -34,18 +34,19 @@ The mobile client may launch a Play purchase flow and submit the resulting purch
 ## Onboarding sequence
 
 1. Authenticate the user.
-2. Present the Core plan and monthly/annual billing choices, with the 30-day Core trial terms clearly visible when eligible.
-3. Allow the owner to select Location, Finance, or the combined add-on bundle.
-4. Display the full recurring price, trial scope, renewal date/terms and selected modules before opening Google Play Billing.
-5. Complete and verify the purchase with the API.
-6. Only after the API confirms the household entitlement, continue to household creation or joining.
-7. Existing subscribers can restore/refresh purchases and continue without purchasing again.
+2. The owner creates the household shell. Household creation does not require a subscription or purchase token.
+3. Immediately after successful creation, show Core plan and monthly/annual billing choices, with the 30-day Core trial terms clearly visible when eligible.
+4. Allow the owner to select Location, Finance, or the combined add-on bundle.
+5. Display the full recurring price, trial scope, renewal date/terms and selected modules before opening Google Play Billing.
+6. Complete and verify the purchase with the API. Pending/failed verification does not grant paid access.
+7. Unlock household features only after the API confirms the household's Core entitlement; keep the subscription/billing recovery screen available until then.
+8. Existing subscribers can restore/refresh purchases and continue without purchasing again.
 
-Do not create a household and show paid modules as active while purchase verification is pending or has failed. Provide a recoverable retry path.
+A household shell may exist before payment, but paid household APIs, realtime, avatars and feature data remain locked until server verification succeeds. The owner must be able to reach the subscription and restore flow without exposing household data.
 
 ## Current release safety gate
 
-Until the server-side Google Play verifier and persisted entitlement service are implemented, non-Development environments fail closed for household access. `BillingNotConfiguredAccessMiddleware` returns HTTP 503 with code `billing_not_configured` for `/api/*` except authenticated `GET /api/me` identity/bootstrap, and also blocks realtime `/hubs/*` and `/avatars/*`. In gated environments, `/api/me` returns the authenticated user's identity but deliberately withholds household/member/role scope, so MAUI cannot restore an offline household shell or expose cached family/financial data. This protects existing households as well as new household creation; the `POST /api/family` controller has an additional defense-in-depth guard. Development remains available for local work and integration tests. Do not enable production household access by setting a permissive environment variable; replace this gate only with verified Core entitlement enforcement across API, realtime and private media.
+Until the server-side Google Play verifier and persisted entitlement service are implemented, non-Development environments fail closed for paid household access. `BillingNotConfiguredAccessMiddleware` returns HTTP 503 with code `billing_not_configured` for `/api/*` except authenticated `GET /api/me` identity/bootstrap and authenticated `POST /api/family` household-shell creation; it also blocks realtime `/hubs/*` and `/avatars/*`. In gated environments, `/api/me` returns the authenticated user's identity but deliberately withholds household/member/role scope, so MAUI cannot restore an offline household shell or expose cached family/financial data. This protects existing household data while allowing the owner to create the household shell before subscribing. The `POST /api/family` endpoint is authenticated and creates no paid entitlement. Development remains available for local work and integration tests. Do not enable production household access by setting a permissive environment variable; replace this gate only with verified Core entitlement enforcement across API, realtime and private media.
 
 ## Settings and family reset
 
