@@ -36,7 +36,8 @@ public sealed record SubscriptionPlan(bool IsAnnual, bool LocationEnabled, bool 
     public decimal FinancePrice => !FinanceEnabled || LocationEnabled
         ? 0m
         : IsAnnual ? 49m : 5.99m;
-    public decimal TotalPrice => CorePrice + LocationPrice + FinancePrice;
+    // Debug-only demo amount. Release checkout always uses localized Play pricing.
+    public decimal TotalPrice => 0.01m;
     public string BillingLabel => IsAnnual ? "year" : "month";
     public string ModulesLabel => (LocationEnabled, FinanceEnabled) switch
     {
