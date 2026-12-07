@@ -60,13 +60,14 @@ public class FamilyInvite : Entity
 
     private static string GenerateCode()
     {
-        // 8-char uppercase alphanumeric without ambiguous chars
+        // Sixteen unambiguous base-32 characters provide 80 bits of entropy.
+        // The alphabet has exactly 32 characters, so masking avoids modulo bias.
         const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        Span<byte> bytes = stackalloc byte[8];
+        Span<byte> bytes = stackalloc byte[16];
         RandomNumberGenerator.Fill(bytes);
-        var chars = new char[8];
-        for (var i = 0; i < 8; i++)
-            chars[i] = alphabet[bytes[i] % alphabet.Length];
+        Span<char> chars = stackalloc char[16];
+        for (var i = 0; i < chars.Length; i++)
+            chars[i] = alphabet[bytes[i] & 31];
         return new string(chars);
     }
 }
