@@ -51,6 +51,8 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         script = entrypoint.read_text(encoding="utf-8")
 
         self.assertIn("KEYCLOAK_SMTP_ATTEMPTS", script)
+        self.assertNotIn(r"\${", script)
+        self.assertIn('KC_HOME="${KC_HOME:-/opt/keycloak}"', script)
         self.assertIn("SMTP configuration verified", script)
         self.assertIn("apply_auth_security_defaults", script)
         self.assertIn("directAccessGrantsEnabled=false", script)
