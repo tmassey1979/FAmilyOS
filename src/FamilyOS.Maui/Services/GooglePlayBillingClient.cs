@@ -34,10 +34,17 @@ public sealed record GooglePlayStoreOffer(
     string? LocalizedPrice,
     string? CurrencyCode);
 
+public enum GooglePlayStorePurchaseState
+{
+    Purchased,
+    Pending,
+    Unknown
+}
+
 public sealed record GooglePlayStorePurchase(
     string ProductId,
     string PurchaseToken,
-    bool IsPending);
+    GooglePlayStorePurchaseState State);
 
 public sealed class PluginGooglePlayBillingClient : IGooglePlayBillingClient
 {
@@ -116,7 +123,12 @@ public sealed class PluginGooglePlayBillingClient : IGooglePlayBillingClient
         return new GooglePlayStorePurchase(
             purchase.ProductId ?? productId,
             purchaseToken,
-            purchase.State == PurchaseState.PaymentPending);
+            purchase.State switch
+            {
+                PurchaseState.Purchased => GooglePlayStorePurchaseState.Purchased,
+                PurchaseState.PaymentPending => GooglePlayStorePurchaseState.Pending,
+                _ => GooglePlayStorePurchaseState.Unknown
+            });
     }
 
     public async Task<IReadOnlyList<GooglePlayStorePurchase>> GetPurchasesAsync(
@@ -128,7 +140,12 @@ public sealed class PluginGooglePlayBillingClient : IGooglePlayBillingClient
             .Select(purchase => new GooglePlayStorePurchase(
                 purchase.ProductId ?? purchase.ProductIds?.FirstOrDefault() ?? string.Empty,
                 purchase.PurchaseToken ?? purchase.TransactionIdentifier,
-                purchase.State == PurchaseState.PaymentPending))
+                purchase.State switch
+                {
+                    PurchaseState.Purchased => GooglePlayStorePurchaseState.Purchased,
+                    PurchaseState.PaymentPending => GooglePlayStorePurchaseState.Pending,
+                    _ => GooglePlayStorePurchaseState.Unknown
+                }))
             .Where(purchase => !string.IsNullOrWhiteSpace(purchase.ProductId))
             .ToArray();
     }
