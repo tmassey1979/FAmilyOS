@@ -196,6 +196,9 @@ public sealed class OnboardingPage : ContentPage
         _signedIn = false;
         _householdCreated = false;
         _activePlan = null;
+        _annualBilling.IsToggled = false;
+        _locationModule.IsToggled = false;
+        _financeModule.IsToggled = false;
         _currentInvite = null;
         _signInCard!.IsVisible = true;
         _choiceCard!.IsVisible = false;
@@ -208,6 +211,7 @@ public sealed class OnboardingPage : ContentPage
         _status.Text = "Sign in to get started.";
         _create.Title = "Create household";
         _activateTestPlan.Title = "Activate test plan — no charge";
+        UpdatePlanSummary();
         UpdateEnabledState();
     }
 
