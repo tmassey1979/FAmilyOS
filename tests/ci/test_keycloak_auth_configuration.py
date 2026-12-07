@@ -149,7 +149,10 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
 
         self.assertIn("HasHousehold = current.FamilyId.HasValue", program)
-        self.assertIn("HasCoreEntitlement = householdAccessAvailable && current.FamilyId.HasValue", program)
+        self.assertIn("HasCoreEntitlement = hasCoreEntitlement", program)
+        self.assertIn('x.EntitlementKey == "core"', program)
+        self.assertIn('x.Status == "Active"', program)
+        self.assertIn("x.ValidUntilUtc > now", program)
         self.assertIn("_requiresSubscription = me?.HasHousehold == true && !me.HasCoreEntitlement", app)
         self.assertIn("_onboarding.ShowSubscriptionRequired();", app)
         self.assertIn("public void ShowSubscriptionRequired()", onboarding)
@@ -179,7 +182,9 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
 
         self.assertIn("var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement", program)
         self.assertIn("HasHousehold = current.FamilyId.HasValue", program)
-        self.assertIn("HasCoreEntitlement = householdAccessAvailable && current.FamilyId.HasValue", program)
+        self.assertIn("HasCoreEntitlement = hasCoreEntitlement", program)
+        self.assertIn('x.EntitlementKey == "core"', program)
+        self.assertIn('x.Status == "Active"', program)
         self.assertIn("FamilyId = householdAccessAvailable ? current.FamilyId : null", program)
         self.assertIn("MemberId = householdAccessAvailable ? current.MemberId : null", program)
         self.assertIn("Role = householdAccessAvailable ? current.Role?.ToString() : null", program)
