@@ -10,16 +10,20 @@ namespace FamilyOS.Maui.Services;
 /// <summary>Reads household details using the authenticated FamilyOS API.</summary>
 public sealed class FamilyApiClient
 {
-    private static readonly Uri ApiBaseUri = FamilyOsEndpointConfiguration.Current.ApiBaseUri;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
     private readonly IAuthSessionService _auth;
+    private readonly Uri _apiBaseUri;
 
-    public FamilyApiClient(HttpClient http, IAuthSessionService auth)
+    public FamilyApiClient(HttpClient http, IAuthSessionService auth, FamilyOsEndpointOptions endpoints)
     {
         _http = http;
         _auth = auth;
+        _apiBaseUri = endpoints.ApiBaseUri;
     }
+
+    public FamilyApiClient(HttpClient http, IAuthSessionService auth)
+        : this(http, auth, FamilyOsEndpointConfiguration.Current) { }
 
     public async Task<FamilyDto> GetMyFamilyAsync(CancellationToken ct = default)
         => await GetFamilyAsync(ct);
@@ -177,7 +181,7 @@ public sealed class FamilyApiClient
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        using var request = new HttpRequestMessage(method, new Uri(ApiBaseUri, path));
+        using var request = new HttpRequestMessage(method, new Uri(_apiBaseUri, path));
         if (content is not null) request.Content = content;
         await ApplyAuthAsync(request, timeout.Token);
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
@@ -197,7 +201,7 @@ public sealed class FamilyApiClient
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        using var request = new HttpRequestMessage(method, new Uri(ApiBaseUri, path));
+        using var request = new HttpRequestMessage(method, new Uri(_apiBaseUri, path));
         if (content is not null) request.Content = content;
         await ApplyAuthAsync(request, timeout.Token);
         using var response = await _http.SendAsync(request, timeout.Token);
@@ -221,7 +225,7 @@ public sealed class FamilyApiClient
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(ApiBaseUri, "api/family"));
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_apiBaseUri, "api/family"));
         await ApplyAuthAsync(request, timeout.Token);
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (!response.IsSuccessStatusCode)
