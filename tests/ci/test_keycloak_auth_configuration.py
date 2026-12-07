@@ -22,6 +22,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
                     if client["clientId"] == "familyos-mobile"
                 )
 
+                self.assertTrue(realm["verifyEmail"])
                 self.assertTrue(mobile["publicClient"])
                 self.assertTrue(mobile["standardFlowEnabled"])
                 self.assertFalse(mobile["directAccessGrantsEnabled"])
@@ -54,6 +55,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("apply_auth_security_defaults", script)
         self.assertIn("directAccessGrantsEnabled=false", script)
         self.assertIn("otpPolicyType=totp", script)
+        self.assertIn("verifyEmail=true", script)
 
         syntax = subprocess.run(
             ["bash", "-n", str(entrypoint)],
