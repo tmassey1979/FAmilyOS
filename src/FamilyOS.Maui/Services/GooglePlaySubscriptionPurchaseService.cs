@@ -259,7 +259,7 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
 
             foreach (var purchase in purchases)
             {
-                if (purchase.State != GooglePlayStorePurchaseState.Purchased
+                if (purchase.State is not (GooglePlayStorePurchaseState.Purchased or GooglePlayStorePurchaseState.Restored)
                     || !configuredProductIds.Contains(purchase.ProductId)
                     || string.IsNullOrWhiteSpace(purchase.PurchaseToken))
                     continue;
@@ -380,7 +380,7 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         {
             purchase = (await _billing.GetPurchasesAsync(ct)).FirstOrDefault(existing =>
                 string.Equals(existing.ProductId, product.ProductId, StringComparison.Ordinal)
-                && existing.State == GooglePlayStorePurchaseState.Purchased);
+                && existing.State is GooglePlayStorePurchaseState.Purchased or GooglePlayStorePurchaseState.Restored);
             if (purchase is null)
                 return Failed("Google Play reports this subscription is already owned. Use Restore purchases to reconcile it with FamilyOS.");
         }
@@ -397,7 +397,7 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
                 await GetCurrentPlanAsync(ct),
                 "Google Play is processing the payment. FamilyOS will unlock the subscription after payment is confirmed.");
 
-        if (purchase.State != GooglePlayStorePurchaseState.Purchased
+        if (purchase.State is not (GooglePlayStorePurchaseState.Purchased or GooglePlayStorePurchaseState.Restored)
             || !string.Equals(purchase.ProductId, product.ProductId, StringComparison.Ordinal))
             return Failed("Google Play did not return a completed purchase for the selected product.");
 
