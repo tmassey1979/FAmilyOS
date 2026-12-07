@@ -42,7 +42,6 @@ public sealed class ClientLogIngestionTests : IClassFixture<FamilyOsApiFactory>
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
     }
 
-
     [Fact]
     public void Client_supplied_log_content_and_metadata_are_not_written_to_server_logs()
     {
@@ -62,14 +61,13 @@ public sealed class ClientLogIngestionTests : IClassFixture<FamilyOsApiFactory>
             ]));
 
         Assert.IsType<Microsoft.AspNetCore.Mvc.AcceptedResult>(result);
-        var output = string.Join("\\n", logger.Messages);
+        var output = string.Join("\n", logger.Messages);
         Assert.DoesNotContain("device-secret-123", output, StringComparison.Ordinal);
         Assert.DoesNotContain("private-app-build", output, StringComparison.Ordinal);
         Assert.DoesNotContain("private-message-should-not-appear", output, StringComparison.Ordinal);
         Assert.DoesNotContain("private-screen-name", output, StringComparison.Ordinal);
         Assert.DoesNotContain("private-stack-secret", output, StringComparison.Ordinal);
-        Assert.Contains("MessageLength", output, StringComparison.Ordinal);
-        Assert.Contains("StackTraceLength", output, StringComparison.Ordinal);
+        Assert.Equal(["Client log batch entry received."], logger.Messages);
     }
 
     private sealed class CapturingLogger : Microsoft.Extensions.Logging.ILogger<FamilyOS.Api.Controllers.ClientLogsController>
