@@ -246,6 +246,11 @@ public sealed class OnboardingPage : ContentPage
             _diagnostics.RecordCheckpoint("AUTH onboarding sign-in cancelled");
             _status.Text = "Sign-in was cancelled.";
         }
+        catch (AuthenticationFlowException ex)
+        {
+            _diagnostics.RecordCheckpoint("AUTH onboarding sign-in ended by identity provider with a safe user-facing outcome");
+            _status.Text = ex.Message;
+        }
         catch (Exception ex)
         {
             _diagnostics.RecordCheckpoint($"AUTH onboarding sign-in failed; exception={ex.GetType().Name}; http_status={(ex is HttpRequestException http && http.StatusCode.HasValue ? (int)http.StatusCode.Value : 0)}");
