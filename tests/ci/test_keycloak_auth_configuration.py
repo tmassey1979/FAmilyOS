@@ -104,7 +104,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("private bool _signOutRequired;", app)
         self.assertIn("if (_signOutRequired)", app)
         self.assertIn("_signOutRequired = true;", app)
-        self.assertIn("_signOutRequired = false;", app)
+        self.assertIn("SetSignOutRequired(false);", app)
         self.assertIn("if (_attemptInProgress || _signOutOnly)", unlock_page)
         self.assertIn("_signOutOnly = true;", unlock_page)
 
