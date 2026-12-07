@@ -54,7 +54,7 @@ public sealed class BillingModelConfigurationTests
             return $"{operation.GetType().Name}: {string.Join(", ", properties)}";
         });
 
-        Assert.Empty(differences, string.Join(Environment.NewLine, details));
+        Assert.True(differences.Count == 0, string.Join(Environment.NewLine, details));
     }
 
     [Fact]
