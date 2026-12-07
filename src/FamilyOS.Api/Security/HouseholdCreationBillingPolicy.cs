@@ -8,6 +8,6 @@ namespace FamilyOS.Api.Security;
 /// </summary>
 public static class HouseholdCreationBillingPolicy
 {
-    public static bool CanCreateWithoutVerifiedBilling(string? environmentName)
+    public static bool CanAccessPaidHouseholdWithoutVerifiedEntitlement(string? environmentName)
         => string.Equals(environmentName, Environments.Development, StringComparison.OrdinalIgnoreCase);
 }
