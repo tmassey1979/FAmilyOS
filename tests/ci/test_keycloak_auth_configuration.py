@@ -38,6 +38,13 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
                 }
                 self.assertNotIn("CONFIGURE_TOTP", forced_actions)
 
+    def test_release_build_cannot_activate_a_local_demo_subscription(self):
+        program = (ROOT / "src/FamilyOS.Maui/MauiProgram.cs").read_text(encoding="utf-8")
+        purchase_service = (ROOT / "src/FamilyOS.Maui/Services/SubscriptionPurchaseService.cs").read_text(encoding="utf-8")
+        self.assertIn("#if DEBUG\n        builder.Services.AddSingleton<ISubscriptionPurchaseService, DemoSubscriptionPurchaseService>();\n#else", program)
+        self.assertIn("BillingNotConfiguredSubscriptionPurchaseService", program)
+        self.assertIn("A verified store purchase is required", purchase_service)
+
     def test_keycloak_entrypoint_has_retry_verify_and_existing_realm_security_apply(self):
         entrypoint = ROOT / "docker/keycloak/entrypoint.sh"
         script = entrypoint.read_text(encoding="utf-8")
