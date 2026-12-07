@@ -88,6 +88,12 @@ public partial class App : Application
 
         _onboarding = _services.GetRequiredService<OnboardingPage>();
         _onboarding.SetPendingInviteCode(_pendingInviteLinks.PendingInviteCode);
+        _onboarding.SessionAuthenticated += (_, _) =>
+        {
+            _hasAuthenticatedSession = true;
+            _hasHousehold = false;
+            _shouldLockOnResume = false;
+        };
         _onboarding.HouseholdReady += async (_, _) =>
         {
             try
@@ -306,8 +312,15 @@ public partial class App : Application
                 finally
                 {
                     _offlineStore.ClearScope();
+                    _hasAuthenticatedSession = false;
+                    _hasHousehold = false;
+                    _shouldLockOnResume = false;
                 }
-                await MainThread.InvokeOnMainThreadAsync(() => window.Page = GetOnboardingPage());
+                await MainThread.InvokeOnMainThreadAsync(() =>
+                {
+                    _onboarding?.ResetForSignedOut();
+                    window.Page = GetOnboardingPage();
+                });
             };
             gate.Loaded += async (_, _) => await RouteFromStartupAsync();
 
