@@ -4,28 +4,28 @@
 # Secrets stay in runtime env (Portainer / compose) — never baked into the image.
 set -euo pipefail
 
-KC_HOME="\${KC_HOME:-/opt/keycloak}"
-KC_PORT="\${KC_HTTP_PORT:-8080}"
-REALM="\${KEYCLOAK_REALM:-familyos}"
-ADMIN_USER="\${KC_BOOTSTRAP_ADMIN_USERNAME:-\${KEYCLOAK_ADMIN:-admin}}"
-ADMIN_PASS="\${KC_BOOTSTRAP_ADMIN_PASSWORD:-\${KEYCLOAK_ADMIN_PASSWORD:-}}"
+KC_HOME="${KC_HOME:-/opt/keycloak}"
+KC_PORT="${KC_HTTP_PORT:-8080}"
+REALM="${KEYCLOAK_REALM:-familyos}"
+ADMIN_USER="${KC_BOOTSTRAP_ADMIN_USERNAME:-${KEYCLOAK_ADMIN:-admin}}"
+ADMIN_PASS="${KC_BOOTSTRAP_ADMIN_PASSWORD:-${KEYCLOAK_ADMIN_PASSWORD:-}}"
 
-SMTP_HOST="\${KEYCLOAK_SMTP_HOST:-\${EMAIL_SMTP_HOST:-smtp.resend.com}}"
-SMTP_PORT="\${KEYCLOAK_SMTP_PORT:-\${EMAIL_SMTP_PORT:-587}}"
-SMTP_USER="\${KEYCLOAK_SMTP_USER:-\${EMAIL_SMTP_USER:-resend}}"
-SMTP_PASS="\${KEYCLOAK_SMTP_PASSWORD:-\${EMAIL_RESEND_API_KEY:-\${EMAIL_SMTP_PASSWORD:-}}}"
-SMTP_FROM="\${KEYCLOAK_SMTP_FROM:-\${EMAIL_FROM_ADDRESS:-noreply@familyos.app}}"
-SMTP_FROM_NAME="\${KEYCLOAK_SMTP_FROM_DISPLAY:-\${EMAIL_FROM_NAME:-FamilyOS}}"
-SMTP_STARTTLS="\${KEYCLOAK_SMTP_STARTTLS:-true}"
-SMTP_SSL="\${KEYCLOAK_SMTP_SSL:-false}"
-APPLY_SMTP="\${KEYCLOAK_APPLY_SMTP:-true}"
-SMTP_ATTEMPTS="\${KEYCLOAK_SMTP_ATTEMPTS:-12}"
-SMTP_RETRY_SECONDS="\${KEYCLOAK_SMTP_RETRY_SECONDS:-5}"
+SMTP_HOST="${KEYCLOAK_SMTP_HOST:-${EMAIL_SMTP_HOST:-smtp.resend.com}}"
+SMTP_PORT="${KEYCLOAK_SMTP_PORT:-${EMAIL_SMTP_PORT:-587}}"
+SMTP_USER="${KEYCLOAK_SMTP_USER:-${EMAIL_SMTP_USER:-resend}}"
+SMTP_PASS="${KEYCLOAK_SMTP_PASSWORD:-${EMAIL_RESEND_API_KEY:-${EMAIL_SMTP_PASSWORD:-}}}"
+SMTP_FROM="${KEYCLOAK_SMTP_FROM:-${EMAIL_FROM_ADDRESS:-noreply@familyos.app}}"
+SMTP_FROM_NAME="${KEYCLOAK_SMTP_FROM_DISPLAY:-${EMAIL_FROM_NAME:-FamilyOS}}"
+SMTP_STARTTLS="${KEYCLOAK_SMTP_STARTTLS:-true}"
+SMTP_SSL="${KEYCLOAK_SMTP_SSL:-false}"
+APPLY_SMTP="${KEYCLOAK_APPLY_SMTP:-true}"
+SMTP_ATTEMPTS="${KEYCLOAK_SMTP_ATTEMPTS:-12}"
+SMTP_RETRY_SECONDS="${KEYCLOAK_SMTP_RETRY_SECONDS:-5}"
 
 wait_for_http() {
   local i
   for i in $(seq 1 90); do
-    if (echo >"/dev/tcp/127.0.0.1/\${KC_PORT}") >/dev/null 2>&1; then
+    if (echo >"/dev/tcp/127.0.0.1/${KC_PORT}") >/dev/null 2>&1; then
       return 0
     fi
     sleep 2
@@ -47,37 +47,37 @@ apply_smtp() {
     return 1
   fi
 
-  echo "entrypoint: waiting for Keycloak on 127.0.0.1:\${KC_PORT}..."
+  echo "entrypoint: waiting for Keycloak on 127.0.0.1:${KC_PORT}..."
   if ! wait_for_http; then
-    echo "entrypoint: ERROR: Keycloak did not open port \${KC_PORT} in time; SMTP not applied"
+    echo "entrypoint: ERROR: Keycloak did not open port ${KC_PORT} in time; SMTP not applied"
     return 1
   fi
 
   local attempt
   for attempt in $(seq 1 "$SMTP_ATTEMPTS"); do
-    echo "entrypoint: applying SMTP to realm \${REALM} (attempt \${attempt}/\${SMTP_ATTEMPTS}, host=\${SMTP_HOST})..."
-    if "\${KC_HOME}/bin/kcadm.sh" config credentials \
-        --server "http://127.0.0.1:\${KC_PORT}" \
+    echo "entrypoint: applying SMTP to realm ${REALM} (attempt ${attempt}/${SMTP_ATTEMPTS}, host=${SMTP_HOST})..."
+    if "${KC_HOME}/bin/kcadm.sh" config credentials \
+        --server "http://127.0.0.1:${KC_PORT}" \
         --realm master \
         --user "$ADMIN_USER" \
         --password "$ADMIN_PASS" >/dev/null 2>&1; then
-      if "\${KC_HOME}/bin/kcadm.sh" update "realms/\${REALM}" \
-          -s "smtpServer.host=\${SMTP_HOST}" \
-          -s "smtpServer.port=\${SMTP_PORT}" \
-          -s "smtpServer.from=\${SMTP_FROM}" \
-          -s "smtpServer.fromDisplayName=\${SMTP_FROM_NAME}" \
-          -s "smtpServer.user=\${SMTP_USER}" \
-          -s "smtpServer.password=\${SMTP_PASS}" \
+      if "${KC_HOME}/bin/kcadm.sh" update "realms/${REALM}" \
+          -s "smtpServer.host=${SMTP_HOST}" \
+          -s "smtpServer.port=${SMTP_PORT}" \
+          -s "smtpServer.from=${SMTP_FROM}" \
+          -s "smtpServer.fromDisplayName=${SMTP_FROM_NAME}" \
+          -s "smtpServer.user=${SMTP_USER}" \
+          -s "smtpServer.password=${SMTP_PASS}" \
           -s "smtpServer.auth=true" \
-          -s "smtpServer.starttls=\${SMTP_STARTTLS}" \
-          -s "smtpServer.ssl=\${SMTP_SSL}" >/dev/null 2>&1; then
+          -s "smtpServer.starttls=${SMTP_STARTTLS}" \
+          -s "smtpServer.ssl=${SMTP_SSL}" >/dev/null 2>&1; then
         # Read back only non-secret SMTP fields. Never print or compare the password.
         local realm_config
-        if realm_config=$("\${KC_HOME}/bin/kcadm.sh" get "realms/\${REALM}" 2>/dev/null) \
-          && printf '%s' "$realm_config" | grep -Fq "\\"host\\" : \\"\${SMTP_HOST}\\"" \
-          && printf '%s' "$realm_config" | grep -Fq "\\"from\\" : \\"\${SMTP_FROM}\\"" \
-          && printf '%s' "$realm_config" | grep -Fq "\\"user\\" : \\"\${SMTP_USER}\\""; then
-          echo "entrypoint: SMTP configuration verified for realm \${REALM} (host=\${SMTP_HOST}, from=\${SMTP_FROM})"
+        if realm_config=$("${KC_HOME}/bin/kcadm.sh" get "realms/${REALM}" 2>/dev/null) \
+          && printf '%s' "$realm_config" | grep -Fq "\\"host\\" : \\"${SMTP_HOST}\\"" \
+          && printf '%s' "$realm_config" | grep -Fq "\\"from\\" : \\"${SMTP_FROM}\\"" \
+          && printf '%s' "$realm_config" | grep -Fq "\\"user\\" : \\"${SMTP_USER}\\""; then
+          echo "entrypoint: SMTP configuration verified for realm ${REALM} (host=${SMTP_HOST}, from=${SMTP_FROM})"
           return 0
         fi
         echo "entrypoint: SMTP update returned success but read-back verification did not match"
@@ -93,7 +93,7 @@ apply_smtp() {
     fi
   done
 
-  echo "entrypoint: ERROR: SMTP configuration could not be applied and verified after \${SMTP_ATTEMPTS} attempts"
+  echo "entrypoint: ERROR: SMTP configuration could not be applied and verified after ${SMTP_ATTEMPTS} attempts"
   return 1
 }
 
@@ -106,12 +106,12 @@ apply_auth_security_defaults() {
 
   local attempt clients client_id
   for attempt in $(seq 1 "$SMTP_ATTEMPTS"); do
-    if "\${KC_HOME}/bin/kcadm.sh" config credentials \
-        --server "http://127.0.0.1:\${KC_PORT}" \
+    if "${KC_HOME}/bin/kcadm.sh" config credentials \
+        --server "http://127.0.0.1:${KC_PORT}" \
         --realm master \
         --user "$ADMIN_USER" \
         --password "$ADMIN_PASS" >/dev/null 2>&1 \
-      && "\${KC_HOME}/bin/kcadm.sh" update "realms/\${REALM}" \
+      && "${KC_HOME}/bin/kcadm.sh" update "realms/${REALM}" \
         -s "otpPolicyType=totp" \
         -s "otpPolicyAlgorithm=HmacSHA1" \
         -s "otpPolicyDigits=6" \
@@ -119,23 +119,23 @@ apply_auth_security_defaults() {
         -s "otpPolicyLookAheadWindow=1" \
         -s "otpPolicyCodeReusable=false" \
         -s "verifyEmail=true" >/dev/null 2>&1 \
-      && clients=$("\${KC_HOME}/bin/kcadm.sh" get clients -q "clientId=familyos-mobile" 2>/dev/null); then
+      && clients=$("${KC_HOME}/bin/kcadm.sh" get clients -q "clientId=familyos-mobile" 2>/dev/null); then
       client_id=$(printf '%s' "$clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
       if [ -n "$client_id" ] \
-        && "\${KC_HOME}/bin/kcadm.sh" update "clients/\${client_id}" \
+        && "${KC_HOME}/bin/kcadm.sh" update "clients/${client_id}" \
           -s "directAccessGrantsEnabled=false" >/dev/null 2>&1; then
         echo "entrypoint: optional TOTP policy applied; Direct Access Grants disabled for FamilyOS mobile client"
         return 0
       fi
     fi
 
-    echo "entrypoint: realm/client security defaults are not ready (attempt \${attempt}/\${SMTP_ATTEMPTS}); will retry"
+    echo "entrypoint: realm/client security defaults are not ready (attempt ${attempt}/${SMTP_ATTEMPTS}); will retry"
     if [ "$attempt" -lt "$SMTP_ATTEMPTS" ]; then
       sleep "$SMTP_RETRY_SECONDS"
     fi
   done
 
-  echo "entrypoint: ERROR: unable to apply optional TOTP policy and disable Direct Access Grants after \${SMTP_ATTEMPTS} attempts"
+  echo "entrypoint: ERROR: unable to apply optional TOTP policy and disable Direct Access Grants after ${SMTP_ATTEMPTS} attempts"
   return 1
 }
 
@@ -143,7 +143,7 @@ if [ "$#" -eq 0 ]; then
   set -- start --import-realm --hostname-strict=false
 fi
 
-"\${KC_HOME}/bin/kc.sh" "$@" &
+"${KC_HOME}/bin/kc.sh" "$@" &
 KC_PID=$!
 
 cleanup() {
