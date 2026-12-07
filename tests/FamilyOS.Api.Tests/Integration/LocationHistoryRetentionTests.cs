@@ -29,6 +29,14 @@ public sealed class LocationHistoryRetentionTests : IClassFixture<FamilyOsApiFac
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+        var retentionIndex = await db.Database.SqlQueryRaw<string>(
+                """SELECT indexname AS "Value" FROM pg_indexes
+                   WHERE schemaname = 'familyos'
+                     AND tablename = 'MemberLocationHistory'
+                     AND indexname = 'IX_MemberLocationHistory_RecordedAtUtc'""")
+            .SingleOrDefaultAsync();
+        Assert.Equal("IX_MemberLocationHistory_RecordedAtUtc", retentionIndex);
+
         var user = await db.Users.SingleAsync(x => x.ExternalIdentityId == "location-retention-owner");
         var member = await db.FamilyMembers.SingleAsync(x => x.UserId == user.Id);
         var familyId = user.FamilyId!.Value;
