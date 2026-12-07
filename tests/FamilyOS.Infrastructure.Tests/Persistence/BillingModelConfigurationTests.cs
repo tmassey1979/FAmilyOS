@@ -18,6 +18,16 @@ public sealed class BillingModelConfigurationTests
     }
 
     [Fact]
+    public void Billing_persistence_migration_is_discoverable_by_the_context()
+    {
+        using var context = CreateContext();
+
+        Assert.Contains(
+            "20261207180000_AddGooglePlayBillingPersistence",
+            context.Database.GetMigrations());
+    }
+
+    [Fact]
     public void Purchase_record_maps_to_familyos_table_with_unique_token_hash()
     {
         using var context = CreateContext();
