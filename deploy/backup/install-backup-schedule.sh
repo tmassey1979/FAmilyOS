@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-fail() { printf '[familyos-backup-install] ERROR: %s\n' "$*" >&2; exit 1; }
+fail() { printf '[familyos-backup-install] ERROR: %s\\n' "$*" >&2; exit 1; }
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ENV_FILE="$ROOT_DIR/deploy/familyos/.env"
 KEY_FILE="/etc/familyos/backup.agekey"
@@ -24,51 +24,7 @@ read_env_value() {
   line="$(grep -m1 -E "^[[:space:]]*${name}=" "$ENV_FILE" || true)"
   [[ -n "$line" ]] || return 1
   value="${line#*=}"
-  value="${value%command -v pg_isready >/dev/null 2>&1 || true
-aws sts get-caller-identity >/dev/null || fail "AWS identity is unavailable; attach an EC2 instance role."
-docker inspect "$BACKUP_POSTGRES_CONTAINER" >/dev/null 2>&1 || fail "PostgreSQL container '$BACKUP_POSTGRES_CONTAINER' was not found."
-
-cat > "$SERVICE_FILE" <<EOF
-[Unit]
-Description=Encrypted FamilyOS PostgreSQL backup to S3
-Wants=network-online.target
-After=network-online.target docker.service
-Requires=docker.service
-
-[Service]
-Type=oneshot
-EnvironmentFile=$ENV_FILE
-Environment=BACKUP_AGE_IDENTITY_FILE=$KEY_FILE
-WorkingDirectory=$ROOT_DIR
-ExecStart=/bin/bash $ROOT_DIR/deploy/backup/backup-postgres.sh
-User=root
-NoNewPrivileges=true
-PrivateTmp=true
-ProtectHome=true
-ProtectSystem=full
-EOF
-
-cat > "$TIMER_FILE" <<'EOF'
-[Unit]
-Description=Daily encrypted FamilyOS PostgreSQL backup
-
-[Timer]
-OnCalendar=*-*-* 02:15:00 UTC
-RandomizedDelaySec=15m
-Persistent=true
-Unit=familyos-backup.service
-
-[Install]
-WantedBy=timers.target
-EOF
-
-chmod 0644 "$SERVICE_FILE" "$TIMER_FILE"
-systemctl daemon-reload
-systemctl start familyos-backup.service
-systemctl enable --now familyos-backup.timer
-printf '[familyos-backup-install] Daily backup timer enabled.\n'
-systemctl status familyos-backup.timer --no-pager
-\\r'}"
+  value="${value%$'\\r'}"
   case "$value" in
     \"*\") value="${value:1:${#value}-2}" ;;
     \'*\') value="${value:1:${#value}-2}" ;;
@@ -123,5 +79,5 @@ chmod 0644 "$SERVICE_FILE" "$TIMER_FILE"
 systemctl daemon-reload
 systemctl start familyos-backup.service
 systemctl enable --now familyos-backup.timer
-printf '[familyos-backup-install] Daily backup timer enabled.\n'
+printf '[familyos-backup-install] Daily backup timer enabled.\\n'
 systemctl status familyos-backup.timer --no-pager
