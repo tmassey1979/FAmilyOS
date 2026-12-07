@@ -18,6 +18,6 @@ public sealed class HouseholdCreationBillingPolicyTests
     {
         Assert.Equal(
             expected,
-            HouseholdCreationBillingPolicy.CanCreateWithoutVerifiedBilling(environmentName));
+            HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environmentName));
     }
 }
