@@ -18,13 +18,20 @@ public class FamilyController : ControllerBase
     private readonly FamilyOsDbContext _db;
     private readonly ICurrentUserService _current;
     private readonly ILogger<FamilyController> _logger;
+    private readonly IHostEnvironment _environment;
 
-    public FamilyController(IMediator mediator, FamilyOsDbContext db, ICurrentUserService current, ILogger<FamilyController> logger)
+    public FamilyController(
+        IMediator mediator,
+        FamilyOsDbContext db,
+        ICurrentUserService current,
+        ILogger<FamilyController> logger,
+        IHostEnvironment environment)
     {
         _mediator = mediator;
         _db = db;
         _current = current;
         _logger = logger;
+        _environment = environment;
     }
 
     /// <summary>Onboarding: create a new household. Requires auth but not existing family membership.</summary>
@@ -32,6 +39,19 @@ public class FamilyController : ControllerBase
     [Authorize]
     public async Task<ActionResult<FamilyDto>> Create([FromBody] CreateFamilyBody body, CancellationToken ct)
     {
+        // Until Google Play verification and persisted entitlements are implemented,
+        // production must not create paid households from a client-selected/demo plan.
+        // Development remains available for local work and integration tests.
+        if (!_environment.IsDevelopment())
+        {
+            _logger.LogWarning("Household creation denied because verified billing is not configured.");
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                code = "billing_not_configured",
+                detail = "Household creation is temporarily unavailable until verified Google Play billing is configured."
+            });
+        }
+
         var dto = await _mediator.Send(new CreateFamilyCommand(
             body.Name,
             body.TimeZone,
