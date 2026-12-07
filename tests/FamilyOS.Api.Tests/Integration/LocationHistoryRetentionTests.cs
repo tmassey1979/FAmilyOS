@@ -15,7 +15,7 @@ public sealed class LocationHistoryRetentionTests : IClassFixture<FamilyOsApiFac
     public LocationHistoryRetentionTests(FamilyOsApiFactory factory) => _factory = factory;
 
     [Fact]
-    public async Task Retention_cleanup_deletes_expired_points_and_preserves_the_30_day_boundary()
+    public async Task Retention_cleanup_deletes_expired_points_in_batches_and_preserves_the_30_day_boundary()
     {
         using var owner = _factory.CreateAuthenticatedClient("location-retention-owner");
         using var createFamily = await owner.PostAsJsonAsync("/api/family", new
@@ -63,6 +63,18 @@ public sealed class LocationHistoryRetentionTests : IClassFixture<FamilyOsApiFac
                 RecordedAtUtc = now.AddDays(-30)
             });
 
+        // More than one delete batch proves the worker never issues one unbounded DELETE.
+        db.MemberLocationHistory.AddRange(Enumerable.Range(0, 1001).Select(index =>
+            new MemberLocationHistory
+            {
+                FamilyId = familyId,
+                MemberId = member.Id,
+                Latitude = 40.3,
+                Longitude = -89.3,
+                AccuracyMeters = 5,
+                RecordedAtUtc = now.AddDays(-31).AddSeconds(-index - 1)
+            }));
+
         await db.SaveChangesAsync();
 
         var deleted = await LocationHistoryRetentionWorker.PurgeExpiredAsync(db, now);
@@ -70,7 +82,7 @@ public sealed class LocationHistoryRetentionTests : IClassFixture<FamilyOsApiFac
             .Where(x => x.FamilyId == familyId && x.MemberId == member.Id)
             .ToListAsync();
 
-        Assert.Equal(2, deleted);
+        Assert.Equal(1003, deleted);
         var retained = Assert.Single(remaining);
         Assert.Equal(now.AddDays(-30), retained.RecordedAtUtc);
     }
