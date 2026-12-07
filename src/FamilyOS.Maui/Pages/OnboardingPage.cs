@@ -151,7 +151,11 @@ public sealed class OnboardingPage : ContentPage
             }
             _diagnostics.RecordCheckpoint($"AUTH onboarding session check completed; signed_in={_signedIn}; demo_plan_active={_activePlan is not null}");
             _status.Text = _signedIn ? "You're signed in. Choose how you want to get started." : "Sign in to get started.";
-            if (_signedIn && _pendingInviteLinks.PendingInviteCode is { } inviteCode)
+            if (_signedIn && _householdCreated)
+            {
+                ShowSubscriptionRequired();
+            }
+            else if (_signedIn && _pendingInviteLinks.PendingInviteCode is { } inviteCode)
             {
                 SetPendingInviteCode(inviteCode);
                 ShowInviteStep();
@@ -169,6 +173,20 @@ public sealed class OnboardingPage : ContentPage
             _status.Text = "Sign in to get started.";
         }
         UpdatePlanSummary();
+        UpdateEnabledState();
+    }
+
+    public void ShowSubscriptionRequired()
+    {
+        _householdCreated = true;
+        _signInCard!.IsVisible = false;
+        _choiceCard!.IsVisible = false;
+        _joinCard!.IsVisible = false;
+        _createCard!.IsVisible = false;
+        _subscriptionCard!.IsVisible = true;
+        _create.Title = "Continue to FamilyOS";
+        _create.IsVisible = false;
+        _status.Text = "Your household is already created. Complete subscription setup to unlock FamilyOS features.";
         UpdateEnabledState();
     }
 
