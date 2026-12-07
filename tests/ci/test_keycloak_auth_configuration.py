@@ -176,6 +176,8 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn('path.Equals("/api/family", StringComparison.OrdinalIgnoreCase)', middleware)
         self.assertIn("isOwnerConfirmedFamilyReset", middleware)
         self.assertIn('path.Equals("/api/family/reset", StringComparison.OrdinalIgnoreCase)', middleware)
+        self.assertIn("isBillingCatalogRead", middleware)
+        self.assertIn('path.Equals("/api/billing/google-play/catalog", StringComparison.OrdinalIgnoreCase)', middleware)
         self.assertIn("if (isIdentityBootstrap || isHouseholdCreation || isOwnerConfirmedFamilyReset || isPurchaseVerification", middleware)
         self.assertIn("FamilyEntitlements", middleware)
         self.assertIn('x.EntitlementKey == "core"', middleware)
