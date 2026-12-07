@@ -146,6 +146,7 @@ public sealed class PluginGooglePlayBillingClient : IGooglePlayBillingClient
                 purchase.State switch
                 {
                     PurchaseState.Purchased => GooglePlayStorePurchaseState.Purchased,
+                    PurchaseState.Restored => GooglePlayStorePurchaseState.Restored,
                     PurchaseState.PaymentPending => GooglePlayStorePurchaseState.Pending,
                     _ => GooglePlayStorePurchaseState.Unknown
                 }))
