@@ -4,6 +4,7 @@ using FamilyOS.Api.Controllers;
 using FamilyOS.Api.Billing;
 using FamilyOS.Application.Interfaces;
 using FamilyOS.Domain.Common;
+using FamilyOS.Domain.Billing;
 using FamilyOS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -57,6 +58,36 @@ public sealed class GooglePlayBillingControllerTests
         Assert.Contains("core-trial", product.PublicOfferIds);
         Assert.DoesNotContain("referral-vip", product.PublicOfferIds);
         Assert.Equal("core-trial", product.TrialOfferId);
+    }
+
+    [Fact]
+    public async Task Catalog_hides_core_trial_after_user_has_used_it()
+    {
+        var db = new FamilyOsDbContext(
+            new DbContextOptionsBuilder<FamilyOsDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                .Options);
+        db.GooglePlayPurchaseRecords.Add(new GooglePlayPurchaseRecord
+        {
+            UserId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+            FamilyId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+            PurchaseTokenHash = "existing-trial-token-hash",
+            EncryptedPurchaseToken = [1, 2, 3],
+            ProductId = "test_core_product",
+            BasePlanId = "monthly",
+            OfferId = "core-trial",
+            PurchaseState = "SUBSCRIPTION_STATE_EXPIRED"
+        });
+        await db.SaveChangesAsync();
+        var controller = CreateController(FamilyRole.Owner, CreateBillingConfiguration(), db);
+
+        var result = await controller.GetGooglePlayCatalog(CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var catalog = Assert.IsType<GooglePlayBillingCatalog>(ok.Value);
+        var product = Assert.Single(catalog.Products);
+        Assert.Null(product.TrialOfferId);
+        Assert.DoesNotContain("core-trial", product.PublicOfferIds);
     }
 
     [Fact]
