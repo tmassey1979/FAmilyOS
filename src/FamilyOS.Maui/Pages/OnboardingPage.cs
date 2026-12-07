@@ -29,6 +29,7 @@ public sealed class OnboardingPage : ContentPage
     private readonly FoButton _continueToSubscription = new() { Title = "Create household" };
     private readonly FoButton _activateTestPlan = new() { Title = "Activate test plan — no charge" };
     private readonly FoButton _create = new() { Title = "Create household" };
+    private readonly FoButton _restorePurchases = new() { Title = "Restore purchases", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _preview = new() { Title = "Check invite", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _join = new() { Title = "Join household" };
     private Border? _signInCard;
@@ -67,7 +68,12 @@ public sealed class OnboardingPage : ContentPage
         _createNew.Clicked += (_, _) => ShowCreateStep();
         _continueToSubscription.Clicked += async (_, _) => await CreateHouseholdAsync();
         _activateTestPlan.Clicked += async (_, _) => await ActivateTestPlanAsync();
+#if DEBUG
         _create.Clicked += async (_, _) => await ContinueAfterSubscriptionAsync();
+#else
+        _create.Clicked += async (_, _) => await PurchaseSubscriptionAsync();
+        _restorePurchases.Clicked += async (_, _) => await RestorePurchasesAsync();
+#endif
         _preview.Clicked += async (_, _) => await PreviewInviteAsync();
         _join.Clicked += async (_, _) => await JoinHouseholdAsync();
         _annualBilling.Toggled += (_, _) => UpdatePlanSummary();
@@ -109,7 +115,8 @@ public sealed class OnboardingPage : ContentPage
             new Label { Text = "TEST MODE · No payment is collected. This local simulator does not create a real subscription or server entitlement.", FontSize = 12, TextColor = (Color)Application.Current!.Resources["AccentWarning"] },
             _activateTestPlan,
 #else
-            new Label { Text = "Google Play subscription checkout is being configured. Paid access will only activate after Google verifies your purchase.", FontSize = 12 },
+            new Label { Text = "Google Play shows your localized price and billing period before confirmation. FamilyOS unlocks access only after the server verifies the purchase.", FontSize = 12 },
+            _restorePurchases,
 #endif
             _create
         });
@@ -283,6 +290,84 @@ public sealed class OnboardingPage : ContentPage
         {
             _diagnostics.RecordCheckpoint($"BILLING demo plan activation failed; exception={ex.GetType().Name}");
             _status.Text = "Could not save the test plan. Try again.";
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async Task PurchaseSubscriptionAsync()
+    {
+        if (_busy || !_signedIn || !_householdCreated) return;
+        SetBusy(true, "Connecting to Google Play…", _create);
+        try
+        {
+            var result = await _subscriptions.PurchaseAsync(CurrentSelection());
+            if (result.ActivePlan is not null)
+                _activePlan = result.ActivePlan;
+
+            switch (result.Outcome)
+            {
+                case SubscriptionPurchaseOutcome.Completed:
+                    _activePlan = result.ActivePlan;
+                    _status.Text = "Your subscription was verified by FamilyOS.";
+                    await FinishAsync("Your household is ready.");
+                    break;
+                case SubscriptionPurchaseOutcome.Pending:
+                    _status.Text = result.Message ?? "Google Play is processing your payment. Access unlocks after confirmation.";
+                    break;
+                case SubscriptionPurchaseOutcome.Cancelled:
+                    _status.Text = result.Message ?? "Purchase cancelled. No new entitlement was granted.";
+                    break;
+                case SubscriptionPurchaseOutcome.PartiallyCompleted:
+                    _status.Text = result.Message ?? "Core is active. Complete the selected module purchase or change your selection.";
+                    break;
+                default:
+                    _status.Text = result.Message ?? "FamilyOS could not verify the Google Play purchase.";
+                    break;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _status.Text = "Purchase flow was cancelled.";
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.RecordCheckpoint($"BILLING Play purchase flow failed; exception={ex.GetType().Name}");
+            _status.Text = "Google Play could not complete the purchase. Try again or restore purchases.";
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async Task RestorePurchasesAsync()
+    {
+        if (_busy || !_signedIn || !_householdCreated) return;
+        SetBusy(true, "Checking Google Play purchases…", _restorePurchases);
+        try
+        {
+            var result = await _subscriptions.RestoreAsync();
+            if (result.Outcome == SubscriptionPurchaseOutcome.Completed && result.ActivePlan is not null)
+            {
+                _activePlan = result.ActivePlan;
+                _annualBilling.IsToggled = result.ActivePlan.IsAnnual;
+                _locationModule.IsToggled = result.ActivePlan.LocationEnabled;
+                _financeModule.IsToggled = result.ActivePlan.FinanceEnabled;
+                _status.Text = "Your verified subscription was restored. Continue to FamilyOS when ready.";
+                UpdatePlanSummary();
+            }
+            else
+            {
+                _status.Text = result.Message ?? "No active FamilyOS subscription could be restored.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.RecordCheckpoint($"BILLING restore flow failed; exception={ex.GetType().Name}");
+            _status.Text = "Google Play purchases could not be restored. Try again.";
         }
         finally
         {
@@ -504,8 +589,12 @@ public sealed class OnboardingPage : ContentPage
     private void UpdatePlanSummary()
     {
         var plan = CurrentSelection();
+#if DEBUG
         var amount = plan.TotalPrice.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
         _planSummary.Text = $"{plan.ModulesLabel}\n{amount} / {plan.BillingLabel} · Core required";
+#else
+        _planSummary.Text = $"{plan.ModulesLabel}\nGoogle Play displays your local price and billing period before you confirm.";
+#endif
     }
 
     private static View ToggleRow(string title, Switch toggle)
@@ -598,8 +687,15 @@ public sealed class OnboardingPage : ContentPage
         _locationModule.IsEnabled = !_busy && _signedIn;
         _financeModule.IsEnabled = !_busy && _signedIn;
         _activateTestPlan.IsEnabled = !_busy && _signedIn;
+#if DEBUG
         _create.IsEnabled = !_busy && _signedIn && _householdCreated && _activePlan is not null;
         _create.IsVisible = _householdCreated && _activePlan is not null;
+#else
+        _create.IsEnabled = !_busy && _signedIn && _householdCreated;
+        _create.IsVisible = _householdCreated;
+        _restorePurchases.IsEnabled = !_busy && _signedIn && _householdCreated;
+        _restorePurchases.IsVisible = _householdCreated;
+#endif
         _preview.IsEnabled = !_busy;
         _join.IsEnabled = !_busy && _signedIn && _currentInvite?.IsOpen == true;
         if (_signInCard is not null && _signedIn) _signInCard.IsVisible = false;
