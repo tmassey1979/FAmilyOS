@@ -66,6 +66,6 @@ public sealed class ProcurementTenantIsolationTests : IClassFixture<FamilyOsApiF
         Assert.Equal(HttpStatusCode.OK, getCarts.StatusCode);
         using var cartsJson = JsonDocument.Parse(await getCarts.Content.ReadAsStringAsync());
         var cart = Assert.Single(cartsJson.RootElement.EnumerateArray().ToArray());
-        Assert.Empty(cart.GetProperty("items").EnumerateArray());
+        Assert.Equal(0, cart.GetProperty("items").GetArrayLength());
     }
 }
