@@ -79,7 +79,9 @@ public sealed class GooglePlayBillingController : ControllerBase
                     .Concat(new[] { monthlyBasePlanId, annualBasePlanId }.OfType<string>())
                     .Distinct(StringComparer.Ordinal)
                     .ToArray();
-                var trialOfferId = section["TrialOfferId"];
+                var trialOfferId = entitlements.Contains("core", StringComparer.Ordinal)
+                    ? section["TrialOfferId"]
+                    : null;
                 var serverAllowedOffers = SplitSetting(section["Offers"]);
                 var offers = SplitSetting(section["PublicOffers"])
                     .Where(offerId => serverAllowedOffers.Contains(offerId, StringComparer.Ordinal))
@@ -170,7 +172,9 @@ public sealed class GooglePlayBillingController : ControllerBase
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         var allowedOffers = SplitSetting(productSetting?["Offers"]);
-        var trialOfferId = productSetting?["TrialOfferId"];
+        var trialOfferId = entitlementKeys.Contains("core", StringComparer.Ordinal)
+            ? productSetting?["TrialOfferId"]
+            : null;
         if (!string.IsNullOrWhiteSpace(trialOfferId))
             allowedOffers = allowedOffers.Append(trialOfferId).Distinct(StringComparer.Ordinal).ToArray();
         if (entitlementKeys.Length == 0
