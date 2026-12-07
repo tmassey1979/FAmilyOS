@@ -52,7 +52,9 @@ public sealed class GooglePlayBillingControllerTests
         Assert.Equal("annual", product.AnnualBasePlanId);
         Assert.Contains("monthly", product.BasePlanIds);
         Assert.Contains("annual", product.BasePlanIds);
-        Assert.Contains("core-trial", product.OfferIds);
+        Assert.Contains("intro", product.PublicOfferIds);
+        Assert.Contains("core-trial", product.PublicOfferIds);
+        Assert.DoesNotContain("referral-vip", product.PublicOfferIds);
         Assert.Equal("core-trial", product.TrialOfferId);
     }
 
@@ -118,7 +120,8 @@ public sealed class GooglePlayBillingControllerTests
         ["Billing:GooglePlay:Products:test_core_product:BasePlans"] = "monthly,annual",
         ["Billing:GooglePlay:Products:test_core_product:MonthlyBasePlanId"] = "monthly",
         ["Billing:GooglePlay:Products:test_core_product:AnnualBasePlanId"] = "annual",
-        ["Billing:GooglePlay:Products:test_core_product:Offers"] = "intro",
+        ["Billing:GooglePlay:Products:test_core_product:Offers"] = "intro,referral-vip",
+        ["Billing:GooglePlay:Products:test_core_product:PublicOffers"] = "intro",
         ["Billing:GooglePlay:Products:test_core_product:TrialOfferId"] = "core-trial"
     };
 
