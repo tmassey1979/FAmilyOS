@@ -6,9 +6,9 @@ namespace FamilyOS.Api.Middleware;
 
 /// <summary>
 /// Temporary release gate while verified Google Play entitlements are not yet
-/// implemented. In non-Development environments, only the authenticated identity
-/// bootstrap endpoint remains available; household APIs, realtime and avatars
-/// fail closed rather than exposing paid household data without a Core entitlement.
+/// implemented. In non-Development environments, authenticated identity bootstrap
+/// and household-shell creation remain available; paid household APIs, realtime and
+/// avatars fail closed without a verified Core entitlement.
 /// </summary>
 public sealed class BillingNotConfiguredAccessMiddleware
 {
