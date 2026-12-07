@@ -62,7 +62,13 @@ public class ConditionHandlers :
 
     public async Task<List<ConditionDto>> Handle(GetConditionsForRequestQuery query, CancellationToken ct)
     {
-        var (familyId, _, _) = await _current.RequireFamilyAsync(ct);
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        var request = await _db.Requests.AsNoTracking()
+            .FirstOrDefaultAsync(r => r.Id == query.RequestId && r.FamilyId == familyId, ct)
+            ?? throw new NotFoundException("Request", query.RequestId);
+        if (request.RequesterMemberId != memberId && role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new NotFoundException("Request", query.RequestId);
+
         var list = await _db.Conditions.AsNoTracking()
             .Where(c => c.FamilyId == familyId && c.RequestId == query.RequestId)
             .OrderBy(c => c.GroupOrder).ThenBy(c => c.CreatedAtUtc)
@@ -72,9 +78,20 @@ public class ConditionHandlers :
 
     public async Task<List<ConditionDto>> Handle(GetPendingConditionsQuery query, CancellationToken ct)
     {
-        var (familyId, _, _) = await _current.RequireFamilyAsync(ct);
-        var list = await _db.Conditions.AsNoTracking()
-            .Where(c => c.FamilyId == familyId && c.Status == ConditionStatus.Pending)
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        var queryable = _db.Conditions.AsNoTracking()
+            .Where(c => c.FamilyId == familyId && c.Status == ConditionStatus.Pending);
+
+        if (role is FamilyRole.Child or FamilyRole.Teen)
+        {
+            queryable = queryable.Where(c =>
+                (c.RequestId.HasValue && _db.Requests.Any(r =>
+                    r.Id == c.RequestId.Value && r.FamilyId == familyId && r.RequesterMemberId == memberId))
+                || (c.TaskId.HasValue && _db.Tasks.Any(t =>
+                    t.Id == c.TaskId.Value && t.FamilyId == familyId && t.AssigneeMemberId == memberId)));
+        }
+
+        var list = await queryable
             .OrderBy(c => c.DeadlineUtc).ThenBy(c => c.CreatedAtUtc)
             .ToListAsync(ct);
         return list.Select(ToDto).ToList();
