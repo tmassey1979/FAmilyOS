@@ -5,9 +5,6 @@ using FamilyOS.Infrastructure.Google;
 using FamilyOS.Infrastructure.Identity;
 using FamilyOS.Infrastructure.Messaging;
 using FamilyOS.Infrastructure.Persistence;
-using FirebaseAdmin;
-using FirebaseAdmin.Messaging;
-using Google.Apis.Auth.OAuth2;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -41,24 +38,34 @@ public static class DependencyInjection
         // Default no-op; API host replaces with SignalRFamilyChatNotifier after AddSignalR.
         services.AddSingleton<IFamilyChatNotifier, NullFamilyChatNotifier>();
 
-        var firebaseOptions = FirebasePushOptions.FromConfiguration(configuration);
-        if (firebaseOptions is null)
+        services.AddHttpClient("ExpoPush");
+        services.AddScoped<IPushNotificationSender, ExpoPushNotificationSender>();
+
+        // Transactional email: Provider = Resend | Ses | Null
+        services.Configure<Email.EmailOptions>(configuration.GetSection(Email.EmailOptions.SectionName));
+        var emailProvider = configuration["Email:Provider"] ?? "Resend";
+        if (string.Equals(emailProvider, "Ses", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(emailProvider, "SES", StringComparison.OrdinalIgnoreCase))
         {
-            // Keep local/test hosts bootable without production credentials.
-            services.AddScoped<IPushNotificationSender, NullPushNotificationSender>();
+            services.AddSingleton<IEmailSender, Email.SesEmailSender>();
+        }
+        else if (string.Equals(emailProvider, "Null", StringComparison.OrdinalIgnoreCase)
+                 || string.Equals(emailProvider, "None", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IEmailSender, Email.NullEmailSender>();
         }
         else
         {
-            var firebaseApp = FirebaseApp.Create(
-                new AppOptions
-                {
-                    Credential = GoogleCredential.FromJson(firebaseOptions.ServiceAccountJson),
-                    ProjectId = firebaseOptions.ProjectId
-                },
-                "familyos");
-            services.AddSingleton(firebaseApp);
-            services.AddSingleton(FirebaseMessaging.GetMessaging(firebaseApp));
-            services.AddScoped<IPushNotificationSender, FirebasePushNotificationSender>();
+            // Default: Resend (free tier for launch)
+            services.AddHttpClient<IEmailSender, Email.ResendEmailSender>((sp, client) =>
+            {
+                var opts = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Email.EmailOptions>>().Value;
+                var baseUrl = string.IsNullOrWhiteSpace(opts.Resend.BaseUrl)
+                    ? "https://api.resend.com"
+                    : opts.Resend.BaseUrl.TrimEnd('/');
+                client.BaseAddress = new Uri(baseUrl + "/");
+                client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json");
+            });
         }
 
         services.AddHttpClient<IGoogleCalendarClient, GoogleCalendarClient>();
