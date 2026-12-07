@@ -224,8 +224,11 @@ try
         {
             current.ExternalIdentityId,
             current.UserId,
-            // Do not expose household scope while billing is unverified. The MAUI
-            // client must not restore a cached household shell in a gated environment.
+            // Expose only whether a household exists so onboarding can resume
+            // subscription setup after process death. Do not expose identifiers or
+            // membership scope until verified paid access is available.
+            HasHousehold = current.FamilyId.HasValue,
+            HasCoreEntitlement = householdAccessAvailable && current.FamilyId.HasValue,
             FamilyId = householdAccessAvailable ? current.FamilyId : null,
             MemberId = householdAccessAvailable ? current.MemberId : null,
             Role = householdAccessAvailable ? current.Role?.ToString() : null
