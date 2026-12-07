@@ -4,6 +4,7 @@
   "displayName": "Family OS",
   "sslRequired": "external",
   "registrationAllowed": true,
+  "verifyEmail": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
