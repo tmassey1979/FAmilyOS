@@ -77,6 +77,14 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn('_signOut.Text = "Retry sign out";', handler)
         self.assertIn('_signOut.IsEnabled = true;', handler)
 
+    def test_release_billing_gate_does_not_expose_household_context(self):
+        program = (ROOT / "src/FamilyOS.Api/Program.cs").read_text(encoding="utf-8")
+
+        self.assertIn("var householdAccessAvailable = HouseholdCreationBillingPolicy.CanCreateWithoutVerifiedBilling", program)
+        self.assertIn("FamilyId = householdAccessAvailable ? current.FamilyId : null", program)
+        self.assertIn("MemberId = householdAccessAvailable ? current.MemberId : null", program)
+        self.assertIn("Role = householdAccessAvailable ? current.Role?.ToString() : null", program)
+
     def test_sign_out_only_lock_survives_background_resume(self):
         app = (ROOT / "src/FamilyOS.Maui/App.xaml.cs").read_text(encoding="utf-8")
         unlock_page = (ROOT / "src/FamilyOS.Maui/Pages/AppUnlockPage.cs").read_text(encoding="utf-8")
