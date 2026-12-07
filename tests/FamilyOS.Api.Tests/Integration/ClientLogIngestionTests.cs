@@ -67,7 +67,8 @@ public sealed class ClientLogIngestionTests : IClassFixture<FamilyOsApiFactory>
         Assert.DoesNotContain("private-message-should-not-appear", output, StringComparison.Ordinal);
         Assert.DoesNotContain("private-screen-name", output, StringComparison.Ordinal);
         Assert.DoesNotContain("private-stack-secret", output, StringComparison.Ordinal);
-        Assert.Equal(["Client log batch entry received."], logger.Messages);
+        Assert.Single(logger.Messages);
+        Assert.Equal("Client log batch entry received.", logger.Messages[0]);
     }
 
     private sealed class CapturingLogger : Microsoft.Extensions.Logging.ILogger<FamilyOS.Api.Controllers.ClientLogsController>
