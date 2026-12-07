@@ -198,6 +198,35 @@ public sealed class GooglePlayBillingController : ControllerBase
             || record.FamilyId != _current.FamilyId.Value))
             return Conflict(new { code = "purchase_already_claimed" });
 
+        if (record is null
+            && entitlementKeys.Contains("core", StringComparer.Ordinal)
+            && !string.IsNullOrWhiteSpace(lineItem.OfferId))
+        {
+            var coreTrialOfferIds = _configuration.GetSection("Billing:GooglePlay:Products")
+                .GetChildren()
+                .Where(section => SplitSetting(section["Entitlements"]).Contains("core", StringComparer.Ordinal))
+                .Select(section => section["TrialOfferId"])
+                .Where(offerId => !string.IsNullOrWhiteSpace(offerId))
+                .Select(offerId => offerId!)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+
+            if (coreTrialOfferIds.Contains(lineItem.OfferId, StringComparer.Ordinal))
+            {
+                var previouslyUsedOfferIds = await _db.GooglePlayPurchaseRecords
+                    .AsNoTracking()
+                    .Where(x => x.UserId == _current.UserId.Value && x.OfferId != null)
+                    .Select(x => x.OfferId)
+                    .ToListAsync(ct);
+
+                if (GooglePlayTrialEligibilityPolicy.HasAlreadyUsedCoreTrial(
+                    lineItem.OfferId,
+                    coreTrialOfferIds,
+                    previouslyUsedOfferIds))
+                    return Conflict(new { code = "core_trial_already_used" });
+            }
+        }
+
         var now = DateTime.UtcNow;
         if (record is null)
         {
