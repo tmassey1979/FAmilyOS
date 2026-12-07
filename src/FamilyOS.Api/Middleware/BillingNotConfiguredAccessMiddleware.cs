@@ -101,6 +101,41 @@ public sealed class BillingNotConfiguredAccessMiddleware
             return;
         }
 
+        var requiredModule = GetRequiredModuleEntitlement(path);
+        if (requiredModule is not null)
+        {
+            var hasModuleEntitlement = await db.FamilyEntitlements
+                .AsNoTracking()
+                .AnyAsync(x => x.FamilyId == currentUser.FamilyId.Value
+                    && x.EntitlementKey == requiredModule
+                    && x.Status == "Active"
+                    && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= now)
+                    && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > now), context.RequestAborted);
+
+            if (!hasModuleEntitlement)
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    code = $"{requiredModule}_subscription_required",
+                    detail = $"This household needs an active, server-verified {requiredModule} entitlement."
+                }, context.RequestAborted);
+                return;
+            }
+        }
+
         await _next(context);
+    }
+
+    private static string? GetRequiredModuleEntitlement(PathString path)
+    {
+        if (path.StartsWithSegments("/api/finance", StringComparison.OrdinalIgnoreCase))
+            return "finance";
+
+        if (path.StartsWithSegments("/api/location", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWithSegments("/api/checkins", StringComparison.OrdinalIgnoreCase))
+            return "location";
+
+        return null;
     }
 }
