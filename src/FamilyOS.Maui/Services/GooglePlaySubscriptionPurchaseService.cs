@@ -328,11 +328,23 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         if (selectedOffer is null)
             return Failed("Google Play did not return an eligible offer for the selected billing period.");
 
-        var purchase = await _billing.PurchaseAsync(
-            product.ProductId,
-            ComputeObfuscatedAccountId(userId),
-            selectedOffer.OfferToken,
-            ct);
+        GooglePlayStorePurchase? purchase;
+        try
+        {
+            purchase = await _billing.PurchaseAsync(
+                product.ProductId,
+                ComputeObfuscatedAccountId(userId),
+                selectedOffer.OfferToken,
+                ct);
+        }
+        catch (InAppBillingPurchaseException exception) when (exception.PurchaseError == PurchaseError.AlreadyOwned)
+        {
+            purchase = (await _billing.GetPurchasesAsync(ct)).FirstOrDefault(existing =>
+                string.Equals(existing.ProductId, product.ProductId, StringComparison.Ordinal)
+                && existing.State == GooglePlayStorePurchaseState.Purchased);
+            if (purchase is null)
+                return Failed("Google Play reports this subscription is already owned. Use Restore purchases to reconcile it with FamilyOS.");
+        }
 
         if (purchase is null)
             return new SubscriptionPurchaseResult(
