@@ -106,6 +106,18 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertNotIn("Preferences.", demo)
         self.assertEqual(2, app.count("await _onboarding.ResetForSignedOutAsync();"))
 
+    def test_expired_refresh_clears_tokens_without_launching_interactive_logout(self):
+        auth = (ROOT / "src/FamilyOS.Maui/Services/KeycloakAuthService.cs").read_text(encoding="utf-8")
+        refresh = auth.split("private async Task<string?> RefreshAccessTokenAsync", 1)[1].split("private async Task<TokenResponse>", 1)[0]
+        sign_out = auth.split("public async Task SignOutAsync()", 1)[1].split("private async Task<string?> RefreshAccessTokenAsync", 1)[0]
+
+        self.assertIn("ClearLocalTokens();", refresh)
+        self.assertNotIn("await SignOutAsync();", refresh)
+        self.assertIn("Never launch the browser logout flow", refresh)
+        self.assertIn("await _refreshGate.WaitAsync();", sign_out)
+        self.assertIn("_refreshGate.Release();", sign_out)
+        self.assertIn("private static void ClearLocalTokens()", auth)
+
     def test_identity_provider_errors_are_mapped_to_safe_sign_in_messages(self):
         auth = (ROOT / "src/FamilyOS.Maui/Services/KeycloakAuthService.cs").read_text(encoding="utf-8")
         onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
