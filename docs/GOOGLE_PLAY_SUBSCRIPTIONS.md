@@ -40,7 +40,7 @@ The Android BillingClient must set `obfuscatedAccountId` to the lowercase hexade
 
 The endpoint is restricted to the authenticated household owner. It accepts only a single configured subscription line item with a recognized acknowledgement state and an unexpired Google subscription in ACTIVE, IN_GRACE_PERIOD or CANCELED state (cancellation retains access only through the verified paid expiry). Pending acknowledgement is completed server-side before entitlement persistence. A purchase token already claimed by another user or household is rejected. Only the encrypted token and its one-way hash are persisted; raw tokens are not returned or logged.
 
-This endpoint is the verification foundation, not the complete billing lifecycle. The release middleware still blocks paid household APIs, realtime and private media in non-Development environments. Do not remove that gate until entitlement checks are wired consistently into every protected API, SignalR and private-media route and lifecycle reconciliation can revoke access after refund, revocation, hold or expiry. The MAUI demo purchase service is not a real Play Billing client and must not be treated as one.
+This endpoint is the verification foundation, not the complete billing lifecycle. The release middleware now enforces an active, current Core entitlement for protected household API, realtime and private-media access in non-Development environments. Location and Finance module-specific entitlement checks are still outstanding, as are lifecycle reconciliation and revocation after refund, revocation, hold or expiry. The MAUI demo purchase service is not a real Play Billing client and must not be treated as one.
 
 ## Entitlement model
 
