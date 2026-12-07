@@ -1,6 +1,5 @@
 #if ANDROID
-using System.Security.Cryptography;
-using System.Text;
+using FamilyOS.Domain.Billing;
 using FamilyOS.Maui.Services.Api;
 using Plugin.InAppBilling;
 
@@ -366,7 +365,7 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         {
             purchase = await _billing.PurchaseAsync(
                 product.ProductId,
-                ComputeObfuscatedAccountId(userId),
+                GooglePlayAccountBinding.ComputeObfuscatedAccountId(userId),
                 selectedOffer.OfferToken,
                 ct);
         }
@@ -420,15 +419,6 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
             SubscriptionPurchaseOutcome.PartiallyCompleted,
             activePlan,
             result.Message ?? "Core is active. The selected optional module purchase was not completed.");
-    }
-
-    private static string ComputeObfuscatedAccountId(Guid userId)
-    {
-        if (userId == Guid.Empty)
-            throw new ArgumentException("A valid user ID is required.", nameof(userId));
-
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(userId.ToString("N")));
-        return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
     private static SubscriptionPurchaseResult Failed(string message)
