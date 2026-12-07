@@ -1,1 +1,1790 @@
-PLACEHOLDER
+# Family OS production stack
+# Observability: docker compose --profile observability up -d
+
+name: familyos
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    shm_size: 128mb
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-familyos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-familyos}
+    volumes:
+      - postgres_data_fresh:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  keycloak-db-init:
+    image: postgres:16-alpine
+    restart: "no"
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER:-familyos}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+    command:
+      - sh
+      - -ec
+      - |
+        echo "Waiting for PostgreSQL at $$PGHOST:$$PGPORT as $$PGUSER..."
+        pg_isready -h "$$PGHOST" -p "$$PGPORT" -U "$$PGUSER" -d "$$PGDATABASE"
+        echo "Checking whether the Keycloak database exists..."
+        EXISTS="$(psql -v ON_ERROR_STOP=1 -Atq -d "$$PGDATABASE" -c "SELECT 1 FROM pg_database WHERE datname = 'keycloak'")"
+        if [ "$$EXISTS" != "1" ]; then
+          echo "Creating Keycloak database owned by $$PGUSER..."
+          createdb -h "$$PGHOST" -p "$$PGPORT" -U "$$PGUSER" --owner="$$PGUSER" keycloak
+        else
+          echo "Keycloak database already exists."
+        fi
+        echo "Keycloak database initialization completed."
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+
+  rabbitmq:
+    profiles: ["messaging"]
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-familyos}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - internal
+
+  keycloak:
+    image: ghcr.io/tmassey1979/familyos-keycloak:latest
+    restart: unless-stopped
+    command: ["start", "--import-realm", "--hostname-strict=false"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:-familyos}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      KC_DB_SCHEMA: public
+      KC_HTTP_PORT: 8080
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME: https://auth.${DOMAIN}
+      KC_HOSTNAME_STRICT: "true"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_HTTP_MANAGEMENT_PORT: 9000
+      JAVA_OPTS_APPEND: "-Xms64m -Xmx384m"
+      KEYCLOAK_APPLY_SMTP: ${KEYCLOAK_APPLY_SMTP:-true}
+      KEYCLOAK_REALM: familyos
+      EMAIL_RESEND_API_KEY: ${EMAIL_RESEND_API_KEY:-}
+      EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-noreply@familyos.app}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-FamilyOS}
+      KEYCLOAK_SMTP_HOST: ${KEYCLOAK_SMTP_HOST:-smtp.resend.com}
+      KEYCLOAK_SMTP_PORT: ${KEYCLOAK_SMTP_PORT:-587}
+      KEYCLOAK_SMTP_USER: ${KEYCLOAK_SMTP_USER:-resend}
+      KEYCLOAK_SMTP_STARTTLS: ${KEYCLOAK_SMTP_STARTTLS:-true}
+      KEYCLOAK_SMTP_SSL: ${KEYCLOAK_SMTP_SSL:-false}
+    depends_on:
+      keycloak-db-init:
+        condition: service_completed_successfully
+    networks:
+      - internal
+      - proxy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 180s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.keycloak.rule=Host(`auth.${DOMAIN}`)
+      - traefik.http.routers.keycloak.entrypoints=websecure
+      - traefik.http.routers.keycloak.tls.certresolver=le
+      - traefik.http.services.keycloak.loadbalancer.server.port=8080
+
+  api:
+    image: ghcr.io/tmassey1979/familyos-api:latest
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:5080
+      AllowedHosts: "api.${DOMAIN};localhost;127.0.0.1"
+      # Optional until the host proxy subnet is configured; the API then trusts loopback only.
+      ForwardedHeaders__KnownNetworks__0: ${FORWARDED_HEADERS_KNOWN_NETWORKS:-}
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-familyos};Username=${POSTGRES_USER:-familyos};Password=${POSTGRES_PASSWORD}"
+      Keycloak__Authority: "https://auth.${DOMAIN}/realms/familyos"
+      Keycloak__MetadataAddress: "https://auth.${DOMAIN}/realms/familyos/.well-known/openid-configuration"
+      Keycloak__Audience: familyos-mobile
+      Seed__Enabled: ${SEED_ENABLED:-false}
+      Database__MigrateOnStartup: ${DATABASE_MIGRATE_ON_STARTUP:-true}
+      Auth__UseDevBypass: ${AUTH_USE_DEV_BYPASS:-false}
+      Email__Provider: ${EMAIL_PROVIDER:-Resend}
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:-noreply@familyos.app}
+      Email__FromName: ${EMAIL_FROM_NAME:-FamilyOS}
+      Email__Resend__ApiKey: ${EMAIL_RESEND_API_KEY:-}
+      Email__Ses__SmtpHost: ${EMAIL_SES_SMTP_HOST:-email-smtp.us-east-1.amazonaws.com}
+      Email__Ses__SmtpPort: ${EMAIL_SES_SMTP_PORT:-587}
+      Email__Ses__SmtpUsername: ${EMAIL_SES_SMTP_USERNAME:-}
+      Email__Ses__SmtpPassword: ${EMAIL_SES_SMTP_PASSWORD:-}
+      # Firebase Admin SDK credentials are supplied as Portainer stack environment variables.
+      Firebase__ProjectId: ${FIREBASE_PROJECT_ID:-familyos-65edf}
+      Firebase__ServiceAccountJsonBase64: ${FIREBASE_SERVICE_ACCOUNT_JSON_BASE64:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks:
+      - internal
+      - proxy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5080/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.familyos-api.rule=Host(`api.${DOMAIN}`)
+      - traefik.http.routers.familyos-api.entrypoints=websecure
+      - traefik.http.routers.familyos-api.tls.certresolver=le
+      - traefik.http.services.familyos-api.loadbalancer.server.port=5080
+      - traefik.http.routers.familyos-api.middlewares=sec-headers@file
+
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v2.54.1
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/config/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    configs:
+      - source: prometheus_config
+        target: /etc/prometheus/config/prometheus.yml
+      - source: prometheus_alerts
+        target: /etc/prometheus/alerts/familyos.yml
+    volumes:
+      - prometheus_data:/prometheus
+    networks:
+      - internal
+    depends_on:
+      - api
+      - node-exporter
+      - cadvisor
+      - postgres-exporter
+
+  loki:
+    profiles: ["observability"]
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/config/loki.yml"]
+    configs:
+      - source: loki_config
+        target: /etc/loki/config/loki.yml
+    volumes:
+      - loki_data:/loki
+    networks:
+      - internal
+
+  alloy:
+    profiles: ["observability"]
+    image: grafana/alloy:v1.22.0
+    restart: unless-stopped
+    command: ["run", "/etc/alloy/config/alloy.alloy", "--storage.path=/var/lib/alloy/data"]
+    configs:
+      - source: alloy_config
+        target: /etc/alloy/config/alloy.alloy
+    volumes:
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        read_only: true
+        bind:
+          create_host_path: false
+      - alloy_data:/var/lib/alloy/data
+    networks:
+      - internal
+    depends_on:
+      - loki
+
+  node-exporter:
+    profiles: ["observability"]
+    image: prom/node-exporter:v1.8.2
+    restart: unless-stopped
+    command:
+      - --path.procfs=/host/proc
+      - --path.rootfs=/host/root
+      - --path.sysfs=/host/sys
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($|/)
+    volumes:
+      - type: bind
+        source: /proc
+        target: /host/proc
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /sys
+        target: /host/sys
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /
+        target: /host/root
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - internal
+
+  cadvisor:
+    profiles: ["observability"]
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - type: bind
+        source: /
+        target: /rootfs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/run
+        target: /var/run
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /sys
+        target: /sys
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/docker
+        target: /var/lib/docker
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /dev/disk
+        target: /dev/disk
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - internal
+
+  postgres-exporter:
+    profiles: ["observability"]
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-familyos}?sslmode=disable
+      DATA_SOURCE_USER: ${POSTGRES_USER:-familyos}
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:11.2.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: https://grafana.${DOMAIN}
+    volumes:
+      - grafana_data:/var/lib/grafana
+    configs:
+      - source: grafana_dashboard_provider
+        target: /etc/grafana/provisioning/dashboards/provider.yml
+      - source: grafana_datasource_config
+        target: /etc/grafana/provisioning/datasources/datasource.yml
+      - source: grafana_dashboard_api
+        target: /var/lib/grafana/dashboards/familyos-api.json
+      - source: grafana_dashboard_client
+        target: /var/lib/grafana/dashboards/familyos-client-diagnostics.json
+      - source: grafana_dashboard_logs
+        target: /var/lib/grafana/dashboards/familyos-container-logs.json
+      - source: grafana_dashboard_infrastructure
+        target: /var/lib/grafana/dashboards/familyos-infrastructure.json
+    networks:
+      - internal
+      - proxy
+    depends_on:
+      - prometheus
+      - loki
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.familyos-grafana.rule=Host(`grafana.${DOMAIN}`)
+      - traefik.http.routers.familyos-grafana.entrypoints=websecure
+      - traefik.http.routers.familyos-grafana.tls.certresolver=le
+      - traefik.http.services.familyos-grafana.loadbalancer.server.port=3000
+
+volumes:
+  postgres_data_fresh:
+  rabbitmq_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+  alloy_data:
+
+configs:
+  loki_config:
+    content: |
+      auth_enabled: false
+      
+      server:
+        http_listen_port: 3100
+        grpc_listen_port: 9096
+      
+      common:
+        path_prefix: /loki
+        storage:
+          filesystem:
+            chunks_directory: /loki/chunks
+            rules_directory: /loki/rules
+        replication_factor: 1
+        ring:
+          kvstore:
+            store: inmemory
+      
+      schema_config:
+        configs:
+          - from: 2024-01-01
+            store: tsdb
+            object_store: filesystem
+            schema: v13
+            index:
+              prefix: index_
+              period: 24h
+      
+      limits_config:
+        retention_period: 336h
+      
+      compactor:
+        working_directory: /loki/compactor
+        compaction_interval: 10m
+        retention_enabled: true
+        delete_request_store: filesystem
+      
+      analytics:
+        reporting_enabled: false
+  prometheus_config:
+    content: |
+      global:
+        scrape_interval: 15s
+        evaluation_interval: 15s
+      
+      rule_files:
+        - /etc/prometheus/alerts/familyos.yml
+      
+      scrape_configs:
+        - job_name: familyos-api
+          metrics_path: /metrics
+          static_configs:
+            - targets: ["api:5080"]
+              labels:
+                service: familyos-api
+      
+        - job_name: node-exporter
+          static_configs:
+            - targets: ["node-exporter:9100"]
+      
+        - job_name: cadvisor
+          static_configs:
+            - targets: ["cadvisor:8080"]
+      
+        - job_name: postgres
+          static_configs:
+            - targets: ["postgres-exporter:9187"]
+      
+        - job_name: keycloak
+          metrics_path: /metrics
+          static_configs:
+            - targets: ["keycloak:9000"]
+  prometheus_alerts:
+    content: |
+      groups:
+        - name: familyos-availability
+          interval: 30s
+          rules:
+            - alert: FamilyOSApiDown
+              expr: up{job="familyos-api"} == 0
+              for: 2m
+              labels:
+                severity: critical
+                service: api
+              annotations:
+                summary: FamilyOS API is unreachable
+                description: Prometheus has failed to scrape the FamilyOS API for at least 2 minutes.
+      
+            - alert: FamilyOSInfrastructureExporterDown
+              expr: up{job=~"node-exporter|cadvisor|postgres|keycloak"} == 0
+              for: 5m
+              labels:
+                severity: warning
+                service: observability
+              annotations:
+                summary: An infrastructure metrics exporter is unavailable
+                description: The {{ $$labels.job }} exporter at {{ $$labels.instance }} has been unreachable for 5 minutes.
+      
+            - alert: FamilyOSPostgresExporterDown
+              expr: absent(up{job="postgres"}) or up{job="postgres"} == 0
+              for: 2m
+              labels:
+                severity: critical
+                service: postgres
+              annotations:
+                summary: PostgreSQL metrics are unavailable
+                description: Prometheus cannot scrape PostgreSQL Exporter.
+      
+        - name: familyos-capacity
+          interval: 30s
+          rules:
+            - alert: FamilyOSHostDiskSpaceLow
+              expr: (node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}) < 0.15
+              for: 5m
+              labels:
+                severity: critical
+                service: host
+              annotations:
+                summary: Host root filesystem has less than 15% free
+                description: Root filesystem free space is {{ $$value | humanizePercentage }}.
+      
+            - alert: FamilyOSHostMemoryHigh
+              expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.90
+              for: 10m
+              labels:
+                severity: warning
+                service: host
+              annotations:
+                summary: Host memory usage is above 90%
+                description: Host memory utilization has remained above 90% for 10 minutes.
+      
+            - alert: FamilyOSPostgresConnectionsHigh
+              expr: pg_settings_max_connections > 0 and pg_stat_activity_count / pg_settings_max_connections > 0.80
+              for: 5m
+              labels:
+                severity: warning
+                service: postgres
+              annotations:
+                summary: PostgreSQL connection usage is above 80%
+                description: PostgreSQL is using {{ $$value | humanizePercentage }} of its configured connection limit.
+      
+            - alert: FamilyOSApiHighServerErrorRate
+              expr: |
+                (
+                  sum(rate(http_requests_received_total{job="familyos-api",code=~"5.."}[5m]))
+                  /
+                  clamp_min(sum(rate(http_requests_received_total{job="familyos-api"}[5m])), 0.001)
+                ) > 0.05
+              for: 5m
+              labels:
+                severity: warning
+                service: api
+              annotations:
+                summary: FamilyOS API 5xx rate is above 5%
+                description: More than 5% of API requests have returned server errors for 5 minutes.
+  alloy_config:
+    content: |
+      // Collect only FamilyOS-related Docker container logs.
+      // The Docker socket is mounted read-only and Loki is reachable only on the
+      // internal Compose network; neither endpoint is published through Traefik.
+      
+      discovery.docker "host" {
+        host = "unix:///var/run/docker.sock"
+      }
+      
+      discovery.relabel "familyos" {
+        targets = discovery.docker.host.targets
+      
+        rule {
+          source_labels = ["__meta_docker_container_name"]
+          regex         = "/(familyos|keycloak|postgres|rabbitmq|traefik).*"
+          action        = "keep"
+        }
+      
+        rule {
+          source_labels = ["__meta_docker_container_name"]
+          regex         = "/(.*)"
+          target_label  = "container"
+          replacement   = "$1"
+        }
+      }
+      
+      loki.source.docker "containers" {
+        host       = "unix:///var/run/docker.sock"
+        targets    = discovery.relabel.familyos.output
+        labels     = { job = "docker" }
+        forward_to = [loki.write.local.receiver]
+      }
+      
+      loki.write "local" {
+        endpoint {
+          url = "http://loki:3100/loki/api/v1/push"
+        }
+      }
+
+  grafana_dashboard_provider:
+    content: |
+      apiVersion: 1
+      providers:
+        - name: FamilyOS
+          orgId: 1
+          folder: FamilyOS
+          type: file
+          disableDeletion: false
+          updateIntervalSeconds: 30
+          options:
+            path: /var/lib/grafana/dashboards
+  grafana_datasource_config:
+    content: |
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          access: proxy
+          url: http://prometheus:9090
+          isDefault: true
+          uid: prometheus
+          editable: false
+        - name: Loki
+          type: loki
+          access: proxy
+          url: http://loki:3100
+          uid: loki
+          editable: false
+  grafana_dashboard_api:
+    content: |
+      {
+        "annotations": {
+          "list": []
+        },
+        "editable": true,
+        "fiscalYearStartMonth": 0,
+        "graphTooltip": 1,
+        "id": null,
+        "links": [],
+        "panels": [
+          {
+            "id": 1,
+            "title": "API scrape up",
+            "type": "stat",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "bool",
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "orientation": "auto",
+              "textMode": "auto",
+              "colorMode": "value",
+              "graphMode": "area",
+              "justifyMode": "center"
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "up{job=\"familyos-api\"}"
+              }
+            ]
+          },
+          {
+            "id": 2,
+            "title": "Requests / sec",
+            "type": "stat",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "x": 6,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "reqps",
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "orientation": "auto",
+              "textMode": "auto",
+              "colorMode": "value",
+              "graphMode": "area",
+              "justifyMode": "center"
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "sum(rate(http_requests_received_total{job=\"familyos-api\"}[5m]))"
+              }
+            ]
+          },
+          {
+            "id": 3,
+            "title": "5xx responses / sec",
+            "type": "stat",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "x": 12,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "reqps",
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.1
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "orientation": "auto",
+              "textMode": "auto",
+              "colorMode": "value",
+              "graphMode": "area",
+              "justifyMode": "center"
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "sum(rate(http_requests_received_total{job=\"familyos-api\",code=~\"5..\"}[5m]))"
+              }
+            ]
+          },
+          {
+            "id": 4,
+            "title": "Client error events / min",
+            "type": "stat",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "x": 18,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "short",
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "orientation": "auto",
+              "textMode": "auto",
+              "colorMode": "value",
+              "graphMode": "area",
+              "justifyMode": "center"
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "sum(rate(familyos_client_log_events_total{level=~\"error|fatal\"}[5m]))*60"
+              }
+            ]
+          },
+          {
+            "id": 5,
+            "title": "HTTP request throughput",
+            "type": "timeseries",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "x": 0,
+              "y": 4,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "reqps",
+                "custom": {
+                  "drawStyle": "line",
+                  "lineInterpolation": "smooth",
+                  "fillOpacity": 12,
+                  "showPoints": "never",
+                  "spanNulls": false
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom"
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "sum by (method) (rate(http_requests_received_total{job=\"familyos-api\"}[5m]))",
+                "legendFormat": "{{method}}"
+              }
+            ]
+          },
+          {
+            "id": 6,
+            "title": "HTTP latency — p50 / p95 / p99",
+            "type": "timeseries",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "x": 12,
+              "y": 4,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "s",
+                "custom": {
+                  "drawStyle": "line",
+                  "lineInterpolation": "smooth",
+                  "fillOpacity": 12,
+                  "showPoints": "never",
+                  "spanNulls": false
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom"
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "histogram_quantile(0.50, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"familyos-api\"}[5m])))",
+                "legendFormat": "p50"
+              }
+            ]
+          },
+          {
+            "id": 7,
+            "title": "HTTP response codes",
+            "type": "timeseries",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "x": 0,
+              "y": 12,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "reqps",
+                "custom": {
+                  "drawStyle": "line",
+                  "lineInterpolation": "smooth",
+                  "fillOpacity": 12,
+                  "showPoints": "never",
+                  "spanNulls": false
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom"
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "sum by (code) (rate(http_requests_received_total{job=\"familyos-api\"}[5m]))",
+                "legendFormat": "{{code}}"
+              }
+            ]
+          },
+          {
+            "id": 8,
+            "title": "API process working set",
+            "type": "timeseries",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "x": 12,
+              "y": 12,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "bytes",
+                "custom": {
+                  "drawStyle": "line",
+                  "lineInterpolation": "smooth",
+                  "fillOpacity": 12,
+                  "showPoints": "never",
+                  "spanNulls": false
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom"
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "process_working_set_bytes{job=\"familyos-api\"}",
+                "legendFormat": "working set"
+              }
+            ]
+          }
+        ],
+        "refresh": "30s",
+        "schemaVersion": 39,
+        "tags": [
+          "familyos",
+          "api",
+          "operations"
+        ],
+        "templating": {
+          "list": []
+        },
+        "time": {
+          "from": "now-6h",
+          "to": "now"
+        },
+        "timezone": "browser",
+        "title": "FamilyOS — API Operations",
+        "uid": "familyos-api",
+        "version": 2
+      }
+  grafana_dashboard_client:
+    content: |
+      {
+        "annotations": {
+          "list": []
+        },
+        "editable": true,
+        "fiscalYearStartMonth": 0,
+        "graphTooltip": 1,
+        "id": null,
+        "links": [],
+        "panels": [
+          {
+            "id": 1,
+            "title": "Client log volume by severity",
+            "type": "timeseries",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "short",
+                "custom": {
+                  "drawStyle": "line",
+                  "lineInterpolation": "smooth",
+                  "fillOpacity": 12,
+                  "showPoints": "never",
+                  "spanNulls": false
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom"
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "sum by (level) (rate(familyos_client_log_events_total[5m]))*60",
+                "legendFormat": "{{level}}"
+              }
+            ]
+          },
+          {
+            "id": 2,
+            "title": "Client log volume by platform",
+            "type": "timeseries",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "x": 12,
+              "y": 0,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "short",
+                "custom": {
+                  "drawStyle": "line",
+                  "lineInterpolation": "smooth",
+                  "fillOpacity": 12,
+                  "showPoints": "never",
+                  "spanNulls": false
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom"
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "sum by (platform) (rate(familyos_client_log_events_total[5m]))*60",
+                "legendFormat": "{{platform}}"
+              }
+            ]
+          },
+          {
+            "id": 3,
+            "title": "Error and fatal events",
+            "type": "timeseries",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "x": 0,
+              "y": 8,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "short",
+                "custom": {
+                  "drawStyle": "line",
+                  "lineInterpolation": "smooth",
+                  "fillOpacity": 12,
+                  "showPoints": "never",
+                  "spanNulls": false
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom"
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "sum by (platform) (rate(familyos_client_log_events_total{level=~\"error|fatal\"}[5m]))*60",
+                "legendFormat": "{{platform}}"
+              }
+            ]
+          },
+          {
+            "id": 4,
+            "title": "Warnings",
+            "type": "timeseries",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "x": 12,
+              "y": 8,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "short",
+                "custom": {
+                  "drawStyle": "line",
+                  "lineInterpolation": "smooth",
+                  "fillOpacity": 12,
+                  "showPoints": "never",
+                  "spanNulls": false
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom"
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "sum by (platform) (rate(familyos_client_log_events_total{level=~\"warn|warning\"}[5m]))*60",
+                "legendFormat": "{{platform}}"
+              }
+            ]
+          }
+        ],
+        "refresh": "30s",
+        "schemaVersion": 39,
+        "tags": [
+          "familyos",
+          "client",
+          "diagnostics"
+        ],
+        "templating": {
+          "list": []
+        },
+        "time": {
+          "from": "now-24h",
+          "to": "now"
+        },
+        "timezone": "browser",
+        "title": "FamilyOS — Client Diagnostics",
+        "uid": "familyos-client-diagnostics",
+        "version": 1
+      }
+  grafana_dashboard_logs:
+    content: |
+      {
+        "annotations": {
+          "list": []
+        },
+        "editable": true,
+        "fiscalYearStartMonth": 0,
+        "graphTooltip": 0,
+        "id": null,
+        "links": [],
+        "panels": [
+          {
+            "id": 1,
+            "title": "All FamilyOS container logs",
+            "type": "logs",
+            "datasource": {
+              "type": "loki",
+              "uid": "loki"
+            },
+            "gridPos": {
+              "x": 0,
+              "y": 0,
+              "w": 24,
+              "h": 10
+            },
+            "options": {
+              "showTime": true,
+              "showLabels": true,
+              "showCommonLabels": false,
+              "wrapLogMessage": true,
+              "sortOrder": "Descending",
+              "dedupStrategy": "none",
+              "enableLogDetails": true
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "{job=\"docker\"}"
+              }
+            ]
+          },
+          {
+            "id": 2,
+            "title": "Errors and exceptions",
+            "type": "logs",
+            "datasource": {
+              "type": "loki",
+              "uid": "loki"
+            },
+            "gridPos": {
+              "x": 0,
+              "y": 10,
+              "w": 24,
+              "h": 10
+            },
+            "options": {
+              "showTime": true,
+              "showLabels": true,
+              "showCommonLabels": false,
+              "wrapLogMessage": true,
+              "sortOrder": "Descending",
+              "dedupStrategy": "none",
+              "enableLogDetails": true
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "{job=\"docker\"} |~ \"(?i)(error|exception|fatal|critical)\""
+              }
+            ]
+          },
+          {
+            "id": 3,
+            "title": "API logs",
+            "type": "logs",
+            "datasource": {
+              "type": "loki",
+              "uid": "loki"
+            },
+            "gridPos": {
+              "x": 0,
+              "y": 20,
+              "w": 24,
+              "h": 10
+            },
+            "options": {
+              "showTime": true,
+              "showLabels": true,
+              "showCommonLabels": false,
+              "wrapLogMessage": true,
+              "sortOrder": "Descending",
+              "dedupStrategy": "none",
+              "enableLogDetails": true
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "{job=\"docker\",container=~\".*familyos.*\"}"
+              }
+            ]
+          },
+          {
+            "id": 4,
+            "title": "Database / identity / proxy logs",
+            "type": "logs",
+            "datasource": {
+              "type": "loki",
+              "uid": "loki"
+            },
+            "gridPos": {
+              "x": 0,
+              "y": 30,
+              "w": 24,
+              "h": 10
+            },
+            "options": {
+              "showTime": true,
+              "showLabels": true,
+              "showCommonLabels": false,
+              "wrapLogMessage": true,
+              "sortOrder": "Descending",
+              "dedupStrategy": "none",
+              "enableLogDetails": true
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "expr": "{job=\"docker\",container=~\".*(postgres|keycloak|traefik|rabbitmq).*\"}"
+              }
+            ]
+          }
+        ],
+        "refresh": "30s",
+        "schemaVersion": 39,
+        "tags": [
+          "familyos",
+          "logs",
+          "loki",
+          "operations"
+        ],
+        "templating": {
+          "list": []
+        },
+        "time": {
+          "from": "now-1h",
+          "to": "now"
+        },
+        "timezone": "browser",
+        "title": "FamilyOS — Container Logs",
+        "uid": "familyos-container-logs",
+        "version": 1
+      }
+  grafana_dashboard_infrastructure:
+    content: |
+      {
+        "annotations": {
+          "list": []
+        },
+        "editable": true,
+        "fiscalYearStartMonth": 0,
+        "graphTooltip": 1,
+        "id": null,
+        "links": [],
+        "liveNow": false,
+        "panels": [
+          {
+            "id": 1,
+            "type": "stat",
+            "title": "Host CPU busy",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 6,
+              "x": 0,
+              "y": 0
+            },
+            "targets": [
+              {
+                "expr": "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))",
+                "refId": "A"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "unit": "percent",
+                "min": 0,
+                "max": 100
+              },
+              "overrides": []
+            }
+          },
+          {
+            "id": 2,
+            "type": "stat",
+            "title": "Host memory used",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 6,
+              "x": 6,
+              "y": 0
+            },
+            "targets": [
+              {
+                "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+                "refId": "A"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "unit": "percent",
+                "min": 0,
+                "max": 100
+              },
+              "overrides": []
+            }
+          },
+          {
+            "id": 3,
+            "type": "stat",
+            "title": "Root filesystem used",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 6,
+              "x": 12,
+              "y": 0
+            },
+            "targets": [
+              {
+                "expr": "100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay\"})",
+                "refId": "A"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "unit": "percent",
+                "min": 0,
+                "max": 100
+              },
+              "overrides": []
+            }
+          },
+          {
+            "id": 4,
+            "type": "stat",
+            "title": "Host load (5m)",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 6,
+              "x": 18,
+              "y": 0
+            },
+            "targets": [
+              {
+                "expr": "node_load5",
+                "refId": "A"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "unit": "short"
+              },
+              "overrides": []
+            }
+          },
+          {
+            "id": 5,
+            "type": "timeseries",
+            "title": "Host CPU by mode",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "h": 8,
+              "w": 12,
+              "x": 0,
+              "y": 4
+            },
+            "targets": [
+              {
+                "expr": "sum by (mode) (rate(node_cpu_seconds_total[5m])) * 100",
+                "legendFormat": "{{mode}}",
+                "refId": "A"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "unit": "percent"
+              },
+              "overrides": []
+            }
+          },
+          {
+            "id": 6,
+            "type": "timeseries",
+            "title": "Host memory",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "h": 8,
+              "w": 12,
+              "x": 12,
+              "y": 4
+            },
+            "targets": [
+              {
+                "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes",
+                "legendFormat": "Used",
+                "refId": "A"
+              },
+              {
+                "expr": "node_memory_MemAvailable_bytes",
+                "legendFormat": "Available",
+                "refId": "B"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "unit": "bytes"
+              },
+              "overrides": []
+            }
+          },
+          {
+            "id": 7,
+            "type": "timeseries",
+            "title": "Host disk I/O",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "h": 8,
+              "w": 12,
+              "x": 0,
+              "y": 12
+            },
+            "targets": [
+              {
+                "expr": "sum by (device) (rate(node_disk_read_bytes_total[5m]))",
+                "legendFormat": "Read {{device}}",
+                "refId": "A"
+              },
+              {
+                "expr": "sum by (device) (rate(node_disk_written_bytes_total[5m]))",
+                "legendFormat": "Write {{device}}",
+                "refId": "B"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "unit": "Bps"
+              },
+              "overrides": []
+            }
+          },
+          {
+            "id": 8,
+            "type": "timeseries",
+            "title": "Host network throughput",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "h": 8,
+              "w": 12,
+              "x": 12,
+              "y": 12
+            },
+            "targets": [
+              {
+                "expr": "sum by (device) (rate(node_network_receive_bytes_total{device!=\"lo\"}[5m]))",
+                "legendFormat": "Receive {{device}}",
+                "refId": "A"
+              },
+              {
+                "expr": "sum by (device) (rate(node_network_transmit_bytes_total{device!=\"lo\"}[5m]))",
+                "legendFormat": "Transmit {{device}}",
+                "refId": "B"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "unit": "Bps"
+              },
+              "overrides": []
+            }
+          },
+          {
+            "id": 9,
+            "type": "timeseries",
+            "title": "Container CPU (top 10)",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "h": 8,
+              "w": 12,
+              "x": 0,
+              "y": 20
+            },
+            "targets": [
+              {
+                "expr": "topk(10, sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[5m])))",
+                "legendFormat": "{{name}}",
+                "refId": "A"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "unit": "percentunit"
+              },
+              "overrides": []
+            }
+          },
+          {
+            "id": 10,
+            "type": "timeseries",
+            "title": "Container memory (top 10)",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "h": 8,
+              "w": 12,
+              "x": 12,
+              "y": 20
+            },
+            "targets": [
+              {
+                "expr": "topk(10, sum by (name) (container_memory_working_set_bytes{name!=\"\"}))",
+                "legendFormat": "{{name}}",
+                "refId": "A"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "unit": "bytes"
+              },
+              "overrides": []
+            }
+          },
+          {
+            "id": 11,
+            "type": "timeseries",
+            "title": "PostgreSQL connections",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "h": 8,
+              "w": 12,
+              "x": 0,
+              "y": 28
+            },
+            "targets": [
+              {
+                "expr": "pg_stat_activity_count",
+                "legendFormat": "Connections",
+                "refId": "A"
+              },
+              {
+                "expr": "pg_settings_max_connections",
+                "legendFormat": "Max connections",
+                "refId": "B"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "unit": "short"
+              },
+              "overrides": []
+            }
+          },
+          {
+            "id": 12,
+            "type": "timeseries",
+            "title": "PostgreSQL transactions",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "gridPos": {
+              "h": 8,
+              "w": 12,
+              "x": 12,
+              "y": 28
+            },
+            "targets": [
+              {
+                "expr": "rate(pg_stat_database_xact_commit[5m])",
+                "legendFormat": "Commits/sec",
+                "refId": "A"
+              },
+              {
+                "expr": "rate(pg_stat_database_xact_rollback[5m])",
+                "legendFormat": "Rollbacks/sec",
+                "refId": "B"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "unit": "ops"
+              },
+              "overrides": []
+            }
+          }
+        ],
+        "refresh": "30s",
+        "schemaVersion": 39,
+        "style": "dark",
+        "tags": [
+          "familyos",
+          "infrastructure",
+          "host",
+          "docker",
+          "postgres"
+        ],
+        "templating": {
+          "list": []
+        },
+        "time": {
+          "from": "now-6h",
+          "to": "now"
+        },
+        "timepicker": {},
+        "timezone": "browser",
+        "title": "FamilyOS — Infrastructure Health",
+        "uid": "familyos-infrastructure",
+        "version": 1,
+        "weekStart": ""
+      }
+
+networks:
+  proxy:
+    external: true
+  internal:
+    driver: bridge
+    internal: true
