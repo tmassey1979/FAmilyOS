@@ -1,13 +1,14 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Prometheus;
 
 namespace FamilyOS.Api.Controllers;
 
 /// <summary>
 /// Accepts bounded client log batches. Anonymous access supports pre-login crash reporting;
-/// the global API limiter applies a per-IP quota and metric labels are normalized to finite values.
+/// the dedicated client-log and global API limiters apply per-IP quotas and metric labels are normalized.
 /// </summary>
 [ApiController]
 [Route("api/client-logs")]
@@ -27,6 +28,7 @@ public sealed class ClientLogsController : ControllerBase
 
     [HttpPost]
     [AllowAnonymous]
+    [EnableRateLimiting("client-logs")]
     [RequestSizeLimit(64 * 1024)]
     public IActionResult Post([FromBody] ClientLogBatchDto? batch)
     {
