@@ -159,7 +159,6 @@ public partial class App : Application
             _requiresSubscription = false;
             _shouldLockOnResume = false;
             SetSignOutRequired(false);
-            _apiSessionExpired.Reset();
 
             await MainThread.InvokeOnMainThreadAsync(async () =>
             {
@@ -188,6 +187,7 @@ public partial class App : Application
         _onboarding.SessionAuthenticated += (_, _) =>
         {
             SetSignOutRequired(false);
+            _apiSessionExpired.Reset();
             _hasAuthenticatedSession = true;
             _hasHousehold = false;
             _requiresSubscription = false;
