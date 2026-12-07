@@ -77,6 +77,16 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn('_signOut.Text = "Retry sign out";', handler)
         self.assertIn('_signOut.IsEnabled = true;', handler)
 
+    def test_sign_out_intent_persists_across_process_restart(self):
+        app = (ROOT / "src/FamilyOS.Maui/App.xaml.cs").read_text(encoding="utf-8")
+
+        self.assertIn('private const string SignOutRequiredPreferenceKey = "familyos.auth.signout-required";', app)
+        self.assertIn("Preferences.Default.Get(SignOutRequiredPreferenceKey, false)", app)
+        self.assertIn("Preferences.Default.Set(SignOutRequiredPreferenceKey, required)", app)
+        self.assertIn("SetSignOutRequired(true);", app)
+        self.assertIn("if (!hasSession && _signOutRequired)", app)
+        self.assertIn('signIn.Text = _signOutRequired ? "Retry sign out" : "Return to sign in";', app)
+
     def test_release_billing_gate_does_not_expose_household_context(self):
         program = (ROOT / "src/FamilyOS.Api/Program.cs").read_text(encoding="utf-8")
 
