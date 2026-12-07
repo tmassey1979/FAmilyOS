@@ -268,7 +268,9 @@ public class RequestCommandHandlers :
     public async Task<RequestDto> Handle(GetRequestQuery query, CancellationToken ct)
     {
         await _current.EnsureLoadedAsync(ct);
+        EnsureAuth();
         var request = await GetRequest(query.RequestId, ct);
+        EnsureCanViewRequest(request);
         return await ToDto(request, ct);
     }
 
@@ -315,7 +317,9 @@ public class RequestCommandHandlers :
     public async Task<List<RequestHistoryDto>> Handle(GetRequestHistoryQuery query, CancellationToken ct)
     {
         await _current.EnsureLoadedAsync(ct);
+        EnsureAuth();
         var request = await GetRequest(query.RequestId, ct);
+        EnsureCanViewRequest(request);
         var actorIds = request.History.Select(h => h.ActorMemberId).Where(id => id != Guid.Empty).Distinct().ToArray();
         var actorNames = await _db.FamilyMembers.AsNoTracking()
             .Where(m => m.FamilyId == _current.FamilyId && actorIds.Contains(m.Id))
@@ -351,7 +355,9 @@ public class RequestCommandHandlers :
     public async Task<PolicyEvaluationResult> Handle(EvaluatePolicyQuery query, CancellationToken ct)
     {
         await _current.EnsureLoadedAsync(ct);
+        EnsureAuth();
         var request = await GetRequest(query.RequestId, ct);
+        EnsureCanViewRequest(request);
         var policy = await _db.ApprovalPolicies.AsNoTracking()
             .Where(p => p.FamilyId == _current.FamilyId && p.IsActive &&
                         (p.AppliesToType == null || p.AppliesToType == request.Type))
@@ -724,6 +730,13 @@ public class RequestCommandHandlers :
     {
         if (!_current.IsAuthenticated || !_current.FamilyId.HasValue || !_current.MemberId.HasValue)
             throw new ForbiddenException("Not authenticated.");
+    }
+
+    private void EnsureCanViewRequest(Request request)
+    {
+        if (request.RequesterMemberId != _current.MemberId
+            && _current.Role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new NotFoundException("Request", request.Id);
     }
 
     private void EnsureAdult()
