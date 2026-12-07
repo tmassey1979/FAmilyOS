@@ -1,3 +1,4 @@
+#if ANDROID
 using System.Security.Cryptography;
 using System.Text;
 using FamilyOS.Maui.Services.Api;
@@ -361,3 +362,5 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
     private static SubscriptionPurchaseResult Failed(string message)
         => new(SubscriptionPurchaseOutcome.Failed, null, message);
 }
+
+#endif
