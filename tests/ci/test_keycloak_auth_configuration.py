@@ -99,6 +99,9 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
 
         self.assertIn("await _subscriptions.ClearTestPlanAsync();", reset)
         self.assertIn("_householdCreated = false;", reset)
+        self.assertIn("_annualBilling.IsToggled = false;", reset)
+        self.assertIn("_locationModule.IsToggled = false;", reset)
+        self.assertIn("_financeModule.IsToggled = false;", reset)
         self.assertIn("_activePlan = null;", demo)
         self.assertNotIn("Preferences.", demo)
         self.assertEqual(2, app.count("await _onboarding.ResetForSignedOutAsync();"))
