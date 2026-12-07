@@ -8,6 +8,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using FamilyOS.Api.Hubs;
 using FamilyOS.Api.Configuration;
+using FamilyOS.Api.Billing;
 using FamilyOS.Api.Middleware;
 using FamilyOS.Api.Observability;
 using FamilyOS.Api.Security;
@@ -50,6 +51,12 @@ try
         .WriteTo.Console());
 
     builder.Services.AddInfrastructure(builder.Configuration);
+    // Avoid HttpClientFactory request logging here: the Android Publisher API places
+    // purchase tokens in its request path, and those tokens must never enter logs.
+    builder.Services.AddSingleton<IGooglePlayDeveloperApiClient>(sp =>
+        new GooglePlayDeveloperApiClient(
+            new HttpClient(new SocketsHttpHandler()),
+            sp.GetRequiredService<IConfiguration>()));
     builder.Services.AddMediatR(cfg =>
         cfg.RegisterServicesFromAssembly(typeof(TaskCommandHandlers).Assembly));
     builder.Services.AddControllers()
