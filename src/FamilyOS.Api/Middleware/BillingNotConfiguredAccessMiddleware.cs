@@ -39,8 +39,12 @@ public sealed class BillingNotConfiguredAccessMiddleware
         // authentication; every paid household feature remains gated until billing verifies.
         var isHouseholdCreation = HttpMethods.IsPost(context.Request.Method)
             && path.Equals("/api/family", StringComparison.OrdinalIgnoreCase);
+        // The authenticated owner-only verifier is the single billing operation
+        // allowed through the temporary gate; all household data remains blocked.
+        var isPurchaseVerification = HttpMethods.IsPost(context.Request.Method)
+            && path.Equals("/api/billing/google-play/verify", StringComparison.OrdinalIgnoreCase);
 
-        if ((isApiRequest && !isIdentityBootstrap && !isHouseholdCreation) || isRealtimeRequest || isAvatarRequest)
+        if ((isApiRequest && !isIdentityBootstrap && !isHouseholdCreation && !isPurchaseVerification) || isRealtimeRequest || isAvatarRequest)
         {
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             await context.Response.WriteAsJsonAsync(new
