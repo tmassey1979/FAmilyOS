@@ -80,7 +80,10 @@ public sealed class GooglePlayBillingController : ControllerBase
                     .Distinct(StringComparer.Ordinal)
                     .ToArray();
                 var trialOfferId = section["TrialOfferId"];
-                var offers = SplitSetting(section["PublicOffers"]);
+                var serverAllowedOffers = SplitSetting(section["Offers"]);
+                var offers = SplitSetting(section["PublicOffers"])
+                    .Where(offerId => serverAllowedOffers.Contains(offerId, StringComparer.Ordinal))
+                    .ToArray();
                 if (!string.IsNullOrWhiteSpace(trialOfferId))
                     offers = offers.Append(trialOfferId).Distinct(StringComparer.Ordinal).ToArray();
                 return new GooglePlayCatalogProduct(
