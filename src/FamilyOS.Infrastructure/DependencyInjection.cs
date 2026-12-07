@@ -1,4 +1,5 @@
 using FamilyOS.Application.Interfaces;
+using FamilyOS.Infrastructure.Billing;
 using FamilyOS.Infrastructure.Chat;
 using FamilyOS.Infrastructure.Notifications;
 using FamilyOS.Infrastructure.Google;
@@ -32,6 +33,7 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IFamilyOsDbContext>(sp => sp.GetRequiredService<FamilyOsDbContext>());
+        services.AddGooglePlayPurchaseTokenProtection(configuration);
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddHttpContextAccessor();
         services.AddFamilyAuthorization();
