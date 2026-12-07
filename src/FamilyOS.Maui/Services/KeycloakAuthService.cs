@@ -79,9 +79,22 @@ public sealed class KeycloakAuthService : IAuthSessionService
             throw new InvalidOperationException("The identity provider returned an invalid sign-in state.");
         }
 
+        if (hasProviderError)
+        {
+            var safeMessage = providerError switch
+            {
+                "access_denied" => "Sign-in was cancelled. No account changes were made.",
+                "login_required" or "interaction_required" => "Your identity-provider session needs attention. Try signing in again.",
+                "temporarily_unavailable" or "server_error" => "The sign-in service is temporarily unavailable. Try again shortly.",
+                _ => "The identity provider could not complete sign-in. Check your account and try again."
+            };
+            _diagnostics.RecordCheckpoint($"AUTH identity provider returned OAuth error; error={providerError}; description_omitted=true");
+            throw new AuthenticationFlowException(safeMessage);
+        }
+
         if (!hasCode || string.IsNullOrWhiteSpace(code))
         {
-            throw new InvalidOperationException("The identity provider did not return an authorization code.");
+            throw new AuthenticationFlowException("The identity provider did not complete sign-in. Try again.");
         }
 
         _diagnostics.RecordCheckpoint("AUTH redirect state validated; authorization code present");
@@ -337,4 +350,10 @@ public sealed class KeycloakAuthService : IAuthSessionService
         [JsonPropertyName("expires_in")]
         public int ExpiresIn { get; init; }
     }
+}
+
+/// <summary>A safe, user-displayable authentication outcome without provider response details.</summary>
+public sealed class AuthenticationFlowException : Exception
+{
+    public AuthenticationFlowException(string message) : base(message) { }
 }
