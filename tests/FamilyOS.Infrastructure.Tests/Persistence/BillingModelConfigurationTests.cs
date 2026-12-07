@@ -28,6 +28,14 @@ public sealed class BillingModelConfigurationTests
     }
 
     [Fact]
+    public void Model_snapshot_matches_the_current_entity_model()
+    {
+        using var context = CreateContext();
+
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
     public void Purchase_record_maps_to_familyos_table_with_unique_token_hash()
     {
         using var context = CreateContext();
