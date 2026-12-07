@@ -190,9 +190,11 @@ public sealed class OnboardingPage : ContentPage
         UpdateEnabledState();
     }
 
-    public void ResetForSignedOut()
+    public async Task ResetForSignedOutAsync()
     {
+        await _subscriptions.ClearTestPlanAsync();
         _signedIn = false;
+        _householdCreated = false;
         _activePlan = null;
         _currentInvite = null;
         _signInCard!.IsVisible = true;
@@ -204,6 +206,8 @@ public sealed class OnboardingPage : ContentPage
         _invitePreview.Text = string.Empty;
         _invitePreview.IsVisible = false;
         _status.Text = "Sign in to get started.";
+        _create.Title = "Create household";
+        _activateTestPlan.Title = "Activate test plan — no charge";
         UpdateEnabledState();
     }
 
