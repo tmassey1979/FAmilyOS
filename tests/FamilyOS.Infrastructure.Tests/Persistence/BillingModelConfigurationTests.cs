@@ -3,6 +3,9 @@ using FamilyOS.Domain.Family;
 using FamilyOS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using System.Reflection;
 
 namespace FamilyOS.Infrastructure.Tests.Persistence;
 
@@ -32,7 +35,24 @@ public sealed class BillingModelConfigurationTests
     {
         using var context = CreateContext();
 
-        Assert.False(context.Database.HasPendingModelChanges());
+        var snapshot = context.GetService<IMigrationsAssembly>().ModelSnapshot;
+        Assert.NotNull(snapshot);
+        var differences = context.GetService<IMigrationsModelDiffer>().GetDifferences(
+            snapshot!.Model.GetRelationalModel(),
+            context.GetService<IDesignTimeModel>().Model.GetRelationalModel());
+        var details = differences.Select(operation =>
+        {
+            var properties = operation.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public)
+                .Where(property => property.GetIndexParameters().Length == 0)
+                .Select(property =>
+                {
+                    try { return $"{property.Name}={property.GetValue(operation)}"; }
+                    catch { return $"{property.Name}=<unavailable>"; }
+                });
+            return $"{operation.GetType().Name}: {string.Join(", ", properties)}";
+        });
+
+        Assert.False(context.Database.HasPendingModelChanges(), string.Join(Environment.NewLine, details));
     }
 
     [Fact]
