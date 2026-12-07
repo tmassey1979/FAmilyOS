@@ -1,3 +1,4 @@
+#if ANDROID
 using Plugin.InAppBilling;
 
 namespace FamilyOS.Maui.Services;
@@ -153,3 +154,5 @@ public sealed class PluginGooglePlayBillingClient : IGooglePlayBillingClient
     public Task DisconnectAsync(CancellationToken ct = default)
         => _billing.DisconnectAsync(ct);
 }
+
+#endif
