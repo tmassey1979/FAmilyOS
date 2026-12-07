@@ -66,6 +66,7 @@
   </ItemGroup>
 
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <PackageReference Include="Plugin.InAppBilling" Version="11.0.1" />
     <GoogleServicesJson Include="..\..\google-services.json" />
   </ItemGroup>
 
