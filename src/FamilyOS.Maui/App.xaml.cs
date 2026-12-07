@@ -202,7 +202,7 @@ public partial class App : Application
             _shouldLockOnResume = false;
             SetSignOutRequired(false);
 
-            await MainThread.InvokeOnMainThreadAsync(() =>
+            await MainThread.InvokeOnMainThreadAsync(async () =>
             {
                 if (_onboarding is not null)
                     await _onboarding.ResetForSignedOutAsync();
@@ -389,10 +389,10 @@ public partial class App : Application
                 _hasHousehold = false;
                 _shouldLockOnResume = false;
                 SetSignOutRequired(false);
-                await MainThread.InvokeOnMainThreadAsync(() =>
+                await MainThread.InvokeOnMainThreadAsync(async () =>
                 {
                     if (_onboarding is not null)
-                    await _onboarding.ResetForSignedOutAsync();
+                        await _onboarding.ResetForSignedOutAsync();
                     window.Page = GetOnboardingPage();
                 });
             };
