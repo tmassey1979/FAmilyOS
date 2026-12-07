@@ -6,6 +6,7 @@ using FamilyOS.Domain.Conditions;
 using FamilyOS.Domain.Notifications;
 using FamilyOS.Domain.Procurement;
 using FamilyOS.Domain.Requests;
+using FamilyOS.Domain.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -110,8 +111,30 @@ public class ConditionHandlers :
 
     public async Task<ConditionDto> Handle(SatisfyConditionCommand cmd, CancellationToken ct)
     {
-        var (familyId, memberId, _) = await _current.RequireFamilyAsync(ct);
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
         var condition = await GetOwned(cmd.ConditionId, familyId, ct);
+
+        if (condition.Type == ConditionType.Approval
+            && role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Only Adults/Owners can satisfy approval conditions.");
+
+        if (condition.Type == ConditionType.TaskCompletion)
+        {
+            if (!condition.TaskId.HasValue)
+                throw new ValidationException("TaskId", "A task-completion condition must reference a task.");
+
+            var task = await _db.Tasks.FirstOrDefaultAsync(
+                t => t.Id == condition.TaskId.Value && t.FamilyId == familyId, ct)
+                ?? throw new NotFoundException("Task", condition.TaskId.Value);
+
+            if (task.Status != FamilyTaskStatus.Completed)
+                throw new ForbiddenException("The linked task must be completed before this condition can be satisfied.");
+
+            var isAdult = role is FamilyRole.Owner or FamilyRole.Adult;
+            if (!isAdult && task.AssigneeMemberId != memberId)
+                throw new ForbiddenException("Only the assigned member or an Adult/Owner can satisfy this task-completion condition.");
+        }
+
         condition.Satisfy(memberId);
 
         if (condition.RequestId.HasValue)
