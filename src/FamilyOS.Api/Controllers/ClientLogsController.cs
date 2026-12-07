@@ -64,15 +64,20 @@ public sealed class ClientLogsController : ControllerBase
             var level = NormalizeLevel(entry.Level);
             ClientLogEvents.WithLabels(level, platform).Inc();
 
+            // Flatten client-controlled text so CR/LF cannot forge additional log records.
+            var message = SafeField(entry.Message, 2000);
+            var stackTrace = string.IsNullOrWhiteSpace(entry.StackTrace)
+                ? null
+                : SafeField(entry.StackTrace, 4000);
             var msg = $"[client] {level} platform={platform} device={device} user={user} app={appVersion} " +
-                      $"screen={SafeField(entry.Screen, 120)} msg={entry.Message}";
+                      $"screen={SafeField(entry.Screen, 120)} msg={message}";
 
             switch (level)
             {
                 case "error":
                 case "critical":
-                    if (!string.IsNullOrWhiteSpace(entry.StackTrace))
-                        _logger.LogError("{Message}\n{Stack}", msg, entry.StackTrace);
+                    if (stackTrace is not null)
+                        _logger.LogError("{Message}\n{Stack}", msg, stackTrace);
                     else
                         _logger.LogError("{Message}", msg);
                     break;
