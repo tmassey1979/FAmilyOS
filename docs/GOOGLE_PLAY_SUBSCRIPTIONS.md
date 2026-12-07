@@ -152,3 +152,6 @@ Implementation is tracked in #175 and depends on the verified billing catalogue,
 
 The Debug-only demo provider displays a $0.01 placeholder total and never calls Google Play or grants a server entitlement. Release builds ignore this demo amount and use the localized store price returned by Google Play.
 
+
+
+Core trial eligibility is enforced at two layers: the catalog hides the configured Core trial offer after a verified trial has been used by the same FamilyOS user or household, and purchase verification rejects a new trial token for that user/household. Google Play independently enforces eligibility for the signed-in Play account.
