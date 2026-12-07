@@ -68,8 +68,24 @@ public sealed class GooglePlayBillingController : ControllerBase
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
                 new { code = "billing_not_configured" });
 
-        var products = _configuration.GetSection("Billing:GooglePlay:Products")
+        var productSections = _configuration.GetSection("Billing:GooglePlay:Products")
             .GetChildren()
+            .ToArray();
+        var coreTrialOfferIds = productSections
+            .Where(section => SplitSetting(section["Entitlements"]).Contains("core", StringComparer.Ordinal))
+            .Select(section => section["TrialOfferId"])
+            .Where(offerId => !string.IsNullOrWhiteSpace(offerId))
+            .Select(offerId => offerId!)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var hasUsedCoreTrial = coreTrialOfferIds.Length > 0
+            && await _db.GooglePlayPurchaseRecords
+                .AsNoTracking()
+                .AnyAsync(x => x.UserId == _current.UserId
+                    && x.OfferId != null
+                    && coreTrialOfferIds.Contains(x.OfferId), ct);
+
+        var products = productSections
             .Select(section =>
             {
                 var monthlyBasePlanId = section["MonthlyBasePlanId"];
@@ -79,12 +95,13 @@ public sealed class GooglePlayBillingController : ControllerBase
                     .Concat(new[] { monthlyBasePlanId, annualBasePlanId }.OfType<string>())
                     .Distinct(StringComparer.Ordinal)
                     .ToArray();
-                var trialOfferId = entitlements.Contains("core", StringComparer.Ordinal)
+                var trialOfferId = entitlements.Contains("core", StringComparer.Ordinal) && !hasUsedCoreTrial
                     ? section["TrialOfferId"]
                     : null;
                 var serverAllowedOffers = SplitSetting(section["Offers"]);
                 var offers = SplitSetting(section["PublicOffers"])
-                    .Where(offerId => serverAllowedOffers.Contains(offerId, StringComparer.Ordinal))
+                    .Where(offerId => serverAllowedOffers.Contains(offerId, StringComparer.Ordinal)
+                        && (!hasUsedCoreTrial || !coreTrialOfferIds.Contains(offerId, StringComparer.Ordinal)))
                     .ToArray();
                 if (!string.IsNullOrWhiteSpace(trialOfferId))
                     offers = offers.Append(trialOfferId).Distinct(StringComparer.Ordinal).ToArray();
