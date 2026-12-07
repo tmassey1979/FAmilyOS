@@ -283,7 +283,7 @@ public sealed class OnboardingPage : ContentPage
         }
 
         _diagnostics.RecordCheckpoint("AUTH household creation started; input values omitted");
-        SetBusy(true, "Creating your household…", _create);
+        SetBusy(true, "Creating your household…", _continueToSubscription);
         try
         {
             _status.Text = "Checking secure connection to FamilyOS…";
