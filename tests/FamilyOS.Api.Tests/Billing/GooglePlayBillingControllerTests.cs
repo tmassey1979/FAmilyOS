@@ -1,6 +1,13 @@
 using System.Security.Cryptography;
 using System.Text;
 using FamilyOS.Api.Controllers;
+using FamilyOS.Api.Billing;
+using FamilyOS.Application.Interfaces;
+using FamilyOS.Domain.Common;
+using FamilyOS.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FamilyOS.Api.Tests.Billing;
 
@@ -27,4 +34,120 @@ public sealed class GooglePlayBillingControllerTests
         Assert.Throws<ArgumentException>(
             () => GooglePlayBillingController.ComputeObfuscatedAccountId(Guid.Empty));
     }
+    [Fact]
+    public async Task Owner_can_read_non_secret_catalog_before_first_purchase()
+    {
+        var controller = CreateController(FamilyRole.Owner, CreateBillingConfiguration());
+
+        var result = await controller.GetGooglePlayCatalog(CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var catalog = Assert.IsType<GooglePlayBillingCatalog>(ok.Value);
+        Assert.Equal("com.familyos.app", catalog.PackageName);
+        var product = Assert.Single(catalog.Products);
+        Assert.Equal("test_core_product", product.ProductId);
+        Assert.Equal(["core"], product.Entitlements);
+        Assert.Equal("monthly", product.MonthlyBasePlanId);
+        Assert.Equal("annual", product.AnnualBasePlanId);
+        Assert.Contains("monthly", product.BasePlanIds);
+        Assert.Contains("annual", product.BasePlanIds);
+        Assert.Contains("core-trial", product.OfferIds);
+        Assert.Equal("core-trial", product.TrialOfferId);
+    }
+
+    [Fact]
+    public async Task Non_owner_cannot_read_play_catalog()
+    {
+        var controller = CreateController(FamilyRole.Adult, CreateBillingConfiguration());
+
+        var result = await controller.GetGooglePlayCatalog(CancellationToken.None);
+
+        Assert.IsType<ForbidResult>(result);
+    }
+
+    [Fact]
+    public async Task Catalog_fails_closed_when_data_protection_is_not_enabled()
+    {
+        var settings = CreateBillingConfiguration();
+        settings["Billing:DataProtection:Enabled"] = "false";
+        var controller = CreateController(FamilyRole.Owner, settings);
+
+        var result = await controller.GetGooglePlayCatalog(CancellationToken.None);
+
+        var response = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Catalog_fails_closed_when_no_product_mappings_are_configured()
+    {
+        var settings = CreateBillingConfiguration();
+        settings.Remove("Billing:GooglePlay:Products:test_core_product:Entitlements");
+        settings.Remove("Billing:GooglePlay:Products:test_core_product:BasePlans");
+        settings.Remove("Billing:GooglePlay:Products:test_core_product:MonthlyBasePlanId");
+        settings.Remove("Billing:GooglePlay:Products:test_core_product:AnnualBasePlanId");
+        var controller = CreateController(FamilyRole.Owner, settings);
+
+        var result = await controller.GetGooglePlayCatalog(CancellationToken.None);
+
+        var response = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, response.StatusCode);
+    }
+
+    private static GooglePlayBillingController CreateController(
+        FamilyRole role,
+        Dictionary<string, string?> settings)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        return new GooglePlayBillingController(
+            null!,
+            new TestCurrentUserService(role),
+            new TestGooglePlayDeveloperApiClient(),
+            configuration,
+            NullLogger<GooglePlayBillingController>.Instance,
+            new TestPurchaseTokenProtector());
+    }
+
+    private static Dictionary<string, string?> CreateBillingConfiguration() => new()
+    {
+        ["Billing:GooglePlay:PackageName"] = "com.familyos.app",
+        ["Billing:GooglePlay:ServiceAccountJson"] = "{\"client_email\":\"test@example.invalid\"}",
+        ["Billing:DataProtection:Enabled"] = "true",
+        ["Billing:GooglePlay:Products:test_core_product:Entitlements"] = "core",
+        ["Billing:GooglePlay:Products:test_core_product:BasePlans"] = "monthly,annual",
+        ["Billing:GooglePlay:Products:test_core_product:MonthlyBasePlanId"] = "monthly",
+        ["Billing:GooglePlay:Products:test_core_product:AnnualBasePlanId"] = "annual",
+        ["Billing:GooglePlay:Products:test_core_product:Offers"] = "intro",
+        ["Billing:GooglePlay:Products:test_core_product:TrialOfferId"] = "core-trial"
+    };
+
+    private sealed class TestCurrentUserService(FamilyRole role) : ICurrentUserService
+    {
+        public string? ExternalIdentityId => "test-user";
+        public Guid? UserId => Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        public Guid? FamilyId => Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        public Guid? MemberId => Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+        public FamilyRole? Role => role;
+        public bool IsAuthenticated => true;
+        public Task EnsureLoadedAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task<(Guid FamilyId, Guid MemberId, FamilyRole Role)> RequireFamilyAsync(CancellationToken ct = default)
+            => throw new NotImplementedException();
+    }
+
+    private sealed class TestGooglePlayDeveloperApiClient : IGooglePlayDeveloperApiClient
+    {
+        public bool IsConfigured => true;
+        public Task<GooglePlaySubscriptionSnapshot> GetSubscriptionAsync(string purchaseToken, CancellationToken ct)
+            => throw new NotImplementedException();
+        public Task AcknowledgeSubscriptionAsync(string productId, string purchaseToken, CancellationToken ct)
+            => throw new NotImplementedException();
+    }
+
+    private sealed class TestPurchaseTokenProtector : IGooglePlayPurchaseTokenProtector
+    {
+        public byte[] Protect(string purchaseToken) => throw new NotImplementedException();
+        public string Unprotect(byte[] protectedPurchaseToken) => throw new NotImplementedException();
+        public string ComputeTokenHash(string purchaseToken) => throw new NotImplementedException();
+    }
+
 }
