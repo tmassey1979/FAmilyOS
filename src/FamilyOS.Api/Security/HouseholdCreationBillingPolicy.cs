@@ -3,8 +3,9 @@ using Microsoft.Extensions.Hosting;
 namespace FamilyOS.Api.Security;
 
 /// <summary>
-/// Until verified Google Play entitlements are available, unverified household creation
-/// is permitted only in Development. Testing, Staging and Production fail closed.
+/// Returns whether paid household features may be accessed without a verified Core
+/// entitlement. Development is intentionally permissive for local work and tests;
+/// Testing, Staging and Production fail closed.
 /// </summary>
 public static class HouseholdCreationBillingPolicy
 {
