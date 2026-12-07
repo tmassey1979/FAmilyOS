@@ -68,6 +68,13 @@ class PostgresBackupScriptsTests(unittest.TestCase):
         self.assertNotIn("AWS_ACCESS_KEY_ID=", env)
         self.assertNotIn("AWS_SECRET_ACCESS_KEY=", env)
 
+    def test_backup_installer_parses_secrets_without_executing_dotenv(self):
+        installer = (BACKUP_DIR / "install-backup-schedule.sh").read_text(encoding="utf-8")
+        self.assertIn("read_env_value()", installer)
+        self.assertNotIn('. "$ENV_FILE"', installer)
+        self.assertNotIn('source "$ENV_FILE"', installer)
+        self.assertIn("EnvironmentFile=$ENV_FILE", installer)
+
     def test_documentation_requires_real_restore_evidence_before_p0_closure(self):
         readme = (BACKUP_DIR / "README.md").read_text(encoding="utf-8")
         self.assertIn("does not modify the production database", readme)
