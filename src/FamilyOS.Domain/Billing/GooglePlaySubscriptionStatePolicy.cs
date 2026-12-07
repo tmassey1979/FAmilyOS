@@ -11,8 +11,9 @@ public static class GooglePlaySubscriptionStatePolicy
         string? subscriptionState,
         DateTimeOffset? expiresAtUtc,
         DateTimeOffset now)
-        => expiresAtUtc > now
-            && subscriptionState is "SUBSCRIPTION_STATE_ACTIVE"
+        => expiresAtUtc.HasValue
+            && expiresAtUtc.Value > now
+            && (subscriptionState is "SUBSCRIPTION_STATE_ACTIVE"
                 or "SUBSCRIPTION_STATE_IN_GRACE_PERIOD"
-                or "SUBSCRIPTION_STATE_CANCELED";
+                or "SUBSCRIPTION_STATE_CANCELED");
 }
