@@ -61,9 +61,13 @@ public sealed class AppUnlockPage : ContentPage
 
     public void ShowSignOutFailure()
     {
-        _status.Text = "We couldn't safely sign out. FamilyOS will remain locked; try again.";
-        _unlock.IsVisible = true;
-        _unlock.IsEnabled = true;
+        // Once the user has explicitly requested sign-out, a failed credential
+        // removal must not offer a route back into the authenticated session.
+        _status.Text = "We couldn't safely sign out. FamilyOS will remain locked; retry sign out.";
+        _unlock.IsVisible = false;
+        _unlock.IsEnabled = false;
+        _signOut.Text = "Retry sign out";
+        _signOut.IsEnabled = true;
     }
 
     protected override async void OnAppearing()
