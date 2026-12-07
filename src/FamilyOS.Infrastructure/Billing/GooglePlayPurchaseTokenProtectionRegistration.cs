@@ -34,8 +34,33 @@ public static class GooglePlayPurchaseTokenProtectionRegistration
             throw new InvalidOperationException($"{Section}:KeyRingPath must exist and be mounted persistently.");
         if (string.IsNullOrWhiteSpace(certificatePath) || !Path.IsPathFullyQualified(certificatePath))
             throw new InvalidOperationException($"{Section}:CertificatePath must be an absolute mounted file path.");
+        if (string.IsNullOrWhiteSpace(certificatePassword))
+            throw new InvalidOperationException($"{Section}:CertificatePassword must be supplied by the deployment secret store.");
         if (!File.Exists(certificatePath))
             throw new InvalidOperationException($"{Section}:CertificatePath does not exist.");
+
+        var writeProbe = Path.Combine(keyRingPath, $".familyos-write-check-{Guid.NewGuid():N}");
+        try
+        {
+            using var stream = new FileStream(
+                writeProbe,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 1,
+                options: FileOptions.DeleteOnClose);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException(
+                $"{Section}:KeyRingPath must be writable by the API process.",
+                exception);
+        }
+        finally
+        {
+            if (File.Exists(writeProbe))
+                File.Delete(writeProbe);
+        }
 
         var certificate = new X509Certificate2(
             certificatePath,
