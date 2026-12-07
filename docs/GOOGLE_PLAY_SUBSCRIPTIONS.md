@@ -57,6 +57,17 @@ The existing Settings page already exposes an owner-only, double-confirmed **Res
 
 After reset, the authenticated user returns to onboarding and can create a new household or join an existing one. Subscription ownership/transfer rules must be enforced server-side; a reset must not silently cancel or discard a paid subscription.
 
+## Durable purchase-token encryption key ring
+
+Before any purchase token is persisted, configure the API with all of the following deployment settings:
+
+- `Billing__DataProtection__Enabled=true`
+- `Billing__DataProtection__KeyRingPath` set to an absolute directory on a persistent, access-controlled volume shared by every API replica that must decrypt the same records.
+- `Billing__DataProtection__CertificatePath` set to an absolute path to a mounted PFX certificate containing its private key.
+- `Billing__DataProtection__CertificatePassword` supplied from the deployment secret store (never committed to source control).
+
+The API intentionally fails startup if protection is enabled but the key-ring mount, certificate file, or certificate private key is missing. With protection disabled, the purchase-token protector is not registered. The key-ring directory must be backed up and access restricted to the API identity; ephemeral container storage is not acceptable. Certificate renewal must overlap old/new key availability so existing protected tokens remain decryptable; do not delete old Data Protection keys or their wrapping certificates while purchase records still depend on them. This configuration only establishes durable encryption infrastructure; it does not verify purchases or grant entitlements.
+
 ## Required configuration before live purchases
 
 - Google Play Console subscription product IDs, base-plan IDs and offer IDs for monthly/annual Core, Location, Finance and bundle products.
