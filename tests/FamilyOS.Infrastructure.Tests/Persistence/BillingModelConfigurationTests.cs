@@ -54,7 +54,7 @@ public sealed class BillingModelConfigurationTests
             return $"{operation.GetType().Name}: {string.Join(", ", properties)}";
         });
 
-        Assert.False(context.Database.HasPendingModelChanges(), string.Join(Environment.NewLine, details));
+        Assert.Empty(differences, string.Join(Environment.NewLine, details));
     }
 
     [Fact]
