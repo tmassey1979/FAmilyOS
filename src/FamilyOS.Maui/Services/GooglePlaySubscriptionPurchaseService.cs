@@ -208,7 +208,6 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         var account = await _me.GetAsync(ct);
         if (!account.HasHousehold || !account.UserId.HasValue)
             return Failed("Create or join a household before restoring a subscription.");
-        var userId = account.UserId.Value;
 
         GooglePlayBillingCatalogDto catalog;
         try
