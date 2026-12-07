@@ -49,48 +49,29 @@ public sealed class ClientLogsController : ControllerBase
                 || entry.StackTrace?.Length > 4000))
             return BadRequest(new { error = "invalid log entry or field length exceeded" });
 
-        var user = User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? User.FindFirstValue("sub")
-            ?? "anonymous";
         var requestedPlatform = string.IsNullOrWhiteSpace(batch.Platform)
             ? "unknown"
             : batch.Platform.Trim().ToLowerInvariant();
         var platform = AllowedPlatforms.Contains(requestedPlatform) ? requestedPlatform : "unknown";
-        var device = SafeField(batch.DeviceId, 80);
-        var appVersion = SafeField(batch.AppVersion, 40);
 
         foreach (var entry in batch.Entries)
         {
             var level = NormalizeLevel(entry.Level);
             ClientLogEvents.WithLabels(level, platform).Inc();
 
-            // Flatten client-controlled text so CR/LF cannot forge additional log records.
-            var message = SafeField(entry.Message, 2000);
-            var stackTrace = string.IsNullOrWhiteSpace(entry.StackTrace)
-                ? null
-                : SafeField(entry.StackTrace, 4000);
-            var msg = $"[client] {level} platform={platform} device={device} user={user} app={appVersion} " +
-                      $"screen={SafeField(entry.Screen, 120)} msg={message}";
-
-            switch (level)
-            {
-                case "error":
-                case "critical":
-                    if (stackTrace is not null)
-                        _logger.LogError("{Message}\n{Stack}", msg, stackTrace);
-                    else
-                        _logger.LogError("{Message}", msg);
-                    break;
-                case "warning":
-                    _logger.LogWarning("{Message}", msg);
-                    break;
-                case "debug":
-                    _logger.LogDebug("{Message}", msg);
-                    break;
-                default:
-                    _logger.LogInformation("{Message}", msg);
-                    break;
-            }
+            // Client log text and metadata are untrusted. Do not write their contents to
+            // server logs: even normalized text can contain secrets or trigger log-analysis
+            // rules. Keep only bounded, non-content diagnostics.
+            _logger.Log(
+                level is "error" or "critical" ? LogLevel.Error
+                    : level == "warning" ? LogLevel.Warning
+                    : level == "debug" ? LogLevel.Debug
+                    : LogLevel.Information,
+                "Client log received. Level={ClientLogLevel} Platform={Platform} MessageLength={MessageLength} StackTraceLength={StackTraceLength}",
+                level,
+                platform,
+                entry.Message?.Length ?? 0,
+                entry.StackTrace?.Length ?? 0);
         }
 
         return Accepted(new { received = batch.Entries.Count });
