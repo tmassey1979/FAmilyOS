@@ -141,6 +141,21 @@ public sealed class KeycloakAuthService : IAuthSessionService
         return await RefreshAccessTokenAsync(cancellationToken);
     }
 
+    public async Task InvalidateSessionAsync()
+    {
+        _diagnostics.RecordCheckpoint("AUTH server rejected API session; clearing local credentials without browser logout");
+        await _refreshGate.WaitAsync();
+        try
+        {
+            ClearLocalTokens();
+        }
+        finally
+        {
+            _refreshGate.Release();
+        }
+        _diagnostics.RecordCheckpoint("AUTH rejected session invalidated; local token keys cleared");
+    }
+
     public async Task SignOutAsync()
     {
         _diagnostics.RecordCheckpoint("AUTH sign-out started; requesting Keycloak browser-session logout");
