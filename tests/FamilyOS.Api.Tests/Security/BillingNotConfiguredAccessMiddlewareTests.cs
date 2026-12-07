@@ -105,6 +105,81 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
         Assert.True(nextCalled);
     }
 
+    [Fact]
+    public async Task Core_without_finance_addon_does_not_allow_finance_routes()
+    {
+        var core = ActiveEntitlement("core");
+        var (context, nextCalled) = await InvokeAsync(
+            "Production", "/api/finance/envelopes", "GET", entitlements: [core]);
+
+        Assert.False(nextCalled);
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+        context.Response.Body.Position = 0;
+        using var reader = new StreamReader(context.Response.Body);
+        Assert.Contains("finance_subscription_required", await reader.ReadToEndAsync());
+    }
+
+    [Theory]
+    [InlineData("/api/location/consent")]
+    [InlineData("/api/checkins")]
+    public async Task Core_without_location_addon_does_not_allow_location_routes(string path)
+    {
+        var (context, nextCalled) = await InvokeAsync(
+            "Production", path, "GET", entitlements: [ActiveEntitlement("core")]);
+
+        Assert.False(nextCalled);
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+        context.Response.Body.Position = 0;
+        using var reader = new StreamReader(context.Response.Body);
+        Assert.Contains("location_subscription_required", await reader.ReadToEndAsync());
+    }
+
+    [Fact]
+    public async Task Core_and_finance_entitlements_allow_finance_routes()
+    {
+        var (_, nextCalled) = await InvokeAsync(
+            "Production",
+            "/api/finance/envelopes",
+            "GET",
+            entitlements: [ActiveEntitlement("core"), ActiveEntitlement("finance")]);
+
+        Assert.True(nextCalled);
+    }
+
+    [Fact]
+    public async Task Core_and_location_entitlements_allow_location_routes()
+    {
+        var (_, nextCalled) = await InvokeAsync(
+            "Production",
+            "/api/location/consent",
+            "GET",
+            entitlements: [ActiveEntitlement("core"), ActiveEntitlement("location")]);
+
+        Assert.True(nextCalled);
+    }
+
+    [Fact]
+    public async Task Location_finance_bundle_entitlements_allow_both_modules()
+    {
+        var entitlements = new[] { ActiveEntitlement("core"), ActiveEntitlement("location"), ActiveEntitlement("finance") };
+        var (_, financeNextCalled) = await InvokeAsync(
+            "Production", "/api/finance/envelopes", "GET", entitlements: entitlements);
+        var (_, locationNextCalled) = await InvokeAsync(
+            "Production", "/api/location/consent", "GET", entitlements: entitlements);
+
+        Assert.True(financeNextCalled);
+        Assert.True(locationNextCalled);
+    }
+
+    private static FamilyEntitlement ActiveEntitlement(string key) => new()
+    {
+        FamilyId = HouseholdId,
+        EntitlementKey = key,
+        Status = "Active",
+        ValidFromUtc = DateTime.UtcNow.AddDays(-1),
+        ValidUntilUtc = DateTime.UtcNow.AddDays(1)
+    };
+
     [Theory]
     [InlineData("Inactive", -1, 1)]
     [InlineData("Active", 1, 2)]
