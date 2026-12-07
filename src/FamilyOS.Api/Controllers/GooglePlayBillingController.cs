@@ -81,7 +81,7 @@ public sealed class GooglePlayBillingController : ControllerBase
         var hasUsedCoreTrial = coreTrialOfferIds.Length > 0
             && await _db.GooglePlayPurchaseRecords
                 .AsNoTracking()
-                .AnyAsync(x => x.UserId == _current.UserId
+                .AnyAsync(x => (x.UserId == _current.UserId || x.FamilyId == _current.FamilyId)
                     && x.OfferId != null
                     && coreTrialOfferIds.Contains(x.OfferId), ct);
 
@@ -236,7 +236,8 @@ public sealed class GooglePlayBillingController : ControllerBase
             {
                 var previouslyUsedOfferIds = await _db.GooglePlayPurchaseRecords
                     .AsNoTracking()
-                    .Where(x => x.UserId == _current.UserId.Value && x.OfferId != null)
+                    .Where(x => (x.UserId == _current.UserId.Value || x.FamilyId == _current.FamilyId.Value)
+                        && x.OfferId != null)
                     .Select(x => x.OfferId)
                     .ToListAsync(ct);
 
