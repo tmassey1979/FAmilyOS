@@ -327,10 +327,8 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
             if (product.Entitlements.Contains("core", StringComparer.Ordinal))
                 return false;
 
-            var productModules = product.Entitlements
-                .Where(key => key is "location" or "finance")
-                .ToHashSet(StringComparer.Ordinal);
-            return productModules.SetEquals(requested);
+            var productEntitlements = product.Entitlements.ToHashSet(StringComparer.Ordinal);
+            return productEntitlements.SetEquals(requested);
         });
     }
 
