@@ -22,6 +22,7 @@ public partial class App : Application
     private bool _hasAuthenticatedSession;
     private bool _hasHousehold;
     private bool _shouldLockOnResume;
+    private bool _signOutRequired;
 
     public App(
         IServiceProvider services,
@@ -124,8 +125,12 @@ public partial class App : Application
     private AppUnlockPage CreateUnlockPage(Window window)
     {
         var page = _services.GetRequiredService<AppUnlockPage>();
+        if (_signOutRequired)
+            page.ShowSignOutFailure();
         page.Unlocked += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
         {
+            if (_signOutRequired)
+                return;
             _shouldLockOnResume = false;
             window.Page = _hasHousehold ? _shell : GetOnboardingPage();
         });
@@ -149,6 +154,7 @@ public partial class App : Application
             catch (Exception ex)
             {
                 _diagnostics.RecordException("APP_LOCK local sign-out failed", ex);
+                _signOutRequired = true;
                 await MainThread.InvokeOnMainThreadAsync(page.ShowSignOutFailure);
                 return;
             }
@@ -157,6 +163,7 @@ public partial class App : Application
             _hasAuthenticatedSession = false;
             _hasHousehold = false;
             _shouldLockOnResume = false;
+            _signOutRequired = false;
 
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
@@ -318,6 +325,7 @@ public partial class App : Application
                 catch (Exception ex)
                 {
                     _diagnostics.RecordException("STARTUP local sign-out failed", ex);
+                    _signOutRequired = true;
                     await MainThread.InvokeOnMainThreadAsync(() =>
                     {
                         status.Text = "We couldn't safely sign out. FamilyOS remains locked. Please try again.";
@@ -331,6 +339,7 @@ public partial class App : Application
                 _hasAuthenticatedSession = false;
                 _hasHousehold = false;
                 _shouldLockOnResume = false;
+                _signOutRequired = false;
                 await MainThread.InvokeOnMainThreadAsync(() =>
                 {
                     _onboarding?.ResetForSignedOut();
