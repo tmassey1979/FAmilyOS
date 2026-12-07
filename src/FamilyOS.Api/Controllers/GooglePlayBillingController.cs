@@ -80,10 +80,9 @@ public sealed class GooglePlayBillingController : ControllerBase
                     .Distinct(StringComparer.Ordinal)
                     .ToArray();
                 var trialOfferId = section["TrialOfferId"];
-                var offers = SplitSetting(section["Offers"])
-                    .Concat(string.IsNullOrWhiteSpace(trialOfferId) ? [] : [trialOfferId])
-                    .Distinct(StringComparer.Ordinal)
-                    .ToArray();
+                var offers = SplitSetting(section["Offers"]);
+                if (!string.IsNullOrWhiteSpace(trialOfferId))
+                    offers = offers.Append(trialOfferId).Distinct(StringComparer.Ordinal).ToArray();
                 return new GooglePlayCatalogProduct(
                     section.Key,
                     entitlements,
@@ -167,10 +166,10 @@ public sealed class GooglePlayBillingController : ControllerBase
             .Concat(new[] { productSetting?["MonthlyBasePlanId"], productSetting?["AnnualBasePlanId"] }.OfType<string>())
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-        var allowedOffers = SplitSetting(productSetting?["Offers"])
-            .Concat(string.IsNullOrWhiteSpace(productSetting?["TrialOfferId"]) ? [] : [productSetting!["TrialOfferId"]!])
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
+        var allowedOffers = SplitSetting(productSetting?["Offers"]);
+        var trialOfferId = productSetting?["TrialOfferId"];
+        if (!string.IsNullOrWhiteSpace(trialOfferId))
+            allowedOffers = allowedOffers.Append(trialOfferId).Distinct(StringComparer.Ordinal).ToArray();
         if (entitlementKeys.Length == 0
             || entitlementKeys.Any(x => x.Length > 100 || !IsSafeEntitlementKey(x))
             || string.IsNullOrWhiteSpace(lineItem.BasePlanId)
