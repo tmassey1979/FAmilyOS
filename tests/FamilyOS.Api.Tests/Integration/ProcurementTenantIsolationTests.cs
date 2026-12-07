@@ -44,21 +44,31 @@ public sealed class ProcurementTenantIsolationTests : IClassFixture<FamilyOsApiF
         using var cartJson = JsonDocument.Parse(await createCart.Content.ReadAsStringAsync());
         var cartId = cartJson.RootElement.GetProperty("id").GetGuid();
 
-        using var createItem = await householdB.PostAsJsonAsync("/api/procurement/items", new
+        using var createOwnItem = await householdA.PostAsJsonAsync("/api/procurement/items", new
+        {
+            name = "Household A own item"
+        });
+        Assert.Equal(HttpStatusCode.OK, createOwnItem.StatusCode);
+        using var ownItemJson = JsonDocument.Parse(await createOwnItem.Content.ReadAsStringAsync());
+        var ownItemId = ownItemJson.RootElement.GetProperty("id").GetGuid();
+
+        using var createForeignItem = await householdB.PostAsJsonAsync("/api/procurement/items", new
         {
             name = "Household B private item"
         });
-        Assert.Equal(HttpStatusCode.OK, createItem.StatusCode);
-        using var itemJson = JsonDocument.Parse(await createItem.Content.ReadAsStringAsync());
-        var itemId = itemJson.RootElement.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, createForeignItem.StatusCode);
+        using var foreignItemJson = JsonDocument.Parse(await createForeignItem.Content.ReadAsStringAsync());
+        var foreignItemId = foreignItemJson.RootElement.GetProperty("id").GetGuid();
 
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
-            var item = await db.ProcurementItems.SingleAsync(x => x.Id == itemId);
+            var ownItem = await db.ProcurementItems.SingleAsync(x => x.Id == ownItemId);
+            var foreignItem = await db.ProcurementItems.SingleAsync(x => x.Id == foreignItemId);
+            ownItem.AddToCart(cartId);
             // Simulate a stale/corrupt cross-tenant cart reference. Normal API writes
             // already validate both the item and cart household.
-            item.AddToCart(cartId);
+            foreignItem.AddToCart(cartId);
             await db.SaveChangesAsync();
         }
 
@@ -66,6 +76,8 @@ public sealed class ProcurementTenantIsolationTests : IClassFixture<FamilyOsApiF
         Assert.Equal(HttpStatusCode.OK, getCarts.StatusCode);
         using var cartsJson = JsonDocument.Parse(await getCarts.Content.ReadAsStringAsync());
         var cart = Assert.Single(cartsJson.RootElement.EnumerateArray().ToArray());
-        Assert.Equal(0, cart.GetProperty("items").GetArrayLength());
+        var visibleItems = cart.GetProperty("items").EnumerateArray().ToArray();
+        var visibleItem = Assert.Single(visibleItems);
+        Assert.Equal(ownItemId, visibleItem.GetProperty("id").GetGuid());
     }
 }
