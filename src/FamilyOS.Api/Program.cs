@@ -17,6 +17,7 @@ using FamilyOS.Application.Family;
 using FamilyOS.Application.Interfaces;
 using FamilyOS.Application.Notifications;
 using FamilyOS.Application.Tasks;
+using FamilyOS.Domain.Billing;
 using FamilyOS.Infrastructure;
 using FamilyOS.Infrastructure.Identity;
 using FamilyOS.Infrastructure.Persistence;
