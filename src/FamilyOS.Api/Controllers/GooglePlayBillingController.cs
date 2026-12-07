@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using FamilyOS.Api.Billing;
 using FamilyOS.Application.Interfaces;
@@ -297,10 +296,7 @@ public sealed class GooglePlayBillingController : ControllerBase
 
     public static string ComputeObfuscatedAccountId(Guid userId)
     {
-        if (userId == Guid.Empty)
-            throw new ArgumentException("A valid user ID is required.", nameof(userId));
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(userId.ToString("N")));
-        return Convert.ToHexString(hash).ToLowerInvariant();
+        => GooglePlayAccountBinding.ComputeObfuscatedAccountId(userId);
     }
 
     private static string[] SplitSetting(string? value)
