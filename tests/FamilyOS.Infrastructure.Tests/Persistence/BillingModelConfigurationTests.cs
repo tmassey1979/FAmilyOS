@@ -37,9 +37,11 @@ public sealed class BillingModelConfigurationTests
 
         var snapshot = context.GetService<IMigrationsAssembly>().ModelSnapshot;
         Assert.NotNull(snapshot);
+        var snapshotModel = context.GetService<IModelRuntimeInitializer>()
+            .Initialize(snapshot!.Model, designTime: true);
         var differences = context.GetService<IMigrationsModelDiffer>().GetDifferences(
-            snapshot!.Model.GetRelationalModel(),
-            context.GetService<IDesignTimeModel>().Model.GetRelationalModel());
+            snapshotModel.GetRelationalModel(),
+            context.Model.GetRelationalModel());
         var details = differences.Select(operation =>
         {
             var properties = operation.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public)
