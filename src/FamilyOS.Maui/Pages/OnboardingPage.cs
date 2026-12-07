@@ -691,6 +691,12 @@ public sealed class OnboardingPage : ContentPage
         _create.IsEnabled = !_busy && _signedIn && _householdCreated && _activePlan is not null;
         _create.IsVisible = _householdCreated && _activePlan is not null;
 #else
+        _annualBilling.IsEnabled = !_busy && _signedIn && _activePlan is null;
+        _locationModule.IsEnabled = !_busy && _signedIn && _activePlan?.LocationEnabled != true;
+        _financeModule.IsEnabled = !_busy && _signedIn && _activePlan?.FinanceEnabled != true;
+        _create.Title = _activePlan is null
+            ? "Purchase with Google Play"
+            : "Purchase selected modules / Continue";
         _create.IsEnabled = !_busy && _signedIn && _householdCreated;
         _create.IsVisible = _householdCreated;
         _restorePurchases.IsEnabled = !_busy && _signedIn && _householdCreated;
