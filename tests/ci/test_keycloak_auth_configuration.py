@@ -46,6 +46,17 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("BillingNotConfiguredSubscriptionPurchaseService", program)
         self.assertIn("A verified store purchase is required", purchase_service)
 
+    def test_startup_sign_out_failure_keeps_session_gate_locked(self):
+        app = (ROOT / "src/FamilyOS.Maui/App.xaml.cs").read_text(encoding="utf-8")
+        handler = app.split('signIn.Clicked += async', 1)[1].split('gate.Loaded +=', 1)[0]
+        failure = handler.split('STARTUP local sign-out failed', 1)[1]
+
+        self.assertIn("FamilyOS remains locked", failure)
+        self.assertIn("Retry sign out", failure)
+        self.assertIn("return;", failure)
+        self.assertLess(failure.index("return;"), failure.index("_offlineStore.ClearScope()")
+                        if "_offlineStore.ClearScope()" in failure else len(failure))
+
     def test_push_cleanup_failure_cannot_skip_local_sign_out(self):
         app = (ROOT / "src/FamilyOS.Maui/App.xaml.cs").read_text(encoding="utf-8")
         unlock_page = (ROOT / "src/FamilyOS.Maui/Pages/AppUnlockPage.cs").read_text(encoding="utf-8")
