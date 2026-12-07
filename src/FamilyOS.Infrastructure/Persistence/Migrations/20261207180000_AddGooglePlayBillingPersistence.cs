@@ -36,8 +36,8 @@ public sealed class AddGooglePlayBillingPersistence : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_GooglePlayPurchaseRecords", x => x.Id);
-                table.ForeignKey("FK_GooglePlayPurchaseRecords_Families_FamilyId", x => x.FamilyId, "familyos", "Families", "Id", onDelete: ReferentialAction.Restrict);
-                table.ForeignKey("FK_GooglePlayPurchaseRecords_Users_UserId", x => x.UserId, "familyos", "Users", "Id", onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(name: "FK_GooglePlayPurchaseRecords_Families_FamilyId", column: x => x.FamilyId, principalTable: "Families", principalColumn: "Id", onDelete: ReferentialAction.Restrict, principalSchema: "familyos");
+                table.ForeignKey(name: "FK_GooglePlayPurchaseRecords_Users_UserId", column: x => x.UserId, principalTable: "Users", principalColumn: "Id", onDelete: ReferentialAction.Restrict, principalSchema: "familyos");
             });
 
         migrationBuilder.CreateIndex(
@@ -76,8 +76,8 @@ public sealed class AddGooglePlayBillingPersistence : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_FamilyEntitlements", x => x.Id);
-                table.ForeignKey("FK_FamilyEntitlements_Families_FamilyId", x => x.FamilyId, "familyos", "Families", "Id", onDelete: ReferentialAction.Restrict);
-                table.ForeignKey("FK_FamilyEntitlements_GooglePlayPurchaseRecords_SourcePurchaseId", x => x.SourcePurchaseId, "familyos", "GooglePlayPurchaseRecords", "Id", onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(name: "FK_FamilyEntitlements_Families_FamilyId", column: x => x.FamilyId, principalTable: "Families", principalColumn: "Id", onDelete: ReferentialAction.Restrict, principalSchema: "familyos");
+                table.ForeignKey(name: "FK_FamilyEntitlements_GooglePlayPurchaseRecords_SourcePurchaseId", column: x => x.SourcePurchaseId, principalTable: "GooglePlayPurchaseRecords", principalColumn: "Id", onDelete: ReferentialAction.Restrict, principalSchema: "familyos");
             });
 
         migrationBuilder.CreateIndex(
