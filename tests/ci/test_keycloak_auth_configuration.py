@@ -106,6 +106,16 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertNotIn("Preferences.", demo)
         self.assertEqual(2, app.count("await _onboarding.ResetForSignedOutAsync();"))
 
+    def test_interrupted_household_creation_reconciles_before_retry(self):
+        onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
+
+        self.assertIn("private readonly MeApiClient _meApi;", onboarding)
+        self.assertIn("var me = await _meApi.GetAsync();", onboarding)
+        self.assertIn("if (!me.HasHousehold)", onboarding)
+        self.assertIn("AUTH household creation recovered from /api/me; duplicate create prevented", onboarding)
+        self.assertIn("await TryRecoverCreatedHouseholdAsync()", onboarding)
+        self.assertIn("Household creation was interrupted. Check your connection; you can safely try again.", onboarding)
+
     def test_household_without_entitlement_resumes_subscription_screen(self):
         program = (ROOT / "src/FamilyOS.Api/Program.cs").read_text(encoding="utf-8")
         app = (ROOT / "src/FamilyOS.Maui/App.xaml.cs").read_text(encoding="utf-8")
