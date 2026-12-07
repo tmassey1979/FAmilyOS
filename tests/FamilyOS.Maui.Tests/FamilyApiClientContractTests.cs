@@ -90,11 +90,11 @@ public sealed class FamilyApiClientContractTests
 
     private static Fixture CreateFixture(string? responseBody = null)
     {
-        FamilyOsEndpointConfiguration.Initialize(FamilyOsEndpointOptions.Create(
-            "https://api.example.test/", "https://auth.example.test/realms/familyos", isReleaseBuild: false));
+        var endpoints = FamilyOsEndpointOptions.Create(
+            "https://api.example.test/", "https://auth.example.test/realms/familyos", isReleaseBuild: false);
         var handler = new RecordingHandler(responseBody);
         var http = new HttpClient(handler);
-        return new Fixture(new FamilyApiClient(http, new FakeAuthSessionService()), handler, http);
+        return new Fixture(new FamilyApiClient(http, new FakeAuthSessionService(), endpoints), handler, http);
     }
 
     private sealed record Fixture(FamilyApiClient Client, RecordingHandler Handler, HttpClient Http) : IDisposable
