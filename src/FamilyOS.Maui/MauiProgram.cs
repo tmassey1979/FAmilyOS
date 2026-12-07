@@ -60,11 +60,15 @@ public static class MauiProgram
         builder.Services.AddSingleton<IThemeService, ThemeService>();
         builder.Services.AddSingleton<PulseRefreshSignal>();
 
+        builder.Services.AddSingleton<ApiSessionExpiredSignal>();
+
         // Shared API transport queues only explicitly approved idempotent mutations when offline.
         builder.Services.AddSingleton<HttpClient>(sp =>
         {
             var offlineStore = sp.GetRequiredService<OfflineStore>();
-            var handler = new OfflineQueueingHandler(offlineStore, endpointOptions.ApiBaseUri);
+            var unauthorizedHandler = new ApiUnauthorizedHandler(
+                sp.GetRequiredService<ApiSessionExpiredSignal>(), endpointOptions.ApiBaseUri);
+            var handler = new OfflineQueueingHandler(offlineStore, endpointOptions.ApiBaseUri, unauthorizedHandler);
             return new HttpClient(handler);
         });
         // Register the concrete auth service because HomePage currently consumes it directly.
