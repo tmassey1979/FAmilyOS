@@ -12,8 +12,10 @@ public sealed partial class TenantIsolationIntegrationTests
     {
         const string ownerIdentity = "condition-task-owner";
         const string teenIdentity = "condition-task-teen";
+        const string otherIdentity = "condition-task-other";
         using var owner = _factory.CreateAuthenticatedClient(ownerIdentity);
         using var teen = _factory.CreateAuthenticatedClient(teenIdentity);
+        using var other = _factory.CreateAuthenticatedClient(otherIdentity);
 
         var createFamily = await owner.PostAsJsonAsync("/api/family", new
         {
@@ -26,6 +28,8 @@ public sealed partial class TenantIsolationIntegrationTests
 
         var teenMemberId = await _factory.CreateFamilyMemberAsync(
             ownerIdentity, teenIdentity, "condition-task-teen@integration.test", "Assigned Teen");
+        await _factory.CreateFamilyMemberAsync(
+            ownerIdentity, otherIdentity, "condition-task-other@integration.test", "Other Teen");
 
         var createTask = await owner.PostAsJsonAsync("/api/tasks", new
         {
@@ -66,6 +70,9 @@ public sealed partial class TenantIsolationIntegrationTests
             (await teen.PostAsync($"/api/tasks/{taskId:D}/start", content: null)).StatusCode);
         Assert.Equal(HttpStatusCode.OK,
             (await teen.PostAsync($"/api/tasks/{taskId:D}/complete", content: null)).StatusCode);
+
+        var wrongAssignee = await other.PostAsync($"/api/conditions/{conditionId:D}/satisfy", content: null);
+        Assert.Equal(HttpStatusCode.Forbidden, wrongAssignee.StatusCode);
 
         var satisfied = await teen.PostAsync($"/api/conditions/{conditionId:D}/satisfy", content: null);
         Assert.Equal(HttpStatusCode.OK, satisfied.StatusCode);
