@@ -1,6 +1,7 @@
 using FamilyOS.Api.Middleware;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.FileProviders;
 
 namespace FamilyOS.Api.Tests.Security;
