@@ -59,6 +59,13 @@ public sealed class AppUnlockPage : ContentPage
         };
     }
 
+    public void ShowSignOutFailure()
+    {
+        _status.Text = "We couldn't safely sign out. FamilyOS will remain locked; try again.";
+        _unlock.IsVisible = true;
+        _unlock.IsEnabled = true;
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
