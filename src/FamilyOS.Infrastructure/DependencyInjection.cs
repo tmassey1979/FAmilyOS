@@ -4,6 +4,7 @@ using FamilyOS.Infrastructure.Notifications;
 using FamilyOS.Infrastructure.Google;
 using FamilyOS.Infrastructure.Identity;
 using FamilyOS.Infrastructure.Messaging;
+using FamilyOS.Infrastructure.Location;
 using FamilyOS.Infrastructure.Persistence;
 using FirebaseAdmin;
 using FirebaseAdmin.Messaging;
@@ -63,6 +64,7 @@ public static class DependencyInjection
 
         services.AddHttpClient<IGoogleCalendarClient, GoogleCalendarClient>();
         services.AddHostedService<GoogleCalendarSyncWorker>();
+        services.AddHostedService<LocationHistoryRetentionWorker>();
 
         // Domain events (#51): opt-in RabbitMQ — default in-memory so CI/local boot without broker
         var rabbitEnabled = string.Equals(
