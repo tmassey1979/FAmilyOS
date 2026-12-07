@@ -104,7 +104,7 @@ public class CalendarCommandHandlers :
             try
             {
                 var conn = await _db.GoogleCalendarConnections
-                    .FirstOrDefaultAsync(c => c.MemberId == ev.CreatedByMemberId && c.IsActive, ct);
+                    .FirstOrDefaultAsync(c => c.MemberId == ev.CreatedByMemberId && c.FamilyId == familyId && c.IsActive, ct);
                 if (conn is not null)
                 {
                     await GoogleCalendarSync.EnsureValidAccessTokenAsync(_db, _google, conn, ct);
@@ -141,7 +141,7 @@ public class CalendarCommandHandlers :
             try
             {
                 var conn = await _db.GoogleCalendarConnections
-                    .FirstOrDefaultAsync(c => c.MemberId == ev.CreatedByMemberId && c.IsActive, ct);
+                    .FirstOrDefaultAsync(c => c.MemberId == ev.CreatedByMemberId && c.FamilyId == familyId && c.IsActive, ct);
                 if (conn is not null)
                 {
                     await GoogleCalendarSync.EnsureValidAccessTokenAsync(_db, _google, conn, ct);
