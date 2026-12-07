@@ -8,6 +8,7 @@ using FamilyOS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FamilyOS.Api.Tests.Billing;
@@ -99,11 +100,16 @@ public sealed class GooglePlayBillingControllerTests
 
     private static GooglePlayBillingController CreateController(
         FamilyRole role,
-        Dictionary<string, string?> settings)
+        Dictionary<string, string?> settings,
+        FamilyOsDbContext? db = null)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        db ??= new FamilyOsDbContext(
+            new DbContextOptionsBuilder<FamilyOsDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                .Options);
         return new GooglePlayBillingController(
-            null!,
+            db,
             new TestCurrentUserService(role),
             new TestGooglePlayDeveloperApiClient(),
             configuration,
