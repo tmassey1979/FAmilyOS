@@ -85,6 +85,8 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("Preferences.Default.Set(SignOutRequiredPreferenceKey, required)", app)
         self.assertIn("SetSignOutRequired(true);", app)
         self.assertIn("if (!hasSession && _signOutRequired)", app)
+        self.assertIn("if (hasSession && !_signOutRequired)", app)
+        self.assertIn("STARTUP sign-out intent restored; skipping household context", app)
         self.assertIn('signIn.Text = _signOutRequired ? "Retry sign out" : "Return to sign in";', app)
 
     def test_release_billing_gate_does_not_expose_household_context(self):
