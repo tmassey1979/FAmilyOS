@@ -22,6 +22,7 @@ public partial class App : Application
     private Window? _startupWindow;
     private bool _hasAuthenticatedSession;
     private bool _hasHousehold;
+    private bool _requiresSubscription;
     private bool _shouldLockOnResume;
     private bool _signOutRequired;
     private const string SignOutRequiredPreferenceKey = "familyos.auth.signout-required";
@@ -117,11 +118,14 @@ public partial class App : Application
 
         _onboarding = _services.GetRequiredService<OnboardingPage>();
         _onboarding.SetPendingInviteCode(_pendingInviteLinks.PendingInviteCode);
+        if (_requiresSubscription)
+            _onboarding.ShowSubscriptionRequired();
         _onboarding.SessionAuthenticated += (_, _) =>
         {
             SetSignOutRequired(false);
             _hasAuthenticatedSession = true;
             _hasHousehold = false;
+            _requiresSubscription = false;
             _shouldLockOnResume = false;
         };
         _onboarding.HouseholdReady += async (_, _) =>
@@ -135,6 +139,7 @@ public partial class App : Application
                 _offlineStore.SetScope(userId, familyId);
                 _hasAuthenticatedSession = true;
                 _hasHousehold = true;
+                _requiresSubscription = false;
                 _shouldLockOnResume = false;
                 await StartPushRegistrationAsync();
                 if (_startupWindow is { } startupWindow)
@@ -288,6 +293,7 @@ public partial class App : Application
                         _diagnostics.RecordCheckpoint("STARTUP sign-out intent restored; skipping household context");
                     }
 
+                    _requiresSubscription = me?.HasHousehold == true && !me.HasCoreEntitlement;
                     var hasHousehold = me?.UserId.HasValue == true
                         && me.FamilyId.HasValue
                         && me.MemberId.HasValue;
