@@ -1,5 +1,9 @@
 http:
   middlewares:
+    https-redirect:
+      redirectScheme:
+        scheme: https
+        permanent: true
     sec-headers:
       headers:
         frameDeny: true
