@@ -13,6 +13,8 @@ public partial class App : Application
     private readonly IThemeService _theme;
     private readonly StartupDiagnosticsService _diagnostics;
     private readonly IAuthSessionService _auth;
+    private readonly ApiSessionExpiredSignal _apiSessionExpired;
+    private int _handlingApiSessionExpiry;
     private readonly MeApiClient _meApi;
     private readonly OfflineStore _offlineStore;
     private readonly PendingInviteLinkService _pendingInviteLinks;
@@ -31,6 +33,7 @@ public partial class App : Application
         IServiceProvider services,
         StartupDiagnosticsService diagnostics,
         IAuthSessionService auth,
+        ApiSessionExpiredSignal apiSessionExpired,
         MeApiClient meApi,
         OfflineStore offlineStore,
         PendingInviteLinkService pendingInviteLinks,
@@ -40,6 +43,7 @@ public partial class App : Application
         _services = services;
         _diagnostics = diagnostics;
         _auth = auth;
+        _apiSessionExpired = apiSessionExpired;
         _meApi = meApi;
         _offlineStore = offlineStore;
         _pendingInviteLinks = pendingInviteLinks;
@@ -70,6 +74,7 @@ public partial class App : Application
             _diagnostics.RecordCheckpoint("App theme service resolved");
 
             _shell = services.GetRequiredService<AppShell>();
+            _apiSessionExpired.SessionExpired += OnApiSessionExpired;
             _diagnostics.RecordCheckpoint("AppShell service resolved");
 
             // Apply stored preference once Application.Current and its resources exist.
@@ -108,6 +113,66 @@ public partial class App : Application
         {
             // Push is best-effort and must never prevent the family app from opening.
             _diagnostics.RecordException("Firebase push registration failed", ex);
+        }
+    }
+
+    private void OnApiSessionExpired()
+    {
+        MainThread.BeginInvokeOnMainThread(async () => await HandleApiSessionExpiredAsync());
+    }
+
+    private async Task HandleApiSessionExpiredAsync()
+    {
+        if (Interlocked.Exchange(ref _handlingApiSessionExpiry, 1) != 0)
+            return;
+
+        try
+        {
+            // A 401 from the FamilyOS API means the locally cached access token is
+            // no longer authoritative. Persist the lock intent before cleanup.
+            SetSignOutRequired(true);
+            _diagnostics.RecordCheckpoint("AUTH API session rejected; invalidating local session");
+            try
+            {
+                await _pushRegistration.StopAsync();
+            }
+            catch (Exception ex)
+            {
+                _diagnostics.RecordException("AUTH push cleanup failed after API session rejection", ex);
+            }
+
+            try
+            {
+                await _auth.InvalidateSessionAsync();
+            }
+            catch (Exception ex)
+            {
+                _diagnostics.RecordException("AUTH local session invalidation failed", ex);
+                if (_startupWindow is { } lockedWindow)
+                    await MainThread.InvokeOnMainThreadAsync(() => lockedWindow.Page = CreateUnlockPage(lockedWindow));
+                return;
+            }
+
+            _offlineStore.ClearScope();
+            _hasAuthenticatedSession = false;
+            _hasHousehold = false;
+            _requiresSubscription = false;
+            _shouldLockOnResume = false;
+            SetSignOutRequired(false);
+            _apiSessionExpired.Reset();
+
+            await MainThread.InvokeOnMainThreadAsync(async () =>
+            {
+                if (_onboarding is not null)
+                    await _onboarding.ResetForSignedOutAsync();
+                if (_startupWindow is { } window)
+                    window.Page = GetOnboardingPage();
+            });
+            _diagnostics.RecordCheckpoint("AUTH API rejected session cleared; returned to sign-in");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _handlingApiSessionExpiry, 0);
         }
     }
 
