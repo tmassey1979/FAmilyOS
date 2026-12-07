@@ -19,6 +19,7 @@ public sealed class AppUnlockPage : ContentPage
     private readonly Button _unlock = new() { Text = "Unlock FamilyOS", IsVisible = false };
     private readonly Button _signOut = new() { Text = "Sign out instead", IsVisible = true };
     private bool _attemptInProgress;
+    private bool _signOutOnly;
 
     public event EventHandler? Unlocked;
     public event EventHandler? SignOutRequested;
@@ -63,6 +64,7 @@ public sealed class AppUnlockPage : ContentPage
     {
         // Once the user has explicitly requested sign-out, a failed credential
         // removal must not offer a route back into the authenticated session.
+        _signOutOnly = true;
         _status.Text = "We couldn't safely sign out. FamilyOS will remain locked; retry sign out.";
         _unlock.IsVisible = false;
         _unlock.IsEnabled = false;
@@ -78,7 +80,7 @@ public sealed class AppUnlockPage : ContentPage
 
     private async Task AttemptUnlockAsync()
     {
-        if (_attemptInProgress)
+        if (_attemptInProgress || _signOutOnly)
             return;
 
         _attemptInProgress = true;
