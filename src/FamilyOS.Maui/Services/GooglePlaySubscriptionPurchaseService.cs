@@ -1,5 +1,6 @@
 #if ANDROID
 using FamilyOS.Domain.Billing;
+using Microsoft.Maui.ApplicationModel;
 using FamilyOS.Maui.Services.Api;
 using Plugin.InAppBilling;
 
