@@ -56,6 +56,10 @@ public sealed partial class TenantIsolationIntegrationTests
         });
         Assert.Equal(HttpStatusCode.OK, createCondition.StatusCode);
 
+        var conditionalApproval = await owner.PostAsJsonAsync(
+            $"/api/requests/{requestId:D}/approve", new { conditional = true });
+        Assert.Equal(HttpStatusCode.OK, conditionalApproval.StatusCode);
+
         Assert.Equal(HttpStatusCode.NotFound,
             (await other.GetAsync($"/api/requests/{requestId:D}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,
@@ -68,6 +72,20 @@ public sealed partial class TenantIsolationIntegrationTests
         using var hiddenConditions = JsonDocument.Parse(
             await (await other.GetAsync("/api/conditions/pending")).Content.ReadAsStringAsync());
         Assert.Empty(hiddenConditions.RootElement.EnumerateArray());
+
+        using var otherPulse = JsonDocument.Parse(
+            await (await other.GetAsync("/api/pulse")).Content.ReadAsStringAsync());
+        Assert.DoesNotContain(otherPulse.RootElement.GetProperty("conditions").EnumerateArray(),
+            item => item.GetProperty("name").GetString() == "Private approval condition");
+        Assert.DoesNotContain(otherPulse.RootElement.GetProperty("waitingBlockers").EnumerateArray(),
+            item => item.GetProperty("title").GetString() == "Private request details");
+
+        using var requesterPulse = JsonDocument.Parse(
+            await (await requester.GetAsync("/api/pulse")).Content.ReadAsStringAsync());
+        Assert.Contains(requesterPulse.RootElement.GetProperty("conditions").EnumerateArray(),
+            item => item.GetProperty("name").GetString() == "Private approval condition");
+        Assert.Contains(requesterPulse.RootElement.GetProperty("waitingBlockers").EnumerateArray(),
+            item => item.GetProperty("title").GetString() == "Private request details");
 
         Assert.Equal(HttpStatusCode.OK,
             (await requester.GetAsync($"/api/requests/{requestId:D}")).StatusCode);
