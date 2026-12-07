@@ -37,6 +37,7 @@ public sealed class OnboardingPage : ContentPage
     private Border? _createCard;
     private bool _signedIn;
     private bool _busy;
+    private bool _householdCreated;
     private FoButton? _busyButton;
     private InvitePreviewDto? _currentInvite;
     private SubscriptionPlan? _activePlan;
@@ -61,9 +62,9 @@ public sealed class OnboardingPage : ContentPage
         _signIn.Clicked += async (_, _) => await SignInAsync();
         _haveInvite.Clicked += (_, _) => ShowInviteStep();
         _createNew.Clicked += (_, _) => ShowCreateStep();
-        _continueToSubscription.Clicked += (_, _) => ShowSubscriptionStep();
+        _continueToSubscription.Clicked += async (_, _) => await CreateHouseholdAsync();
         _activateTestPlan.Clicked += async (_, _) => await ActivateTestPlanAsync();
-        _create.Clicked += async (_, _) => await CreateHouseholdAsync();
+        _create.Clicked += async (_, _) => await ContinueAfterSubscriptionAsync();
         _preview.Clicked += async (_, _) => await PreviewInviteAsync();
         _join.Clicked += async (_, _) => await JoinHouseholdAsync();
         _annualBilling.Toggled += (_, _) => UpdatePlanSummary();
@@ -232,17 +233,17 @@ public sealed class OnboardingPage : ContentPage
 
     private async Task ActivateTestPlanAsync()
     {
-        if (_busy || !_signedIn) return;
+        if (_busy || !_signedIn || !_householdCreated) return;
         SetBusy(true, "Activating local test plan…", _activateTestPlan);
         try
         {
             var plan = CurrentSelection();
             _activePlan = await _subscriptions.ActivateTestPlanAsync(plan);
             _diagnostics.RecordCheckpoint($"BILLING demo plan activated; annual={plan.IsAnnual}; location={plan.LocationEnabled}; finance={plan.FinanceEnabled}; no_store_purchase=true");
-            _status.Text = "Test plan saved on this device. No payment was made and no server entitlement was granted.";
+            _status.Text = "Local test plan saved after household creation. No payment was made and no server entitlement was granted.";
             _activateTestPlan.Title = "Update test plan — no charge";
-            _create.IsVisible = true;
-            _create.IsEnabled = true;
+            _create.Title = "Continue to FamilyOS (local test only)";
+            UpdateEnabledState();
         }
         catch (Exception ex)
         {
@@ -255,12 +256,24 @@ public sealed class OnboardingPage : ContentPage
         }
     }
 
+    private async Task ContinueAfterSubscriptionAsync()
+    {
+        if (_busy || !_signedIn || !_householdCreated) return;
+        if (_activePlan is null || await _subscriptions.GetCurrentPlanAsync() is null)
+        {
+            _status.Text = "A verified subscription is required before continuing. The local test plan is not a real purchase.";
+            return;
+        }
+
+        await FinishAsync("Your household is ready.");
+    }
+
     private async Task CreateHouseholdAsync()
     {
         if (_busy || !_signedIn) return;
-        if (_activePlan is null || await _subscriptions.GetCurrentPlanAsync() is null)
+        if (_householdCreated)
         {
-            _status.Text = "Activate your selected plan before creating the family.";
+            _status.Text = "This household has already been created. Complete subscription setup below.";
             return;
         }
         if (string.IsNullOrWhiteSpace(_familyName.Text))
@@ -288,8 +301,14 @@ public sealed class OnboardingPage : ContentPage
                 _displayName.Text,
                 _email.Text,
                 TimeZoneInfo.Local.Id);
-            _diagnostics.RecordCheckpoint("AUTH household creation API succeeded");
-            await FinishAsync("Your family is ready.");
+            _diagnostics.RecordCheckpoint("AUTH household creation API succeeded; subscription onboarding follows");
+            _householdCreated = true;
+            _create.Title = "Continue to FamilyOS";
+            _create.IsVisible = false;
+            _subscriptionCard!.IsVisible = true;
+            _createCard!.IsVisible = false;
+            _status.Text = "Your household has been created. Now choose and activate its subscription to unlock FamilyOS features.";
+            UpdateEnabledState();
         }
         catch (FamilyApiException ex)
         {
@@ -467,15 +486,9 @@ public sealed class OnboardingPage : ContentPage
 
     private void ShowSubscriptionStep()
     {
-        if (string.IsNullOrWhiteSpace(_familyName.Text))
-        {
-            _status.Text = "Enter a name for your family first.";
-            return;
-        }
-
-        _createCard!.IsVisible = false;
-        _subscriptionCard!.IsVisible = true;
-        _status.Text = "Now choose the FamilyOS subscription for your new family.";
+        _status.Text = _householdCreated
+            ? "Choose the subscription for your household."
+            : "Create your household before choosing a subscription.";
         UpdateEnabledState();
     }
 
@@ -508,8 +521,8 @@ public sealed class OnboardingPage : ContentPage
         _locationModule.IsEnabled = !_busy && _signedIn;
         _financeModule.IsEnabled = !_busy && _signedIn;
         _activateTestPlan.IsEnabled = !_busy && _signedIn;
-        _create.IsEnabled = !_busy && _signedIn && _activePlan is not null;
-        _create.IsVisible = _activePlan is not null;
+        _create.IsEnabled = !_busy && _signedIn && _householdCreated && _activePlan is not null;
+        _create.IsVisible = _householdCreated && _activePlan is not null;
         _preview.IsEnabled = !_busy;
         _join.IsEnabled = !_busy && _signedIn && _currentInvite?.IsOpen == true;
         if (_signInCard is not null && _signedIn) _signInCard.IsVisible = false;
