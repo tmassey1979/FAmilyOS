@@ -182,7 +182,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("GetRequiredModuleEntitlement(path)", middleware)
         self.assertIn('return "finance";', middleware)
         self.assertIn('return "location";', middleware)
-        self.assertIn("isRealtimeRequest || isAvatarRequest", middleware)
+        self.assertIn("if (!isApiRequest && !isRealtimeRequest && !isAvatarRequest)", middleware)
 
     def test_release_billing_gate_does_not_expose_household_context(self):
         program = (ROOT / "src/FamilyOS.Api/Program.cs").read_text(encoding="utf-8")
