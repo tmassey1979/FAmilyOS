@@ -40,7 +40,7 @@ The policies are a baseline, not a substitute for resource-specific authorizatio
 
 ## Regression coverage
 
-The database-backed API suite includes negative cross-household tests for tasks, calendar (including linked request references), recurring task assignees, finance, procurement, requests, meals/recipes (including parent-plan tenant consistency), notifications, invitations, check-ins, and location sharing. It also covers role changes, invite revocation, member deactivation, chat authorization, and device-token revocation.
+The database-backed API suite includes negative cross-household tests for tasks, calendar (including linked request references), recurring task assignees, finance, procurement (including inconsistent cross-household cart references), requests, meals/recipes (including parent-plan tenant consistency), notifications, invitations, check-ins, and location sharing. It also covers role changes, invite revocation, member deactivation, chat authorization, and device-token revocation.
 
 ## Remaining P0 gaps
 
