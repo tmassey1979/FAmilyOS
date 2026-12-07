@@ -101,13 +101,16 @@ public sealed class GooglePlayBillingController : ControllerBase
         var productSetting = _configuration.GetSection("Billing:GooglePlay:Products")
             .GetChildren()
             .FirstOrDefault(x => string.Equals(x.Key, lineItem.ProductId, StringComparison.Ordinal));
-        var entitlementKeys = productSetting?.Value?
-            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Distinct(StringComparer.Ordinal)
-            .ToArray() ?? [];
+        var entitlementKeys = SplitSetting(productSetting?["Entitlements"]);
+        var allowedBasePlans = SplitSetting(productSetting?["BasePlans"]);
+        var allowedOffers = SplitSetting(productSetting?["Offers"]);
         if (entitlementKeys.Length == 0
-            || entitlementKeys.Any(x => x.Length > 100 || !IsSafeEntitlementKey(x)))
-            return UnprocessableEntity(new { code = "unrecognized_product" });
+            || entitlementKeys.Any(x => x.Length > 100 || !IsSafeEntitlementKey(x))
+            || string.IsNullOrWhiteSpace(lineItem.BasePlanId)
+            || !allowedBasePlans.Contains(lineItem.BasePlanId, StringComparer.Ordinal)
+            || (!string.IsNullOrWhiteSpace(lineItem.OfferId)
+                && !allowedOffers.Contains(lineItem.OfferId, StringComparer.Ordinal)))
+            return UnprocessableEntity(new { code = "unrecognized_product_or_offer" });
 
         // The Android BillingClient must set obfuscatedAccountId to this stable,
         // non-reversible account binding when launching the purchase flow.
@@ -228,6 +231,11 @@ public sealed class GooglePlayBillingController : ControllerBase
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(userId.ToString("N")));
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
+
+    private static string[] SplitSetting(string? value)
+        => value?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray() ?? [];
 
     private static bool IsSafeEntitlementKey(string value)
         => value.Length > 0 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
