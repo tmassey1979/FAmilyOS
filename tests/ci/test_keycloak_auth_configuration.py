@@ -104,7 +104,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("_financeModule.IsToggled = false;", reset)
         self.assertIn("_activePlan = null;", demo)
         self.assertNotIn("Preferences.", demo)
-        self.assertEqual(2, app.count("await _onboarding.ResetForSignedOutAsync();"))
+        self.assertEqual(3, app.count("await _onboarding.ResetForSignedOutAsync();"))
 
     def test_expired_refresh_clears_tokens_without_launching_interactive_logout(self):
         auth = (ROOT / "src/FamilyOS.Maui/Services/KeycloakAuthService.cs").read_text(encoding="utf-8")
