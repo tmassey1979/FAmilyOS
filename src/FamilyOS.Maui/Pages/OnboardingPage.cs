@@ -152,7 +152,9 @@ public sealed class OnboardingPage : ContentPage
         try
         {
             _signedIn = !string.IsNullOrWhiteSpace(await _auth.GetAccessTokenAsync());
-            _activePlan = await _subscriptions.GetCurrentPlanAsync();
+            var account = _signedIn ? await _meApi.GetAsync() : null;
+            _householdCreated = account?.HasHousehold == true;
+            _activePlan = _householdCreated ? await _subscriptions.GetCurrentPlanAsync() : null;
             if (_activePlan is not null)
             {
                 _annualBilling.IsToggled = _activePlan.IsAnnual;
@@ -235,10 +237,16 @@ public sealed class OnboardingPage : ContentPage
             await _auth.SignInAsync();
             _signedIn = true;
             SessionAuthenticated?.Invoke(this, EventArgs.Empty);
-            _activePlan = await _subscriptions.GetCurrentPlanAsync();
-            _diagnostics.RecordCheckpoint("AUTH onboarding sign-in succeeded; UI state updated to signed_in=true");
+            var account = await _meApi.GetAsync();
+            _householdCreated = account.HasHousehold;
+            _activePlan = _householdCreated ? await _subscriptions.GetCurrentPlanAsync() : null;
+            _diagnostics.RecordCheckpoint("AUTH onboarding sign-in succeeded; household state reconciled");
             _status.Text = "You're signed in. Choose how you want to get started.";
-            if (_pendingInviteLinks.PendingInviteCode is { } inviteCode)
+            if (_householdCreated)
+            {
+                ShowSubscriptionRequired();
+            }
+            else if (_pendingInviteLinks.PendingInviteCode is { } inviteCode)
             {
                 SetPendingInviteCode(inviteCode);
                 ShowInviteStep();
