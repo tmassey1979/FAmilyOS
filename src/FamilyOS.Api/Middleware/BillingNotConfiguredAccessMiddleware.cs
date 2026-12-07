@@ -23,7 +23,7 @@ public sealed class BillingNotConfiguredAccessMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
-        if (HouseholdCreationBillingPolicy.CanCreateWithoutVerifiedBilling(_environment.EnvironmentName))
+        if (HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(_environment.EnvironmentName))
         {
             await _next(context);
             return;
