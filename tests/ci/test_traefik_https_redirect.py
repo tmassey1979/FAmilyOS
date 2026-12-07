@@ -31,8 +31,8 @@ class TraefikHttpsRedirectTests(unittest.TestCase):
     def test_public_api_router_hides_metrics_and_detailed_readiness(self):
         routes = ROUTES.read_text(encoding="utf-8")
         section = section_for(routes, "familyos-api-private-endpoints")
-        self.assertIn("Path(`/metrics`)", section)
-        self.assertIn("Path(`/health/ready`)", section)
+        self.assertIn("PathPrefix(`/metrics`)", section)
+        self.assertIn("PathPrefix(`/health/ready`)", section)
         self.assertIn("priority: 100", section)
         self.assertIn("hide-internal-api-endpoints@file", section)
 
