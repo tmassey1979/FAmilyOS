@@ -4,8 +4,12 @@ using Xunit;
 
 namespace FamilyOS.Api.Tests.Integration;
 
-public sealed partial class TenantIsolationIntegrationTests
+public sealed class ClientLogIngestionTests : IClassFixture<FamilyOsApiFactory>
 {
+    private readonly FamilyOsApiFactory _factory;
+
+    public ClientLogIngestionTests(FamilyOsApiFactory factory) => _factory = factory;
+
     [Fact]
     public async Task Anonymous_client_log_ingestion_uses_the_dedicated_per_ip_limit()
     {
