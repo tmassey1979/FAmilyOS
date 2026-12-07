@@ -76,8 +76,19 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
             return Failed("Google Play billing is not configured on the FamilyOS server yet.");
         }
 
-        if (!await _billing.ConnectAsync(ct))
+        try
+        {
+            if (!await _billing.ConnectAsync(ct))
+                return Failed("Google Play Billing is unavailable on this device.");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
             return Failed("Google Play Billing is unavailable on this device.");
+        }
 
         try
         {
@@ -219,8 +230,19 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
             return Failed("Google Play billing is not configured on the FamilyOS server yet.");
         }
 
-        if (!await _billing.ConnectAsync(ct))
+        try
+        {
+            if (!await _billing.ConnectAsync(ct))
+                return Failed("Google Play Billing is unavailable on this device.");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
             return Failed("Google Play Billing is unavailable on this device.");
+        }
 
         try
         {
