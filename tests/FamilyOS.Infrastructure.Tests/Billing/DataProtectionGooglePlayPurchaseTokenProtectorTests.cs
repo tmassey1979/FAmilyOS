@@ -21,7 +21,7 @@ public sealed class DataProtectionGooglePlayPurchaseTokenProtectorTests : IDispo
         var encrypted = protector.Protect(token);
 
         Assert.NotEmpty(encrypted);
-        Assert.DoesNotContain(Encoding.UTF8.GetBytes(token), encrypted);
+        Assert.DoesNotContain(token, Encoding.UTF8.GetString(encrypted), StringComparison.Ordinal);
         Assert.Equal(token, protector.Unprotect(encrypted));
     }
 
