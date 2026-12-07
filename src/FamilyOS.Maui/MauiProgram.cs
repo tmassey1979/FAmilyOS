@@ -89,8 +89,12 @@ public static class MauiProgram
         builder.Services.AddSingleton<CalendarApiClient>();
         builder.Services.AddTransient<CalendarPage>();
         builder.Services.AddSingleton<OnboardingApiClient>();
-        // Demo-only provider behind a purchase abstraction; replace with Google Play Billing later.
+#if DEBUG
         builder.Services.AddSingleton<ISubscriptionPurchaseService, DemoSubscriptionPurchaseService>();
+#else
+        // Release builds fail closed until real Play purchase verification is configured.
+        builder.Services.AddSingleton<ISubscriptionPurchaseService, BillingNotConfiguredSubscriptionPurchaseService>();
+#endif
         builder.Services.AddTransient<OnboardingPage>();
         builder.Services.AddSingleton<IOfflinePreferences, MauiOfflinePreferences>();
         builder.Services.AddSingleton<IOfflineKeyStore, MauiOfflineKeyStore>();
