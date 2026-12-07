@@ -304,7 +304,7 @@ public sealed class GooglePlayBillingController : ControllerBase
             .ToArray() ?? [];
 
     private static bool IsSafeEntitlementKey(string value)
-        => value.Length > 0 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
+        => value is "core" or "location" or "finance";
 }
 
 public sealed record VerifyGooglePlayPurchaseBody(string PurchaseToken);
