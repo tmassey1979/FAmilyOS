@@ -51,13 +51,58 @@ public sealed class BillingNotConfiguredAccessMiddleware
             && path.StartsWithSegments("/api/invites", out var inviteRemainder)
             && !string.IsNullOrWhiteSpace(inviteRemainder.Value)
             && !inviteRemainder.Value.Trim('/').Contains("/", StringComparison.Ordinal);
-        var isInviteAcceptance = HttpMethods.IsPost(context.Request.Method)
-            && IsInviteAcceptancePath(path);
+        var inviteAcceptanceCode = HttpMethods.IsPost(context.Request.Method)
+            ? GetInviteAcceptanceCode(path)
+            : null;
+        var isInviteAcceptance = inviteAcceptanceCode is not null;
+
+        // Invite acceptance happens before the invitee has household membership.
+        // Validate the target household's Core entitlement here rather than requiring
+        // the invitee's current user context to already contain a FamilyId.
+        if (isInviteAcceptance)
+        {
+            if (context.User.Identity?.IsAuthenticated != true)
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                await context.Response.WriteAsJsonAsync(new { code = "authentication_required" }, context.RequestAborted);
+                return;
+            }
+
+            var normalizedInviteCode = inviteAcceptanceCode!.Trim().ToUpperInvariant().Replace(" ", "");
+            var invite = await db.FamilyInvites
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Code == normalizedInviteCode, context.RequestAborted);
+            if (invite is not null && invite.IsOpen)
+            {
+                var now = DateTime.UtcNow;
+                var targetHouseholdHasCore = await db.FamilyEntitlements
+                    .AsNoTracking()
+                    .AnyAsync(x => x.FamilyId == invite.FamilyId
+                        && x.EntitlementKey == "core"
+                        && x.Status == "Active"
+                        && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= now)
+                        && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > now), context.RequestAborted);
+
+                if (!targetHouseholdHasCore)
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await context.Response.WriteAsJsonAsync(new
+                    {
+                        code = "core_subscription_required",
+                        detail = "This household needs an active, server-verified Core subscription before new members can join."
+                    }, context.RequestAborted);
+                    return;
+                }
+            }
+
+            await _next(context);
+            return;
+        }
 
         // These endpoints are required to create the household shell and complete
         // the purchase that unlocks it. Their own endpoint authorization remains active.
         if (isIdentityBootstrap || isHouseholdCreation || isPurchaseVerification
-            || isClientLogIngestion || isGoogleCalendarOAuthCallback || isInvitePreview || isInviteAcceptance)
+            || isClientLogIngestion || isGoogleCalendarOAuthCallback || isInvitePreview)
         {
             await _next(context);
             return;
@@ -130,14 +175,16 @@ public sealed class BillingNotConfiguredAccessMiddleware
         await _next(context);
     }
 
-    private static bool IsInviteAcceptancePath(PathString path)
+    private static string? GetInviteAcceptanceCode(PathString path)
     {
         if (!path.StartsWithSegments("/api/invites", out var remainder))
-            return false;
+            return null;
 
         var segments = remainder.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries);
         return segments is { Length: 2 }
-            && string.Equals(segments[1], "accept", StringComparison.OrdinalIgnoreCase);
+            && string.Equals(segments[1], "accept", StringComparison.OrdinalIgnoreCase)
+                ? segments[0]
+                : null;
     }
 
     private static string? GetRequiredModuleEntitlement(PathString path)
