@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using FamilyOS.Api.Billing;
 using FamilyOS.Application.Interfaces;
 using FamilyOS.Domain.Billing;
@@ -80,6 +81,12 @@ public sealed class GooglePlayBillingController : ControllerBase
         }
         catch (InvalidOperationException)
         {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { code = "billing_not_configured" });
+        }
+        catch (Exception exception) when (exception is JsonException or CryptographicException or ArgumentException)
+        {
+            // Configuration/credential parsing failures are deliberately opaque to clients.
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
                 new { code = "billing_not_configured" });
         }
