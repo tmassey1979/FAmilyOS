@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Start Keycloak, then optionally apply realm SMTP from env (Resend / SES).
+# Start Keycloak as PID 1 child, wait until HTTP is up, apply realm SMTP from env
+# (Resend / SES), then wait on Keycloak so signals reach it.
 # Secrets stay in runtime env (Portainer / compose) — never baked into the image.
 set -euo pipefail
 
@@ -23,7 +24,8 @@ wait_for_http() {
   local i
   for i in $(seq 1 90); do
     if (echo >"/dev/tcp/127.0.0.1/${KC_PORT}") >/dev/null 2>&1; then
-      sleep 3
+      # Give management/admin a moment after the port opens
+      sleep 5
       return 0
     fi
     sleep 2
@@ -77,10 +79,19 @@ apply_smtp() {
   fi
 }
 
-apply_smtp &
-
 if [ "$#" -eq 0 ]; then
   set -- start --import-realm --hostname-strict=false
 fi
 
-exec "${KC_HOME}/bin/kc.sh" "$@"
+# Run Keycloak in the background so we can apply SMTP after it is up,
+# then wait on it (keeps signals and exit codes correct).
+"${KC_HOME}/bin/kc.sh" "$@" &
+KC_PID=$!
+
+# If Keycloak exits early, surface that
+trap 'kill -TERM $KC_PID 2>/dev/null; wait $KC_PID; exit $?' TERM INT
+
+apply_smtp
+
+wait "$KC_PID"
+exit $?
