@@ -20,7 +20,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton<NotificationPushInterceptor>();
+        services.AddScoped<NotificationPushInterceptor>();
         services.AddSingleton<DomainEventDispatchInterceptor>();
 
         services.AddDbContext<FamilyOsDbContext>((sp, options) =>
