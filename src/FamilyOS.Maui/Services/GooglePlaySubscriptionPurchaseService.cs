@@ -61,8 +61,9 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         CancellationToken ct = default)
     {
         var account = await _me.GetAsync(ct);
-        if (!account.HasHousehold || account.UserId is not { } userId)
+        if (!account.HasHousehold || !account.UserId.HasValue)
             return Failed("Create or join a household before purchasing a subscription.");
+        var userId = account.UserId.Value;
 
         GooglePlayBillingCatalogDto catalog;
         try
@@ -179,8 +180,9 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
     public async Task<SubscriptionPurchaseResult> RestoreAsync(CancellationToken ct = default)
     {
         var account = await _me.GetAsync(ct);
-        if (!account.HasHousehold || account.UserId is not { } userId)
+        if (!account.HasHousehold || !account.UserId.HasValue)
             return Failed("Create or join a household before restoring a subscription.");
+        var userId = account.UserId.Value;
 
         GooglePlayBillingCatalogDto catalog;
         try
