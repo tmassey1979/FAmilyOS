@@ -219,7 +219,7 @@ try
     app.MapGet("/api/me", async (ICurrentUserService current, IHostEnvironment environment, CancellationToken ct) =>
     {
         await current.EnsureLoadedAsync(ct);
-        var householdAccessAvailable = HouseholdCreationBillingPolicy.CanCreateWithoutVerifiedBilling(environment.EnvironmentName);
+        var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environment.EnvironmentName);
         return Results.Ok(new
         {
             current.ExternalIdentityId,
