@@ -56,6 +56,34 @@ public sealed class GooglePlayPurchaseTokenProtectionRegistrationTests
         Assert.Contains("mounted persistently", exception.Message, StringComparison.Ordinal);
     }
     [Fact]
+    public void Enabled_configuration_requires_certificate_password_from_secret_store()
+    {
+        var services = new ServiceCollection();
+        var keyRing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(keyRing);
+
+        try
+        {
+            var values = new Dictionary<string, string?>
+            {
+                ["Billing:DataProtection:Enabled"] = "true",
+                ["Billing:DataProtection:KeyRingPath"] = keyRing,
+                ["Billing:DataProtection:CertificatePath"] = Path.Combine(keyRing, "billing.pfx")
+            };
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+
+            var exception = Assert.Throws<InvalidOperationException>(() =>
+                services.AddGooglePlayPurchaseTokenProtection(configuration));
+
+            Assert.Contains("CertificatePassword", exception.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(keyRing, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Protected_tokens_can_be_decrypted_by_a_new_provider_using_the_same_persistent_key_ring()
     {
         const string password = "test-only-pfx-password";
