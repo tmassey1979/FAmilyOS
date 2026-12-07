@@ -45,7 +45,7 @@ Do not create a household and show paid modules as active while purchase verific
 
 ## Current release safety gate
 
-Until the server-side Google Play verifier and persisted entitlement service are implemented, `POST /api/family` is deliberately unavailable outside the Development environment and returns HTTP 503 with code `billing_not_configured`. This is a server-side safeguard: a modified Release APK, local Debug plan preference, or forged client callback cannot bypass it. Development remains available for local work and integration tests. Do not enable production household creation by setting a permissive environment variable; replace this gate only with verified entitlement enforcement.
+Until the server-side Google Play verifier and persisted entitlement service are implemented, non-Development environments fail closed for household access. `BillingNotConfiguredAccessMiddleware` returns HTTP 503 with code `billing_not_configured` for `/api/*` except the authenticated `GET /api/me` identity/bootstrap endpoint, and also blocks realtime `/hubs/*` and `/avatars/*`. This protects existing households as well as new household creation; the `POST /api/family` controller has an additional defense-in-depth guard. Development remains available for local work and integration tests. Do not enable production household access by setting a permissive environment variable; replace this gate only with verified Core entitlement enforcement across API, realtime and private media.
 
 ## Settings and family reset
 
