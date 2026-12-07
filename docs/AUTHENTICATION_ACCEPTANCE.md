@@ -34,6 +34,8 @@ Until verified Google Play entitlements are implemented, run these against a non
 - [ ] Previously cached household and finance data are not exposed after a gated startup.
 - [ ] `GET /api/me` reports only `HasHousehold` and `HasCoreEntitlement` flags while withholding household/member identifiers.
 - [ ] If the app is killed after household creation but before purchase, the next launch resumes the subscription screen instead of offering duplicate household creation.
+- [ ] If the household-create request times out after the server commits, the app reconciles through authenticated `/api/me` and resumes subscription setup rather than sending a second create request.
+- [ ] If reconciliation is unavailable, the app does not assume creation succeeded; it explains that the result is unconfirmed and allows a safe retry after connectivity returns.
 - [ ] Authenticated `POST /api/family` creates the household shell before subscription signup.
 - [ ] After household creation, onboarding presents subscription selection; no paid feature is unlocked by household creation alone.
 - [ ] All other `/api/*` requests return HTTP 503 with code `billing_not_configured`.
@@ -43,6 +45,13 @@ Until verified Google Play entitlements are implemented, run these against a non
 
 ## Google Play sandbox — blocked on Play Console setup
 Do not attempt to mark these complete until exact product/base-plan/offer IDs, package name and least-privilege Developer API access have been supplied and validated.
+
+### Avoiding charges during repeated tests
+- Use Google Play license testers with the Play Billing test payment methods for end-to-end purchase, renewal, cancellation and failure scenarios. These test purchases are designed not to charge the tester's real payment method.
+- Keep sandbox/test products and production products clearly separated. Never grant production entitlement from a Debug-only simulator or a client-side test flag.
+- Do not lower the live Core subscription to $0.01 for testing. Google Play controls supported price points by market and currency, and a token one-cent production price would risk real customers receiving that price if the wrong track or product were published.
+- If a separate internal test SKU is ever needed, use a Google Play-supported test price only in an internal testing configuration, verify its product/base-plan IDs and release-track isolation, and exclude it from production entitlement mapping.
+- Prefer license-tester purchases over a one-cent real transaction: they exercise the actual Play Billing flow without repeatedly paying the subscription price.
 - [ ] Core monthly and annual purchase and 30-day trial eligibility.
 - [ ] Location, Finance and combined bundle add-on purchase.
 - [ ] Pending purchase remains unentitled until Google reports payment complete.
