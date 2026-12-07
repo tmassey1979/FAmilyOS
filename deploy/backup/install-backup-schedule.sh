@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-fail() { printf '[familyos-backup-install] ERROR: %s\\n' "$*" >&2; exit 1; }
+fail() { printf '[familyos-backup-install] ERROR: %s\n' "$*" >&2; exit 1; }
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ENV_FILE="$ROOT_DIR/deploy/familyos/.env"
 KEY_FILE="/etc/familyos/backup.agekey"
@@ -24,7 +24,7 @@ read_env_value() {
   line="$(grep -m1 -E "^[[:space:]]*${name}=" "$ENV_FILE" || true)"
   [[ -n "$line" ]] || return 1
   value="${line#*=}"
-  value="${value%$'\\r'}"
+  value="${value%$'\r'}"
   case "$value" in
     \"*\") value="${value:1:${#value}-2}" ;;
     \'*\') value="${value:1:${#value}-2}" ;;
@@ -79,5 +79,5 @@ chmod 0644 "$SERVICE_FILE" "$TIMER_FILE"
 systemctl daemon-reload
 systemctl start familyos-backup.service
 systemctl enable --now familyos-backup.timer
-printf '[familyos-backup-install] Daily backup timer enabled.\\n'
+printf '[familyos-backup-install] Daily backup timer enabled.\n'
 systemctl status familyos-backup.timer --no-pager
