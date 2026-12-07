@@ -139,3 +139,7 @@ Campaign administration must be restricted to authorized operators, audited, rat
 
 Implementation is tracked in #175 and depends on the verified billing catalogue, purchase verification and entitlement lifecycle in #17. It will plug into the post-household subscription step in PR #174; it must not delay or weaken the current authentication/onboarding release gate. Keep existing public prices unchanged unless the owner explicitly approves a commercial change. Use Google Play license testers/test payment methods for testing; never create a $0.01 production subscription to avoid test charges.
 
+
+
+The Debug-only demo provider displays a $0.01 placeholder total and never calls Google Play or grants a server entitlement. Release builds ignore this demo amount and use the localized store price returned by Google Play.
+
