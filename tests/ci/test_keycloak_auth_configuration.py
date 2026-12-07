@@ -92,7 +92,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
     def test_release_billing_gate_does_not_expose_household_context(self):
         program = (ROOT / "src/FamilyOS.Api/Program.cs").read_text(encoding="utf-8")
 
-        self.assertIn("var householdAccessAvailable = HouseholdCreationBillingPolicy.CanCreateWithoutVerifiedBilling", program)
+        self.assertIn("var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement", program)
         self.assertIn("FamilyId = householdAccessAvailable ? current.FamilyId : null", program)
         self.assertIn("MemberId = householdAccessAvailable ? current.MemberId : null", program)
         self.assertIn("Role = householdAccessAvailable ? current.Role?.ToString() : null", program)
