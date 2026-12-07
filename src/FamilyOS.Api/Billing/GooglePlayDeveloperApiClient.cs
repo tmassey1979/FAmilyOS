@@ -128,9 +128,6 @@ public sealed class GooglePlayDeveloperApiClient : IGooglePlayDeveloperApiClient
 
     private async Task<string> GetAccessTokenAsync(CancellationToken ct)
     {
-        if (_accessToken is not null && _accessTokenExpiresAt > DateTimeOffset.UtcNow.AddMinutes(1))
-            return _accessToken;
-
         await _tokenLock.WaitAsync(ct);
         try
         {
