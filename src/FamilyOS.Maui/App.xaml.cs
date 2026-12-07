@@ -318,14 +318,19 @@ public partial class App : Application
                 catch (Exception ex)
                 {
                     _diagnostics.RecordException("STARTUP local sign-out failed", ex);
+                    await MainThread.InvokeOnMainThreadAsync(() =>
+                    {
+                        status.Text = "We couldn't safely sign out. FamilyOS remains locked. Please try again.";
+                        signIn.Text = "Retry sign out";
+                        signIn.IsEnabled = true;
+                    });
+                    return;
                 }
-                finally
-                {
-                    _offlineStore.ClearScope();
-                    _hasAuthenticatedSession = false;
-                    _hasHousehold = false;
-                    _shouldLockOnResume = false;
-                }
+
+                _offlineStore.ClearScope();
+                _hasAuthenticatedSession = false;
+                _hasHousehold = false;
+                _shouldLockOnResume = false;
                 await MainThread.InvokeOnMainThreadAsync(() =>
                 {
                     _onboarding?.ResetForSignedOut();
