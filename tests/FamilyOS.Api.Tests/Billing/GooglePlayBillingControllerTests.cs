@@ -5,6 +5,7 @@ using FamilyOS.Api.Billing;
 using FamilyOS.Application.Interfaces;
 using FamilyOS.Domain.Common;
 using FamilyOS.Domain.Billing;
+using FamilyOS.Domain.Family;
 using FamilyOS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -67,10 +68,14 @@ public sealed class GooglePlayBillingControllerTests
             new DbContextOptionsBuilder<FamilyOsDbContext>()
                 .UseInMemoryDatabase(Guid.NewGuid().ToString())
                 .Options);
+        var user = User.Create("trial-user", "trial-user@example.com", "Trial", "User");
+        var family = Family.Create("Trial Household");
+        db.Users.Add(user);
+        db.Families.Add(family);
         db.GooglePlayPurchaseRecords.Add(new GooglePlayPurchaseRecord
         {
-            UserId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
-            FamilyId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+            UserId = user.Id,
+            FamilyId = family.Id,
             PurchaseTokenHash = "existing-trial-token-hash",
             EncryptedPurchaseToken = [1, 2, 3],
             ProductId = "test_core_product",
@@ -79,7 +84,8 @@ public sealed class GooglePlayBillingControllerTests
             PurchaseState = "SUBSCRIPTION_STATE_EXPIRED"
         });
         await db.SaveChangesAsync();
-        var controller = CreateController(FamilyRole.Owner, CreateBillingConfiguration(), db);
+        var controller = CreateController(
+            FamilyRole.Owner, CreateBillingConfiguration(), db, user.Id, family.Id);
 
         var result = await controller.GetGooglePlayCatalog(CancellationToken.None);
 
@@ -132,7 +138,9 @@ public sealed class GooglePlayBillingControllerTests
     private static GooglePlayBillingController CreateController(
         FamilyRole role,
         Dictionary<string, string?> settings,
-        FamilyOsDbContext? db = null)
+        FamilyOsDbContext? db = null,
+        Guid? userId = null,
+        Guid? familyId = null)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         db ??= new FamilyOsDbContext(
@@ -141,7 +149,7 @@ public sealed class GooglePlayBillingControllerTests
                 .Options);
         return new GooglePlayBillingController(
             db,
-            new TestCurrentUserService(role),
+            new TestCurrentUserService(role, userId, familyId),
             new TestGooglePlayDeveloperApiClient(),
             configuration,
             NullLogger<GooglePlayBillingController>.Instance,
@@ -162,13 +170,24 @@ public sealed class GooglePlayBillingControllerTests
         ["Billing:GooglePlay:Products:test_core_product:TrialOfferId"] = "core-trial"
     };
 
-    private sealed class TestCurrentUserService(FamilyRole role) : ICurrentUserService
+    private sealed class TestCurrentUserService : ICurrentUserService
     {
+        private readonly Guid _userId;
+        private readonly Guid _familyId;
+        private readonly FamilyRole _role;
+
+        public TestCurrentUserService(FamilyRole role, Guid? userId = null, Guid? familyId = null)
+        {
+            _role = role;
+            _userId = userId ?? Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+            _familyId = familyId ?? Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        }
+
         public string? ExternalIdentityId => "test-user";
-        public Guid? UserId => Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-        public Guid? FamilyId => Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        public Guid? UserId => _userId;
+        public Guid? FamilyId => _familyId;
         public Guid? MemberId => Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
-        public FamilyRole? Role => role;
+        public FamilyRole? Role => _role;
         public bool IsAuthenticated => true;
         public Task EnsureLoadedAsync(CancellationToken ct = default) => Task.CompletedTask;
         public Task<(Guid FamilyId, Guid MemberId, FamilyRole Role)> RequireFamilyAsync(CancellationToken ct = default)
