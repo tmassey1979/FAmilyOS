@@ -73,3 +73,21 @@ public sealed class DemoSubscriptionPurchaseService : ISubscriptionPurchaseServi
         return Task.CompletedTask;
     }
 }
+
+
+/// <summary>
+/// Fail-closed production placeholder. Until Play Console products and server-side
+/// purchase verification are configured, release builds must never simulate a paid plan.
+/// </summary>
+public sealed class BillingNotConfiguredSubscriptionPurchaseService : ISubscriptionPurchaseService
+{
+    public Task<SubscriptionPlan?> GetCurrentPlanAsync(CancellationToken ct = default)
+        => Task.FromResult<SubscriptionPlan?>(null);
+
+    public Task<SubscriptionPlan> ActivateTestPlanAsync(SubscriptionPlan plan, CancellationToken ct = default)
+        => throw new InvalidOperationException(
+            "Google Play Billing is not configured. A verified store purchase is required.");
+
+    public Task ClearTestPlanAsync(CancellationToken ct = default)
+        => Task.CompletedTask;
+}
