@@ -157,7 +157,10 @@ if ! apply_smtp; then
 fi
 
 if ! apply_auth_security_defaults; then
-  echo "entrypoint: WARNING: verify realm MFA and mobile-client grant settings before production use"
+  echo "entrypoint: FATAL: refusing to run Keycloak with unverified FamilyOS authentication security defaults"
+  kill -TERM "$KC_PID" 2>/dev/null || true
+  wait "$KC_PID" || true
+  exit 1
 fi
 
 wait "$KC_PID"
