@@ -41,7 +41,7 @@ public sealed class FamilyApiClient
     public Task ResetFamilyAsync(string confirmation, CancellationToken ct = default)
         => SendNoContentAsync(HttpMethod.Post, "api/family/reset", JsonContent.Create(new { confirmation }, options: JsonOptions), ct);
 
-    public Task UpdateHouseholdAsync(string? name, string? timeZone, string? currency, CancellationToken ct = default)
+    public Task UpdateHouseholdAsync(string name, string? timeZone, string? currency, CancellationToken ct = default)
         => SendNoContentAsync(HttpMethod.Put, "api/family", JsonContent.Create(new { name, timeZone, currency }, options: JsonOptions), ct);
 
     public Task UpdateMemberRoleAsync(Guid memberId, string role, CancellationToken ct = default)
