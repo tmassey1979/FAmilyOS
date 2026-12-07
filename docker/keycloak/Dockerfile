@@ -4,7 +4,7 @@
 FROM quay.io/keycloak/keycloak:26.0
 
 # Bump when realm JSON or entrypoint changes so GHCR gets a new layer
-ARG REALM_REV=5
+ARG REALM_REV=6
 
 USER root
 COPY realm-export.json /opt/keycloak/data/import/realm-export.json
