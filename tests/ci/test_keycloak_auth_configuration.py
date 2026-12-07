@@ -89,6 +89,20 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("STARTUP sign-out intent restored; skipping household context", app)
         self.assertIn('signIn.Text = _signOutRequired ? "Retry sign out" : "Return to sign in";', app)
 
+    def test_sign_out_resets_household_onboarding_and_clears_debug_plan(self):
+        onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
+        purchase = (ROOT / "src/FamilyOS.Maui/Services/SubscriptionPurchaseService.cs").read_text(encoding="utf-8")
+        app = (ROOT / "src/FamilyOS.Maui/App.xaml.cs").read_text(encoding="utf-8")
+
+        reset = onboarding.split("public async Task ResetForSignedOutAsync()", 1)[1].split("private async Task SignInAsync()", 1)[0]
+        demo = purchase.split("public sealed class DemoSubscriptionPurchaseService", 1)[1].split("public sealed class BillingNotConfiguredSubscriptionPurchaseService", 1)[0]
+
+        self.assertIn("await _subscriptions.ClearTestPlanAsync();", reset)
+        self.assertIn("_householdCreated = false;", reset)
+        self.assertIn("_activePlan = null;", demo)
+        self.assertNotIn("Preferences.", demo)
+        self.assertEqual(2, app.count("await _onboarding.ResetForSignedOutAsync();"))
+
     def test_household_without_entitlement_resumes_subscription_screen(self):
         program = (ROOT / "src/FamilyOS.Api/Program.cs").read_text(encoding="utf-8")
         app = (ROOT / "src/FamilyOS.Maui/App.xaml.cs").read_text(encoding="utf-8")
