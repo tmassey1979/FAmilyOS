@@ -54,7 +54,8 @@ public sealed class BillingNotConfiguredAccessMiddleware
 
         // These endpoints are required to create the household shell and complete
         // the purchase that unlocks it. Their own endpoint authorization remains active.
-        if (isIdentityBootstrap || isHouseholdCreation || isPurchaseVerification\n            || isClientLogIngestion || isGoogleCalendarOAuthCallback || isInvitePreview)
+        if (isIdentityBootstrap || isHouseholdCreation || isPurchaseVerification
+            || isClientLogIngestion || isGoogleCalendarOAuthCallback || isInvitePreview)
         {
             await _next(context);
             return;
