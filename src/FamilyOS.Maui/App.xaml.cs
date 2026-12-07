@@ -1,6 +1,7 @@
 using FamilyOS.Maui.Pages;
 using FamilyOS.Maui.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Maui.Storage;
 using FamilyOS.Maui.Services.Offline;
 
 namespace FamilyOS.Maui;
@@ -23,6 +24,7 @@ public partial class App : Application
     private bool _hasHousehold;
     private bool _shouldLockOnResume;
     private bool _signOutRequired;
+    private const string SignOutRequiredPreferenceKey = "familyos.auth.signout-required";
 
     public App(
         IServiceProvider services,
@@ -50,6 +52,17 @@ public partial class App : Application
             // control whose XAML uses StaticResource. Resolve Shell and onboarding
             // lazily, after InitializeComponent has loaded App.xaml.
             InitializeComponent();
+            try
+            {
+                _signOutRequired = Preferences.Default.Get(SignOutRequiredPreferenceKey, false);
+            }
+            catch (Exception ex)
+            {
+                // If the sign-out intent cannot be read, fail closed rather than
+                // reopening a session that may have an incomplete sign-out.
+                _signOutRequired = true;
+                _diagnostics.RecordException("APP_LOCK sign-out intent restore failed", ex);
+            }
             _diagnostics.RecordCheckpoint("App.InitializeComponent completed");
 
             _theme = services.GetRequiredService<IThemeService>();
@@ -66,6 +79,21 @@ public partial class App : Application
         {
             _diagnostics.RecordException("App initialization failed", ex);
             throw;
+        }
+    }
+
+    private void SetSignOutRequired(bool required)
+    {
+        _signOutRequired = required;
+        try
+        {
+            Preferences.Default.Set(SignOutRequiredPreferenceKey, required);
+        }
+        catch (Exception ex)
+        {
+            // The in-memory gate still applies for this process. If persistence is
+            // unavailable, startup also fails closed when it cannot read the marker.
+            _diagnostics.RecordException("APP_LOCK sign-out intent persistence failed", ex);
         }
     }
 
@@ -91,6 +119,7 @@ public partial class App : Application
         _onboarding.SetPendingInviteCode(_pendingInviteLinks.PendingInviteCode);
         _onboarding.SessionAuthenticated += (_, _) =>
         {
+            SetSignOutRequired(false);
             _hasAuthenticatedSession = true;
             _hasHousehold = false;
             _shouldLockOnResume = false;
@@ -136,6 +165,9 @@ public partial class App : Application
         });
         page.SignOutRequested += async (_, _) =>
         {
+            // Persist intent before any asynchronous cleanup so process death cannot
+            // turn a requested sign-out into a normal biometric unlock on next launch.
+            SetSignOutRequired(true);
             try
             {
                 await _pushRegistration.StopAsync();
@@ -154,7 +186,7 @@ public partial class App : Application
             catch (Exception ex)
             {
                 _diagnostics.RecordException("APP_LOCK local sign-out failed", ex);
-                _signOutRequired = true;
+                SetSignOutRequired(true);
                 await MainThread.InvokeOnMainThreadAsync(page.ShowSignOutFailure);
                 return;
             }
@@ -163,7 +195,7 @@ public partial class App : Application
             _hasAuthenticatedSession = false;
             _hasHousehold = false;
             _shouldLockOnResume = false;
-            _signOutRequired = false;
+            SetSignOutRequired(false);
 
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
@@ -240,6 +272,8 @@ public partial class App : Application
 
                     var token = await _auth.GetAccessTokenAsync();
                     var hasSession = !string.IsNullOrWhiteSpace(token);
+                    if (!hasSession && _signOutRequired)
+                        SetSignOutRequired(false);
                     MeDto? me = null;
 
                     if (hasSession)
@@ -284,6 +318,7 @@ public partial class App : Application
                         status.Text = "We couldn't verify your account or household. Check your connection and try again.";
                         retry.IsVisible = true;
                         retry.IsEnabled = true;
+                        signIn.Text = _signOutRequired ? "Retry sign out" : "Return to sign in";
                         signIn.IsVisible = true;
                     });
                 }
@@ -307,6 +342,7 @@ public partial class App : Application
             retry.Clicked += async (_, _) => await RouteFromStartupAsync();
             signIn.Clicked += async (_, _) =>
             {
+                SetSignOutRequired(true);
                 signIn.IsEnabled = false;
                 try
                 {
@@ -325,7 +361,7 @@ public partial class App : Application
                 catch (Exception ex)
                 {
                     _diagnostics.RecordException("STARTUP local sign-out failed", ex);
-                    _signOutRequired = true;
+                    SetSignOutRequired(true);
                     await MainThread.InvokeOnMainThreadAsync(() =>
                     {
                         status.Text = "We couldn't safely sign out. FamilyOS remains locked. Please try again.";
@@ -339,7 +375,7 @@ public partial class App : Application
                 _hasAuthenticatedSession = false;
                 _hasHousehold = false;
                 _shouldLockOnResume = false;
-                _signOutRequired = false;
+                SetSignOutRequired(false);
                 await MainThread.InvokeOnMainThreadAsync(() =>
                 {
                     _onboarding?.ResetForSignedOut();
