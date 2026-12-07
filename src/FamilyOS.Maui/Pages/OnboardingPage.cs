@@ -8,6 +8,7 @@ public sealed class OnboardingPage : ContentPage
 {
     private readonly IAuthSessionService _auth;
     private readonly OnboardingApiClient _api;
+    private readonly MeApiClient _meApi;
     private readonly StartupDiagnosticsService _diagnostics;
     private readonly ISubscriptionPurchaseService _subscriptions;
     private readonly PendingInviteLinkService _pendingInviteLinks;
@@ -48,12 +49,14 @@ public sealed class OnboardingPage : ContentPage
     public OnboardingPage(
         IAuthSessionService auth,
         OnboardingApiClient api,
+        MeApiClient meApi,
         StartupDiagnosticsService diagnostics,
         ISubscriptionPurchaseService subscriptions,
         PendingInviteLinkService pendingInviteLinks)
     {
         _auth = auth;
         _api = api;
+        _meApi = meApi;
         _diagnostics = diagnostics;
         _subscriptions = subscriptions;
         _pendingInviteLinks = pendingInviteLinks;
@@ -339,21 +342,64 @@ public sealed class OnboardingPage : ContentPage
         catch (FamilyApiException ex)
         {
             _diagnostics.RecordCheckpoint($"AUTH household creation rejected; status={(int)ex.StatusCode}");
+            if ((int)ex.StatusCode >= 500 && await TryRecoverCreatedHouseholdAsync())
+                return;
             _status.Text = ex.Message;
         }
         catch (HttpRequestException ex)
         {
             _diagnostics.RecordCheckpoint($"AUTH household creation network failure; exception={ex.GetType().Name}; http_status={(ex.StatusCode.HasValue ? (int)ex.StatusCode.Value : 0)}");
+            if (await TryRecoverCreatedHouseholdAsync())
+                return;
             _status.Text = "FamilyOS could not be reached. Check your connection and try again.";
+        }
+        catch (OperationCanceledException ex)
+        {
+            _diagnostics.RecordCheckpoint($"AUTH household creation interrupted; exception={ex.GetType().Name}");
+            if (await TryRecoverCreatedHouseholdAsync())
+                return;
+            _status.Text = "Household creation was interrupted. Check your connection; you can safely try again.";
         }
         catch (Exception ex)
         {
             _diagnostics.RecordCheckpoint($"AUTH household creation failed; exception={ex.GetType().Name}");
-            _status.Text = "The household could not be created. Try again.";
+            if (await TryRecoverCreatedHouseholdAsync())
+                return;
+            _status.Text = "The household could not be confirmed. Check your connection and try again.";
         }
         finally
         {
             SetBusy(false);
+        }
+    }
+
+    private async Task<bool> TryRecoverCreatedHouseholdAsync()
+    {
+        try
+        {
+            // A timeout or lost response can happen after the server commits the
+            // household. Reconcile against the authenticated identity endpoint
+            // before allowing another POST that could create a duplicate.
+            var me = await _meApi.GetAsync();
+            if (!me.HasHousehold)
+                return false;
+
+            _householdCreated = true;
+            _create.Title = "Continue to FamilyOS";
+            _create.IsVisible = false;
+            _subscriptionCard!.IsVisible = true;
+            _createCard!.IsVisible = false;
+            _status.Text = "FamilyOS confirmed your household was created. Continue with subscription setup.";
+            _diagnostics.RecordCheckpoint("AUTH household creation recovered from /api/me; duplicate create prevented");
+            UpdateEnabledState();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            // Recovery is best-effort; preserve the original failure message and
+            // never assume a household exists when the identity check also fails.
+            _diagnostics.RecordCheckpoint($"AUTH household creation reconciliation failed; exception={ex.GetType().Name}");
+            return false;
         }
     }
 
