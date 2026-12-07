@@ -67,10 +67,18 @@ public static class GooglePlayPurchaseTokenProtectionRegistration
             certificatePassword,
             X509KeyStorageFlags.EphemeralKeySet);
 
-        if (!certificate.HasPrivateKey)
+        var now = DateTime.UtcNow;
+        if (now < certificate.NotBefore.ToUniversalTime() || now > certificate.NotAfter.ToUniversalTime())
         {
             certificate.Dispose();
-            throw new InvalidOperationException($"{Section}:CertificatePath must contain a certificate with a private key.");
+            throw new InvalidOperationException($"{Section}:CertificatePath must contain a currently valid certificate.");
+        }
+
+        using var rsaPrivateKey = certificate.GetRSAPrivateKey();
+        if (!certificate.HasPrivateKey || rsaPrivateKey is null)
+        {
+            certificate.Dispose();
+            throw new InvalidOperationException($"{Section}:CertificatePath must contain a certificate with an RSA private key.");
         }
 
         services.AddSingleton(certificate);
