@@ -263,7 +263,7 @@ public sealed partial class FamilyPage : ContentPage
         try
         {
             await _family.UpdateHouseholdAsync(
-                string.IsNullOrWhiteSpace(name) ? null : name.Trim(),
+                string.IsNullOrWhiteSpace(name) ? _familyDto.Name : name.Trim(),
                 string.IsNullOrWhiteSpace(timeZone) ? _familyDto.TimeZone : timeZone.Trim(),
                 string.IsNullOrWhiteSpace(currency) ? _familyDto.Currency : currency.Trim().ToUpperInvariant());
             await LoadAsync();
