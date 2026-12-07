@@ -21,10 +21,20 @@ public sealed class SwaggerPolicyTests
         Assert.False(SwaggerPolicy.IsEnabled(null, environmentName));
     }
 
-    [Fact]
-    public void Explicit_configuration_can_enable_or_disable_Swagger()
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    public void Explicit_configuration_cannot_enable_Swagger_outside_local_environments(string environmentName)
     {
-        Assert.True(SwaggerPolicy.IsEnabled(true, "Production"));
+        Assert.False(SwaggerPolicy.IsEnabled(true, environmentName));
+        Assert.False(SwaggerPolicy.IsEnabled(false, environmentName));
+    }
+
+    [Fact]
+    public void Explicit_configuration_can_disable_Swagger_in_local_environments()
+    {
         Assert.False(SwaggerPolicy.IsEnabled(false, "Development"));
+        Assert.False(SwaggerPolicy.IsEnabled(false, "Testing"));
+        Assert.True(SwaggerPolicy.IsEnabled(true, "Development"));
     }
 }

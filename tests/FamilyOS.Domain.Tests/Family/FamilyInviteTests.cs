@@ -11,18 +11,29 @@ public class FamilyInviteTests
     private static readonly Guid Acceptor = Guid.NewGuid();
 
     [Fact]
-    public void Create_generates_code_and_role()
+    public void Create_generates_high_entropy_code_and_role()
     {
         var inv = FamilyInvite.Create(FamilyId, Creator, FamilyRole.Adult, "kid@example.com", validDays: 7);
         inv.FamilyId.Should().Be(FamilyId);
         inv.CreatedByMemberId.Should().Be(Creator);
         inv.Role.Should().Be(FamilyRole.Adult);
         inv.EmailHint.Should().Be("kid@example.com");
-        inv.Code.Should().HaveLength(8);
+        inv.Code.Should().HaveLength(16);
+        inv.Code.Should().MatchRegex("^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{16}$");
         inv.IsOpen.Should().BeTrue();
         inv.IsRevoked.Should().BeFalse();
         inv.AcceptedAtUtc.Should().BeNull();
         inv.ExpiresAtUtc.Should().BeAfter(DateTime.UtcNow.AddDays(6));
+    }
+
+    [Fact]
+    public void Create_generates_distinct_codes_for_separate_invites()
+    {
+        var codes = Enumerable.Range(0, 256)
+            .Select(_ => FamilyInvite.Create(FamilyId, Creator, FamilyRole.Teen).Code)
+            .ToArray();
+
+        codes.Should().OnlyHaveUniqueItems();
     }
 
     [Fact]

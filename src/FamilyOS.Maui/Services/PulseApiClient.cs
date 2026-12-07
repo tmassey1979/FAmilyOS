@@ -6,14 +6,6 @@ using FamilyOS.Maui.Services;
 
 namespace FamilyOS.Maui.Services;
 
-public sealed class FamilyApiException : Exception
-{
-    public HttpStatusCode StatusCode { get; }
-
-    public FamilyApiException(HttpStatusCode statusCode, string message)
-        : base(message) => StatusCode = statusCode;
-}
-
 /// <summary>
 /// Authenticated client for the existing FamilyOS API. It deliberately does not
 /// invent client-side household or role context; the API derives both from the JWT.

@@ -66,6 +66,9 @@ public static class EnsureLocationSchema
                     ON familyos."MemberLocationHistory" ("MemberId", "RecordedAtUtc");
                 CREATE INDEX IF NOT EXISTS "IX_MemberLocationHistory_FamilyId_MemberId_RecordedAtUtc"
                     ON familyos."MemberLocationHistory" ("FamilyId", "MemberId", "RecordedAtUtc");
+                -- The global retention sweep filters by RecordedAtUtc without a family/member predicate.
+                CREATE INDEX IF NOT EXISTS "IX_MemberLocationHistory_RecordedAtUtc_Id"
+                    ON familyos."MemberLocationHistory" ("RecordedAtUtc", "Id");
                 CREATE TABLE IF NOT EXISTS familyos."MemberLocationViewerGrants" (
                     "Id" uuid NOT NULL PRIMARY KEY,
                     "FamilyId" uuid NOT NULL,

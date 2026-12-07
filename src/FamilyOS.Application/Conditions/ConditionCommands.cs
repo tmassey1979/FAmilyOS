@@ -6,6 +6,7 @@ using FamilyOS.Domain.Conditions;
 using FamilyOS.Domain.Notifications;
 using FamilyOS.Domain.Procurement;
 using FamilyOS.Domain.Requests;
+using FamilyOS.Domain.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -61,7 +62,13 @@ public class ConditionHandlers :
 
     public async Task<List<ConditionDto>> Handle(GetConditionsForRequestQuery query, CancellationToken ct)
     {
-        var (familyId, _, _) = await _current.RequireFamilyAsync(ct);
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        var request = await _db.Requests.AsNoTracking()
+            .FirstOrDefaultAsync(r => r.Id == query.RequestId && r.FamilyId == familyId, ct)
+            ?? throw new NotFoundException("Request", query.RequestId);
+        if (request.RequesterMemberId != memberId && role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new NotFoundException("Request", query.RequestId);
+
         var list = await _db.Conditions.AsNoTracking()
             .Where(c => c.FamilyId == familyId && c.RequestId == query.RequestId)
             .OrderBy(c => c.GroupOrder).ThenBy(c => c.CreatedAtUtc)
@@ -71,9 +78,20 @@ public class ConditionHandlers :
 
     public async Task<List<ConditionDto>> Handle(GetPendingConditionsQuery query, CancellationToken ct)
     {
-        var (familyId, _, _) = await _current.RequireFamilyAsync(ct);
-        var list = await _db.Conditions.AsNoTracking()
-            .Where(c => c.FamilyId == familyId && c.Status == ConditionStatus.Pending)
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        var queryable = _db.Conditions.AsNoTracking()
+            .Where(c => c.FamilyId == familyId && c.Status == ConditionStatus.Pending);
+
+        if (role is FamilyRole.Child or FamilyRole.Teen)
+        {
+            queryable = queryable.Where(c =>
+                (c.RequestId.HasValue && _db.Requests.Any(r =>
+                    r.Id == c.RequestId.Value && r.FamilyId == familyId && r.RequesterMemberId == memberId))
+                || (c.TaskId.HasValue && _db.Tasks.Any(t =>
+                    t.Id == c.TaskId.Value && t.FamilyId == familyId && t.AssigneeMemberId == memberId)));
+        }
+
+        var list = await queryable
             .OrderBy(c => c.DeadlineUtc).ThenBy(c => c.CreatedAtUtc)
             .ToListAsync(ct);
         return list.Select(ToDto).ToList();
@@ -90,6 +108,16 @@ public class ConditionHandlers :
             var exists = await _db.Requests.AnyAsync(
                 r => r.Id == cmd.RequestId && r.FamilyId == familyId, ct);
             if (!exists) throw new NotFoundException("Request", cmd.RequestId.Value);
+        }
+
+        if (cmd.Type == ConditionType.TaskCompletion && !cmd.TaskId.HasValue)
+            throw new ValidationException("TaskId", "A task-completion condition must reference a task.");
+
+        if (cmd.TaskId.HasValue)
+        {
+            var taskExists = await _db.Tasks.AnyAsync(
+                t => t.Id == cmd.TaskId.Value && t.FamilyId == familyId, ct);
+            if (!taskExists) throw new NotFoundException("Task", cmd.TaskId.Value);
         }
 
         var condition = Condition.Create(
@@ -110,8 +138,30 @@ public class ConditionHandlers :
 
     public async Task<ConditionDto> Handle(SatisfyConditionCommand cmd, CancellationToken ct)
     {
-        var (familyId, memberId, _) = await _current.RequireFamilyAsync(ct);
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
         var condition = await GetOwned(cmd.ConditionId, familyId, ct);
+
+        if (condition.Type == ConditionType.Approval
+            && role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Only Adults/Owners can satisfy approval conditions.");
+
+        if (condition.Type == ConditionType.TaskCompletion)
+        {
+            if (!condition.TaskId.HasValue)
+                throw new ValidationException("TaskId", "A task-completion condition must reference a task.");
+
+            var task = await _db.Tasks.FirstOrDefaultAsync(
+                t => t.Id == condition.TaskId.Value && t.FamilyId == familyId, ct)
+                ?? throw new NotFoundException("Task", condition.TaskId.Value);
+
+            if (task.Status != FamilyTaskStatus.Completed)
+                throw new ForbiddenException("The linked task must be completed before this condition can be satisfied.");
+
+            var isAdult = role is FamilyRole.Owner or FamilyRole.Adult;
+            if (!isAdult && task.AssigneeMemberId != memberId)
+                throw new ForbiddenException("Only the assigned member or an Adult/Owner can satisfy this task-completion condition.");
+        }
+
         condition.Satisfy(memberId);
 
         if (condition.RequestId.HasValue)

@@ -10,7 +10,7 @@ The location feature now includes the following consent-gated capabilities:
 - A one-time location fix can be uploaded only when at least one viewer is explicitly authorized.
 - Continuous tracking is started from a visible app screen and runs as an Android location foreground service with a persistent notification and Stop action. It does not request background location permission or silently restart after process death or reboot.
 - Continuous tracking requires either an explicit viewer grant or the owner's separate personal-history opt-in. The service rechecks both consent and purpose while running and stops when neither remains.
-- Personal location history is a separate opt-in. History points are retained for at most 30 days; the API limits each query to seven days and supports deletion.
+- Personal location history is a separate opt-in. A hosted retention worker purges points older than 30 days hourly (including when a member has stopped uploading); the API limits each query to seven days and supports immediate owner deletion.
 - Saved places support configurable 50–5,000 meter geofences and arrival/departure alerts. The first fix establishes a baseline rather than generating a false arrival; a 25-meter exit hysteresis reduces GPS drift alerts.
 - The family map displays recent shared locations and saved-place circles. It refreshes while open. History routes and derived trip summaries can be displayed for members the viewer is authorized to see.
 - Trip summaries are derived from history segments separated by gaps over ten minutes, with a minimum 500-meter path and two-minute duration. They are estimates, not authoritative odometer or driving records.
@@ -29,7 +29,7 @@ The current implementation is not yet validated as a production Life360 replacem
 - `GET /api/location/family` — latest fixes explicitly shared with the caller by active household members.
 - `GET /api/location/viewers` and `PUT /api/location/viewers/{viewerMemberId}` — manage per-person access. Revoking the final viewer removes stored coordinates when personal history is not enabled.
 - `GET /api/location/history/consent` and `PUT /api/location/history/consent` — separate personal-history consent.
-- `GET /api/location/history/{targetMemberId}` — authorized history query, defaulting to the last 24 hours; maximum seven-day query window and 30-day retention horizon.
+- `GET /api/location/history/{targetMemberId}` — authorized history query, defaulting to the last 24 hours; maximum seven-day query window and 30-day retention horizon. An hourly hosted worker deletes expired points independently of client uploads.
 - `DELETE /api/location/history` — delete the current member's stored history without disabling future recording.
 - `GET /api/location/trips/{targetMemberId}` — derived trip segments over an authorized history range.
 - `GET /api/location/places`, `POST /api/location/places`, `PUT /api/location/places/{placeId}`, and `DELETE /api/location/places/{placeId}` — household saved-place management.

@@ -251,6 +251,11 @@ public partial class TaskCommandHandlers :
         await _current.EnsureLoadedAsync(ct);
         EnsureAuthenticated();
         var task = await GetTaskForFamily(cmd.TaskId, ct);
+        var canManageSchedule = _current.Role is FamilyRole.Owner or FamilyRole.Adult
+            || task.AssigneeMemberId == _current.MemberId;
+        if (!canManageSchedule)
+            throw new ForbiddenException("Only Adults/Owners or the assigned member can change planned task times.");
+
         static DateTime? ParseTime(string? s)
         {
             if (string.IsNullOrWhiteSpace(s)) return null;
@@ -272,6 +277,17 @@ public partial class TaskCommandHandlers :
         if (task.RecurrenceDefinitionId is not Guid rid) return;
         var def = await _db.RecurrenceDefinitions.FirstOrDefaultAsync(r => r.Id == rid && r.FamilyId == _current.FamilyId, ct);
         if (def is null || !def.IsActive) return;
+
+        if (def.DefaultAssigneeMemberId is Guid defaultAssigneeId)
+        {
+            var assigneeIsActiveInFamily = await _db.FamilyMembers.AnyAsync(member =>
+                member.Id == defaultAssigneeId
+                && member.FamilyId == _current.FamilyId
+                && member.IsActive, ct);
+            if (!assigneeIsActiveInFamily)
+                def.SetDefaultAssignee(null);
+        }
+
         var next = def.GenerateInstance(_current.MemberId!.Value);
         _db.Tasks.Add(next);
         if (next.AssigneeMemberId is Guid aid && aid != _current.MemberId)

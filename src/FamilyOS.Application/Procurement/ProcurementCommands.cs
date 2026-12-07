@@ -90,7 +90,9 @@ public class ProcurementHandlers :
         foreach (var cart in carts)
         {
             var items = await _db.ProcurementItems.AsNoTracking()
-                .Where(p => p.CartId == cart.Id && p.Status == ProcurementItemStatus.InCart)
+                .Where(p => p.FamilyId == _current.FamilyId
+                    && p.CartId == cart.Id
+                    && p.Status == ProcurementItemStatus.InCart)
                 .ToListAsync(ct);
             result.Add(new CartDto(cart.Id, cart.StoreName, items.Select(ToDto).ToList(), cart.IsActive));
         }

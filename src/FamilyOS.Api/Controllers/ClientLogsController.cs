@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -8,7 +7,7 @@ namespace FamilyOS.Api.Controllers;
 
 /// <summary>
 /// Accepts bounded client log batches. Anonymous access supports pre-login crash reporting;
-/// ingestion is rate limited and all metric labels are normalized to finite values.
+/// the dedicated client-log and global API limiters apply per-IP quotas and metric labels are normalized.
 /// </summary>
 [ApiController]
 [Route("api/client-logs")]
@@ -49,53 +48,22 @@ public sealed class ClientLogsController : ControllerBase
                 || entry.StackTrace?.Length > 4000))
             return BadRequest(new { error = "invalid log entry or field length exceeded" });
 
-        var user = User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? User.FindFirstValue("sub")
-            ?? "anonymous";
         var requestedPlatform = string.IsNullOrWhiteSpace(batch.Platform)
             ? "unknown"
             : batch.Platform.Trim().ToLowerInvariant();
         var platform = AllowedPlatforms.Contains(requestedPlatform) ? requestedPlatform : "unknown";
-        var device = SafeField(batch.DeviceId, 80);
-        var appVersion = SafeField(batch.AppVersion, 40);
 
         foreach (var entry in batch.Entries)
         {
             var level = NormalizeLevel(entry.Level);
             ClientLogEvents.WithLabels(level, platform).Inc();
 
-            var msg = $"[client] {level} platform={platform} device={device} user={user} app={appVersion} " +
-                      $"screen={SafeField(entry.Screen, 120)} msg={entry.Message}";
-
-            switch (level)
-            {
-                case "error":
-                case "critical":
-                    if (!string.IsNullOrWhiteSpace(entry.StackTrace))
-                        _logger.LogError("{Message}\n{Stack}", msg, entry.StackTrace);
-                    else
-                        _logger.LogError("{Message}", msg);
-                    break;
-                case "warning":
-                    _logger.LogWarning("{Message}", msg);
-                    break;
-                case "debug":
-                    _logger.LogDebug("{Message}", msg);
-                    break;
-                default:
-                    _logger.LogInformation("{Message}", msg);
-                    break;
-            }
+            // Client-provided values are untrusted and may contain secrets. Do not pass
+            // client-derived data, including lengths or normalized labels, to the logger.
+            _logger.LogInformation("Client log batch entry received.");
         }
 
         return Accepted(new { received = batch.Entries.Count });
-    }
-
-    private static string SafeField(string? value, int maxLength)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return "-";
-        var normalized = value.Trim().Replace('\r', ' ').Replace('\n', ' ');
-        return normalized.Length <= maxLength ? normalized : normalized[..maxLength];
     }
 
     private static string NormalizeLevel(string? level)

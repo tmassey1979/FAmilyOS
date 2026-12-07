@@ -78,6 +78,29 @@ public class FamilyController : ControllerBase
         await _db.FamilyInvites.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.DeclineReasons.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.TaskTimingRecords.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+
+        // Finance data is household-owned and must be physically removed before
+        // its parent records. Reset preserves the user's sign-in identity only.
+        await _db.Bills.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.EnvelopeLedgerEntries.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.Allowances.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.BudgetEnvelopes.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.PhysicalAccounts.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+
+        // Remove meal-voting and normalized recipe children before their parents.
+        await _db.MealNominationVotes.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.MealNominations.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.RecipeIngredients.IgnoreQueryFilters().Where(x =>
+            _db.Recipes.IgnoreQueryFilters().Any(recipe => recipe.Id == x.RecipeId && recipe.FamilyId == familyId))
+            .ExecuteDeleteAsync(ct);
+        await _db.RecipeInstructionSteps.IgnoreQueryFilters().Where(x =>
+            _db.Recipes.IgnoreQueryFilters().Any(recipe => recipe.Id == x.RecipeId && recipe.FamilyId == familyId))
+            .ExecuteDeleteAsync(ct);
+        await _db.RecipeTagLinks.IgnoreQueryFilters().Where(x =>
+            _db.Recipes.IgnoreQueryFilters().Any(recipe => recipe.Id == x.RecipeId && recipe.FamilyId == familyId))
+            .ExecuteDeleteAsync(ct);
+        await _db.RecipeTags.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
+        await _db.IngredientCatalog.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.RecurrenceDefinitions.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.CalendarEvents.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
         await _db.GoogleCalendarConnections.IgnoreQueryFilters().Where(x => x.FamilyId == familyId).ExecuteDeleteAsync(ct);
@@ -110,6 +133,25 @@ public class FamilyController : ControllerBase
         await tx.CommitAsync(ct);
         _logger.LogWarning("Family reset {ResetOperationId} committed successfully for FamilyId={FamilyId}", resetOperationId, familyId);
         return NoContent();
+    }
+
+    [HttpPut]
+    [Authorize(Policy = FamilyAuthPolicies.OwnerOnly)]
+    public async Task<ActionResult<FamilyDto>> Update([FromBody] UpdateFamilyBody body, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        if (!_current.FamilyId.HasValue || _current.Role != FamilyRole.Owner)
+            return Forbid();
+        if (string.IsNullOrWhiteSpace(body.Name))
+            return BadRequest(new { detail = "Household name is required." });
+
+        var family = await _db.Families.FirstOrDefaultAsync(x => x.Id == _current.FamilyId.Value, ct);
+        if (family is null)
+            return NotFound();
+
+        family.UpdateDetails(body.Name, body.TimeZone, body.Currency);
+        await _db.SaveChangesAsync(ct);
+        return Ok(await _mediator.Send(new GetMyFamilyQuery(), ct));
     }
 
     [HttpGet]
@@ -163,6 +205,7 @@ public class FamilyController : ControllerBase
         => Ok(await _mediator.Send(new GetDeclineReasonsQuery(), ct));
 
     public record ResetFamilyBody(string Confirmation);
+    public record UpdateFamilyBody(string Name, string? TimeZone, string? Currency);
 
     public record CreateFamilyBody(
         string Name,

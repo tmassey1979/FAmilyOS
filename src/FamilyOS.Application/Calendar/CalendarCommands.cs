@@ -56,6 +56,10 @@ public class CalendarCommandHandlers :
             && !await _db.Tasks.AnyAsync(t => t.Id == cmd.LinkedTaskId.Value && t.FamilyId == familyId, ct))
             throw new NotFoundException("Task", cmd.LinkedTaskId.Value);
 
+        if (cmd.LinkedRequestId.HasValue
+            && !await _db.Requests.AnyAsync(r => r.Id == cmd.LinkedRequestId.Value && r.FamilyId == familyId, ct))
+            throw new NotFoundException("Request", cmd.LinkedRequestId.Value);
+
         var ev = CalendarEvent.Create(
             familyId,
             cmd.Title,
@@ -100,7 +104,7 @@ public class CalendarCommandHandlers :
             try
             {
                 var conn = await _db.GoogleCalendarConnections
-                    .FirstOrDefaultAsync(c => c.MemberId == ev.CreatedByMemberId && c.IsActive, ct);
+                    .FirstOrDefaultAsync(c => c.MemberId == ev.CreatedByMemberId && c.FamilyId == familyId && c.IsActive, ct);
                 if (conn is not null)
                 {
                     await GoogleCalendarSync.EnsureValidAccessTokenAsync(_db, _google, conn, ct);
@@ -137,7 +141,7 @@ public class CalendarCommandHandlers :
             try
             {
                 var conn = await _db.GoogleCalendarConnections
-                    .FirstOrDefaultAsync(c => c.MemberId == ev.CreatedByMemberId && c.IsActive, ct);
+                    .FirstOrDefaultAsync(c => c.MemberId == ev.CreatedByMemberId && c.FamilyId == familyId && c.IsActive, ct);
                 if (conn is not null)
                 {
                     await GoogleCalendarSync.EnsureValidAccessTokenAsync(_db, _google, conn, ct);

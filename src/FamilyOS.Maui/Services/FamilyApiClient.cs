@@ -10,16 +10,20 @@ namespace FamilyOS.Maui.Services;
 /// <summary>Reads household details using the authenticated FamilyOS API.</summary>
 public sealed class FamilyApiClient
 {
-    private static readonly Uri ApiBaseUri = FamilyOsEndpointConfiguration.Current.ApiBaseUri;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
     private readonly IAuthSessionService _auth;
+    private readonly Uri _apiBaseUri;
 
-    public FamilyApiClient(HttpClient http, IAuthSessionService auth)
+    public FamilyApiClient(HttpClient http, IAuthSessionService auth, FamilyOsEndpointOptions endpoints)
     {
         _http = http;
         _auth = auth;
+        _apiBaseUri = endpoints.ApiBaseUri;
     }
+
+    public FamilyApiClient(HttpClient http, IAuthSessionService auth)
+        : this(http, auth, FamilyOsEndpointConfiguration.Current) { }
 
     public async Task<FamilyDto> GetMyFamilyAsync(CancellationToken ct = default)
         => await GetFamilyAsync(ct);
@@ -37,11 +41,11 @@ public sealed class FamilyApiClient
     public Task ResetFamilyAsync(string confirmation, CancellationToken ct = default)
         => SendNoContentAsync(HttpMethod.Post, "api/family/reset", JsonContent.Create(new { confirmation }, options: JsonOptions), ct);
 
-    public Task UpdateHouseholdAsync(string? name, string? timeZone, string? currency, CancellationToken ct = default)
+    public Task UpdateHouseholdAsync(string name, string? timeZone, string? currency, CancellationToken ct = default)
         => SendNoContentAsync(HttpMethod.Put, "api/family", JsonContent.Create(new { name, timeZone, currency }, options: JsonOptions), ct);
 
     public Task UpdateMemberRoleAsync(Guid memberId, string role, CancellationToken ct = default)
-        => SendNoContentAsync(HttpMethod.Put, $"api/family/members/{memberId:D}/role",
+        => SendNoContentAsync(HttpMethod.Post, $"api/family/members/{memberId:D}/change-role",
             JsonContent.Create(new { role }, options: JsonOptions), ct);
 
     public Task RemoveMemberAsync(Guid memberId, CancellationToken ct = default)
@@ -60,33 +64,44 @@ public sealed class FamilyApiClient
         => ReportLocationAsync(latitude, longitude, accuracyMeters, recordedAtUtc, ct);
 
     public Task<SosResultDto> SendSosAsync(string? message, double? latitude = null, double? longitude = null, CancellationToken ct = default)
-        => TriggerSosAsync(latitude, longitude, null, ct);
+        => SendSosRequestAsync(message, latitude, longitude, ct);
 
     public Task CancelCheckInAsync(Guid checkInId, CancellationToken ct = default)
         => SendNoContentAsync(HttpMethod.Post, $"api/checkins/{checkInId:D}/cancel", null, ct);
 
     public Task<CheckInDto> CreateCheckInAsync(Guid targetMemberId, int dueInMinutes = 30, CancellationToken ct = default)
-        => RequestCheckInAsync(targetMemberId, dueInMinutes, ct);
+        => RequestCheckInAsync(targetMemberId, DateTimeOffset.UtcNow.AddMinutes(dueInMinutes), ct);
 
     public Task<CheckInDto> CreateCheckInAsync(Guid targetMemberId, DateTimeOffset dueAtUtc, CancellationToken ct = default)
-    {
-        var minutes = Math.Max(1, (int)Math.Ceiling((dueAtUtc - DateTimeOffset.UtcNow).TotalMinutes));
-        return RequestCheckInAsync(targetMemberId, minutes, ct);
-    }
+        => RequestCheckInAsync(targetMemberId, dueAtUtc, ct);
 
     public Task<List<CheckInDto>> GetCheckInsAsync(bool includeCompleted = false, CancellationToken ct = default)
         => SendAsync<List<CheckInDto>>(HttpMethod.Get, $"api/checkins?includeCompleted={includeCompleted.ToString().ToLowerInvariant()}", null, ct);
 
     public Task<CheckInDto> RequestCheckInAsync(Guid targetMemberId, int dueInMinutes = 30, CancellationToken ct = default)
+        => RequestCheckInAsync(targetMemberId, DateTimeOffset.UtcNow.AddMinutes(dueInMinutes), ct);
+
+    public Task<CheckInDto> RequestCheckInAsync(Guid targetMemberId, DateTimeOffset dueAtUtc, CancellationToken ct = default)
         => SendAsync<CheckInDto>(HttpMethod.Post, "api/checkins",
-            JsonContent.Create(new { targetMemberId, dueInMinutes }, options: JsonOptions), ct);
+            JsonContent.Create(new { targetMemberId, dueAtUtc }, options: JsonOptions), ct);
 
     public Task RespondToCheckInAsync(Guid checkInId, string? message = null, CancellationToken ct = default)
         => SendNoContentAsync(HttpMethod.Post, $"api/checkins/{checkInId:D}/respond",
             JsonContent.Create(new { message }, options: JsonOptions), ct);
 
     public Task<SosResultDto> TriggerSosAsync(double? latitude = null, double? longitude = null, double? accuracyMeters = null, CancellationToken ct = default)
-        => SendAsync<SosResultDto>(HttpMethod.Post, "api/location/sos", JsonContent.Create(new { latitude, longitude, accuracyMeters }, options: JsonOptions), ct);
+        => SendSosRequestAsync(null, latitude, longitude, ct);
+
+    private Task<SosResultDto> SendSosRequestAsync(
+        string? message, double? latitude, double? longitude, CancellationToken ct)
+    {
+        if (latitude.HasValue != longitude.HasValue)
+            throw new ArgumentException("Both latitude and longitude are required when sharing an SOS location.");
+
+        var includeLocation = latitude.HasValue && longitude.HasValue;
+        return SendAsync<SosResultDto>(HttpMethod.Post, "api/location/sos",
+            JsonContent.Create(new { message, includeLocation, latitude, longitude }, options: JsonOptions), ct);
+    }
 
     public Task<BatteryConsentDto> GetBatteryConsentAsync(CancellationToken ct = default)
         => SendAsync<BatteryConsentDto>(HttpMethod.Get, "api/location/battery/consent", null, ct);
@@ -95,7 +110,7 @@ public sealed class FamilyApiClient
         => SendAsync<BatteryConsentDto>(HttpMethod.Put, "api/location/battery/consent", JsonContent.Create(new { enabled }, options: JsonOptions), ct);
 
     public Task ReportBatteryAsync(int batteryPercent, bool isCharging, CancellationToken ct = default)
-        => SendNoContentAsync(HttpMethod.Post, "api/location/battery", JsonContent.Create(new { batteryPercent, isCharging }, options: JsonOptions), ct);
+        => SendNoContentAsync(HttpMethod.Post, "api/location/battery/current", JsonContent.Create(new { batteryPercent, isCharging }, options: JsonOptions), ct);
 
     public Task<List<FamilyBatteryDto>> GetFamilyBatteryAsync(CancellationToken ct = default)
         => SendAsync<List<FamilyBatteryDto>>(HttpMethod.Get, "api/location/battery/family", null, ct);
@@ -117,7 +132,7 @@ public sealed class FamilyApiClient
         => SendAsync<List<LocationViewerDto>>(HttpMethod.Get, "api/location/viewers", null, ct);
 
     public Task SetLocationViewerAsync(Guid memberId, bool canView, CancellationToken ct = default)
-        => SendNoContentAsync(HttpMethod.Put, $"api/location/viewers/{memberId:D}", JsonContent.Create(new { canView }, options: JsonOptions), ct);
+        => SendNoContentAsync(HttpMethod.Put, $"api/location/viewers/{memberId:D}", JsonContent.Create(new { enabled = canView }, options: JsonOptions), ct);
 
     public Task<LocationHistoryConsentDto> GetLocationHistoryConsentAsync(CancellationToken ct = default)
         => SendAsync<LocationHistoryConsentDto>(HttpMethod.Get, "api/location/history/consent", null, ct);
@@ -166,7 +181,7 @@ public sealed class FamilyApiClient
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        using var request = new HttpRequestMessage(method, new Uri(ApiBaseUri, path));
+        using var request = new HttpRequestMessage(method, new Uri(_apiBaseUri, path));
         if (content is not null) request.Content = content;
         await ApplyAuthAsync(request, timeout.Token);
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
@@ -186,7 +201,7 @@ public sealed class FamilyApiClient
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        using var request = new HttpRequestMessage(method, new Uri(ApiBaseUri, path));
+        using var request = new HttpRequestMessage(method, new Uri(_apiBaseUri, path));
         if (content is not null) request.Content = content;
         await ApplyAuthAsync(request, timeout.Token);
         using var response = await _http.SendAsync(request, timeout.Token);
@@ -210,7 +225,7 @@ public sealed class FamilyApiClient
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(ApiBaseUri, "api/family"));
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_apiBaseUri, "api/family"));
         await ApplyAuthAsync(request, timeout.Token);
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (!response.IsSuccessStatusCode)

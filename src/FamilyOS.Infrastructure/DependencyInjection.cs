@@ -4,6 +4,7 @@ using FamilyOS.Infrastructure.Notifications;
 using FamilyOS.Infrastructure.Google;
 using FamilyOS.Infrastructure.Identity;
 using FamilyOS.Infrastructure.Messaging;
+using FamilyOS.Infrastructure.Location;
 using FamilyOS.Infrastructure.Persistence;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +17,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton<NotificationPushInterceptor>();
+        services.AddScoped<NotificationPushInterceptor>();
         services.AddSingleton<DomainEventDispatchInterceptor>();
 
         services.AddDbContext<FamilyOsDbContext>((sp, options) =>
@@ -70,6 +71,7 @@ public static class DependencyInjection
 
         services.AddHttpClient<IGoogleCalendarClient, GoogleCalendarClient>();
         services.AddHostedService<GoogleCalendarSyncWorker>();
+        services.AddHostedService<LocationHistoryRetentionWorker>();
 
         // Domain events (#51): opt-in RabbitMQ — default in-memory so CI/local boot without broker
         var rabbitEnabled = string.Equals(

@@ -13,12 +13,27 @@ public static class ApiRateLimitPolicy
 {
     public const int AuthenticatedRequestsPerWindow = 120;
     public const int AnonymousRequestsPerWindow = 60;
+    public const int ClientLogRequestsPerWindow = 10;
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
     public static void Configure(RateLimiterOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.AddPolicy("client-logs", context =>
+        {
+            var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            return RateLimitPartition.GetFixedWindowLimiter($"client-logs:{ip}", _ =>
+                new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = ClientLogRequestsPerWindow,
+                    Window = Window,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                });
+        });
+
         options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
         {
             if (IsOperationalProbe(context.Request.Path))

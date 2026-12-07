@@ -76,6 +76,9 @@ public partial class TaskCommandHandlers :
         RecurrenceDefinition? recurrence = null;
         if (cmd.Frequency is { } freq && freq != RecurrenceFrequency.None)
         {
+            // Match the dedicated recurrence endpoint: only Adults/Owners may
+            // create recurring definitions through the task-creation shortcut.
+            EnsureCanAssign();
             recurrence = RecurrenceDefinition.Create(
                 _current.FamilyId!.Value,
                 cmd.Title,
@@ -101,6 +104,8 @@ public partial class TaskCommandHandlers :
 
         if (cmd.AssignToMemberId.HasValue)
         {
+            if (cmd.AssignToMemberId.Value != _current.MemberId)
+                EnsureCanAssign();
             if (task.DueDate is null)
                 throw new ValidationException("DueDate", "A due date is required before assigning a task.");
             await EnsureMemberInFamily(cmd.AssignToMemberId.Value, ct);

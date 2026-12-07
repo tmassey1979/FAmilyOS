@@ -200,8 +200,18 @@ public class PulseQueryHandler : IRequestHandler<GetPulseQuery, PulseDto>
                 procurement = new ProcurementSummaryDto(approved + inCart, inCart, "Walmart");
         }
 
-        var conditions = await _db.Conditions.AsNoTracking()
-            .Where(c => c.FamilyId == familyId && c.Status == ConditionStatus.Pending)
+        var conditionsQuery = _db.Conditions.AsNoTracking()
+            .Where(c => c.FamilyId == familyId && c.Status == ConditionStatus.Pending);
+        if (role is FamilyRole.Child or FamilyRole.Teen)
+        {
+            conditionsQuery = conditionsQuery.Where(c =>
+                (c.RequestId.HasValue && _db.Requests.Any(r =>
+                    r.Id == c.RequestId.Value && r.FamilyId == familyId && r.RequesterMemberId == memberId))
+                || (c.TaskId.HasValue && _db.Tasks.Any(t =>
+                    t.Id == c.TaskId.Value && t.FamilyId == familyId && t.AssigneeMemberId == memberId)));
+        }
+
+        var conditions = await conditionsQuery
             .OrderBy(c => c.DeadlineUtc)
             .Take(5)
             .ToListAsync(ct);
@@ -230,8 +240,12 @@ public class PulseQueryHandler : IRequestHandler<GetPulseQuery, PulseDto>
         foreach (var t in overdueMine)
             waitingBlockers.Add(new AttentionItemDto("Task", t.Id, t.Title, "Overdue", "Open"));
 
-        var conditional = await _db.Requests.AsNoTracking()
-            .Where(r => r.FamilyId == familyId && r.Status == RequestStatus.ConditionallyApproved)
+        var conditionalQuery = _db.Requests.AsNoTracking()
+            .Where(r => r.FamilyId == familyId && r.Status == RequestStatus.ConditionallyApproved);
+        if (role is FamilyRole.Child or FamilyRole.Teen)
+            conditionalQuery = conditionalQuery.Where(r => r.RequesterMemberId == memberId);
+
+        var conditional = await conditionalQuery
             .OrderBy(r => r.CreatedAtUtc)
             .Take(5)
             .ToListAsync(ct);

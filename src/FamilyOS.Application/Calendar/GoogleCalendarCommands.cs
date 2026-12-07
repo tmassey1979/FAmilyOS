@@ -57,11 +57,12 @@ public class GoogleCalendarHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         var configured = IsConfigured();
-        if (!_current.IsAuthenticated || !_current.MemberId.HasValue)
+        if (!_current.IsAuthenticated || !_current.MemberId.HasValue || !_current.FamilyId.HasValue)
             return new GoogleCalendarStatusDto(false, null, null, null, configured);
 
         var conn = await _db.GoogleCalendarConnections.AsNoTracking()
-            .FirstOrDefaultAsync(c => c.MemberId == _current.MemberId && c.IsActive, ct);
+            .FirstOrDefaultAsync(c => c.MemberId == _current.MemberId.Value
+                && c.FamilyId == _current.FamilyId.Value && c.IsActive, ct);
 
         return conn is null
             ? new GoogleCalendarStatusDto(false, null, null, null, configured)
@@ -71,6 +72,9 @@ public class GoogleCalendarHandlers :
     public async Task<GoogleCalendarStatusDto> Handle(CompleteGoogleCalendarOAuthCommand cmd, CancellationToken ct)
     {
         EnsureConfigured();
+        if (!await GoogleCalendarSync.HasActiveMembershipAsync(_db, cmd.FamilyId, cmd.MemberId, ct))
+            throw new ForbiddenException("The Google Calendar connection owner is no longer an active member of this household.");
+
         var tokens = await _google.ExchangeCodeAsync(cmd.Code, ct);
         if (string.IsNullOrWhiteSpace(tokens.RefreshToken))
             throw new DomainException("Google did not return a refresh token. Revoke prior access and try again with prompt=consent.");
@@ -79,7 +83,7 @@ public class GoogleCalendarHandlers :
         var expires = DateTime.UtcNow.AddSeconds(Math.Max(60, tokens.ExpiresInSeconds));
 
         var existing = await _db.GoogleCalendarConnections
-            .FirstOrDefaultAsync(c => c.MemberId == cmd.MemberId, ct);
+            .FirstOrDefaultAsync(c => c.MemberId == cmd.MemberId && c.FamilyId == cmd.FamilyId, ct);
 
         if (existing is null)
         {
@@ -103,9 +107,9 @@ public class GoogleCalendarHandlers :
 
     public async Task Handle(DisconnectGoogleCalendarCommand cmd, CancellationToken ct)
     {
-        var (_, memberId, _) = await _current.RequireFamilyAsync(ct);
+        var (familyId, memberId, _) = await _current.RequireFamilyAsync(ct);
         var conn = await _db.GoogleCalendarConnections
-            .FirstOrDefaultAsync(c => c.MemberId == memberId && c.IsActive, ct);
+            .FirstOrDefaultAsync(c => c.MemberId == memberId && c.FamilyId == familyId && c.IsActive, ct);
         if (conn is null) return;
         conn.Disconnect();
         await _db.SaveChangesAsync(ct);
@@ -113,9 +117,9 @@ public class GoogleCalendarHandlers :
 
     public async Task<int> Handle(TriggerGoogleCalendarSyncCommand cmd, CancellationToken ct)
     {
-        var (_, memberId, _) = await _current.RequireFamilyAsync(ct);
+        var (familyId, memberId, _) = await _current.RequireFamilyAsync(ct);
         var conn = await _db.GoogleCalendarConnections
-            .FirstOrDefaultAsync(c => c.MemberId == memberId && c.IsActive, ct)
+            .FirstOrDefaultAsync(c => c.MemberId == memberId && c.FamilyId == familyId && c.IsActive, ct)
             ?? throw new DomainException("Google Calendar is not connected.");
 
         return await GoogleCalendarSync.SyncConnectionAsync(_db, _google, conn, ct);
@@ -297,7 +301,7 @@ public static class GoogleCalendarSync
         }
     }
 
-    private static Task<bool> HasActiveMembershipAsync(
+    public static Task<bool> HasActiveMembershipAsync(
         IFamilyOsDbContext db,
         Guid familyId,
         Guid memberId,

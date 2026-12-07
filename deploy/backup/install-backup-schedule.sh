@@ -17,12 +17,25 @@ done
 key_mode="$(stat -c '%a' "$KEY_FILE")"
 [[ "$key_mode" == "600" || "$key_mode" == "400" ]] || fail "$KEY_FILE must have mode 600 or 400."
 
-set -a
-# shellcheck disable=SC1090
-. "$ENV_FILE"
-set +a
+# Read only the required KEY=value entries. Never source the deployment .env file:
+# it contains production secrets and is configuration data, not trusted shell code.
+read_env_value() {
+  local name="$1" line value
+  line="$(grep -m1 -E "^[[:space:]]*${name}=" "$ENV_FILE" || true)"
+  [[ -n "$line" ]] || return 1
+  value="${line#*=}"
+  value="${value%$'\r'}"
+  if [[ "${value:0:1}" == '"' && "${value: -1}" == '"' ]]; then
+    value="${value:1:${#value}-2}"
+  elif [[ "${value:0:1}" == "'" && "${value: -1}" == "'" ]]; then
+    value="${value:1:${#value}-2}"
+  fi
+  printf -v "$name" '%s' "$value"
+  export "$name"
+}
 
 for name in POSTGRES_USER POSTGRES_DB BACKUP_POSTGRES_CONTAINER BACKUP_S3_BUCKET BACKUP_AGE_RECIPIENT AWS_REGION; do
+  read_env_value "$name" || fail "$name must be configured in $ENV_FILE."
   [[ -n "${!name:-}" ]] || fail "$name must be configured in $ENV_FILE."
 done
 command -v pg_isready >/dev/null 2>&1 || true

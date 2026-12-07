@@ -1,6 +1,14 @@
 # Static routes — works even when Docker provider fails (Engine 29 API floor)
 http:
   routers:
+    familyos-api-private-endpoints:
+      rule: "Host(`api.18.226.226.118.sslip.io`) && (PathPrefix(`/metrics`) || PathPrefix(`/health/ready`))"
+      entryPoints:
+        - websecure
+      priority: 100
+      service: familyos-api
+      middlewares:
+        - hide-internal-api-endpoints@file
     familyos-api:
       rule: "Host(`api.18.226.226.118.sslip.io`)"
       entryPoints:
@@ -14,6 +22,8 @@ http:
       rule: "Host(`api.18.226.226.118.sslip.io`)"
       entryPoints:
         - web
+      middlewares:
+        - https-redirect@file
       service: familyos-api
     keycloak:
       rule: "Host(`auth.18.226.226.118.sslip.io`)"
@@ -28,6 +38,8 @@ http:
       rule: "Host(`auth.18.226.226.118.sslip.io`)"
       entryPoints:
         - web
+      middlewares:
+        - https-redirect@file
       service: keycloak
     grafana:
       rule: "Host(`grafana.18.226.226.118.sslip.io`)"
@@ -42,6 +54,8 @@ http:
       rule: "Host(`grafana.18.226.226.118.sslip.io`)"
       entryPoints:
         - web
+      middlewares:
+        - https-redirect@file
       service: grafana
     portainer:
       rule: "Host(`portainer.18.226.226.118.sslip.io`)"
@@ -56,6 +70,8 @@ http:
       rule: "Host(`portainer.18.226.226.118.sslip.io`)"
       entryPoints:
         - web
+      middlewares:
+        - https-redirect@file
       service: portainer
   services:
     familyos-api:
