@@ -106,6 +106,19 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertNotIn("Preferences.", demo)
         self.assertEqual(2, app.count("await _onboarding.ResetForSignedOutAsync();"))
 
+    def test_identity_provider_errors_are_mapped_to_safe_sign_in_messages(self):
+        auth = (ROOT / "src/FamilyOS.Maui/Services/KeycloakAuthService.cs").read_text(encoding="utf-8")
+        onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
+
+        self.assertIn('if (hasProviderError)', auth)
+        self.assertIn('"access_denied" => "Sign-in was cancelled. No account changes were made."', auth)
+        self.assertIn('"login_required" or "interaction_required"', auth)
+        self.assertIn('"temporarily_unavailable" or "server_error"', auth)
+        self.assertIn("description_omitted=true", auth)
+        self.assertIn("public sealed class AuthenticationFlowException : Exception", auth)
+        self.assertIn("catch (AuthenticationFlowException ex)", onboarding)
+        self.assertNotIn("error_description", auth)
+
     def test_interrupted_household_creation_reconciles_before_retry(self):
         onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
 
