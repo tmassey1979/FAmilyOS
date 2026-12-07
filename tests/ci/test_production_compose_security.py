@@ -49,8 +49,9 @@ class ProductionComposeSecurityTests(unittest.TestCase):
         )
         self.assertIn("FORWARDED_HEADERS_KNOWN_NETWORKS=", (REPOSITORY_ROOT / "deploy" / "familyos" / ".env.example").read_text(encoding="utf-8"))
 
-    def test_base_appsettings_does_not_supply_a_production_keycloak_client(self):
-        self.assertNotIn("Audience", self.app_settings.get("Keycloak", {}))
+    def test_base_appsettings_uses_the_expected_public_keycloak_client_id(self):
+        # The client ID is not a secret; production still declares it explicitly in Compose.
+        self.assertEqual("familyos-mobile", self.app_settings.get("Keycloak", {}).get("Audience"))
 
     def test_production_keycloak_client_is_explicitly_configured(self):
         self.assertIn("Keycloak__Audience: familyos-mobile", self.compose)
