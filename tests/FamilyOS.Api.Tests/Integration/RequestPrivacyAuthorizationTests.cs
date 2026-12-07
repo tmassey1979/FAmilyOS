@@ -56,6 +56,9 @@ public sealed partial class TenantIsolationIntegrationTests
         });
         Assert.Equal(HttpStatusCode.OK, createCondition.StatusCode);
 
+        var submitted = await requester.PostAsync($"/api/requests/{requestId:D}/submit", content: null);
+        Assert.Equal(HttpStatusCode.OK, submitted.StatusCode);
+
         var conditionalApproval = await owner.PostAsJsonAsync(
             $"/api/requests/{requestId:D}/approve", new { conditional = true });
         Assert.Equal(HttpStatusCode.OK, conditionalApproval.StatusCode);
