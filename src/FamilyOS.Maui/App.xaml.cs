@@ -204,7 +204,8 @@ public partial class App : Application
 
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
-                _onboarding?.ResetForSignedOut();
+                if (_onboarding is not null)
+                    await _onboarding.ResetForSignedOutAsync();
                 window.Page = GetOnboardingPage();
             });
         };
@@ -390,7 +391,8 @@ public partial class App : Application
                 SetSignOutRequired(false);
                 await MainThread.InvokeOnMainThreadAsync(() =>
                 {
-                    _onboarding?.ResetForSignedOut();
+                    if (_onboarding is not null)
+                    await _onboarding.ResetForSignedOutAsync();
                     window.Page = GetOnboardingPage();
                 });
             };
