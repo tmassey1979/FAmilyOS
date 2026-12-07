@@ -74,14 +74,14 @@ public sealed class BillingNotConfiguredAccessMiddleware
                 .FirstOrDefaultAsync(x => x.Code == normalizedInviteCode, context.RequestAborted);
             if (invite is not null && invite.IsOpen)
             {
-                var now = DateTime.UtcNow;
+                var inviteCheckNow = DateTime.UtcNow;
                 var targetHouseholdHasCore = await db.FamilyEntitlements
                     .AsNoTracking()
                     .AnyAsync(x => x.FamilyId == invite.FamilyId
                         && x.EntitlementKey == "core"
                         && x.Status == "Active"
-                        && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= now)
-                        && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > now), context.RequestAborted);
+                        && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= inviteCheckNow)
+                        && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > inviteCheckNow), context.RequestAborted);
 
                 if (!targetHouseholdHasCore)
                 {
@@ -135,8 +135,8 @@ public sealed class BillingNotConfiguredAccessMiddleware
             .AnyAsync(x => x.FamilyId == currentUser.FamilyId.Value
                 && x.EntitlementKey == "core"
                 && x.Status == "Active"
-                && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= now)
-                && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > now), context.RequestAborted);
+                && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= inviteCheckNow)
+                && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > inviteCheckNow), context.RequestAborted);
 
         if (!hasCoreEntitlement)
         {
@@ -157,8 +157,8 @@ public sealed class BillingNotConfiguredAccessMiddleware
                 .AnyAsync(x => x.FamilyId == currentUser.FamilyId.Value
                     && x.EntitlementKey == requiredModule
                     && x.Status == "Active"
-                    && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= now)
-                    && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > now), context.RequestAborted);
+                    && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= inviteCheckNow)
+                    && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > inviteCheckNow), context.RequestAborted);
 
             if (!hasModuleEntitlement)
             {
