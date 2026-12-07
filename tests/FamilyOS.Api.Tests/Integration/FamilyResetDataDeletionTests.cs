@@ -31,6 +31,8 @@ public sealed class FamilyResetDataDeletionTests : IClassFixture<FamilyOsApiFact
         Guid memberId;
         Guid userId;
         Guid recipeId;
+        int builtInIngredientCount;
+        int builtInTagCount;
         await using (var seedScope = _factory.Services.CreateAsyncScope())
         {
             var db = seedScope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
@@ -39,6 +41,8 @@ public sealed class FamilyResetDataDeletionTests : IClassFixture<FamilyOsApiFact
             familyId = user.FamilyId!.Value;
             memberId = member.Id;
             userId = user.Id;
+            builtInIngredientCount = await db.IngredientCatalog.IgnoreQueryFilters().CountAsync(x => x.FamilyId == null);
+            builtInTagCount = await db.RecipeTags.IgnoreQueryFilters().CountAsync(x => x.FamilyId == null);
 
             var account = PhysicalAccount.Create(
                 familyId, "Household checking", memberId,
@@ -98,6 +102,8 @@ public sealed class FamilyResetDataDeletionTests : IClassFixture<FamilyOsApiFact
         Assert.Equal(0, await verifyDb.RecipeTagLinks.IgnoreQueryFilters().CountAsync(x => x.RecipeId == recipeId));
         Assert.Equal(0, await verifyDb.RecipeTags.IgnoreQueryFilters().CountAsync(x => x.FamilyId == familyId));
         Assert.Equal(0, await verifyDb.IngredientCatalog.IgnoreQueryFilters().CountAsync(x => x.FamilyId == familyId));
+        Assert.Equal(builtInIngredientCount, await verifyDb.IngredientCatalog.IgnoreQueryFilters().CountAsync(x => x.FamilyId == null));
+        Assert.Equal(builtInTagCount, await verifyDb.RecipeTags.IgnoreQueryFilters().CountAsync(x => x.FamilyId == null));
         Assert.Equal(0, await verifyDb.MealNominations.IgnoreQueryFilters().CountAsync(x => x.FamilyId == familyId));
         Assert.Equal(0, await verifyDb.MealNominationVotes.IgnoreQueryFilters().CountAsync(x => x.FamilyId == familyId));
 
