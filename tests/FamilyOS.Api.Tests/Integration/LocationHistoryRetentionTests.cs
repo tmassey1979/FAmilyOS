@@ -33,9 +33,9 @@ public sealed class LocationHistoryRetentionTests : IClassFixture<FamilyOsApiFac
                 """SELECT indexname AS "Value" FROM pg_indexes
                    WHERE schemaname = 'familyos'
                      AND tablename = 'MemberLocationHistory'
-                     AND indexname = 'IX_MemberLocationHistory_RecordedAtUtc'""")
+                     AND indexname = 'IX_MemberLocationHistory_RecordedAtUtc_Id'""")
             .SingleOrDefaultAsync();
-        Assert.Equal("IX_MemberLocationHistory_RecordedAtUtc", retentionIndex);
+        Assert.Equal("IX_MemberLocationHistory_RecordedAtUtc_Id", retentionIndex);
 
         var user = await db.Users.SingleAsync(x => x.ExternalIdentityId == "location-retention-owner");
         var member = await db.FamilyMembers.SingleAsync(x => x.UserId == user.Id);
