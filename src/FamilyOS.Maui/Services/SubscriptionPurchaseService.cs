@@ -1,5 +1,3 @@
-using Microsoft.Maui.Storage;
-
 namespace FamilyOS.Maui.Services;
 
 /// <summary>
@@ -39,37 +37,22 @@ public sealed record SubscriptionPlan(bool IsAnnual, bool LocationEnabled, bool 
 /// </summary>
 public sealed class DemoSubscriptionPurchaseService : ISubscriptionPurchaseService
 {
-    private const string ActiveKey = "familyos.demo_subscription.active";
-    private const string AnnualKey = "familyos.demo_subscription.annual";
-    private const string LocationKey = "familyos.demo_subscription.location";
-    private const string FinanceKey = "familyos.demo_subscription.finance";
+    private SubscriptionPlan? _activePlan;
 
     public Task<SubscriptionPlan?> GetCurrentPlanAsync(CancellationToken ct = default)
     {
-        if (!Preferences.Get(ActiveKey, false))
-            return Task.FromResult<SubscriptionPlan?>(null);
-
-        return Task.FromResult<SubscriptionPlan?>(new SubscriptionPlan(
-            Preferences.Get(AnnualKey, false),
-            Preferences.Get(LocationKey, false),
-            Preferences.Get(FinanceKey, false)));
+        return Task.FromResult(_activePlan);
     }
 
     public Task<SubscriptionPlan> ActivateTestPlanAsync(SubscriptionPlan plan, CancellationToken ct = default)
     {
-        Preferences.Set(AnnualKey, plan.IsAnnual);
-        Preferences.Set(LocationKey, plan.LocationEnabled);
-        Preferences.Set(FinanceKey, plan.FinanceEnabled);
-        Preferences.Set(ActiveKey, true);
+        _activePlan = plan;
         return Task.FromResult(plan);
     }
 
     public Task ClearTestPlanAsync(CancellationToken ct = default)
     {
-        Preferences.Remove(ActiveKey);
-        Preferences.Remove(AnnualKey);
-        Preferences.Remove(LocationKey);
-        Preferences.Remove(FinanceKey);
+        _activePlan = null;
         return Task.CompletedTask;
     }
 }
