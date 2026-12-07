@@ -32,7 +32,7 @@ public sealed class LocationHistoryRetentionTests : IClassFixture<FamilyOsApiFac
         var user = await db.Users.SingleAsync(x => x.ExternalIdentityId == "location-retention-owner");
         var member = await db.FamilyMembers.SingleAsync(x => x.UserId == user.Id);
         var familyId = user.FamilyId!.Value;
-        var now = DateTime.UtcNow;
+        var now = new DateTime(DateTime.UtcNow.Ticks / 10 * 10, DateTimeKind.Utc);
 
         db.MemberLocationHistory.AddRange(
             new MemberLocationHistory
