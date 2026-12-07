@@ -20,7 +20,7 @@
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="..\\..\\src\\FamilyOS.Api\\FamilyOS.Api.csproj" />
+    <ProjectReference Include="../../src/FamilyOS.Api/FamilyOS.Api.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
