@@ -38,6 +38,7 @@ public sealed class OnboardingPage : ContentPage
     private readonly FoButton _eulaLink = new() { Title = "End User License ↗", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _billingTermsLink = new() { Title = "Subscription Terms ↗", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _acceptableUseLink = new() { Title = "Acceptable Use ↗", Variant = FoButtonVariant.Secondary };
+    private readonly FoButton _locationConsentLink = new() { Title = "Read Location & Safety Consent ↗", Variant = FoButtonVariant.Secondary };
     private SubscriptionPricingOptions? _pricingOptions;
     private readonly FoButton _signIn = new() { Title = "Sign in" };
     private readonly FoButton _showRegister = new() { Title = "Create a new account", Variant = FoButtonVariant.Secondary };
@@ -111,6 +112,7 @@ public sealed class OnboardingPage : ContentPage
         _eulaLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("END_USER_LICENSE_AGREEMENT.md");
         _billingTermsLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("SUBSCRIPTION_BILLING_TERMS.md");
         _acceptableUseLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("ACCEPTABLE_USE_POLICY.md");
+        _locationConsentLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("LOCATION_AND_SAFETY_CONSENT.md");
 
         var heading = new Label { Text = "Let’s get your family set up", FontSize = 26, FontAttributes = FontAttributes.Bold };
         heading.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
@@ -187,6 +189,7 @@ public sealed class OnboardingPage : ContentPage
             legalAgreementRow,
             new VerticalStackLayout { Spacing = 6, Children = { _termsLink, _privacyLink, _eulaLink, _billingTermsLink, _acceptableUseLink } },
             new Label { Text = "Location & Safety sharing has its own separate, optional and revocable consent. Agreeing to these documents does not turn on anyone’s location sharing.", FontSize = 12 },
+            _locationConsentLink,
 #if DEBUG
             new Label { Text = "TEST MODE · No payment is collected. This local simulator does not create a real subscription or server entitlement.", FontSize = 12, TextColor = (Color)Application.Current!.Resources["AccentWarning"] },
             _activateTestPlan,
