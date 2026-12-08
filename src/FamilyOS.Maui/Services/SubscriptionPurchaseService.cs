@@ -32,23 +32,7 @@ public sealed record SubscriptionPurchaseResult(
 
 public sealed record SubscriptionPlan(bool IsAnnual, bool LocationEnabled, bool FinanceEnabled)
 {
-    public decimal CorePrice => IsAnnual ? 89m : 9.99m;
-    public decimal LocationPrice => !LocationEnabled ? 0m : FinanceEnabled
-        ? (IsAnnual ? 79m : 8.99m) - 0m
-        : IsAnnual ? 39m : 4.99m;
-    public decimal FinancePrice => !FinanceEnabled || LocationEnabled
-        ? 0m
-        : IsAnnual ? 49m : 5.99m;
-    // Debug-only demo amount. Release checkout always uses localized Play pricing.
-    public decimal TotalPrice => 0.01m;
     public string BillingLabel => IsAnnual ? "year" : "month";
-    public string ModulesLabel => (LocationEnabled, FinanceEnabled) switch
-    {
-        (true, true) => "Core + Location + Finance bundle",
-        (true, false) => "Core + Location",
-        (false, true) => "Core + Finance",
-        _ => "Core"
-    };
 }
 
 /// <summary>
