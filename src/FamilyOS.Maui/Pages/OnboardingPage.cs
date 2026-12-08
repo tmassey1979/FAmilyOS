@@ -309,6 +309,8 @@ public sealed class OnboardingPage : ContentPage
         try
         {
             await _auth.SignInWithPasswordAsync(_username.Text ?? string.Empty, _password.Text ?? string.Empty, _oneTimeCode.Text);
+            _password.Text = string.Empty;
+            _oneTimeCode.Text = string.Empty;
             _signedIn = true;
             SessionAuthenticated?.Invoke(this, EventArgs.Empty);
             var account = await _meApi.GetAsync();
