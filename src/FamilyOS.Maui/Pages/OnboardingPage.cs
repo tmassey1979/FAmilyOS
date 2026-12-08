@@ -31,6 +31,7 @@ public sealed class OnboardingPage : ContentPage
     private readonly Label _planSummary = new() { FontSize = 14 };
     private readonly Picker _billingCadence = new() { Title = "Billing period" };
     private readonly FoButton _featuresRoadmap = new() { Title = "See everything included + roadmap", Variant = FoButtonVariant.Secondary };
+    private readonly FoButton _retryPricing = new() { Title = "Retry price lookup", Variant = FoButtonVariant.Secondary };
     private readonly CheckBox _legalAcceptance = new();
     private readonly FoButton _termsLink = new() { Title = "Terms of Service ↗", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _privacyLink = new() { Title = "Privacy Policy ↗", Variant = FoButtonVariant.Secondary };
@@ -99,11 +100,12 @@ public sealed class OnboardingPage : ContentPage
         _preview.Clicked += async (_, _) => await PreviewInviteAsync();
         _join.Clicked += async (_, _) => await JoinHouseholdAsync();
         _billingCadence.Items.Add("Monthly");
-        _billingCadence.Items.Add("Annually · save $9.99/year");
+        _billingCadence.Items.Add("Annually");
         _billingCadence.SelectedIndex = 0;
         _billingCadence.SelectedIndexChanged += (_, _) => UpdatePlanSummary();
         _legalAcceptance.CheckedChanged += (_, _) => UpdateEnabledState();
         _featuresRoadmap.Clicked += async (_, _) => await ShowFeaturesAndRoadmapAsync();
+        _retryPricing.Clicked += async (_, _) => await LoadPricingOptionsAsync();
         _termsLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("TERMS_OF_SERVICE.md");
         _privacyLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("PRIVACY_POLICY.md");
         _eulaLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("END_USER_LICENSE_AGREEMENT.md");
@@ -176,6 +178,9 @@ public sealed class OnboardingPage : ContentPage
             new Label { Text = "Everything is included. No feature tiers, no add-ons, no surprises.", FontSize = 14 },
             _billingCadence,
             _planSummary,
+#if !DEBUG
+            _retryPricing,
+#endif
             _featuresRoadmap,
             new Label { Text = "Your membership unlocks the full FamilyOS experience for your household. Google Play confirms the recurring amount and renewal details before purchase.", FontSize = 12 },
             new Label { Text = "Before you continue", FontSize = 16, FontAttributes = FontAttributes.Bold },
@@ -924,6 +929,8 @@ public sealed class OnboardingPage : ContentPage
         _continueToSubscription.IsEnabled = !_busy && _signedIn;
         _billingCadence.IsEnabled = !_busy && _signedIn;
         _activateTestPlan.IsEnabled = !_busy && _signedIn && _legalAcceptance.IsChecked;
+        _retryPricing.IsEnabled = !_busy && _signedIn && _householdCreated;
+        _retryPricing.IsVisible = _householdCreated && _activePlan is null && _pricingOptions is null;
 #if DEBUG
         _create.IsEnabled = !_busy && _signedIn && _householdCreated && _activePlan is not null && _legalAcceptance.IsChecked;
         _create.IsVisible = _householdCreated && _activePlan is not null;
