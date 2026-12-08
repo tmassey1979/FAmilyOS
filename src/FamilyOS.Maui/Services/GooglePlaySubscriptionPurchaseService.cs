@@ -91,6 +91,22 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         finally { await _billing.DisconnectAsync(CancellationToken.None); }
     }
 
+    private static GooglePlayCatalogProductDto? FindCoreProduct(GooglePlayBillingCatalogDto catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        // The API exposes exactly one full-membership product. Keep the client
+        // defensive: never guess which product grants the household's core access.
+        if (catalog.Products.Count != 1)
+            return null;
+
+        var product = catalog.Products[0];
+        var entitlements = product.Entitlements.ToHashSet(StringComparer.Ordinal);
+        return entitlements.SetEquals(["core", "location", "finance"])
+            ? product
+            : null;
+    }
+
     private static GooglePlayStoreOffer? FindDisplayOffer(GooglePlayStoreProduct product, string basePlanId, IReadOnlyCollection<string> publicOfferIds)
         => product.Offers.Where(offer => string.Equals(offer.BasePlanId, basePlanId, StringComparison.Ordinal) && (string.IsNullOrWhiteSpace(offer.OfferId) || publicOfferIds.Contains(offer.OfferId, StringComparer.Ordinal)))
             .OrderBy(offer => string.IsNullOrWhiteSpace(offer.OfferId) ? 0 : 1)
