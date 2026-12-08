@@ -256,6 +256,10 @@ try
                 .FirstOrDefaultAsync(ct);
         }
 
+        // Production household scope is exposed only after the server has
+        // confirmed the full core entitlement. Development remains permissive.
+        var hasHouseholdAccess = householdAccessAvailable || hasCoreEntitlement;
+
         return Results.Ok(new
         {
             current.ExternalIdentityId,
@@ -269,9 +273,9 @@ try
             HasLocationEntitlement = hasLocationEntitlement,
             HasFinanceEntitlement = hasFinanceEntitlement,
             CoreBasePlanId = coreBasePlanId,
-            FamilyId = householdAccessAvailable ? current.FamilyId : null,
-            MemberId = householdAccessAvailable ? current.MemberId : null,
-            Role = householdAccessAvailable ? current.Role?.ToString() : null
+            FamilyId = hasHouseholdAccess ? current.FamilyId : null,
+            MemberId = hasHouseholdAccess ? current.MemberId : null,
+            Role = hasHouseholdAccess ? current.Role?.ToString() : null
         });
     }).RequireAuthorization();
 

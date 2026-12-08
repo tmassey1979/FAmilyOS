@@ -264,7 +264,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("targetHouseholdHasCore", middleware)
         self.assertIn("if (!isApiRequest && !isRealtimeRequest && !isAvatarRequest)", middleware)
 
-    def test_release_billing_gate_does_not_expose_household_context(self):
+    def test_release_billing_gate_exposes_context_only_after_verified_entitlement(self):
         program = (ROOT / "src/FamilyOS.Api/Program.cs").read_text(encoding="utf-8")
 
         self.assertIn("var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement", program)
@@ -272,9 +272,25 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("HasCoreEntitlement = hasCoreEntitlement", program)
         self.assertIn('x.EntitlementKey == "core"', program)
         self.assertIn('x.Status == "Active"', program)
-        self.assertIn("FamilyId = householdAccessAvailable ? current.FamilyId : null", program)
-        self.assertIn("MemberId = householdAccessAvailable ? current.MemberId : null", program)
-        self.assertIn("Role = householdAccessAvailable ? current.Role?.ToString() : null", program)
+        self.assertIn("var hasHouseholdAccess = householdAccessAvailable || hasCoreEntitlement", program)
+        self.assertIn("FamilyId = hasHouseholdAccess ? current.FamilyId : null", program)
+        self.assertIn("MemberId = hasHouseholdAccess ? current.MemberId : null", program)
+        self.assertIn("Role = hasHouseholdAccess ? current.Role?.ToString() : null", program)
+
+    def test_referral_redemption_finishes_onboarding_and_membership_layout_is_responsive(self):
+        program = (ROOT / "src/FamilyOS.Api/Program.cs").read_text(encoding="utf-8")
+        onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
+        finish = onboarding.split("private async Task FinishAsync", 1)[1].split("private void ShowChoiceStep", 1)[0]
+        redeem = onboarding.split("private async Task RedeemReferralCodeAsync()", 1)[1].split("private async Task PurchaseSubscriptionAsync", 1)[0]
+
+        self.assertIn("HouseholdReady?.Invoke(this, EventArgs.Empty);", finish)
+        self.assertNotIn("Shell.Current.GoToAsync", finish)
+        self.assertIn("redemption.LifetimeFullAccess", redeem)
+        self.assertIn("account.FamilyId.HasValue && account.MemberId.HasValue", redeem)
+        self.assertIn("var hasHouseholdAccess = householdAccessAvailable || hasCoreEntitlement", program)
+        self.assertIn("StrokeThickness = 0", onboarding)
+        self.assertIn("InputField(_referralCode), _redeemReferralCode", onboarding)
+        self.assertNotIn("new HorizontalStackLayout { Spacing = 8, Children = { _referralCode, _redeemReferralCode } }", onboarding)
 
     def test_sign_out_only_lock_survives_background_resume(self):
         app = (ROOT / "src/FamilyOS.Maui/App.xaml.cs").read_text(encoding="utf-8")

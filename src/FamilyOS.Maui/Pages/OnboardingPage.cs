@@ -222,34 +222,47 @@ public sealed class OnboardingPage : ContentPage
                 new Label { Text = "I have read and agree to all the legal agreements listed below.", FontSize = 13, VerticalOptions = LayoutOptions.Center }
             }
         };
-        _subscriptionCard = Card("FamilyOS Membership", new View[]
+        var membershipHeading = new Label { Text = "FamilyOS Membership", FontSize = 20, FontAttributes = FontAttributes.Bold };
+        membershipHeading.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
+        _subscriptionCard = new Border
         {
-            membershipHero,
-            new Label { Text = "Everything is included. No feature tiers, no add-ons, no surprises.", FontSize = 14 },
-            _billingCadence,
-            _planSummary,
+            Padding = 0,
+            StrokeThickness = 0,
+            BackgroundColor = Colors.Transparent,
+            Content = new VerticalStackLayout
+            {
+                Spacing = 12,
+                Children =
+                {
+                    membershipHeading,
+                    membershipHero,
+                    new Label { Text = "Everything is included. No feature tiers, no add-ons, no surprises.", FontSize = 14 },
+                    _billingCadence,
+                    _planSummary,
 #if !DEBUG
-            _retryPricing,
+                    _retryPricing,
 #endif
-            _featuresRoadmap,
-            new Label { Text = "Have an invitation or alpha-testing code? Apply it for promotional access without a payment. This does not cancel an existing Google Play subscription.", FontSize = 13 },
-            new HorizontalStackLayout { Spacing = 8, Children = { _referralCode, _redeemReferralCode } },
-            new Label { Text = "Your membership unlocks the full FamilyOS experience for your household. Google Play confirms the recurring amount and renewal details before purchase.", FontSize = 12 },
-            new Label { Text = "An introductory trial may be available to eligible new subscribers. Google Play shows the exact trial, renewal price and date before you confirm.", FontSize = 12 },
-            new Label { Text = "Before you continue", FontSize = 16, FontAttributes = FontAttributes.Bold },
-            legalAgreementRow,
-            new VerticalStackLayout { Spacing = 6, Children = { _termsLink, _privacyLink, _eulaLink, _billingTermsLink, _acceptableUseLink } },
-            new Label { Text = "Location & Safety sharing has its own separate, optional and revocable consent. Agreeing to these documents does not turn on anyone’s location sharing.", FontSize = 12 },
-            _locationConsentLink,
+                    _featuresRoadmap,
+                    new Label { Text = "Have an invitation or alpha-testing code? Apply it for promotional access without a payment. This does not cancel an existing Google Play subscription.", FontSize = 13 },
+                    new VerticalStackLayout { Spacing = 8, Children = { InputField(_referralCode), _redeemReferralCode } },
+                    new Label { Text = "Your membership unlocks the full FamilyOS experience for your household. Google Play confirms the recurring amount and renewal details before purchase.", FontSize = 12 },
+                    new Label { Text = "An introductory trial may be available to eligible new subscribers. Google Play shows the exact trial, renewal price and date before you confirm.", FontSize = 12 },
+                    new Label { Text = "Before you continue", FontSize = 16, FontAttributes = FontAttributes.Bold },
+                    legalAgreementRow,
+                    new VerticalStackLayout { Spacing = 6, Children = { _termsLink, _privacyLink, _eulaLink, _billingTermsLink, _acceptableUseLink } },
+                    new Label { Text = "Location & Safety sharing has its own separate, optional and revocable consent. Agreeing to these documents does not turn on anyone’s location sharing.", FontSize = 12 },
+                    _locationConsentLink,
 #if DEBUG
-            new Label { Text = "TEST MODE · No payment is collected. This local simulator does not create a real subscription or server entitlement.", FontSize = 12, TextColor = (Color)Application.Current!.Resources["AccentWarning"] },
-            _activateTestPlan,
+                    new Label { Text = "TEST MODE · No payment is collected. This local simulator does not create a real subscription or server entitlement.", FontSize = 12, TextColor = (Color)Application.Current!.Resources["AccentWarning"] },
+                    _activateTestPlan,
 #else
-            new Label { Text = "Prices are loaded from Google Play for your region. Checkout stays disabled if the live catalog or either billing price is unavailable.", FontSize = 12 },
-            _restorePurchases,
+                    new Label { Text = "Prices are loaded from Google Play for your region. Checkout stays disabled if the live catalog or either billing price is unavailable.", FontSize = 12 },
+                    _restorePurchases,
 #endif
-            _create
-        });
+                    _create
+                }
+            }
+        };
         _subscriptionCard.IsVisible = false;
 
         _createCard = Card("Set up your new family", new View[]
@@ -556,9 +569,12 @@ public sealed class OnboardingPage : ContentPage
             await _api.RecordLegalAgreementAcceptanceAsync(AppInfo.VersionString);
             var redemption = await _api.RedeemReferralCodeAsync(code);
             var account = await _meApi.GetAsync();
-            if (!redemption.Redeemed || !account.HasCoreEntitlement || !account.HasLocationEntitlement || !account.HasFinanceEntitlement)
+            _diagnostics.RecordCheckpoint($"BILLING referral redemption confirmed; redeemed={redemption.Redeemed}; lifetime={redemption.LifetimeFullAccess}; core={account.HasCoreEntitlement}; location={account.HasLocationEntitlement}; finance={account.HasFinanceEntitlement}; household_scope={account.FamilyId.HasValue && account.MemberId.HasValue}");
+            if (!redemption.Redeemed || !redemption.LifetimeFullAccess
+                || !account.HasCoreEntitlement || !account.HasLocationEntitlement || !account.HasFinanceEntitlement
+                || !account.FamilyId.HasValue || !account.MemberId.HasValue)
             {
-                _status.Text = "The code was received, but FamilyOS has not confirmed full household access yet. Try again or contact support.";
+                _status.Text = "The code was accepted, but FamilyOS could not finish activating your household. Please retry once; if it still does not continue, contact support with the latest diagnostics.";
                 return;
             }
 
@@ -969,10 +985,11 @@ public sealed class OnboardingPage : ContentPage
     {
         _status.Text = message;
         await DisplayAlertAsync("FamilyOS", message, "Continue");
-        if (Shell.Current is null)
-            HouseholdReady?.Invoke(this, EventArgs.Empty);
-        else
-            await Shell.Current.GoToAsync(destination);
+
+        // App owns the startup Window and replaces its onboarding page with AppShell
+        // only after the API confirms household scope. Navigating Shell.Current here
+        // can target a detached Shell and leave the visible onboarding page unchanged.
+        HouseholdReady?.Invoke(this, EventArgs.Empty);
     }
 
     private void ShowChoiceStep()
