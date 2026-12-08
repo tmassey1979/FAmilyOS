@@ -10,24 +10,24 @@ public sealed class PendingInviteLinkServiceTests
     {
         var service = new PendingInviteLinkService();
 
-        var captured = service.Capture(new Uri("familyos://invite/abcdefgh"));
+        var captured = service.Capture(new Uri("familyos://invite/abcdefghjklmnpqr"));
 
         Assert.True(captured);
-        Assert.Equal("ABCDEFGH", service.PendingInviteCode);
+        Assert.Equal("ABCDEFGHJKLMNPQR", service.PendingInviteCode);
     }
 
     [Theory]
     [InlineData("familyos://auth")]
-    [InlineData("familyos://other/ABCDEFGH")]
-    [InlineData("https://invite/ABCDEFGH")]
+    [InlineData("familyos://other/ABCDEFGHJKLMNPQR")]
+    [InlineData("https://invite/ABCDEFGHJKLMNPQR")]
     [InlineData("familyos://invite/ABC")]
-    [InlineData("familyos://invite/ABCDEFGH/extra")]
-    [InlineData("familyos://invite/ABCDEFGH?redirect=https://example.test")]
-    [InlineData("familyos://invite/ABCDEFGH#fragment")]
-    [InlineData("familyos://invite/ABCD0FGH")]
-    [InlineData("familyos://invite//ABCDEFGH")]
-    [InlineData("familyos://invite/%2FABCDEFGH")]
-    [InlineData("familyos://user@invite/ABCDEFGH")]
+    [InlineData("familyos://invite/ABCDEFGHJKLMNPQR/extra")]
+    [InlineData("familyos://invite/ABCDEFGHJKLMNPQR?redirect=https://example.test")]
+    [InlineData("familyos://invite/ABCDEFGHJKLMNPQR#fragment")]
+    [InlineData("familyos://invite/ABCDEFGHJKLMNPQ0")]
+    [InlineData("familyos://invite//ABCDEFGHJKLMNPQR")]
+    [InlineData("familyos://invite/%2FABCDEFGHJKLMNPQR")]
+    [InlineData("familyos://user@invite/ABCDEFGHJKLMNPQR")]
     public void Rejects_unrecognized_or_malformed_links(string value)
     {
         var service = new PendingInviteLinkService();
@@ -44,7 +44,7 @@ public sealed class PendingInviteLinkServiceTests
 
         Assert.False(service.Capture(new Uri("familyos://auth")));
 
-        Assert.Equal("ABCDEFGH", service.PendingInviteCode);
+        Assert.Equal("ABCDEFGHJKLMNPQR", service.PendingInviteCode);
     }
 
     [Fact]
