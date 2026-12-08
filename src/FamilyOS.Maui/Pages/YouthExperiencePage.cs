@@ -65,7 +65,10 @@ public sealed class YouthExperiencePage : ContentPage
             switch (current.Role.Trim().ToLowerInvariant())
             {
                 case "child":
-                    await BuildChildExperienceAsync(current.DisplayName, current.Id);
+                    if (string.Equals(current.ExperienceBand, "Toddler", StringComparison.OrdinalIgnoreCase))
+                        await BuildToddlerExperienceAsync(current.DisplayName, current.Id);
+                    else
+                        await BuildChildExperienceAsync(current.DisplayName, current.Id);
                     break;
                 case "teen":
                     await BuildTeenExperienceAsync(current.DisplayName, current.Id);
@@ -89,6 +92,85 @@ public sealed class YouthExperiencePage : ContentPage
         {
             _loading = false;
         }
+    }
+
+    private async Task BuildToddlerExperienceAsync(string displayName, Guid currentMemberId)
+    {
+        _content.Children.Clear();
+        _content.Children.Add(Caption("MY SPACE · LITTLE EXPLORER"));
+        _content.Children.Add(Heading($"Hi, {FirstName(displayName)}!"));
+        _content.Children.Add(Body("Big pictures, little steps. Your grown-up helps choose what comes next."));
+
+        var results = await LoadPersonalDataAsync();
+        var choresUnavailable = IsSectionUnavailable(results, "Chores");
+        var openTasks = results.Tasks.Count(task => !IsFinished(task.Status));
+        _content.Children.Add(ChildHeroCard("TODAY", choresUnavailable
+            ? "Let’s try again together."
+            : openTasks == 0 ? "All done for now!" : $"You have {openTasks} little steps.",
+            "You can do one thing at a time."));
+
+        _content.Children.Add(Section("MY ROUTINES"));
+        AddToddlerRoutineCard("🪥", "Brush teeth", "Morning and bedtime", "1. Get your toothbrush", "2. Brush, brush, brush", "3. Rinse with help");
+        AddToddlerRoutineCard("🌙", "Bedtime", "A cozy end to the day", "1. Put on pajamas", "2. Brush your teeth", "3. Story, cuddle, sleep");
+        AddToddlerRoutineCard("🚽", "Potty time", "Every try is a good try", "1. Sit and try", "2. Wash your hands", "3. Tell your grown-up");
+
+        _content.Children.Add(Section("MY CHORES"));
+        AddTaskPreview(results.Tasks, currentMemberId, childFriendly: true, dataUnavailable: choresUnavailable);
+        AddPrimaryButton("See my picture chores", async () => await Shell.Current.GoToAsync(nameof(TasksPage)));
+
+        _content.Children.Add(Section("ASK MY FAMILY"));
+        var askCard = new FoCard
+        {
+            MinimumHeightRequest = 76,
+            Content = new Grid
+            {
+                ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+                ColumnSpacing = 12,
+                Children =
+                {
+                    new Label { Text = "🙋", FontSize = 34, VerticalTextAlignment = TextAlignment.Center },
+                    new VerticalStackLayout
+                    {
+                        VerticalOptions = LayoutOptions.Center,
+                        Children = { HeadingSmall("I need help"), Body("Ask your grown-up to help with a request.") }
+                    }
+                }
+            }
+        };
+        _content.Children.Add(askCard);
+
+        _content.Children.Add(Section("MY FAMILY"));
+        AddYouthAction(_content, "⚙", "Grown-up settings", "Your grown-up can change your routines", nameof(SettingsPage));
+        AddLoadWarnings(results);
+    }
+
+    private void AddToddlerRoutineCard(string picture, string title, string subtitle, string stepOne, string stepTwo, string stepThree)
+    {
+        var steps = new VerticalStackLayout
+        {
+            Spacing = 5,
+            Children =
+            {
+                Body(stepOne),
+                Body(stepTwo),
+                Body(stepThree)
+            }
+        };
+        var content = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 12,
+            HorizontalOptions = LayoutOptions.Fill
+        };
+        content.Add(new Label { Text = picture, FontSize = 34, VerticalTextAlignment = TextAlignment.Center }, 0, 0);
+        content.Add(new VerticalStackLayout
+        {
+            Spacing = 5,
+            Children = { HeadingSmall(title), Caption(subtitle), steps }
+        }, 1, 0);
+        var card = new FoCard { Content = content };
+        SemanticProperties.SetDescription(card, $"{title}. {subtitle}. {stepOne}. {stepTwo}. {stepThree}.");
+        _content.Children.Add(card);
     }
 
     private async Task BuildChildExperienceAsync(string displayName, Guid currentMemberId)
