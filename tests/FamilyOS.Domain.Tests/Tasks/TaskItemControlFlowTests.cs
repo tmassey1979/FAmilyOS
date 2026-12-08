@@ -25,6 +25,70 @@ public class TaskItemControlFlowTests
         return t;
     }
 
+
+    [Fact]
+    public void Rewarded_chore_requires_submission_and_adult_approval()
+    {
+        var task = AcceptedTask();
+        task.SetRewardStars(25);
+        task.Start(Assignee);
+
+        var directComplete = () => task.Complete(Assignee);
+        directComplete.Should().Throw<InvalidOperationException>();
+
+        task.SubmitForApproval(Assignee);
+        task.Status.Should().Be(FamilyTaskStatus.AwaitingApproval);
+        task.History.Should().Contain(h => h.Status == FamilyTaskStatus.AwaitingApproval);
+
+        task.ApproveReward(Creator);
+        task.Status.Should().Be(FamilyTaskStatus.Completed);
+        task.CompletedAtUtc.Should().NotBeNull();
+        task.History.Should().Contain(h =>
+            h.Status == FamilyTaskStatus.Completed && h.ActorMemberId == Creator);
+    }
+
+    [Fact]
+    public void Only_assignee_can_submit_rewarded_chore()
+    {
+        var task = AcceptedTask();
+        task.SetRewardStars(10);
+
+        var act = () => task.SubmitForApproval(Creator);
+
+        act.Should().Throw<UnauthorizedAccessException>();
+        task.Status.Should().Be(FamilyTaskStatus.Accepted);
+    }
+
+    [Fact]
+    public void Rewarded_chore_cannot_be_approved_before_submission_or_twice()
+    {
+        var task = AcceptedTask();
+        task.SetRewardStars(10);
+
+        var beforeSubmission = () => task.ApproveReward(Creator);
+        beforeSubmission.Should().Throw<InvalidOperationException>();
+
+        task.SubmitForApproval(Assignee);
+        task.ApproveReward(Creator);
+
+        var duplicate = () => task.ApproveReward(Creator);
+        duplicate.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void Reward_amount_must_be_a_bounded_non_negative_star_value()
+    {
+        var task = TaskItem.Create(FamilyId, "Reward", Creator);
+
+        var negative = () => task.SetRewardStars(-1);
+        negative.Should().Throw<ArgumentOutOfRangeException>();
+        var excessive = () => task.SetRewardStars(1_000_001);
+        excessive.Should().Throw<ArgumentOutOfRangeException>();
+
+        task.SetRewardStars(0);
+        task.RewardStars.Should().Be(0);
+    }
+
     [Fact]
     public void Accept_changes_status_and_records_history()
     {
