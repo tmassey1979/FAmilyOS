@@ -214,7 +214,9 @@ public sealed class OnboardingApiClient
         => (code ?? string.Empty).Trim().ToUpperInvariant().Replace(" ", string.Empty);
 }
 
-public sealed record RegisterAccountResponse(string Message);\n\npublic sealed record InvitePreviewDto(string Code, string FamilyName, string Role, DateTime ExpiresAtUtc, bool IsOpen);
+public sealed record RegisterAccountResponse(string Message);
+
+public sealed record InvitePreviewDto(string Code, string FamilyName, string Role, DateTime ExpiresAtUtc, bool IsOpen);
 
 
 public sealed record GooglePlayBillingCatalogDto(
