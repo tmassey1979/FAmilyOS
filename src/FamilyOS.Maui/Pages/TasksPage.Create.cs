@@ -58,7 +58,7 @@ public sealed partial class TasksPage
                 }
             });
 
-            if (string.IsNullOrWhiteSpace(title)) return;
+            if (cancelled || string.IsNullOrWhiteSpace(title)) return;
             await _tasks.CreateTaskAsync(new CreateTaskBody(title.Trim(), notes, AssignToMemberId: assigneeId, DueDate: due, RewardStars: rewardStars));
             _pulseRefresh.RequestRefresh();
             await LoadAsync();
