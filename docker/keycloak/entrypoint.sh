@@ -151,17 +151,17 @@ apply_registration_service_account() {
 
   local attempt clients registration_client_id management_clients management_client_id
   for attempt in $(seq 1 "$SMTP_ATTEMPTS"); do
-    if clients=$("${KC_HOME}/bin/kcadm.sh" get clients -q "clientId=familyos-registration" 2>/dev/null); then
+    if clients=$("${KC_HOME}/bin/kcadm.sh" get clients -r "$REALM" -q "clientId=familyos-registration" 2>/dev/null); then
       registration_client_id=$(printf '%s' "$clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
       if [ -n "$registration_client_id" ] \
-        && "${KC_HOME}/bin/kcadm.sh" update "clients/${registration_client_id}" \
+        && "${KC_HOME}/bin/kcadm.sh" update "clients/${registration_client_id}" -r "$REALM" \
           -s "secret=$registration_secret" \
           -s "serviceAccountsEnabled=true" \
           -s "enabled=true" >/dev/null 2>&1 \
-        && management_clients=$("${KC_HOME}/bin/kcadm.sh" get clients -q "clientId=realm-management" 2>/dev/null); then
+        && management_clients=$("${KC_HOME}/bin/kcadm.sh" get clients -r "$REALM" -q "clientId=realm-management" 2>/dev/null); then
         management_client_id=$(printf '%s' "$management_clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
         if [ -n "$management_client_id" ] \
-          && "${KC_HOME}/bin/kcadm.sh" add-roles \
+          && "${KC_HOME}/bin/kcadm.sh" add-roles -r "$REALM" \
             --uusername "service-account-familyos-registration" \
             --cclientid "$management_client_id" \
             --rolename "manage-users" >/dev/null 2>&1; then
