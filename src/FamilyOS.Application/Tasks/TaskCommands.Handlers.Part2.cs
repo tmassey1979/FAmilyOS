@@ -182,6 +182,7 @@ public partial class TaskCommandHandlers :
         await _current.EnsureLoadedAsync(ct);
         EnsureAuthenticated();
         var task = await GetTaskForFamily(query.TaskId, ct);
+        EnsureCanViewTask(task);
         return await ToDto(task, ct);
     }
 
@@ -214,6 +215,8 @@ public partial class TaskCommandHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         EnsureAuthenticated();
+        if (_current.Role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Only Adults/Owners can view household-wide tasks.");
         var q = _db.Tasks.AsNoTracking().Where(t => t.FamilyId == _current.FamilyId);
         if (query.Status.HasValue) q = q.Where(t => t.Status == query.Status);
         var list = await q.OrderByDescending(t => t.CreatedAtUtc).ToListAsync(ct);
@@ -227,6 +230,7 @@ public partial class TaskCommandHandlers :
         await _current.EnsureLoadedAsync(ct);
         EnsureAuthenticated();
         var task = await GetTaskForFamily(query.TaskId, ct);
+        EnsureCanViewTask(task);
         var actorIds = task.History.Select(h => h.ActorMemberId).Where(id => id != Guid.Empty).Distinct().ToList();
         var actorNames = await _db.FamilyMembers.AsNoTracking()
             .Where(m => m.FamilyId == _current.FamilyId && actorIds.Contains(m.Id))
@@ -324,6 +328,16 @@ public partial class TaskCommandHandlers :
             .Include(t => t.TimeSegments)
             .FirstOrDefaultAsync(t => t.Id == taskId && t.FamilyId == _current.FamilyId, ct)
         ?? throw new NotFoundException("Task", taskId);
+
+    private void EnsureCanViewTask(TaskItem task)
+    {
+        if (_current.Role is FamilyRole.Child or FamilyRole.Teen
+            && task.AssigneeMemberId != _current.MemberId
+            && task.CreatedByMemberId != _current.MemberId)
+        {
+            throw new ForbiddenException("You can only view tasks assigned to you or created by you.");
+        }
+    }
 
     private async Task EnsureMemberInFamily(Guid memberId, CancellationToken ct)
     {
