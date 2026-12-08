@@ -44,7 +44,7 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
             }
             catch (FamilyApiException)
             {
-                // A verified Core entitlement still permits onboarding to continue
+                // A verified membership entitlement still permits onboarding to continue
                 // if the non-secret display catalogue is temporarily unavailable.
             }
         }
@@ -115,7 +115,7 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         }
 
         GooglePlayBillingCatalogDto catalog;
-        try { catalog = await _onboarding.GetGooglePlayBillingCatalogAsync(ct);
+        try { catalog = await _onboarding.GetGooglePlayBillingCatalogAsync(ct); }
         catch (FamilyApiException) { return Failed("Google Play billing is not configured on the FamilyOS server yet."); }
 
         if (!string.Equals(catalog.PackageName, AppInfo.PackageName, StringComparison.Ordinal))
