@@ -88,7 +88,7 @@ public sealed class HomePage : ContentPage
         new("checkins", "Check-ins", "Confirm you're safe", nameof(CheckInsPage), "✓"),
         new("sos", "Emergency SOS", "Get help now", nameof(EmergencySosPage), "SOS"),
         new("places", "Saved Places", "Jump to key spots", nameof(SavedPlacesPage), "⚑"),
-        new("settings", "Settings", "Tune FamilyOS", nameof(SettingsPage), "⚙")
+        new("settings", "Settings", "Tune FamilyOS", nameof(SettingsPage), "☰")
     ];
 
     public HomePage(
