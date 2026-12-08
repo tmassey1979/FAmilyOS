@@ -94,7 +94,7 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
         modelBuilder.Entity<LegalAgreementAcceptance>(e =>
         {
             e.HasKey(x => x.Id);
-            e.HasIndex(x => new { x.UserId, x.TermsVersion, x.PrivacyPolicyVersion, x.EndUserLicenseAgreementVersion, x.SubscriptionBillingTermsVersion, x.AcceptableUsePolicyVersion }).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.TermsVersion, x.PrivacyPolicyVersion, x.EndUserLicenseAgreementVersion, x.SubscriptionBillingTermsVersion, x.AcceptableUsePolicyVersion }).IsUnique().HasDatabaseName("UX_LegalAcceptance_User_DocVersions");
             e.HasIndex(x => new { x.FamilyId, x.AcceptedAtUtc });
             e.Property(x => x.TermsVersion).HasMaxLength(64).IsRequired();
             e.Property(x => x.PrivacyPolicyVersion).HasMaxLength(64).IsRequired();
