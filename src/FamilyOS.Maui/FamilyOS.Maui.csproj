@@ -51,7 +51,9 @@
   </Target>
 
   <ItemGroup>
+    <ProjectReference Include="..\FamilyOS.Domain\FamilyOS.Domain.csproj" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.0" />
+    <PackageReference Include="Plugin.Fingerprint.MAUI" Version="2.0.1" />
     <PackageReference Include="SkiaSharp" Version="3.119.1" />
     <PackageReference Include="SkiaSharp.NativeAssets.Android" Version="3.119.1" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="9.0.0" />
@@ -65,6 +67,9 @@
   </ItemGroup>
 
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <PackageReference Include="Plugin.InAppBilling" Version="11.0.1" />
+    <!-- Keep Fragment and Fragment.Ktx on the same AndroidX release to avoid duplicate FragmentKt classes. -->
+    <PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.9.0" />
     <GoogleServicesJson Include="..\..\google-services.json" />
   </ItemGroup>
 

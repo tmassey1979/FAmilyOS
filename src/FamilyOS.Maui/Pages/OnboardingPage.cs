@@ -8,6 +8,7 @@ public sealed class OnboardingPage : ContentPage
 {
     private readonly IAuthSessionService _auth;
     private readonly OnboardingApiClient _api;
+    private readonly MeApiClient _meApi;
     private readonly StartupDiagnosticsService _diagnostics;
     private readonly ISubscriptionPurchaseService _subscriptions;
     private readonly PendingInviteLinkService _pendingInviteLinks;
@@ -25,9 +26,10 @@ public sealed class OnboardingPage : ContentPage
     private readonly FoButton _signIn = new() { Title = "Sign in with FamilyOS" };
     private readonly FoButton _haveInvite = new() { Title = "I have an invite code" };
     private readonly FoButton _createNew = new() { Title = "Create a new family", Variant = FoButtonVariant.Secondary };
-    private readonly FoButton _continueToSubscription = new() { Title = "Continue to subscriptions" };
+    private readonly FoButton _continueToSubscription = new() { Title = "Create household" };
     private readonly FoButton _activateTestPlan = new() { Title = "Activate test plan — no charge" };
     private readonly FoButton _create = new() { Title = "Create household" };
+    private readonly FoButton _restorePurchases = new() { Title = "Restore purchases", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _preview = new() { Title = "Check invite", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _join = new() { Title = "Join household" };
     private Border? _signInCard;
@@ -37,21 +39,25 @@ public sealed class OnboardingPage : ContentPage
     private Border? _createCard;
     private bool _signedIn;
     private bool _busy;
+    private bool _householdCreated;
     private FoButton? _busyButton;
     private InvitePreviewDto? _currentInvite;
     private SubscriptionPlan? _activePlan;
 
     public event EventHandler? HouseholdReady;
+    public event EventHandler? SessionAuthenticated;
 
     public OnboardingPage(
         IAuthSessionService auth,
         OnboardingApiClient api,
+        MeApiClient meApi,
         StartupDiagnosticsService diagnostics,
         ISubscriptionPurchaseService subscriptions,
         PendingInviteLinkService pendingInviteLinks)
     {
         _auth = auth;
         _api = api;
+        _meApi = meApi;
         _diagnostics = diagnostics;
         _subscriptions = subscriptions;
         _pendingInviteLinks = pendingInviteLinks;
@@ -60,9 +66,14 @@ public sealed class OnboardingPage : ContentPage
         _signIn.Clicked += async (_, _) => await SignInAsync();
         _haveInvite.Clicked += (_, _) => ShowInviteStep();
         _createNew.Clicked += (_, _) => ShowCreateStep();
-        _continueToSubscription.Clicked += (_, _) => ShowSubscriptionStep();
+        _continueToSubscription.Clicked += async (_, _) => await CreateHouseholdAsync();
         _activateTestPlan.Clicked += async (_, _) => await ActivateTestPlanAsync();
-        _create.Clicked += async (_, _) => await CreateHouseholdAsync();
+#if DEBUG
+        _create.Clicked += async (_, _) => await ContinueAfterSubscriptionAsync();
+#else
+        _create.Clicked += async (_, _) => await PurchaseSubscriptionAsync();
+        _restorePurchases.Clicked += async (_, _) => await RestorePurchasesAsync();
+#endif
         _preview.Clicked += async (_, _) => await PreviewInviteAsync();
         _join.Clicked += async (_, _) => await JoinHouseholdAsync();
         _annualBilling.Toggled += (_, _) => UpdatePlanSummary();
@@ -99,9 +110,14 @@ public sealed class OnboardingPage : ContentPage
             locationRow,
             financeRow,
             _planSummary,
-            new Label { Text = "30 days free, cancel anytime. The 30-day free trial applies to Core. Optional modules are billed when selected. Final price and billing period are shown before confirmation in the production Google Play flow.", FontSize = 12 },
+            new Label { Text = "Eligible new Core subscriptions receive a 30-day free trial. Optional modules are billed when selected. Google Play displays the exact localized price and billing period before you confirm.", FontSize = 12 },
+#if DEBUG
             new Label { Text = "TEST MODE · No payment is collected. This local simulator does not create a real subscription or server entitlement.", FontSize = 12, TextColor = (Color)Application.Current!.Resources["AccentWarning"] },
             _activateTestPlan,
+#else
+            new Label { Text = "Google Play shows your localized price and billing period before confirmation. FamilyOS unlocks access only after the server verifies the purchase.", FontSize = 12 },
+            _restorePurchases,
+#endif
             _create
         });
         _subscriptionCard.IsVisible = false;
@@ -136,7 +152,9 @@ public sealed class OnboardingPage : ContentPage
         try
         {
             _signedIn = !string.IsNullOrWhiteSpace(await _auth.GetAccessTokenAsync());
-            _activePlan = await _subscriptions.GetCurrentPlanAsync();
+            var account = _signedIn ? await _meApi.GetAsync() : null;
+            _householdCreated = account?.HasHousehold == true;
+            _activePlan = _householdCreated ? await _subscriptions.GetCurrentPlanAsync() : null;
             if (_activePlan is not null)
             {
                 _annualBilling.IsToggled = _activePlan.IsAnnual;
@@ -145,7 +163,11 @@ public sealed class OnboardingPage : ContentPage
             }
             _diagnostics.RecordCheckpoint($"AUTH onboarding session check completed; signed_in={_signedIn}; demo_plan_active={_activePlan is not null}");
             _status.Text = _signedIn ? "You're signed in. Choose how you want to get started." : "Sign in to get started.";
-            if (_signedIn && _pendingInviteLinks.PendingInviteCode is { } inviteCode)
+            if (_signedIn && _householdCreated)
+            {
+                ShowSubscriptionRequired();
+            }
+            else if (_signedIn && _pendingInviteLinks.PendingInviteCode is { } inviteCode)
             {
                 SetPendingInviteCode(inviteCode);
                 ShowInviteStep();
@@ -166,6 +188,45 @@ public sealed class OnboardingPage : ContentPage
         UpdateEnabledState();
     }
 
+    public void ShowSubscriptionRequired()
+    {
+        _householdCreated = true;
+        _signInCard!.IsVisible = false;
+        _choiceCard!.IsVisible = false;
+        _joinCard!.IsVisible = false;
+        _createCard!.IsVisible = false;
+        _subscriptionCard!.IsVisible = true;
+        _create.Title = "Continue to FamilyOS";
+        _create.IsVisible = false;
+        _status.Text = "Your household is already created. Complete subscription setup to unlock FamilyOS features.";
+        UpdateEnabledState();
+    }
+
+    public async Task ResetForSignedOutAsync()
+    {
+        await _subscriptions.ClearTestPlanAsync();
+        _signedIn = false;
+        _householdCreated = false;
+        _activePlan = null;
+        _annualBilling.IsToggled = false;
+        _locationModule.IsToggled = false;
+        _financeModule.IsToggled = false;
+        _currentInvite = null;
+        _signInCard!.IsVisible = true;
+        _choiceCard!.IsVisible = false;
+        _joinCard!.IsVisible = false;
+        _createCard!.IsVisible = false;
+        _subscriptionCard!.IsVisible = false;
+        _inviteCode.Text = string.Empty;
+        _invitePreview.Text = string.Empty;
+        _invitePreview.IsVisible = false;
+        _status.Text = "Sign in to get started.";
+        _create.Title = "Create household";
+        _activateTestPlan.Title = "Activate test plan — no charge";
+        UpdatePlanSummary();
+        UpdateEnabledState();
+    }
+
     private async Task SignInAsync()
     {
         if (_busy) return;
@@ -175,10 +236,23 @@ public sealed class OnboardingPage : ContentPage
         {
             await _auth.SignInAsync();
             _signedIn = true;
-            _activePlan = await _subscriptions.GetCurrentPlanAsync();
-            _diagnostics.RecordCheckpoint("AUTH onboarding sign-in succeeded; UI state updated to signed_in=true");
+            SessionAuthenticated?.Invoke(this, EventArgs.Empty);
+            var account = await _meApi.GetAsync();
+            _householdCreated = account.HasHousehold;
+            _activePlan = _householdCreated ? await _subscriptions.GetCurrentPlanAsync() : null;
+            if (_activePlan is not null)
+            {
+                _annualBilling.IsToggled = _activePlan.IsAnnual;
+                _locationModule.IsToggled = _activePlan.LocationEnabled;
+                _financeModule.IsToggled = _activePlan.FinanceEnabled;
+            }
+            _diagnostics.RecordCheckpoint("AUTH onboarding sign-in succeeded; household state reconciled");
             _status.Text = "You're signed in. Choose how you want to get started.";
-            if (_pendingInviteLinks.PendingInviteCode is { } inviteCode)
+            if (_householdCreated)
+            {
+                ShowSubscriptionRequired();
+            }
+            else if (_pendingInviteLinks.PendingInviteCode is { } inviteCode)
             {
                 SetPendingInviteCode(inviteCode);
                 ShowInviteStep();
@@ -192,6 +266,11 @@ public sealed class OnboardingPage : ContentPage
         {
             _diagnostics.RecordCheckpoint("AUTH onboarding sign-in cancelled");
             _status.Text = "Sign-in was cancelled.";
+        }
+        catch (AuthenticationFlowException ex)
+        {
+            _diagnostics.RecordCheckpoint("AUTH onboarding sign-in ended by identity provider with a safe user-facing outcome");
+            _status.Text = ex.Message;
         }
         catch (Exception ex)
         {
@@ -209,17 +288,17 @@ public sealed class OnboardingPage : ContentPage
 
     private async Task ActivateTestPlanAsync()
     {
-        if (_busy || !_signedIn) return;
+        if (_busy || !_signedIn || !_householdCreated) return;
         SetBusy(true, "Activating local test plan…", _activateTestPlan);
         try
         {
             var plan = CurrentSelection();
             _activePlan = await _subscriptions.ActivateTestPlanAsync(plan);
             _diagnostics.RecordCheckpoint($"BILLING demo plan activated; annual={plan.IsAnnual}; location={plan.LocationEnabled}; finance={plan.FinanceEnabled}; no_store_purchase=true");
-            _status.Text = "Test plan saved on this device. No payment was made and no server entitlement was granted.";
+            _status.Text = "Local test plan saved after household creation. No payment was made and no server entitlement was granted.";
             _activateTestPlan.Title = "Update test plan — no charge";
-            _create.IsVisible = true;
-            _create.IsEnabled = true;
+            _create.Title = "Continue to FamilyOS (local test only)";
+            UpdateEnabledState();
         }
         catch (Exception ex)
         {
@@ -232,12 +311,102 @@ public sealed class OnboardingPage : ContentPage
         }
     }
 
+    private async Task PurchaseSubscriptionAsync()
+    {
+        if (_busy || !_signedIn || !_householdCreated) return;
+        SetBusy(true, "Connecting to Google Play…", _create);
+        try
+        {
+            var result = await _subscriptions.PurchaseAsync(CurrentSelection());
+            if (result.ActivePlan is not null)
+                _activePlan = result.ActivePlan;
+
+            switch (result.Outcome)
+            {
+                case SubscriptionPurchaseOutcome.Completed:
+                    _activePlan = result.ActivePlan;
+                    _status.Text = "Your subscription was verified by FamilyOS.";
+                    await FinishAsync("Your household is ready.");
+                    break;
+                case SubscriptionPurchaseOutcome.Pending:
+                    _status.Text = result.Message ?? "Google Play is processing your payment. Access unlocks after confirmation.";
+                    break;
+                case SubscriptionPurchaseOutcome.Cancelled:
+                    _status.Text = result.Message ?? "Purchase cancelled. No new entitlement was granted.";
+                    break;
+                case SubscriptionPurchaseOutcome.PartiallyCompleted:
+                    _status.Text = result.Message ?? "Core is active. Complete the selected module purchase or change your selection.";
+                    break;
+                default:
+                    _status.Text = result.Message ?? "FamilyOS could not verify the Google Play purchase.";
+                    break;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _status.Text = "Purchase flow was cancelled.";
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.RecordCheckpoint($"BILLING Play purchase flow failed; exception={ex.GetType().Name}");
+            _status.Text = "Google Play could not complete the purchase. Try again or restore purchases.";
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async Task RestorePurchasesAsync()
+    {
+        if (_busy || !_signedIn || !_householdCreated) return;
+        SetBusy(true, "Checking Google Play purchases…", _restorePurchases);
+        try
+        {
+            var result = await _subscriptions.RestoreAsync();
+            if (result.Outcome == SubscriptionPurchaseOutcome.Completed && result.ActivePlan is not null)
+            {
+                _activePlan = result.ActivePlan;
+                _annualBilling.IsToggled = result.ActivePlan.IsAnnual;
+                _locationModule.IsToggled = result.ActivePlan.LocationEnabled;
+                _financeModule.IsToggled = result.ActivePlan.FinanceEnabled;
+                _status.Text = "Your verified subscription was restored. Continue to FamilyOS when ready.";
+                UpdatePlanSummary();
+            }
+            else
+            {
+                _status.Text = result.Message ?? "No active FamilyOS subscription could be restored.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.RecordCheckpoint($"BILLING restore flow failed; exception={ex.GetType().Name}");
+            _status.Text = "Google Play purchases could not be restored. Try again.";
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async Task ContinueAfterSubscriptionAsync()
+    {
+        if (_busy || !_signedIn || !_householdCreated) return;
+        if (_activePlan is null || await _subscriptions.GetCurrentPlanAsync() is null)
+        {
+            _status.Text = "A verified subscription is required before continuing. The local test plan is not a real purchase.";
+            return;
+        }
+
+        await FinishAsync("Your household is ready.");
+    }
+
     private async Task CreateHouseholdAsync()
     {
         if (_busy || !_signedIn) return;
-        if (_activePlan is null || await _subscriptions.GetCurrentPlanAsync() is null)
+        if (_householdCreated)
         {
-            _status.Text = "Activate your selected plan before creating the family.";
+            _status.Text = "This household has already been created. Complete subscription setup below.";
             return;
         }
         if (string.IsNullOrWhiteSpace(_familyName.Text))
@@ -247,7 +416,7 @@ public sealed class OnboardingPage : ContentPage
         }
 
         _diagnostics.RecordCheckpoint("AUTH household creation started; input values omitted");
-        SetBusy(true, "Creating your household…", _create);
+        SetBusy(true, "Creating your household…", _continueToSubscription);
         try
         {
             _status.Text = "Checking secure connection to FamilyOS…";
@@ -265,27 +434,76 @@ public sealed class OnboardingPage : ContentPage
                 _displayName.Text,
                 _email.Text,
                 TimeZoneInfo.Local.Id);
-            _diagnostics.RecordCheckpoint("AUTH household creation API succeeded");
-            await FinishAsync("Your family is ready.");
+            _diagnostics.RecordCheckpoint("AUTH household creation API succeeded; subscription onboarding follows");
+            _householdCreated = true;
+            _create.Title = "Continue to FamilyOS";
+            _create.IsVisible = false;
+            _subscriptionCard!.IsVisible = true;
+            _createCard!.IsVisible = false;
+            _status.Text = "Your household has been created. Now choose and activate its subscription to unlock FamilyOS features.";
+            UpdateEnabledState();
         }
         catch (FamilyApiException ex)
         {
             _diagnostics.RecordCheckpoint($"AUTH household creation rejected; status={(int)ex.StatusCode}");
+            if ((int)ex.StatusCode >= 500 && await TryRecoverCreatedHouseholdAsync())
+                return;
             _status.Text = ex.Message;
         }
         catch (HttpRequestException ex)
         {
             _diagnostics.RecordCheckpoint($"AUTH household creation network failure; exception={ex.GetType().Name}; http_status={(ex.StatusCode.HasValue ? (int)ex.StatusCode.Value : 0)}");
+            if (await TryRecoverCreatedHouseholdAsync())
+                return;
             _status.Text = "FamilyOS could not be reached. Check your connection and try again.";
+        }
+        catch (OperationCanceledException ex)
+        {
+            _diagnostics.RecordCheckpoint($"AUTH household creation interrupted; exception={ex.GetType().Name}");
+            if (await TryRecoverCreatedHouseholdAsync())
+                return;
+            _status.Text = "Household creation was interrupted. Check your connection; you can safely try again.";
         }
         catch (Exception ex)
         {
             _diagnostics.RecordCheckpoint($"AUTH household creation failed; exception={ex.GetType().Name}");
-            _status.Text = "The household could not be created. Try again.";
+            if (await TryRecoverCreatedHouseholdAsync())
+                return;
+            _status.Text = "The household could not be confirmed. Check your connection and try again.";
         }
         finally
         {
             SetBusy(false);
+        }
+    }
+
+    private async Task<bool> TryRecoverCreatedHouseholdAsync()
+    {
+        try
+        {
+            // A timeout or lost response can happen after the server commits the
+            // household. Reconcile against the authenticated identity endpoint
+            // before allowing another POST that could create a duplicate.
+            var me = await _meApi.GetAsync();
+            if (!me.HasHousehold)
+                return false;
+
+            _householdCreated = true;
+            _create.Title = "Continue to FamilyOS";
+            _create.IsVisible = false;
+            _subscriptionCard!.IsVisible = true;
+            _createCard!.IsVisible = false;
+            _status.Text = "FamilyOS confirmed your household was created. Continue with subscription setup.";
+            _diagnostics.RecordCheckpoint("AUTH household creation recovered from /api/me; duplicate create prevented");
+            UpdateEnabledState();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            // Recovery is best-effort; preserve the original failure message and
+            // never assume a household exists when the identity check also fails.
+            _diagnostics.RecordCheckpoint($"AUTH household creation reconciliation failed; exception={ex.GetType().Name}");
+            return false;
         }
     }
 
@@ -385,8 +603,12 @@ public sealed class OnboardingPage : ContentPage
     private void UpdatePlanSummary()
     {
         var plan = CurrentSelection();
+#if DEBUG
         var amount = plan.TotalPrice.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
         _planSummary.Text = $"{plan.ModulesLabel}\n{amount} / {plan.BillingLabel} · Core required";
+#else
+        _planSummary.Text = $"{plan.ModulesLabel}\nGoogle Play displays your local price and billing period before you confirm.";
+#endif
     }
 
     private static View ToggleRow(string title, Switch toggle)
@@ -444,15 +666,9 @@ public sealed class OnboardingPage : ContentPage
 
     private void ShowSubscriptionStep()
     {
-        if (string.IsNullOrWhiteSpace(_familyName.Text))
-        {
-            _status.Text = "Enter a name for your family first.";
-            return;
-        }
-
-        _createCard!.IsVisible = false;
-        _subscriptionCard!.IsVisible = true;
-        _status.Text = "Now choose the FamilyOS subscription for your new family.";
+        _status.Text = _householdCreated
+            ? "Choose the subscription for your household."
+            : "Create your household before choosing a subscription.";
         UpdateEnabledState();
     }
 
@@ -485,8 +701,21 @@ public sealed class OnboardingPage : ContentPage
         _locationModule.IsEnabled = !_busy && _signedIn;
         _financeModule.IsEnabled = !_busy && _signedIn;
         _activateTestPlan.IsEnabled = !_busy && _signedIn;
-        _create.IsEnabled = !_busy && _signedIn && _activePlan is not null;
-        _create.IsVisible = _activePlan is not null;
+#if DEBUG
+        _create.IsEnabled = !_busy && _signedIn && _householdCreated && _activePlan is not null;
+        _create.IsVisible = _householdCreated && _activePlan is not null;
+#else
+        _annualBilling.IsEnabled = !_busy && _signedIn && _activePlan is null;
+        _locationModule.IsEnabled = !_busy && _signedIn && _activePlan?.LocationEnabled != true;
+        _financeModule.IsEnabled = !_busy && _signedIn && _activePlan?.FinanceEnabled != true;
+        _create.Title = _activePlan is null
+            ? "Purchase with Google Play"
+            : "Purchase selected modules / Continue";
+        _create.IsEnabled = !_busy && _signedIn && _householdCreated;
+        _create.IsVisible = _householdCreated;
+        _restorePurchases.IsEnabled = !_busy && _signedIn && _householdCreated;
+        _restorePurchases.IsVisible = _householdCreated;
+#endif
         _preview.IsEnabled = !_busy;
         _join.IsEnabled = !_busy && _signedIn && _currentInvite?.IsOpen == true;
         if (_signInCard is not null && _signedIn) _signInCard.IsVisible = false;

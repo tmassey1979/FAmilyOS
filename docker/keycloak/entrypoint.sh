@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Start Keycloak as PID 1 child, wait until HTTP is up, apply realm SMTP from env
-# (Resend / SES), then wait on Keycloak so signals reach it.
+# Start Keycloak as PID 1 child, wait until HTTP/admin are ready, apply and verify
+# realm SMTP from runtime environment (Resend / SES), then wait on Keycloak.
 # Secrets stay in runtime env (Portainer / compose) — never baked into the image.
 set -euo pipefail
 
@@ -19,13 +19,13 @@ SMTP_FROM_NAME="${KEYCLOAK_SMTP_FROM_DISPLAY:-${EMAIL_FROM_NAME:-FamilyOS}}"
 SMTP_STARTTLS="${KEYCLOAK_SMTP_STARTTLS:-true}"
 SMTP_SSL="${KEYCLOAK_SMTP_SSL:-false}"
 APPLY_SMTP="${KEYCLOAK_APPLY_SMTP:-true}"
+SMTP_ATTEMPTS="${KEYCLOAK_SMTP_ATTEMPTS:-12}"
+SMTP_RETRY_SECONDS="${KEYCLOAK_SMTP_RETRY_SECONDS:-5}"
 
 wait_for_http() {
   local i
   for i in $(seq 1 90); do
     if (echo >"/dev/tcp/127.0.0.1/${KC_PORT}") >/dev/null 2>&1; then
-      # Give management/admin a moment after the port opens
-      sleep 5
       return 0
     fi
     sleep 2
@@ -38,60 +38,133 @@ apply_smtp() {
     echo "entrypoint: KEYCLOAK_APPLY_SMTP disabled — skipping SMTP config"
     return 0
   fi
-  if [ -z "${SMTP_PASS}" ]; then
-    echo "entrypoint: no SMTP password (set EMAIL_RESEND_API_KEY or KEYCLOAK_SMTP_PASSWORD) — skipping"
-    return 0
+  if [ -z "$SMTP_PASS" ]; then
+    echo "entrypoint: WARNING: SMTP credentials are missing; Keycloak email actions will not work until configured"
+    return 1
   fi
-  if [ -z "${ADMIN_PASS}" ]; then
-    echo "entrypoint: no admin password — cannot run kcadm SMTP update"
-    return 0
+  if [ -z "$ADMIN_PASS" ]; then
+    echo "entrypoint: WARNING: Keycloak admin password is missing; cannot configure realm SMTP"
+    return 1
   fi
 
   echo "entrypoint: waiting for Keycloak on 127.0.0.1:${KC_PORT}..."
   if ! wait_for_http; then
-    echo "entrypoint: Keycloak did not open port ${KC_PORT} in time — SMTP not applied"
-    return 0
+    echo "entrypoint: ERROR: Keycloak did not open port ${KC_PORT} in time; SMTP not applied"
+    return 1
   fi
 
-  echo "entrypoint: configuring SMTP for realm ${REALM} (host=${SMTP_HOST})..."
-  if ! "${KC_HOME}/bin/kcadm.sh" config credentials \
-      --server "http://127.0.0.1:${KC_PORT}" \
-      --realm master \
-      --user "${ADMIN_USER}" \
-      --password "${ADMIN_PASS}"; then
-    echo "entrypoint: kcadm login failed — SMTP not applied"
-    return 0
+  local attempt
+  for attempt in $(seq 1 "$SMTP_ATTEMPTS"); do
+    echo "entrypoint: applying SMTP to realm ${REALM} (attempt ${attempt}/${SMTP_ATTEMPTS}, host=${SMTP_HOST})..."
+    if "${KC_HOME}/bin/kcadm.sh" config credentials \
+        --server "http://127.0.0.1:${KC_PORT}" \
+        --realm master \
+        --user "$ADMIN_USER" \
+        --password "$ADMIN_PASS" >/dev/null 2>&1; then
+      if "${KC_HOME}/bin/kcadm.sh" update "realms/${REALM}" \
+          -s "smtpServer.host=${SMTP_HOST}" \
+          -s "smtpServer.port=${SMTP_PORT}" \
+          -s "smtpServer.from=${SMTP_FROM}" \
+          -s "smtpServer.fromDisplayName=${SMTP_FROM_NAME}" \
+          -s "smtpServer.user=${SMTP_USER}" \
+          -s "smtpServer.password=${SMTP_PASS}" \
+          -s "smtpServer.auth=true" \
+          -s "smtpServer.starttls=${SMTP_STARTTLS}" \
+          -s "smtpServer.ssl=${SMTP_SSL}" >/dev/null 2>&1; then
+        # Read back only non-secret SMTP fields. Never print or compare the password.
+        local realm_config
+        if realm_config=$("${KC_HOME}/bin/kcadm.sh" get "realms/${REALM}" 2>/dev/null) \
+          && printf '%s' "$realm_config" | grep -Fq '"host"' \
+          && printf '%s' "$realm_config" | grep -Fq "$SMTP_HOST" \
+          && printf '%s' "$realm_config" | grep -Fq '"from"' \
+          && printf '%s' "$realm_config" | grep -Fq "$SMTP_FROM" \
+          && printf '%s' "$realm_config" | grep -Fq '"user"' \
+          && printf '%s' "$realm_config" | grep -Fq "$SMTP_USER"; then
+          echo "entrypoint: SMTP configuration verified for realm ${REALM} (host=${SMTP_HOST}, from=${SMTP_FROM})"
+          return 0
+        fi
+        echo "entrypoint: SMTP update returned success but read-back verification did not match"
+      else
+        echo "entrypoint: Keycloak SMTP update failed; will retry"
+      fi
+    else
+      echo "entrypoint: Keycloak admin API is not ready; will retry"
+    fi
+
+    if [ "$attempt" -lt "$SMTP_ATTEMPTS" ]; then
+      sleep "$SMTP_RETRY_SECONDS"
+    fi
+  done
+
+  echo "entrypoint: ERROR: SMTP configuration could not be applied and verified after ${SMTP_ATTEMPTS} attempts"
+  return 1
+}
+
+apply_auth_security_defaults() {
+  echo "entrypoint: waiting to apply optional MFA policy and disable password-grant flow..."
+  if ! wait_for_http; then
+    echo "entrypoint: ERROR: Keycloak is not reachable; auth security defaults were not applied"
+    return 1
   fi
 
-  if "${KC_HOME}/bin/kcadm.sh" update "realms/${REALM}" \
-      -s "smtpServer.host=${SMTP_HOST}" \
-      -s "smtpServer.port=${SMTP_PORT}" \
-      -s "smtpServer.from=${SMTP_FROM}" \
-      -s "smtpServer.fromDisplayName=${SMTP_FROM_NAME}" \
-      -s "smtpServer.user=${SMTP_USER}" \
-      -s "smtpServer.password=${SMTP_PASS}" \
-      -s "smtpServer.auth=true" \
-      -s "smtpServer.starttls=${SMTP_STARTTLS}" \
-      -s "smtpServer.ssl=${SMTP_SSL}"; then
-    echo "entrypoint: SMTP applied for realm ${REALM} from=${SMTP_FROM}"
-  else
-    echo "entrypoint: kcadm SMTP update failed (realm may still be importing — check logs)"
-  fi
+  local attempt clients client_id
+  for attempt in $(seq 1 "$SMTP_ATTEMPTS"); do
+    if "${KC_HOME}/bin/kcadm.sh" config credentials \
+        --server "http://127.0.0.1:${KC_PORT}" \
+        --realm master \
+        --user "$ADMIN_USER" \
+        --password "$ADMIN_PASS" >/dev/null 2>&1 \
+      && "${KC_HOME}/bin/kcadm.sh" update "realms/${REALM}" \
+        -s "otpPolicyType=totp" \
+        -s "otpPolicyAlgorithm=HmacSHA1" \
+        -s "otpPolicyDigits=6" \
+        -s "otpPolicyPeriod=30" \
+        -s "otpPolicyLookAheadWindow=1" \
+        -s "otpPolicyCodeReusable=false" \
+        -s "verifyEmail=true" >/dev/null 2>&1 \
+      && clients=$("${KC_HOME}/bin/kcadm.sh" get clients -q "clientId=familyos-mobile" 2>/dev/null); then
+      client_id=$(printf '%s' "$clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
+      if [ -n "$client_id" ] \
+        && "${KC_HOME}/bin/kcadm.sh" update "clients/${client_id}" \
+          -s "directAccessGrantsEnabled=false" >/dev/null 2>&1; then
+        echo "entrypoint: optional TOTP policy applied; Direct Access Grants disabled for FamilyOS mobile client"
+        return 0
+      fi
+    fi
+
+    echo "entrypoint: realm/client security defaults are not ready (attempt ${attempt}/${SMTP_ATTEMPTS}); will retry"
+    if [ "$attempt" -lt "$SMTP_ATTEMPTS" ]; then
+      sleep "$SMTP_RETRY_SECONDS"
+    fi
+  done
+
+  echo "entrypoint: ERROR: unable to apply optional TOTP policy and disable Direct Access Grants after ${SMTP_ATTEMPTS} attempts"
+  return 1
 }
 
 if [ "$#" -eq 0 ]; then
   set -- start --import-realm --hostname-strict=false
 fi
 
-# Run Keycloak in the background so we can apply SMTP after it is up,
-# then wait on it (keeps signals and exit codes correct).
 "${KC_HOME}/bin/kc.sh" "$@" &
 KC_PID=$!
 
-# If Keycloak exits early, surface that
-trap 'kill -TERM $KC_PID 2>/dev/null; wait $KC_PID; exit $?' TERM INT
+cleanup() {
+  kill -TERM "$KC_PID" 2>/dev/null || true
+  wait "$KC_PID" || true
+}
+trap cleanup TERM INT
 
-apply_smtp
+if ! apply_smtp; then
+  echo "entrypoint: WARNING: Keycloak is staying online, but email verification and password recovery may be unavailable"
+fi
+
+if ! apply_auth_security_defaults; then
+  echo "entrypoint: FATAL: refusing to run Keycloak with unverified FamilyOS authentication security defaults"
+  kill -TERM "$KC_PID" 2>/dev/null || true
+  wait "$KC_PID" || true
+  exit 1
+fi
 
 wait "$KC_PID"
 exit $?

@@ -140,7 +140,7 @@ public sealed class MeApiClient
     }
 }
 
-public sealed record MeDto(string? ExternalIdentityId, Guid? UserId, Guid? FamilyId, Guid? MemberId, string? Role);
+public sealed record MeDto(string? ExternalIdentityId, Guid? UserId, Guid? FamilyId, Guid? MemberId, string? Role, bool HasHousehold = false, bool HasCoreEntitlement = false, bool HasLocationEntitlement = false, bool HasFinanceEntitlement = false, string? CoreBasePlanId = null);
 public sealed record ProfileDto(Guid MemberId, string DisplayName, string Role, string? AvatarUrl);
 public sealed record QuietHoursDto(bool Enabled, int? StartMinutes, int? EndMinutes, string? StartLabel, string? EndLabel);
 public sealed record UpdateQuietHoursBody(bool Enabled, int? StartMinutes, int? EndMinutes);

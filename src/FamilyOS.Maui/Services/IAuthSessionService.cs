@@ -5,5 +5,6 @@ public interface IAuthSessionService
 {
     Task<string> SignInAsync(CancellationToken cancellationToken = default);
     Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken = default);
+    Task InvalidateSessionAsync() => SignOutAsync();
     Task SignOutAsync();
 }

@@ -5,15 +5,8 @@ public static class SwaggerPolicy
 {
     public static bool IsEnabled(bool? configuredValue, string environmentName)
     {
-        var isLocalEnvironment =
-            string.Equals(environmentName, "Development", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(environmentName, "Testing", StringComparison.OrdinalIgnoreCase);
-
-        // Explicit configuration must never expose interactive API documentation
-        // from a deployed environment.
-        if (!isLocalEnvironment)
-            return false;
-
+        // Swagger is intentionally available in production for the owner's
+        // initial live API testing. Set Swagger:Enabled=false to disable it.
         return configuredValue ?? true;
     }
 }

@@ -68,7 +68,7 @@ public sealed class KeycloakAuthService : IAuthSessionService
         var hasCode = authResult.Properties.TryGetValue("code", out var code) && !string.IsNullOrWhiteSpace(code);
         var hasProviderError = authResult.Properties.TryGetValue("error", out var providerError)
             && !string.IsNullOrWhiteSpace(providerError);
-        _diagnostics.RecordCheckpoint($"AUTH browser callback received; property_count={authResult.Properties.Count}; has_state={hasState}; has_code={hasCode}; provider_error={(hasProviderError ? providerError : "none")}");
+        _diagnostics.RecordCheckpoint($"AUTH browser callback received; property_count={authResult.Properties.Count}; has_state={hasState}; has_code={hasCode}; provider_error_present={hasProviderError}");
 
         if (!authResult.Properties.TryGetValue("state", out var returnedState)
             || returnedState.Length != state.Length
@@ -79,9 +79,22 @@ public sealed class KeycloakAuthService : IAuthSessionService
             throw new InvalidOperationException("The identity provider returned an invalid sign-in state.");
         }
 
+        if (hasProviderError)
+        {
+            var safeMessage = providerError switch
+            {
+                "access_denied" => "Sign-in was cancelled. No account changes were made.",
+                "login_required" or "interaction_required" => "Your identity-provider session needs attention. Try signing in again.",
+                "temporarily_unavailable" or "server_error" => "The sign-in service is temporarily unavailable. Try again shortly.",
+                _ => "The identity provider could not complete sign-in. Check your account and try again."
+            };
+            _diagnostics.RecordCheckpoint($"AUTH identity provider returned OAuth error; details_omitted=true");
+            throw new AuthenticationFlowException(safeMessage);
+        }
+
         if (!hasCode || string.IsNullOrWhiteSpace(code))
         {
-            throw new InvalidOperationException("The identity provider did not return an authorization code.");
+            throw new AuthenticationFlowException("The identity provider did not complete sign-in. Try again.");
         }
 
         _diagnostics.RecordCheckpoint("AUTH redirect state validated; authorization code present");
@@ -128,6 +141,21 @@ public sealed class KeycloakAuthService : IAuthSessionService
         return await RefreshAccessTokenAsync(cancellationToken);
     }
 
+    public async Task InvalidateSessionAsync()
+    {
+        _diagnostics.RecordCheckpoint("AUTH server rejected API session; clearing local credentials without browser logout");
+        await _refreshGate.WaitAsync();
+        try
+        {
+            ClearLocalTokens();
+        }
+        finally
+        {
+            _refreshGate.Release();
+        }
+        _diagnostics.RecordCheckpoint("AUTH rejected session invalidated; local token keys cleared");
+    }
+
     public async Task SignOutAsync()
     {
         _diagnostics.RecordCheckpoint("AUTH sign-out started; requesting Keycloak browser-session logout");
@@ -157,10 +185,17 @@ public sealed class KeycloakAuthService : IAuthSessionService
         }
         finally
         {
-            // ISecureStorage in .NET 11 exposes synchronous Remove(string), not RemoveAsync.
-            SecureStorage.Default.Remove(AccessTokenKey);
-            SecureStorage.Default.Remove(RefreshTokenKey);
-            SecureStorage.Default.Remove(ExpiresAtKey);
+            // Serialize token removal with refresh so a late refresh response cannot
+            // restore credentials after the user has signed out.
+            await _refreshGate.WaitAsync();
+            try
+            {
+                ClearLocalTokens();
+            }
+            finally
+            {
+                _refreshGate.Release();
+            }
             _diagnostics.RecordCheckpoint("AUTH sign-out completed; local token keys cleared");
         }
     }
@@ -202,7 +237,10 @@ public sealed class KeycloakAuthService : IAuthSessionService
             catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
             {
                 _diagnostics.RecordCheckpoint($"AUTH refresh rejected; http_status={(int?)ex.StatusCode}");
-                await SignOutAsync();
+                // Refresh rejection is a non-interactive session expiry, not a
+                // user-requested sign-out. Never launch the browser logout flow
+                // during startup or an API token lookup.
+                ClearLocalTokens();
                 return null;
             }
 
@@ -312,6 +350,14 @@ public sealed class KeycloakAuthService : IAuthSessionService
         return text.Length <= 180 ? text : text[..180];
     }
 
+    private static void ClearLocalTokens()
+    {
+        // ISecureStorage in .NET 11 exposes synchronous Remove(string).
+        SecureStorage.Default.Remove(AccessTokenKey);
+        SecureStorage.Default.Remove(RefreshTokenKey);
+        SecureStorage.Default.Remove(ExpiresAtKey);
+    }
+
     private static async Task SaveTokensAsync(TokenResponse tokens, string? fallbackRefreshToken)
     {
         await SecureStorage.Default.SetAsync(AccessTokenKey, tokens.AccessToken);
@@ -337,4 +383,10 @@ public sealed class KeycloakAuthService : IAuthSessionService
         [JsonPropertyName("expires_in")]
         public int ExpiresIn { get; init; }
     }
+}
+
+/// <summary>A safe, user-displayable authentication outcome without provider response details.</summary>
+public sealed class AuthenticationFlowException : Exception
+{
+    public AuthenticationFlowException(string message) : base(message) { }
 }

@@ -1,4 +1,5 @@
 using FamilyOS.Domain.Approvals;
+using FamilyOS.Domain.Billing;
 using FamilyOS.Domain.Calendar;
 using FamilyOS.Domain.Chat;
 using FamilyOS.Domain.Conditions;
@@ -18,6 +19,8 @@ namespace FamilyOS.Application.Interfaces;
 public interface IFamilyOsDbContext
 {
     DbSet<User> Users { get; }
+    DbSet<GooglePlayPurchaseRecord> GooglePlayPurchaseRecords { get; }
+    DbSet<FamilyEntitlement> FamilyEntitlements { get; }
     DbSet<Domain.Family.Family> Families { get; }
     DbSet<FamilyMember> FamilyMembers { get; }
     DbSet<DeclineReason> DeclineReasons { get; }

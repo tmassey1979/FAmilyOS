@@ -28,6 +28,94 @@ def load_b64(name: str) -> str | None:
         return data.get(name)
     return None
 
+
+def patch_billing_snapshot(name: str, raw: bytes) -> bytes:
+    if name != "FamilyOsDbContextModelSnapshot.cs":
+        return raw
+    text = raw.decode("utf-8")
+    if "FamilyOS.Domain.Billing.GooglePlayPurchaseRecord" in text:
+        return raw
+
+    # The compressed snapshot predates the billing entities. Keep the source
+    # snapshot reproducible by adding the same model metadata that DbContext uses.
+    marker = "\n    }\n}"
+    insert_at = text.rfind(marker)
+    if insert_at < 0:
+        raise ValueError("Could not locate the end of BuildModel in the EF snapshot.")
+
+    billing_model = r"""
+        modelBuilder.Entity("FamilyOS.Domain.Billing.GooglePlayPurchaseRecord", b =>
+        {
+            b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+            b.Property<string>("BasePlanId").HasMaxLength(200).HasColumnType("character varying(200)");
+            b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone");
+            b.Property<byte[]>("EncryptedPurchaseToken").IsRequired().HasColumnType("bytea");
+            b.Property<DateTime?>("ExpiresAtUtc").HasColumnType("timestamp with time zone");
+            b.Property<Guid>("FamilyId").HasColumnType("uuid");
+            b.Property<string>("OfferId").HasMaxLength(200).HasColumnType("character varying(200)");
+            b.Property<string>("OrderId").HasMaxLength(200).HasColumnType("character varying(200)");
+            b.Property<string>("ProductId").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+            b.Property<string>("PurchaseState").IsRequired().HasMaxLength(40).HasColumnType("character varying(40)");
+            b.Property<DateTime?>("PurchasedAtUtc").HasColumnType("timestamp with time zone");
+            b.Property<string>("PurchaseTokenHash").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            b.Property<DateTime?>("LastVerifiedAtUtc").HasColumnType("timestamp with time zone");
+            b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone");
+            b.Property<Guid>("UserId").HasColumnType("uuid");
+            b.HasKey("Id");
+            b.HasIndex("FamilyId", "PurchaseState");
+            b.HasIndex("PurchaseTokenHash").IsUnique();
+            b.HasIndex("UserId");
+            b.ToTable("GooglePlayPurchaseRecords", "familyos");
+        });
+
+        modelBuilder.Entity("FamilyOS.Domain.Billing.FamilyEntitlement", b =>
+        {
+            b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+            b.Property<string>("EntitlementKey").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)");
+            b.Property<Guid>("FamilyId").HasColumnType("uuid");
+            b.Property<string>("Status").IsRequired().HasMaxLength(30).HasColumnType("character varying(30)");
+            b.Property<Guid?>("SourcePurchaseId").HasColumnType("uuid");
+            b.Property<DateTime?>("ValidFromUtc").HasColumnType("timestamp with time zone");
+            b.Property<DateTime?>("ValidUntilUtc").HasColumnType("timestamp with time zone");
+            b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone");
+            b.HasKey("Id");
+            b.HasIndex("FamilyId", "EntitlementKey").IsUnique();
+            b.HasIndex("SourcePurchaseId");
+            b.ToTable("FamilyEntitlements", "familyos");
+        });
+
+        modelBuilder.Entity("FamilyOS.Domain.Billing.GooglePlayPurchaseRecord", b =>
+        {
+            b.HasOne("FamilyOS.Domain.Family.Family", null)
+                .WithMany()
+                .HasForeignKey("FamilyId")
+                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict)
+                .IsRequired();
+
+            b.HasOne("FamilyOS.Domain.Family.User", null)
+                .WithMany()
+                .HasForeignKey("UserId")
+                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict)
+                .IsRequired();
+        });
+
+        modelBuilder.Entity("FamilyOS.Domain.Billing.FamilyEntitlement", b =>
+        {
+            b.HasOne("FamilyOS.Domain.Billing.GooglePlayPurchaseRecord", null)
+                .WithMany()
+                .HasForeignKey("SourcePurchaseId")
+                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict);
+
+            b.HasOne("FamilyOS.Domain.Family.Family", null)
+                .WithMany()
+                .HasForeignKey("FamilyId")
+                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict)
+                .IsRequired();
+        });
+"""
+    text = text[:insert_at] + billing_model + text[insert_at:]
+    return text.encode("utf-8")
+
 def main() -> int:
     DEST.mkdir(parents=True, exist_ok=True)
     for name in NAMES:
@@ -36,6 +124,7 @@ def main() -> int:
             print(f"Missing migration payload for {name}", file=sys.stderr)
             return 1
         raw = gzip.decompress(base64.b64decode(b64))
+        raw = patch_billing_snapshot(name, raw)
         path = DEST / name
         path.write_bytes(raw)
         print(f"Wrote {path.relative_to(ROOT)} ({len(raw)} bytes)")

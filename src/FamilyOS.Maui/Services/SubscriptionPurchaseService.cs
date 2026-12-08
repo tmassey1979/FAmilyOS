@@ -1,5 +1,3 @@
-using Microsoft.Maui.Storage;
-
 namespace FamilyOS.Maui.Services;
 
 /// <summary>
@@ -10,8 +8,24 @@ public interface ISubscriptionPurchaseService
 {
     Task<SubscriptionPlan?> GetCurrentPlanAsync(CancellationToken ct = default);
     Task<SubscriptionPlan> ActivateTestPlanAsync(SubscriptionPlan plan, CancellationToken ct = default);
+    Task<SubscriptionPurchaseResult> PurchaseAsync(SubscriptionPlan plan, CancellationToken ct = default);
+    Task<SubscriptionPurchaseResult> RestoreAsync(CancellationToken ct = default);
     Task ClearTestPlanAsync(CancellationToken ct = default);
 }
+
+public enum SubscriptionPurchaseOutcome
+{
+    Completed,
+    Pending,
+    Cancelled,
+    PartiallyCompleted,
+    Failed
+}
+
+public sealed record SubscriptionPurchaseResult(
+    SubscriptionPurchaseOutcome Outcome,
+    SubscriptionPlan? ActivePlan,
+    string? Message = null);
 
 public sealed record SubscriptionPlan(bool IsAnnual, bool LocationEnabled, bool FinanceEnabled)
 {
@@ -22,7 +36,8 @@ public sealed record SubscriptionPlan(bool IsAnnual, bool LocationEnabled, bool 
     public decimal FinancePrice => !FinanceEnabled || LocationEnabled
         ? 0m
         : IsAnnual ? 49m : 5.99m;
-    public decimal TotalPrice => CorePrice + LocationPrice + FinancePrice;
+    // Debug-only demo amount. Release checkout always uses localized Play pricing.
+    public decimal TotalPrice => 0.01m;
     public string BillingLabel => IsAnnual ? "year" : "month";
     public string ModulesLabel => (LocationEnabled, FinanceEnabled) switch
     {
@@ -39,37 +54,67 @@ public sealed record SubscriptionPlan(bool IsAnnual, bool LocationEnabled, bool 
 /// </summary>
 public sealed class DemoSubscriptionPurchaseService : ISubscriptionPurchaseService
 {
-    private const string ActiveKey = "familyos.demo_subscription.active";
-    private const string AnnualKey = "familyos.demo_subscription.annual";
-    private const string LocationKey = "familyos.demo_subscription.location";
-    private const string FinanceKey = "familyos.demo_subscription.finance";
+    private SubscriptionPlan? _activePlan;
 
     public Task<SubscriptionPlan?> GetCurrentPlanAsync(CancellationToken ct = default)
     {
-        if (!Preferences.Get(ActiveKey, false))
-            return Task.FromResult<SubscriptionPlan?>(null);
-
-        return Task.FromResult<SubscriptionPlan?>(new SubscriptionPlan(
-            Preferences.Get(AnnualKey, false),
-            Preferences.Get(LocationKey, false),
-            Preferences.Get(FinanceKey, false)));
+        return Task.FromResult(_activePlan);
     }
 
     public Task<SubscriptionPlan> ActivateTestPlanAsync(SubscriptionPlan plan, CancellationToken ct = default)
     {
-        Preferences.Set(AnnualKey, plan.IsAnnual);
-        Preferences.Set(LocationKey, plan.LocationEnabled);
-        Preferences.Set(FinanceKey, plan.FinanceEnabled);
-        Preferences.Set(ActiveKey, true);
+        _activePlan = plan;
         return Task.FromResult(plan);
     }
 
+    public async Task<SubscriptionPurchaseResult> PurchaseAsync(
+        SubscriptionPlan plan,
+        CancellationToken ct = default)
+    {
+        var active = await ActivateTestPlanAsync(plan, ct);
+        return new SubscriptionPurchaseResult(SubscriptionPurchaseOutcome.Completed, active);
+    }
+
+    public Task<SubscriptionPurchaseResult> RestoreAsync(CancellationToken ct = default)
+        => Task.FromResult(_activePlan is null
+            ? new SubscriptionPurchaseResult(SubscriptionPurchaseOutcome.Failed, null, "No test subscription is active.")
+            : new SubscriptionPurchaseResult(SubscriptionPurchaseOutcome.Completed, _activePlan));
+
     public Task ClearTestPlanAsync(CancellationToken ct = default)
     {
-        Preferences.Remove(ActiveKey);
-        Preferences.Remove(AnnualKey);
-        Preferences.Remove(LocationKey);
-        Preferences.Remove(FinanceKey);
+        _activePlan = null;
         return Task.CompletedTask;
     }
+}
+
+
+/// <summary>
+/// Fail-closed production placeholder. Until Play Console products and server-side
+/// purchase verification are configured, release builds must never simulate a paid plan.
+/// </summary>
+public sealed class BillingNotConfiguredSubscriptionPurchaseService : ISubscriptionPurchaseService
+{
+    public Task<SubscriptionPlan?> GetCurrentPlanAsync(CancellationToken ct = default)
+        => Task.FromResult<SubscriptionPlan?>(null);
+
+    public Task<SubscriptionPlan> ActivateTestPlanAsync(SubscriptionPlan plan, CancellationToken ct = default)
+        => throw new InvalidOperationException(
+            "Google Play Billing is not configured. A verified store purchase is required.");
+
+    public Task<SubscriptionPurchaseResult> PurchaseAsync(
+        SubscriptionPlan plan,
+        CancellationToken ct = default)
+        => Task.FromResult(new SubscriptionPurchaseResult(
+            SubscriptionPurchaseOutcome.Failed,
+            null,
+            "Google Play Billing is not configured. A verified store purchase is required."));
+
+    public Task<SubscriptionPurchaseResult> RestoreAsync(CancellationToken ct = default)
+        => Task.FromResult(new SubscriptionPurchaseResult(
+            SubscriptionPurchaseOutcome.Failed,
+            null,
+            "Google Play Billing is not configured. A verified store purchase is required."));
+
+    public Task ClearTestPlanAsync(CancellationToken ct = default)
+        => Task.CompletedTask;
 }

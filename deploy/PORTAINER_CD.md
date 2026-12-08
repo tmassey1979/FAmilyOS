@@ -107,6 +107,9 @@ After saving the variables, trigger the stack's GitOps update/redeploy.
 - A one-shot `keycloak-db-init` service idempotently creates a separate `keycloak` database on that same PostgreSQL server. It also works when the volume already exists; it does not reset or recreate the FamilyOS database.
 - Keycloak uses the published `ghcr.io/tmassey1979/familyos-keycloak:latest` image, connects to `postgres:5432/keycloak`, and imports the `familyos` realm on first creation. Keycloak keeps its data in PostgreSQL, not its development H2 database.
 - Keycloak's realm import is create-if-missing; it does not overwrite an already existing realm on later deploys. Existing Keycloak users/realm data are not deleted by this configuration.
+- The Keycloak entrypoint applies runtime security defaults to existing realms on startup: optional TOTP policy (no forced enrollment) and Direct Access Grants disabled for `familyos-mobile`. It also retries and reads back non-secret SMTP fields after applying the Resend SMTP configuration. A warning in Keycloak logs means email verification/password recovery or a security default may not have been applied; check Portainer environment variables and container logs.
+- The mobile client uses OIDC Authorization Code + PKCE. Do not re-enable password grants or add a client secret to the MAUI app.
+- Optional TOTP is a user choice. Do not add `CONFIGURE_TOTP` as a required action or make OTP enrollment a condition of registration.
 - The checked-in realm no longer seeds shared `password` demo accounts. New users register through the enabled realm registration flow.
 
 ## How CI and release work

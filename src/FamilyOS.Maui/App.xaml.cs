@@ -1,6 +1,7 @@
 using FamilyOS.Maui.Pages;
 using FamilyOS.Maui.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Maui.Storage;
 using FamilyOS.Maui.Services.Offline;
 
 namespace FamilyOS.Maui;
@@ -12,6 +13,8 @@ public partial class App : Application
     private readonly IThemeService _theme;
     private readonly StartupDiagnosticsService _diagnostics;
     private readonly IAuthSessionService _auth;
+    private readonly ApiSessionExpiredSignal _apiSessionExpired;
+    private int _handlingApiSessionExpiry;
     private readonly MeApiClient _meApi;
     private readonly OfflineStore _offlineStore;
     private readonly PendingInviteLinkService _pendingInviteLinks;
@@ -19,11 +22,18 @@ public partial class App : Application
     private readonly StartupPermissionService _startupPermissions;
     private OnboardingPage? _onboarding;
     private Window? _startupWindow;
+    private bool _hasAuthenticatedSession;
+    private bool _hasHousehold;
+    private bool _requiresSubscription;
+    private bool _shouldLockOnResume;
+    private bool _signOutRequired;
+    private const string SignOutRequiredPreferenceKey = "familyos.auth.signout-required";
 
     public App(
         IServiceProvider services,
         StartupDiagnosticsService diagnostics,
         IAuthSessionService auth,
+        ApiSessionExpiredSignal apiSessionExpired,
         MeApiClient meApi,
         OfflineStore offlineStore,
         PendingInviteLinkService pendingInviteLinks,
@@ -33,6 +43,7 @@ public partial class App : Application
         _services = services;
         _diagnostics = diagnostics;
         _auth = auth;
+        _apiSessionExpired = apiSessionExpired;
         _meApi = meApi;
         _offlineStore = offlineStore;
         _pendingInviteLinks = pendingInviteLinks;
@@ -46,12 +57,24 @@ public partial class App : Application
             // control whose XAML uses StaticResource. Resolve Shell and onboarding
             // lazily, after InitializeComponent has loaded App.xaml.
             InitializeComponent();
+            try
+            {
+                _signOutRequired = Preferences.Default.Get(SignOutRequiredPreferenceKey, false);
+            }
+            catch (Exception ex)
+            {
+                // If the sign-out intent cannot be read, fail closed rather than
+                // reopening a session that may have an incomplete sign-out.
+                _signOutRequired = true;
+                _diagnostics.RecordException("APP_LOCK sign-out intent restore failed", ex);
+            }
             _diagnostics.RecordCheckpoint("App.InitializeComponent completed");
 
             _theme = services.GetRequiredService<IThemeService>();
             _diagnostics.RecordCheckpoint("App theme service resolved");
 
             _shell = services.GetRequiredService<AppShell>();
+            _apiSessionExpired.SessionExpired += OnApiSessionExpired;
             _diagnostics.RecordCheckpoint("AppShell service resolved");
 
             // Apply stored preference once Application.Current and its resources exist.
@@ -62,6 +85,21 @@ public partial class App : Application
         {
             _diagnostics.RecordException("App initialization failed", ex);
             throw;
+        }
+    }
+
+    private void SetSignOutRequired(bool required)
+    {
+        _signOutRequired = required;
+        try
+        {
+            Preferences.Default.Set(SignOutRequiredPreferenceKey, required);
+        }
+        catch (Exception ex)
+        {
+            // The in-memory gate still applies for this process. If persistence is
+            // unavailable, startup also fails closed when it cannot read the marker.
+            _diagnostics.RecordException("APP_LOCK sign-out intent persistence failed", ex);
         }
     }
 
@@ -78,6 +116,65 @@ public partial class App : Application
         }
     }
 
+    private void OnApiSessionExpired()
+    {
+        MainThread.BeginInvokeOnMainThread(async () => await HandleApiSessionExpiredAsync());
+    }
+
+    private async Task HandleApiSessionExpiredAsync()
+    {
+        if (Interlocked.Exchange(ref _handlingApiSessionExpiry, 1) != 0)
+            return;
+
+        try
+        {
+            // A 401 from the FamilyOS API means the locally cached access token is
+            // no longer authoritative. Persist the lock intent before cleanup.
+            SetSignOutRequired(true);
+            _diagnostics.RecordCheckpoint("AUTH API session rejected; invalidating local session");
+            try
+            {
+                await _pushRegistration.StopAsync();
+            }
+            catch (Exception ex)
+            {
+                _diagnostics.RecordException("AUTH push cleanup failed after API session rejection", ex);
+            }
+
+            try
+            {
+                await _auth.InvalidateSessionAsync();
+            }
+            catch (Exception ex)
+            {
+                _diagnostics.RecordException("AUTH local session invalidation failed", ex);
+                if (_startupWindow is { } lockedWindow)
+                    await MainThread.InvokeOnMainThreadAsync(() => lockedWindow.Page = CreateUnlockPage(lockedWindow));
+                return;
+            }
+
+            _offlineStore.ClearScope();
+            _hasAuthenticatedSession = false;
+            _hasHousehold = false;
+            _requiresSubscription = false;
+            _shouldLockOnResume = false;
+            SetSignOutRequired(false);
+
+            await MainThread.InvokeOnMainThreadAsync(async () =>
+            {
+                if (_onboarding is not null)
+                    await _onboarding.ResetForSignedOutAsync();
+                if (_startupWindow is { } window)
+                    window.Page = GetOnboardingPage();
+            });
+            _diagnostics.RecordCheckpoint("AUTH API rejected session cleared; returned to sign-in");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _handlingApiSessionExpiry, 0);
+        }
+    }
+
     private OnboardingPage GetOnboardingPage()
     {
         if (_onboarding is not null)
@@ -85,6 +182,17 @@ public partial class App : Application
 
         _onboarding = _services.GetRequiredService<OnboardingPage>();
         _onboarding.SetPendingInviteCode(_pendingInviteLinks.PendingInviteCode);
+        if (_requiresSubscription)
+            _onboarding.ShowSubscriptionRequired();
+        _onboarding.SessionAuthenticated += (_, _) =>
+        {
+            SetSignOutRequired(false);
+            _apiSessionExpired.Reset();
+            _hasAuthenticatedSession = true;
+            _hasHousehold = false;
+            _requiresSubscription = false;
+            _shouldLockOnResume = false;
+        };
         _onboarding.HouseholdReady += async (_, _) =>
         {
             try
@@ -94,6 +202,10 @@ public partial class App : Application
                     throw new InvalidOperationException("The API did not confirm an active household membership.");
 
                 _offlineStore.SetScope(userId, familyId);
+                _hasAuthenticatedSession = true;
+                _hasHousehold = true;
+                _requiresSubscription = false;
+                _shouldLockOnResume = false;
                 await StartPushRegistrationAsync();
                 if (_startupWindow is { } startupWindow)
                     await MainThread.InvokeOnMainThreadAsync(() => startupWindow.Page = _shell);
@@ -107,6 +219,62 @@ public partial class App : Application
 
         _diagnostics.RecordCheckpoint("OnboardingPage service resolved after application resources loaded");
         return _onboarding;
+    }
+
+    private AppUnlockPage CreateUnlockPage(Window window)
+    {
+        var page = _services.GetRequiredService<AppUnlockPage>();
+        if (_signOutRequired)
+            page.ShowSignOutFailure();
+        page.Unlocked += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (_signOutRequired)
+                return;
+            _shouldLockOnResume = false;
+            window.Page = _hasHousehold ? _shell : GetOnboardingPage();
+        });
+        page.SignOutRequested += async (_, _) =>
+        {
+            // Persist intent before any asynchronous cleanup so process death cannot
+            // turn a requested sign-out into a normal biometric unlock on next launch.
+            SetSignOutRequired(true);
+            try
+            {
+                await _pushRegistration.StopAsync();
+            }
+            catch (Exception ex)
+            {
+                // Push cleanup is best-effort and must never prevent credential removal.
+                _diagnostics.RecordException("APP_LOCK push unregistration failed during sign-out", ex);
+            }
+
+            try
+            {
+                // KeycloakAuthService clears local tokens even if browser-session logout fails.
+                await _auth.SignOutAsync();
+            }
+            catch (Exception ex)
+            {
+                _diagnostics.RecordException("APP_LOCK local sign-out failed", ex);
+                SetSignOutRequired(true);
+                await MainThread.InvokeOnMainThreadAsync(page.ShowSignOutFailure);
+                return;
+            }
+
+            _offlineStore.ClearScope();
+            _hasAuthenticatedSession = false;
+            _hasHousehold = false;
+            _shouldLockOnResume = false;
+            SetSignOutRequired(false);
+
+            await MainThread.InvokeOnMainThreadAsync(async () =>
+            {
+                if (_onboarding is not null)
+                    await _onboarding.ResetForSignedOutAsync();
+                window.Page = GetOnboardingPage();
+            });
+        };
+        return page;
     }
 
     protected override void OnAppLinkRequestReceived(Uri uri)
@@ -175,14 +343,23 @@ public partial class App : Application
 
                     var token = await _auth.GetAccessTokenAsync();
                     var hasSession = !string.IsNullOrWhiteSpace(token);
+                    if (!hasSession && _signOutRequired)
+                        SetSignOutRequired(false);
                     MeDto? me = null;
 
-                    if (hasSession)
+                    if (hasSession && !_signOutRequired)
                     {
                         _diagnostics.RecordCheckpoint("STARTUP session restored; verifying household context");
                         me = await _meApi.GetAsync();
                     }
+                    else if (hasSession)
+                    {
+                        // A persisted sign-out request takes precedence over restoring
+                        // household scope, offline cache or push registration.
+                        _diagnostics.RecordCheckpoint("STARTUP sign-out intent restored; skipping household context");
+                    }
 
+                    _requiresSubscription = me?.HasHousehold == true && !me.HasCoreEntitlement;
                     var hasHousehold = me?.UserId.HasValue == true
                         && me.FamilyId.HasValue
                         && me.MemberId.HasValue;
@@ -197,13 +374,16 @@ public partial class App : Application
                         _offlineStore.ClearScope();
                     }
 
+                    _hasAuthenticatedSession = hasSession;
+                    _hasHousehold = hasHousehold;
+                    _shouldLockOnResume = false;
                     var destination = StartupRouteResolver.Resolve(hasSession, hasHousehold);
-                    _diagnostics.RecordCheckpoint($"STARTUP route resolved; destination={destination}");
+                    _diagnostics.RecordCheckpoint($"STARTUP route resolved; destination={destination}; app_unlock_required={hasSession}");
 
                     await MainThread.InvokeOnMainThreadAsync(() =>
                     {
-                        window.Page = destination == StartupDestination.HouseholdShell
-                            ? _shell
+                        window.Page = hasSession
+                            ? CreateUnlockPage(window)
                             : GetOnboardingPage();
                     });
                 }
@@ -216,6 +396,7 @@ public partial class App : Application
                         status.Text = "We couldn't verify your account or household. Check your connection and try again.";
                         retry.IsVisible = true;
                         retry.IsEnabled = true;
+                        signIn.Text = _signOutRequired ? "Retry sign out" : "Return to sign in";
                         signIn.IsVisible = true;
                     });
                 }
@@ -225,9 +406,21 @@ public partial class App : Application
                 }
             }
 
+            window.Stopped += (_, _) =>
+            {
+                if (_hasAuthenticatedSession)
+                    _shouldLockOnResume = true;
+            };
+            window.Resumed += (_, _) =>
+            {
+                if (_shouldLockOnResume && _hasAuthenticatedSession)
+                    MainThread.BeginInvokeOnMainThread(() => window.Page = CreateUnlockPage(window));
+            };
+
             retry.Clicked += async (_, _) => await RouteFromStartupAsync();
             signIn.Clicked += async (_, _) =>
             {
+                SetSignOutRequired(true);
                 signIn.IsEnabled = false;
                 try
                 {
@@ -246,12 +439,27 @@ public partial class App : Application
                 catch (Exception ex)
                 {
                     _diagnostics.RecordException("STARTUP local sign-out failed", ex);
+                    SetSignOutRequired(true);
+                    await MainThread.InvokeOnMainThreadAsync(() =>
+                    {
+                        status.Text = "We couldn't safely sign out. FamilyOS remains locked. Please try again.";
+                        signIn.Text = "Retry sign out";
+                        signIn.IsEnabled = true;
+                    });
+                    return;
                 }
-                finally
+
+                _offlineStore.ClearScope();
+                _hasAuthenticatedSession = false;
+                _hasHousehold = false;
+                _shouldLockOnResume = false;
+                SetSignOutRequired(false);
+                await MainThread.InvokeOnMainThreadAsync(async () =>
                 {
-                    _offlineStore.ClearScope();
-                }
-                await MainThread.InvokeOnMainThreadAsync(() => window.Page = GetOnboardingPage());
+                    if (_onboarding is not null)
+                        await _onboarding.ResetForSignedOutAsync();
+                    window.Page = GetOnboardingPage();
+                });
             };
             gate.Loaded += async (_, _) => await RouteFromStartupAsync();
 

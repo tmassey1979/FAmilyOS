@@ -1,4 +1,5 @@
 using FamilyOS.Domain.Approvals;
+using FamilyOS.Domain.Billing;
 using FamilyOS.Domain.Calendar;
 using FamilyOS.Domain.CheckIns;
 using FamilyOS.Domain.Chat;
@@ -20,6 +21,8 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
     public FamilyOsDbContext(DbContextOptions<FamilyOsDbContext> options) : base(options) { }
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<GooglePlayPurchaseRecord> GooglePlayPurchaseRecords => Set<GooglePlayPurchaseRecord>();
+    public DbSet<FamilyEntitlement> FamilyEntitlements => Set<FamilyEntitlement>();
     public DbSet<Domain.Family.Family> Families => Set<Domain.Family.Family>();
     public DbSet<FamilyMember> FamilyMembers => Set<FamilyMember>();
     public DbSet<MemberLocation> MemberLocations => Set<MemberLocation>();
@@ -56,6 +59,35 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("familyos");
+
+
+        modelBuilder.Entity<GooglePlayPurchaseRecord>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.PurchaseTokenHash).IsUnique();
+            e.HasIndex(x => new { x.FamilyId, x.PurchaseState });
+            e.HasIndex(x => x.UserId);
+            e.Property(x => x.PurchaseTokenHash).HasMaxLength(64).IsRequired();
+            e.Property(x => x.EncryptedPurchaseToken).IsRequired();
+            e.Property(x => x.ProductId).HasMaxLength(200).IsRequired();
+            e.Property(x => x.BasePlanId).HasMaxLength(200);
+            e.Property(x => x.OfferId).HasMaxLength(200);
+            e.Property(x => x.OrderId).HasMaxLength(200);
+            e.Property(x => x.PurchaseState).HasMaxLength(40).IsRequired();
+            e.HasOne<Domain.Family.Family>().WithMany().HasForeignKey(x => x.FamilyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<FamilyEntitlement>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.FamilyId, x.EntitlementKey }).IsUnique();
+            e.HasIndex(x => x.SourcePurchaseId);
+            e.Property(x => x.EntitlementKey).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(30).IsRequired();
+            e.HasOne<Domain.Family.Family>().WithMany().HasForeignKey(x => x.FamilyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<GooglePlayPurchaseRecord>().WithMany().HasForeignKey(x => x.SourcePurchaseId).OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<User>(e =>
         {

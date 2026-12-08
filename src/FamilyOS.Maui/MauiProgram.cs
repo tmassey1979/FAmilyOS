@@ -4,6 +4,8 @@ using FamilyOS.Maui.Services;
 using FamilyOS.Maui.Services.Offline;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.LifecycleEvents;
+using Plugin.Fingerprint;
+using Plugin.Fingerprint.Abstractions;
 #if ANDROID
 using Plugin.Firebase.Core.Platforms.Android;
 using Plugin.Firebase.CloudMessaging;
@@ -53,14 +55,20 @@ public static class MauiProgram
 
         builder.Services.AddSingleton<FirebasePushNotificationRegistrationService>();
         builder.Services.AddSingleton<StartupPermissionService>();
+        builder.Services.AddSingleton<IFingerprint>(_ => CrossFingerprint.Current);
+        builder.Services.AddSingleton<IDeviceUnlockService, BiometricDeviceUnlockService>();
         builder.Services.AddSingleton<IThemeService, ThemeService>();
         builder.Services.AddSingleton<PulseRefreshSignal>();
+
+        builder.Services.AddSingleton<ApiSessionExpiredSignal>();
 
         // Shared API transport queues only explicitly approved idempotent mutations when offline.
         builder.Services.AddSingleton<HttpClient>(sp =>
         {
             var offlineStore = sp.GetRequiredService<OfflineStore>();
-            var handler = new OfflineQueueingHandler(offlineStore, endpointOptions.ApiBaseUri);
+            var unauthorizedHandler = new ApiUnauthorizedHandler(
+                sp.GetRequiredService<ApiSessionExpiredSignal>(), endpointOptions.ApiBaseUri);
+            var handler = new OfflineQueueingHandler(offlineStore, endpointOptions.ApiBaseUri, unauthorizedHandler);
             return new HttpClient(handler);
         });
         // Register the concrete auth service because HomePage currently consumes it directly.
@@ -70,6 +78,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<ClientLogService>();
         builder.Services.AddSingleton<AppShell>();
         builder.Services.AddTransient<HomePage>();
+        builder.Services.AddTransient<AppUnlockPage>();
         builder.Services.AddSingleton<PulseApiClient>();
         builder.Services.AddSingleton<TasksApiClient>();
         builder.Services.AddSingleton<RequestsApiClient>();
@@ -84,8 +93,15 @@ public static class MauiProgram
         builder.Services.AddSingleton<CalendarApiClient>();
         builder.Services.AddTransient<CalendarPage>();
         builder.Services.AddSingleton<OnboardingApiClient>();
-        // Demo-only provider behind a purchase abstraction; replace with Google Play Billing later.
+#if DEBUG
         builder.Services.AddSingleton<ISubscriptionPurchaseService, DemoSubscriptionPurchaseService>();
+#elif ANDROID
+        builder.Services.AddSingleton<IGooglePlayBillingClient, PluginGooglePlayBillingClient>();
+        builder.Services.AddSingleton<ISubscriptionPurchaseService, GooglePlaySubscriptionPurchaseService>();
+#else
+        // Non-Android release builds fail closed until a platform store provider is implemented.
+        builder.Services.AddSingleton<ISubscriptionPurchaseService, BillingNotConfiguredSubscriptionPurchaseService>();
+#endif
         builder.Services.AddTransient<OnboardingPage>();
         builder.Services.AddSingleton<IOfflinePreferences, MauiOfflinePreferences>();
         builder.Services.AddSingleton<IOfflineKeyStore, MauiOfflineKeyStore>();

@@ -8,6 +8,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using FamilyOS.Api.Hubs;
 using FamilyOS.Api.Configuration;
+using FamilyOS.Api.Billing;
 using FamilyOS.Api.Middleware;
 using FamilyOS.Api.Observability;
 using FamilyOS.Api.Security;
@@ -16,6 +17,7 @@ using FamilyOS.Application.Family;
 using FamilyOS.Application.Interfaces;
 using FamilyOS.Application.Notifications;
 using FamilyOS.Application.Tasks;
+using FamilyOS.Domain.Billing;
 using FamilyOS.Infrastructure;
 using FamilyOS.Infrastructure.Identity;
 using FamilyOS.Infrastructure.Persistence;
@@ -50,6 +52,12 @@ try
         .WriteTo.Console());
 
     builder.Services.AddInfrastructure(builder.Configuration);
+    // Avoid HttpClientFactory request logging here: the Android Publisher API places
+    // purchase tokens in its request path, and those tokens must never enter logs.
+    builder.Services.AddSingleton<IGooglePlayDeveloperApiClient>(sp =>
+        new GooglePlayDeveloperApiClient(
+            new HttpClient(new SocketsHttpHandler()),
+            sp.GetRequiredService<IConfiguration>()));
     builder.Services.AddMediatR(cfg =>
         cfg.RegisterServicesFromAssembly(typeof(TaskCommandHandlers).Assembly));
     builder.Services.AddControllers()
@@ -199,6 +207,7 @@ try
     app.UseAuthentication();
     app.UseRateLimiter();
     app.UseAuthorization();
+    app.UseMiddleware<BillingNotConfiguredAccessMiddleware>();
     app.UseMiddleware<OfflineIdempotencyMiddleware>();
     app.UseHttpMetrics();
 
@@ -215,16 +224,52 @@ try
         ResponseWriter = WriteDetailedHealth
     }).AllowAnonymous();
 
-    app.MapGet("/api/me", async (ICurrentUserService current, CancellationToken ct) =>
+    app.MapGet("/api/me", async (ICurrentUserService current, IFamilyOsDbContext db, IHostEnvironment environment, CancellationToken ct) =>
     {
         await current.EnsureLoadedAsync(ct);
+        var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environment.EnvironmentName);
+        var now = DateTime.UtcNow;
+        var activeEntitlements = current.FamilyId.HasValue
+            ? await db.FamilyEntitlements
+                .AsNoTracking()
+                .Where(x => x.FamilyId == current.FamilyId.Value
+                    && x.Status == "Active"
+                    && (!x.ValidFromUtc.HasValue || x.ValidFromUtc <= now)
+                    && (!x.ValidUntilUtc.HasValue || x.ValidUntilUtc > now))
+                .ToListAsync(ct)
+            : new List<FamilyEntitlement>();
+        var coreEntitlement = activeEntitlements.FirstOrDefault(x => x.EntitlementKey == "core");
+        var hasCoreEntitlement = coreEntitlement is not null;
+        var hasLocationEntitlement = hasCoreEntitlement
+            && activeEntitlements.Any(x => x.EntitlementKey == "location");
+        var hasFinanceEntitlement = hasCoreEntitlement
+            && activeEntitlements.Any(x => x.EntitlementKey == "finance");
+        string? coreBasePlanId = null;
+        if (coreEntitlement?.SourcePurchaseId is Guid sourcePurchaseId)
+        {
+            coreBasePlanId = await db.GooglePlayPurchaseRecords
+                .AsNoTracking()
+                .Where(x => x.Id == sourcePurchaseId)
+                .Select(x => x.BasePlanId)
+                .FirstOrDefaultAsync(ct);
+        }
+
         return Results.Ok(new
         {
             current.ExternalIdentityId,
             current.UserId,
-            current.FamilyId,
-            current.MemberId,
-            Role = current.Role?.ToString()
+            // Expose only whether a household exists so onboarding can resume
+            // subscription setup after process death. Do not expose identifiers or
+            // membership scope until verified paid access is available.
+            HasHousehold = current.FamilyId.HasValue,
+            // Development access is a local bypass, never a server-owned entitlement.
+            HasCoreEntitlement = hasCoreEntitlement,
+            HasLocationEntitlement = hasLocationEntitlement,
+            HasFinanceEntitlement = hasFinanceEntitlement,
+            CoreBasePlanId = coreBasePlanId,
+            FamilyId = householdAccessAvailable ? current.FamilyId : null,
+            MemberId = householdAccessAvailable ? current.MemberId : null,
+            Role = householdAccessAvailable ? current.Role?.ToString() : null
         });
     }).RequireAuthorization();
 
