@@ -192,6 +192,8 @@ public partial class TaskCommandHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         EnsureAuthenticated();
+        if (_current.Role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Only Adults/Owners can view household recurring routines.");
         var list = await _db.RecurrenceDefinitions.AsNoTracking()
             .Where(r => r.FamilyId == _current.FamilyId)
             .OrderByDescending(r => r.IsActive)
