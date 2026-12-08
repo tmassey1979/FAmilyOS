@@ -47,7 +47,8 @@ public sealed class BillingNotConfiguredAccessMiddleware
             && path.Equals("/api/billing/google-play/verify", StringComparison.OrdinalIgnoreCase);
         var isBillingCatalogRead = HttpMethods.IsGet(context.Request.Method)
             && path.Equals("/api/billing/google-play/catalog", StringComparison.OrdinalIgnoreCase);
-        var isLegalAcceptance = HttpMethods.IsPost(context.Request.Method)
+        var isLegalAcceptance = (HttpMethods.IsPost(context.Request.Method)
+                || HttpMethods.IsGet(context.Request.Method))
             && path.Equals("/api/legal/acceptance", StringComparison.OrdinalIgnoreCase);
         var isClientLogIngestion = HttpMethods.IsPost(context.Request.Method)
             && path.Equals("/api/client-logs", StringComparison.OrdinalIgnoreCase);
