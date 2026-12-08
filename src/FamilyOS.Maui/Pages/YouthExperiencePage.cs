@@ -118,7 +118,7 @@ public sealed class YouthExperiencePage : ContentPage
         AddChildAction("requests", "My requests", "Ask for something", nameof(RequestsPage));
 
         _content.Children.Add(Section("MY CHORES"));
-        AddTaskPreview(results.Tasks, childFriendly: true, dataUnavailable: choresUnavailable);
+        AddTaskPreview(results.Tasks, currentMemberId, childFriendly: true, dataUnavailable: choresUnavailable);
         _content.Children.Add(Section("MY MONEY"));
         if (allowanceUnavailable)
             _content.Children.Add(EmptyCard("Your money information couldn’t be loaded. Pull down to retry."));
@@ -147,10 +147,7 @@ public sealed class YouthExperiencePage : ContentPage
         var choresUnavailable = IsSectionUnavailable(results, "Chores");
         var allowanceUnavailable = IsSectionUnavailable(results, "Allowance");
         var openTasks = results.Tasks.Count(task => !IsFinished(task.Status));
-        var pendingRequests = results.Requests.Count(request =>
-            request.Status.Equals("Draft", StringComparison.OrdinalIgnoreCase)
-            || request.Status.Equals("Submitted", StringComparison.OrdinalIgnoreCase)
-            || request.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase));
+        var pendingRequests = results.Requests.Count(request => !IsFinishedRequest(request.Status));
         var personalEnvelopes = results.Envelopes.Where(envelope => envelope.OwnerMemberId == currentMemberId).ToList();
         var balanceCurrencies = personalEnvelopes.Select(envelope => envelope.Currency).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var totalBalanceSummary = personalEnvelopes.Count == 0 ? "No personal envelopes" : balanceCurrencies.Count == 1
@@ -183,7 +180,7 @@ public sealed class YouthExperiencePage : ContentPage
         AddYouthAction(_content, "◎", "Goals & milestones", "Track progress toward what matters", nameof(OutcomesPage));
 
         _content.Children.Add(Section("UP NEXT"));
-        AddTaskPreview(results.Tasks, childFriendly: false, dataUnavailable: choresUnavailable);
+        AddTaskPreview(results.Tasks, currentMemberId, childFriendly: false, dataUnavailable: choresUnavailable);
         _content.Children.Add(Section("MY ENVELOPES"));
         if (allowanceUnavailable)
             _content.Children.Add(EmptyCard("Your money information couldn’t be loaded. Pull down to retry."));
@@ -259,7 +256,7 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(EmptyCard("Some information is unavailable right now:\n" + string.Join("\n", data.Warnings)));
     }
 
-    private void AddTaskPreview(IReadOnlyList<FamilyTaskDto> tasks, bool childFriendly, bool dataUnavailable = false)
+    private void AddTaskPreview(IReadOnlyList<FamilyTaskDto> tasks, Guid currentMemberId, bool childFriendly, bool dataUnavailable = false)
     {
         if (dataUnavailable)
         {
@@ -282,8 +279,16 @@ public sealed class YouthExperiencePage : ContentPage
             var details = new VerticalStackLayout
             {
                 Spacing = 3,
-                Children = { HeadingSmall(task.Title), Body(status), Caption(due) }
+                Children = { HeadingSmall(task.Title), Body(status) }
             };
+            var ownership = new List<string>();
+            if (!string.IsNullOrWhiteSpace(task.CreatedByName))
+                ownership.Add(task.CreatedByMemberId == currentMemberId ? "Created by you" : $"Created by {task.CreatedByName}");
+            if (!string.IsNullOrWhiteSpace(task.AssignedToName))
+                ownership.Add(task.AssignedToMemberId == currentMemberId ? "Assigned to you" : $"Assigned to {task.AssignedToName}");
+            if (ownership.Count > 0)
+                details.Children.Add(Caption(string.Join(" · ", ownership)));
+            details.Children.Add(Caption(due));
             var cardContent = new VerticalStackLayout { Spacing = 9, Children = { details } };
             (string Label, string Action)? action = task.Status.ToLowerInvariant() switch
             {
@@ -427,15 +432,19 @@ public sealed class YouthExperiencePage : ContentPage
             return;
         }
 
-        var latest = requests.OrderByDescending(request => request.CreatedAtUtc).Take(3).ToList();
+        var latest = requests
+            .Where(request => !IsFinishedRequest(request.Status))
+            .OrderByDescending(request => request.CreatedAtUtc)
+            .Take(3)
+            .ToList();
         if (latest.Count == 0)
         {
-            _content.Children.Add(EmptyCard("When you ask your family for something, you’ll be able to follow it here."));
+            _content.Children.Add(EmptyCard("No active requests. When you ask your family for something, you can follow it here."));
             return;
         }
 
         foreach (var request in latest)
-            _content.Children.Add(InfoCard("💡", request.Title, request.Status, request.Type));
+            _content.Children.Add(InfoCard("💡", request.Title, request.Status, $"{request.Type} · Created by you"));
     }
 
     private void AddYouthAction(VerticalStackLayout host, string glyph, string title, string subtitle, string route)
@@ -772,7 +781,13 @@ public sealed class YouthExperiencePage : ContentPage
     private static bool IsFinished(string status) =>
         status.Equals("Completed", StringComparison.OrdinalIgnoreCase)
         || status.Equals("Cancelled", StringComparison.OrdinalIgnoreCase)
-        || status.Equals("Skipped", StringComparison.OrdinalIgnoreCase);
+        || status.Equals("Skipped", StringComparison.OrdinalIgnoreCase)
+        || status.Equals("Declined", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsFinishedRequest(string status) =>
+        status.Equals("Completed", StringComparison.OrdinalIgnoreCase)
+        || status.Equals("Cancelled", StringComparison.OrdinalIgnoreCase)
+        || status.Equals("Denied", StringComparison.OrdinalIgnoreCase);
 
     private static string FirstName(string name) => name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? name;
 

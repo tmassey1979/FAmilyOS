@@ -16,11 +16,15 @@ public sealed class RequestsPage : ContentPage
     private readonly VerticalStackLayout _items = new() { Spacing = 12 };
     private readonly Label _status = new() { FontSize = 13 };
     private readonly Button _mineButton = new() { Text = "My requests" };
-    private readonly Button _queueButton = new() { Text = "Family queue", IsVisible = false };
+    private readonly Button _queueButton = new() { Text = "Family review", IsVisible = false };
+    private readonly Button _historyButton = new() { Text = "History" };
     private readonly Button _refreshButton = new() { Text = "Refresh" };
     private readonly Button _createButton = new() { Text = "New request" };
     private bool _showQueue;
+    private bool _showHistory;
     private bool _loading;
+    private Guid? _currentMemberId;
+    private readonly Dictionary<Guid, string> _memberNames = new();
     private string? _currentRole;
     private string? _lastErrorDetails;
     private readonly Button _copyErrorButton = new() { Text = "Copy error details", IsVisible = false, FontSize = 12 };
@@ -41,8 +45,10 @@ public sealed class RequestsPage : ContentPage
         _refreshButton.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         _createButton.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         UpdateScopeButtons();
-        _mineButton.Clicked += async (_, _) => { _showQueue = false; UpdateScopeButtons(); await LoadAsync(); };
-        _queueButton.Clicked += async (_, _) => { _showQueue = true; UpdateScopeButtons(); await LoadAsync(); };
+        _mineButton.Clicked += async (_, _) => { _showQueue = false; _showHistory = false; UpdateScopeButtons(); await LoadAsync(); };
+        _queueButton.Clicked += async (_, _) => { _showQueue = true; _showHistory = false; UpdateScopeButtons(); await LoadAsync(); };
+        _historyButton.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+        _historyButton.Clicked += async (_, _) => { _showQueue = false; _showHistory = true; UpdateScopeButtons(); await LoadAsync(); };
         _refreshButton.Clicked += async (_, _) => await LoadAsync();
         _createButton.Clicked += async (_, _) => await CreateRequestAsync();
 
@@ -54,7 +60,7 @@ public sealed class RequestsPage : ContentPage
             Children =
             {
                 Ui.PageHeader("Requests", "A clear view of what your family needs", _refreshButton),
-                tabs, _createButton, _status, _copyErrorButton, _items
+                tabs, _historyButton, _createButton, _status, _copyErrorButton, _items
             }
         };
         Content = new RefreshView
@@ -67,9 +73,12 @@ public sealed class RequestsPage : ContentPage
     private void UpdateScopeButtons()
     {
         _mineButton.SetDynamicResource(VisualElement.StyleProperty,
-            _showQueue ? "FoSecondaryButtonStyle" : "FoPrimaryButtonStyle");
+            !_showQueue && !_showHistory ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
         _queueButton.SetDynamicResource(VisualElement.StyleProperty,
             _showQueue ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
+        _historyButton.SetDynamicResource(VisualElement.StyleProperty,
+            _showHistory ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
+        _createButton.IsVisible = !_showHistory;
     }
 
     protected override async void OnAppearing()
@@ -94,32 +103,52 @@ public sealed class RequestsPage : ContentPage
             try
             {
                 var family = await _familyApi.GetMyFamilyAsync();
+                _currentMemberId = family.CurrentMemberId;
+                _memberNames.Clear();
+                foreach (var member in family.Members)
+                    _memberNames[member.Id] = member.DisplayName;
                 _currentRole = family.Members.FirstOrDefault(m => m.Id == family.CurrentMemberId)?.Role;
-                var isYouth = YouthRolePolicy.IsYouthRole(_currentRole);
-                _queueButton.IsVisible = !isYouth && !string.IsNullOrWhiteSpace(_currentRole);
-                if (isYouth) _showQueue = false;
+                var canReviewFamilyRequests =
+                    string.Equals(_currentRole, "Owner", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(_currentRole, "Adult", StringComparison.OrdinalIgnoreCase);
+                _queueButton.IsVisible = canReviewFamilyRequests;
+                if (!canReviewFamilyRequests) _showQueue = false;
             }
-            catch { _currentRole = null; _queueButton.IsVisible = false; _showQueue = false; }
+            catch { _currentRole = null; _currentMemberId = null; _memberNames.Clear(); _queueButton.IsVisible = false; _showQueue = false; }
+
+            if (_showHistory) _showQueue = false;
+            UpdateScopeButtons();
 
             var rows = _showQueue
                 ? await _api.GetApprovalQueueAsync()
-                : await _api.GetMineAsync();
+                : _showHistory
+                    ? await _api.GetHistoryListAsync()
+                    : await _api.GetMineAsync();
             // Protect the list from repeated API rows (including duplicate IDs
             // returned across joined workflow records) without hiding distinct requests.
             rows = rows
+                .Where(request => _showHistory
+                    ? IsHistoryStatus(request.Status)
+                    : !IsHistoryStatus(request.Status)
+                        && (!_showQueue || request.RequesterMemberId != _currentMemberId))
                 .GroupBy(x => x.Id)
                 .Select(group => group.OrderByDescending(x => x.CreatedAtUtc).First())
                 .ToList();
             _items.Children.Clear();
             if (rows.Count == 0)
             {
-                AddCard(_showQueue ? "No family requests to review" : "No requests yet",
-                    _showQueue ? "New submissions and approved requests ready for follow-up will appear here." : "Requests you create will appear here.");
+                AddCard(_showHistory ? "No request history yet"
+                    : _showQueue ? "No requests awaiting family review" : "No active requests",
+                    _showHistory ? "Completed, denied and withdrawn requests will be kept here."
+                    : _showQueue ? "Requests submitted by family members will appear here for review."
+                    : "Requests you create will appear here.");
                 _status.Text = "You're all caught up.";
             }
             else
             {
-                _status.Text = $"{rows.Count} request{(rows.Count == 1 ? "" : "s")}";
+                _status.Text = _showHistory
+                    ? $"{rows.Count} request{(rows.Count == 1 ? "" : "s")} in history"
+                    : $"{rows.Count} active request{(rows.Count == 1 ? "" : "s")}";
                 foreach (var request in rows.OrderByDescending(x => x.CreatedAtUtc))
                     await AddRequestAsync(request);
             }
@@ -679,10 +708,14 @@ public sealed class RequestsPage : ContentPage
         }
     }
 
+    private static bool IsHistoryStatus(string? status) =>
+        status is "Completed" or "Cancelled" or "Denied";
+
     private void UpdateTabs()
     {
-        _mineButton.Opacity = _showQueue ? 0.65 : 1;
+        _mineButton.Opacity = !_showQueue && !_showHistory ? 1 : 0.65;
         _queueButton.Opacity = _showQueue ? 1 : 0.65;
+        _historyButton.Opacity = _showHistory ? 1 : 0.65;
     }
 
     private async Task AddRequestAsync(FamilyRequestDto request)
@@ -692,7 +725,17 @@ public sealed class RequestsPage : ContentPage
         title.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
         stack.Children.Add(title);
 
-        var metaParts = new List<string> { request.Type, request.Status, $"By {request.RequesterName}" };
+        var requesterLabel = request.RequesterMemberId == _currentMemberId
+            ? "Created by you"
+            : $"Requested by {request.RequesterName}";
+        var metaParts = new List<string> { request.Type, request.Status, requesterLabel };
+        if (request.CurrentApproverMemberId is Guid approverId)
+        {
+            var approverLabel = _memberNames.TryGetValue(approverId, out var approverName)
+                ? approverName
+                : "a family reviewer";
+            metaParts.Add(approverId == _currentMemberId ? "Reviewing: you" : $"Reviewing: {approverLabel}");
+        }
         if (request.Amount is not null) metaParts.Add(request.Amount.Value.ToString("C"));
         var meta = new Label { Text = string.Join(" · ", metaParts), FontSize = 13 };
         meta.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");

@@ -29,6 +29,7 @@ public partial class TaskCommandHandlers :
     IRequestHandler<ReassignTaskCommand, TaskDto>,
     IRequestHandler<GetTaskQuery, TaskDto>,
     IRequestHandler<GetMyTasksQuery, List<TaskDto>>,
+    IRequestHandler<GetCreatedByMeTasksQuery, List<TaskDto>>,
     IRequestHandler<GetFamilyTasksQuery, List<TaskDto>>,
     IRequestHandler<GetTaskHistoryQuery, List<TaskHistoryDto>>,
     IRequestHandler<UpdateTaskDetailsCommand, TaskDto>,
@@ -181,6 +182,7 @@ public partial class TaskCommandHandlers :
         await _current.EnsureLoadedAsync(ct);
         EnsureAuthenticated();
         var task = await GetTaskForFamily(query.TaskId, ct);
+        EnsureCanViewTask(task);
         return await ToDto(task, ct);
     }
 
@@ -196,10 +198,25 @@ public partial class TaskCommandHandlers :
         return result;
     }
 
+    public async Task<List<TaskDto>> Handle(GetCreatedByMeTasksQuery query, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        EnsureAuthenticated();
+        var q = _db.Tasks.AsNoTracking()
+            .Where(t => t.FamilyId == _current.FamilyId && t.CreatedByMemberId == _current.MemberId);
+        if (query.Status.HasValue) q = q.Where(t => t.Status == query.Status);
+        var list = await q.OrderByDescending(t => t.CreatedAtUtc).ToListAsync(ct);
+        var result = new List<TaskDto>();
+        foreach (var task in list) result.Add(await ToDto(task, ct));
+        return result;
+    }
+
     public async Task<List<TaskDto>> Handle(GetFamilyTasksQuery query, CancellationToken ct)
     {
         await _current.EnsureLoadedAsync(ct);
         EnsureAuthenticated();
+        if (_current.Role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Only Adults/Owners can view household-wide tasks.");
         var q = _db.Tasks.AsNoTracking().Where(t => t.FamilyId == _current.FamilyId);
         if (query.Status.HasValue) q = q.Where(t => t.Status == query.Status);
         var list = await q.OrderByDescending(t => t.CreatedAtUtc).ToListAsync(ct);
@@ -213,6 +230,7 @@ public partial class TaskCommandHandlers :
         await _current.EnsureLoadedAsync(ct);
         EnsureAuthenticated();
         var task = await GetTaskForFamily(query.TaskId, ct);
+        EnsureCanViewTask(task);
         var actorIds = task.History.Select(h => h.ActorMemberId).Where(id => id != Guid.Empty).Distinct().ToList();
         var actorNames = await _db.FamilyMembers.AsNoTracking()
             .Where(m => m.FamilyId == _current.FamilyId && actorIds.Contains(m.Id))
@@ -311,6 +329,16 @@ public partial class TaskCommandHandlers :
             .FirstOrDefaultAsync(t => t.Id == taskId && t.FamilyId == _current.FamilyId, ct)
         ?? throw new NotFoundException("Task", taskId);
 
+    private void EnsureCanViewTask(TaskItem task)
+    {
+        if (_current.Role is not (FamilyRole.Owner or FamilyRole.Adult)
+            && task.AssigneeMemberId != _current.MemberId
+            && task.CreatedByMemberId != _current.MemberId)
+        {
+            throw new ForbiddenException("You can only view tasks assigned to you or created by you.");
+        }
+    }
+
     private async Task EnsureMemberInFamily(Guid memberId, CancellationToken ct)
     {
         var ok = await _db.FamilyMembers.AnyAsync(m => m.Id == memberId && m.FamilyId == _current.FamilyId && m.IsActive, ct);
@@ -336,14 +364,21 @@ public partial class TaskCommandHandlers :
 
     private async Task<TaskDto> ToDto(TaskItem t, CancellationToken ct)
     {
-        string? name = null;
-        if (t.AssigneeMemberId is Guid aid)
+        string? assigneeName = null;
+        if (t.AssigneeMemberId is Guid assigneeId)
         {
-            name = await _db.FamilyMembers.AsNoTracking()
-                .Where(m => m.Id == aid)
-                .Select(m => m.DisplayName)
+            assigneeName = await _db.FamilyMembers.AsNoTracking()
+                .Where(member => member.FamilyId == t.FamilyId && member.Id == assigneeId)
+                .Select(member => member.DisplayName)
                 .FirstOrDefaultAsync(ct);
         }
+
+        var familyId = t.FamilyId;
+        var creatorId = t.CreatedByMemberId;
+        var creatorName = await _db.FamilyMembers.AsNoTracking()
+            .Where(member => member.FamilyId == familyId && member.Id == creatorId)
+            .Select(member => member.DisplayName)
+            .FirstOrDefaultAsync(ct);
 
         string? freq = null;
         bool isRecurring = t.RecurrenceDefinitionId.HasValue;
@@ -366,10 +401,10 @@ public partial class TaskCommandHandlers :
 
         return new TaskDto(
             t.Id, t.Title, t.Description, t.Status, t.Priority,
-            t.AssigneeMemberId, name, t.DueDate,
+            t.AssigneeMemberId, assigneeName, t.DueDate,
             t.EstimatedMinutes, actualOrNull, t.Category,
             t.CalendarBacked, t.CreatedAtUtc, t.IsOverdue(),
             plannedStart, plannedEnd, variance,
-            t.RecurrenceDefinitionId, isRecurring, freq);
+            t.RecurrenceDefinitionId, isRecurring, freq, t.CreatedByMemberId, creatorName);
     }
 }

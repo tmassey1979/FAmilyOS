@@ -24,6 +24,10 @@ public class RequestsController : ControllerBase
     public async Task<ActionResult<List<RequestDto>>> Mine(CancellationToken ct)
         => Ok(await _mediator.Send(new GetMyRequestsQuery(), ct));
 
+    [HttpGet("history")]
+    public async Task<ActionResult<List<RequestDto>>> History(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetRequestArchiveQuery(), ct));
+
     [HttpGet("approval-queue")]
     public async Task<ActionResult<List<RequestDto>>> ApprovalQueue(CancellationToken ct)
         => Ok(await _mediator.Send(new GetApprovalQueueQuery(), ct));

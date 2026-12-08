@@ -24,6 +24,9 @@ public sealed class TasksApiClient
     public Task<List<FamilyTaskDto>> GetMyTasksAsync(CancellationToken cancellationToken = default)
         => SendAsync<List<FamilyTaskDto>>(HttpMethod.Get, "api/tasks/mine", null, cancellationToken);
 
+    public Task<List<FamilyTaskDto>> GetCreatedByMeTasksAsync(CancellationToken cancellationToken = default)
+        => SendAsync<List<FamilyTaskDto>>(HttpMethod.Get, "api/tasks/created-by-me", null, cancellationToken);
+
     public Task<List<FamilyTaskDto>> GetFamilyTasksAsync(CancellationToken cancellationToken = default)
         => SendAsync<List<FamilyTaskDto>>(HttpMethod.Get, "api/tasks", null, cancellationToken);
 
@@ -137,7 +140,9 @@ public sealed record FamilyTaskDto(
     int? VarianceMinutes,
     Guid? RecurrenceDefinitionId = null,
     bool IsRecurring = false,
-    string? RecurrenceFrequency = null);
+    string? RecurrenceFrequency = null,
+    Guid? CreatedByMemberId = null,
+    string? CreatedByName = null);
 
 public sealed record RecurrenceDto(
     Guid Id, string Title, string? Description, string Frequency, int Interval,

@@ -27,6 +27,9 @@ public sealed class RequestsApiClient
     public Task<List<FamilyRequestDto>> GetApprovalQueueAsync(CancellationToken ct = default)
         => SendAsync<List<FamilyRequestDto>>(HttpMethod.Get, "api/requests/approval-queue", null, ct);
 
+    public Task<List<FamilyRequestDto>> GetHistoryListAsync(CancellationToken ct = default)
+        => SendAsync<List<FamilyRequestDto>>(HttpMethod.Get, "api/requests/history", null, ct);
+
     public Task<List<RequestTypeOptionDto>> GetTypesAsync(CancellationToken ct = default)
         => SendAsync<List<RequestTypeOptionDto>>(HttpMethod.Get, "api/requests/types", null, ct);
 

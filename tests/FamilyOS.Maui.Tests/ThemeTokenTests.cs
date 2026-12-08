@@ -339,6 +339,84 @@ public class ThemeTokenTests
             (string?)element.Attribute(XName.Get("fillColor", "http://schemas.android.com/apk/res/android")) == "#FFFFFFFF");
     }
 
+    [Fact]
+    public void Task_views_separate_assigned_created_and_historical_work()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/TasksPage.cs"));
+        var apiClient = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Services/TasksApiClient.cs"));
+        var apiController = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/TasksController.cs"));
+        var queryHandlers = File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Tasks/TaskCommands.Handlers.Part2.cs"));
+        var commands = File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Tasks/TaskCommands.cs"));
+
+        Assert.Contains("GetCreatedByMeTasksAsync", apiClient, StringComparison.Ordinal);
+        Assert.Contains("api/tasks/created-by-me", apiClient, StringComparison.Ordinal);
+        Assert.Contains("[HttpGet(\"created-by-me\")]", apiController, StringComparison.Ordinal);
+        Assert.Contains("GetCreatedByMeTasksQuery", commands, StringComparison.Ordinal);
+        Assert.Contains("t.CreatedByMemberId == _current.MemberId", queryHandlers, StringComparison.Ordinal);
+        Assert.Contains("CreatedByName", commands, StringComparison.Ordinal);
+        Assert.Contains("CreatedByName", apiClient, StringComparison.Ordinal);
+        Assert.Contains("GetHistoryTasksAsync", page, StringComparison.Ordinal);
+        Assert.Contains("IsHistoryStatus", page, StringComparison.Ordinal);
+        Assert.Contains("Created by {task.CreatedByName}", page, StringComparison.Ordinal);
+        Assert.Contains("Assigned to {task.AssignedToName}", page, StringComparison.Ordinal);
+        Assert.Contains("_canManageHouseholdTasks", page, StringComparison.Ordinal);
+        Assert.Contains("task.AssignedToMemberId == _currentMemberId", page, StringComparison.Ordinal);
+        Assert.Contains("new[] { \"History\" }", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("_isYouthMember", page, StringComparison.Ordinal);
+        Assert.Contains("Only Adults/Owners can view household-wide tasks.", queryHandlers, StringComparison.Ordinal);
+        var recurrenceHandlers = File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Tasks/TaskCommands.Handlers.Part1.cs"));
+        Assert.Contains("Only Adults/Owners can view household recurring routines.", recurrenceHandlers, StringComparison.Ordinal);
+        Assert.Contains("EnsureCanViewTask(task)", queryHandlers, StringComparison.Ordinal);
+        Assert.Contains("task.CreatedByMemberId != _current.MemberId", queryHandlers, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Youth_home_previews_hide_terminal_tasks_and_requests()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+
+        Assert.Contains("tasks.Where(task => !IsFinished(task.Status))", page, StringComparison.Ordinal);
+        Assert.Contains("requests", page, StringComparison.Ordinal);
+        Assert.Contains(".Where(request => !IsFinishedRequest(request.Status))", page, StringComparison.Ordinal);
+        Assert.Contains("IsFinishedRequest(string status)", page, StringComparison.Ordinal);
+        Assert.Contains("|| status.Equals(\"Declined\"", page, StringComparison.Ordinal);
+        Assert.Contains("Created by {task.CreatedByName}", page, StringComparison.Ordinal);
+        Assert.Contains("Assigned to {task.AssignedToName}", page, StringComparison.Ordinal);
+        Assert.Contains("Created by you", page, StringComparison.Ordinal);
+        Assert.Contains("currentMemberId, childFriendly:", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Request_views_keep_terminal_items_in_history_and_separate_review_from_outgoing()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
+        var guidelines = File.ReadAllText(FindRepoFile("docs/design-system/AGE_EXPERIENCE_GUIDELINES.md"));
+
+        Assert.Contains("IsHistoryStatus(request.Status)", page, StringComparison.Ordinal);
+        Assert.Contains("Created by you", page, StringComparison.Ordinal);
+        Assert.Contains("Requested by {request.RequesterName}", page, StringComparison.Ordinal);
+        Assert.Contains("Reviewing: you", page, StringComparison.Ordinal);
+        Assert.Contains("Family review", page, StringComparison.Ordinal);
+        Assert.Contains("canReviewFamilyRequests", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(_currentRole, \"Owner\"", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(_currentRole, \"Adult\"", page, StringComparison.Ordinal);
+        Assert.Contains("request.RequesterMemberId != _currentMemberId", page, StringComparison.Ordinal);
+        Assert.Contains("direct recipient support", guidelines, StringComparison.Ordinal);
+        Assert.Contains("Screen-by-screen role intent", guidelines, StringComparison.Ordinal);
+        Assert.Contains("| Tasks |", guidelines, StringComparison.Ordinal);
+        Assert.Contains("| Requests |", guidelines, StringComparison.Ordinal);
+        var apiClient = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Services/RequestsApiClient.cs"));
+        var apiController = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/RequestsController.cs"));
+        var archiveHandler = File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Requests/RequestCommands.cs"));
+        Assert.Contains("GetHistoryListAsync", apiClient, StringComparison.Ordinal);
+        Assert.Contains("api/requests/history", apiClient, StringComparison.Ordinal);
+        Assert.Contains("[HttpGet(\"history\")]", apiController, StringComparison.Ordinal);
+        Assert.Contains("GetRequestArchiveQuery", archiveHandler, StringComparison.Ordinal);
+        Assert.Contains("FamilyRole.Owner or FamilyRole.Adult", archiveHandler, StringComparison.Ordinal);
+        Assert.Contains("is not (FamilyRole.Owner or FamilyRole.Adult)", archiveHandler, StringComparison.Ordinal);
+        Assert.Contains("request.RequesterMemberId == _current.MemberId", archiveHandler, StringComparison.Ordinal);
+    }
+
     private static string FindRepoFile(string relative)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
