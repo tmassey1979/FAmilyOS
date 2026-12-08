@@ -79,7 +79,7 @@ public sealed class RequestsPage : ContentPage
             _showQueue ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
         _historyButton.SetDynamicResource(VisualElement.StyleProperty,
             _showHistory ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
-        _createButton.IsVisible = !_showHistory;
+        _createButton.IsVisible = !_showHistory && IsKnownMemberRole;
     }
 
     protected override async void OnAppearing()
@@ -208,7 +208,7 @@ public sealed class RequestsPage : ContentPage
 
     private async Task CreateRequestAsync()
     {
-        if (_loading) return;
+        if (_loading || !IsKnownMemberRole) return;
         _createButton.IsEnabled = false;
         try
         {
@@ -735,6 +735,12 @@ public sealed class RequestsPage : ContentPage
             _ => status
         };
     }
+
+    private bool IsKnownMemberRole =>
+        string.Equals(_currentRole, "Owner", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(_currentRole, "Adult", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsHistoryStatus(string? status) =>
         status is "Completed" or "Cancelled" or "Denied";
