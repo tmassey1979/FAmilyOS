@@ -7,7 +7,7 @@ using Microsoft.Extensions.Hosting;
 namespace FamilyOS.Api.Middleware;
 
 /// <summary>
-/// Enforces the server-owned Core household entitlement in non-Development
+/// Enforces the server-owned full-access FamilyOS membership in non-Development
 /// environments. Identity bootstrap, household-shell creation and purchase
 /// verification remain available so a new owner can complete onboarding.
 /// </summary>
@@ -66,7 +66,7 @@ public sealed class BillingNotConfiguredAccessMiddleware
         var isInviteAcceptance = inviteAcceptanceCode is not null;
 
         // Invite acceptance happens before the invitee has household membership.
-        // Validate the target household's Core entitlement here rather than requiring
+        // Validate the target household's FamilyOS membership here rather than requiring
         // the invitee's current user context to already contain a FamilyId.
         if (isInviteAcceptance)
         {
@@ -98,7 +98,7 @@ public sealed class BillingNotConfiguredAccessMiddleware
                     await context.Response.WriteAsJsonAsync(new
                     {
                         code = "core_subscription_required",
-                        detail = "This household needs an active, server-verified Core subscription before new members can join."
+                        detail = "This household needs an active, server-verified FamilyOS membership before new members can join."
                     }, context.RequestAborted);
                     return;
                 }
