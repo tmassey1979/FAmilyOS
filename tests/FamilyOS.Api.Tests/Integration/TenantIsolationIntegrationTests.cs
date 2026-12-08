@@ -261,6 +261,11 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
             $"/api/finance/envelopes/{childEnvelopeId:D}");
         Assert.Equal(HttpStatusCode.OK, childCanReadOwnEnvelope.StatusCode);
 
+        var childCannotRecordSpending = await child.PostAsJsonAsync(
+            $"/api/finance/envelopes/{childEnvelopeId:D}/expense",
+            new { amountMinor = 100, memo = "Child spending must be guardian-approved" });
+        Assert.Equal(HttpStatusCode.Forbidden, childCannotRecordSpending.StatusCode);
+
         var childCannotCreatePhysicalAccount = await child.PostAsJsonAsync(
             "/api/finance/accounts",
             new { name = "Unauthorized child account", accountType = "Checking", initialBalanceMinor = 0 });
