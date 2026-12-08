@@ -26,7 +26,7 @@ public sealed class PendingInviteLinkService
         // Require one literal path segment. Do not normalize encoded separators or
         // accept extra slashes; invite codes are generated from this exact alphabet.
         var absolutePath = uri.AbsolutePath;
-        if (absolutePath.Length != 9 || absolutePath[0] != '/')
+        if (absolutePath.Length != 17 || absolutePath[0] != '/')
             return false;
 
         var code = absolutePath[1..];
