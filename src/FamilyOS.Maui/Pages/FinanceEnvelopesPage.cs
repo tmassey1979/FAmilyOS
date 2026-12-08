@@ -6,16 +6,19 @@ namespace FamilyOS.Maui.Pages;
 public sealed class FinanceEnvelopesPage : ContentPage
 {
     private readonly FinanceApiClient _api;
+    private readonly FamilyApiClient _familyApi;
     private readonly VerticalStackLayout _list = new() { Spacing = 10 };
     private readonly VerticalStackLayout _allowances = new() { Spacing = 8 };
     private readonly Label _status = new() { FontSize = 13 };
     private bool _loading;
     private List<BudgetEnvelopeDto> _envelopes = [];
     private List<AllowanceDto> _allowanceCache = [];
+    private decimal _starValueInUsd = 0.01m;
 
-    public FinanceEnvelopesPage(FinanceApiClient api)
+    public FinanceEnvelopesPage(FinanceApiClient api, FamilyApiClient familyApi)
     {
         _api = api;
+        _familyApi = familyApi;
         Title = "Envelopes";
         _status.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
 
@@ -63,9 +66,11 @@ public sealed class FinanceEnvelopesPage : ContentPage
         {
             var envTask = _api.ListEnvelopesAsync();
             var allTask = _api.ListAllowancesAsync();
-            await Task.WhenAll(envTask, allTask);
+            var familyTask = _familyApi.GetFamilyAsync();
+            await Task.WhenAll(envTask, allTask, familyTask);
             _envelopes = envTask.Result;
             _allowanceCache = allTask.Result;
+            _starValueInUsd = familyTask.Result.StarValueInUsd;
             _status.Text = "";
 
             if (_envelopes.Count == 0)
@@ -95,7 +100,9 @@ public sealed class FinanceEnvelopesPage : ContentPage
         meta.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
         var balance = new Label
         {
-            Text = $"${e.BalanceUsd:0.00}",
+            Text = string.Equals(e.Currency, "Stars", StringComparison.OrdinalIgnoreCase)
+                ? $"⭐ {e.BalanceMinor:N0}  ·  {(e.BalanceMinor * _starValueInUsd):C}"
+                : $"${e.BalanceUsd:0.00}",
             FontSize = 18,
             FontAttributes = FontAttributes.Bold,
             HorizontalTextAlignment = TextAlignment.End
@@ -165,9 +172,27 @@ public sealed class FinanceEnvelopesPage : ContentPage
         var name = await DisplayPromptAsync("New envelope", "Name", "Create", "Cancel", maxLength: 80);
         if (string.IsNullOrWhiteSpace(name)) return;
         var category = await DisplayPromptAsync("Category (optional)", "e.g. Groceries, Fun", "Save", "Skip", maxLength: 40);
+        Guid? ownerMemberId = null;
         try
         {
-            await _api.CreateEnvelopeAsync(name.Trim(), string.IsNullOrWhiteSpace(category) ? null : category.Trim());
+            var family = await _familyApi.GetMyFamilyAsync();
+            var members = family.Members.Where(member => member.IsActive).ToList();
+            var sharedOption = "Shared household";
+            var memberOptions = members.Select(member => $"{member.DisplayName} — {member.Role}").ToList();
+            var options = new[] { sharedOption }.Concat(memberOptions).ToArray();
+            var selected = await DisplayActionSheet("Who is this envelope for?", "Cancel", null, options);
+            if (string.IsNullOrWhiteSpace(selected) || selected == "Cancel") return;
+            if (selected != sharedOption)
+            {
+                var index = memberOptions.IndexOf(selected);
+                if (index < 0) return;
+                ownerMemberId = members[index].Id;
+            }
+
+            await _api.CreateEnvelopeAsync(
+                name.Trim(),
+                string.IsNullOrWhiteSpace(category) ? null : category.Trim(),
+                ownerMemberId: ownerMemberId);
             await LoadAsync();
         }
         catch (FamilyApiException ex) { _status.Text = ex.Message; }

@@ -24,7 +24,8 @@ public record AddFamilyMemberCommand(
     FamilyRole Role,
     string? ExternalIdentityId,
     string? FirstName,
-    string? LastName) : IRequest<MemberDto>;
+    string? LastName,
+    DateOnly? DateOfBirth = null) : IRequest<MemberDto>;
 
 public record ChangeMemberRoleCommand(Guid MemberId, FamilyRole Role) : IRequest<MemberDto>;
 public record DeactivateMemberCommand(Guid MemberId) : IRequest<MemberDto>;
@@ -141,11 +142,29 @@ public class FamilyCommandHandlers :
         var (familyId, _, role) = await _current.RequireFamilyAsync(ct);
         if (role is not (FamilyRole.Owner or FamilyRole.Adult))
             throw new ForbiddenException("Only Owner or Adult can add members.");
+        if (cmd.Role is FamilyRole.Child or FamilyRole.Teen)
+            throw new ValidationException("Role", "Child and Teen members must accept a family invitation so their date of birth and age-based experience can be verified.");
 
         var family = await _db.Families
             .Include(f => f.Members)
             .FirstOrDefaultAsync(f => f.Id == familyId, ct)
             ?? throw new NotFoundException("Family", familyId);
+
+        if (cmd.Role is FamilyRole.Child or FamilyRole.Teen)
+        {
+            if (cmd.DateOfBirth is null)
+                throw new ValidationException("DateOfBirth", "A date of birth is required for Child and Teen accounts.");
+        }
+
+        if (cmd.DateOfBirth is DateOnly birthDate)
+        {
+            var localDate = GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow);
+            if (birthDate > localDate)
+                throw new ValidationException("DateOfBirth", "Birth date cannot be in the future.");
+            var suggestedRole = AgeBasedExperiencePolicy.GetSuggestedRole(birthDate, localDate);
+            if (cmd.Role != FamilyRole.Owner && suggestedRole != cmd.Role)
+                throw new ValidationException("DateOfBirth", $"This birth date suggests the {suggestedRole} experience. Select the matching member role.");
+        }
 
         var externalId = string.IsNullOrWhiteSpace(cmd.ExternalIdentityId)
             ? cmd.Email.Trim().ToLowerInvariant()
@@ -176,6 +195,8 @@ public class FamilyCommandHandlers :
             throw new DomainException("User is already an active member of this family.");
 
         var member = family.AddMember(user, cmd.Role, cmd.DisplayName);
+        if (cmd.DateOfBirth is DateOnly dateOfBirth)
+            member.SetDateOfBirth(dateOfBirth);
         user.AssignToFamily(family.Id, member.Id);
         await _db.SaveChangesAsync(ct);
 
@@ -194,6 +215,22 @@ public class FamilyCommandHandlers :
 
         if (member.Id == actorMemberId && cmd.Role != FamilyRole.Owner)
             throw new DomainException("Owner cannot demote themselves. Transfer ownership first.");
+
+        if ((cmd.Role is FamilyRole.Child or FamilyRole.Teen) && member.DateOfBirth is null)
+            throw new ValidationException("DateOfBirth", "A date of birth is required before assigning a Child or Teen role.");
+
+        if (member.DateOfBirth is DateOnly dateOfBirth)
+        {
+            var family = await _db.Families.AsNoTracking()
+                .FirstOrDefaultAsync(f => f.Id == familyId, ct)
+                ?? throw new NotFoundException("Family", familyId);
+            var localDate = GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow);
+            if (dateOfBirth > localDate)
+                throw new ValidationException("DateOfBirth", "Birth date cannot be in the future.");
+            var suggestedRole = AgeBasedExperiencePolicy.GetSuggestedRole(dateOfBirth, localDate);
+            if (cmd.Role != FamilyRole.Owner && suggestedRole != cmd.Role)
+                throw new ValidationException("Role", $"This birth date suggests the {suggestedRole} experience.");
+        }
 
         if (cmd.Role == FamilyRole.Owner && member.Role != FamilyRole.Owner)
         {
@@ -275,6 +312,26 @@ public class FamilyCommandHandlers :
         member.SetQuietHours(cmd.Enabled, cmd.StartMinutes, cmd.EndMinutes);
         await _db.SaveChangesAsync(ct);
         return ToQuietHoursDto(member);
+    }
+
+    private static DateOnly GetFamilyLocalDate(string? timeZoneId, DateTimeOffset utcNow)
+    {
+        if (string.IsNullOrWhiteSpace(timeZoneId))
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+
+        try
+        {
+            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utcNow, timeZone).DateTime);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+        }
+        catch (InvalidTimeZoneException)
+        {
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+        }
     }
 
     private static QuietHoursDto ToQuietHoursDto(FamilyMember member)

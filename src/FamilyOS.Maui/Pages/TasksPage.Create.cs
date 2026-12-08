@@ -14,6 +14,7 @@ public sealed partial class TasksPage
             string? notes = null;
             Guid? assigneeId = null;
             DateTime? due = null;
+            long rewardStars = 0;
             var cancelled = false;
 
             await MainThread.InvokeOnMainThreadAsync(async () =>
@@ -37,10 +38,28 @@ public sealed partial class TasksPage
                     cancelled = true;
                     return;
                 }
+                var youthAssignee = members.FirstOrDefault(member => member.Id == assigneeId &&
+                    (string.Equals(member.Role, "Child", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(member.Role, "Teen", StringComparison.OrdinalIgnoreCase)));
+                if (youthAssignee is not null)
+                {
+                    var rewardText = await DisplayPromptAsync(
+                        "Chore reward",
+                        "Optional Star reward (whole Stars). Enter 0 for no reward.",
+                        accept: "Save", cancel: "Skip", initialValue: "0", maxLength: 7,
+                        keyboard: Keyboard.Numeric);
+                    if (!string.IsNullOrWhiteSpace(rewardText) &&
+                        (!long.TryParse(rewardText, out rewardStars) || rewardStars < 0 || rewardStars > 1_000_000))
+                    {
+                        await DisplayAlert("Invalid reward", "Enter a whole number from 0 to 1,000,000 Stars.", "OK");
+                        cancelled = true;
+                        return;
+                    }
+                }
             });
 
-            if (string.IsNullOrWhiteSpace(title)) return;
-            await _tasks.CreateTaskAsync(new CreateTaskBody(title.Trim(), notes, AssignToMemberId: assigneeId, DueDate: due));
+            if (cancelled || string.IsNullOrWhiteSpace(title)) return;
+            await _tasks.CreateTaskAsync(new CreateTaskBody(title.Trim(), notes, AssignToMemberId: assigneeId, DueDate: due, RewardStars: rewardStars));
             _pulseRefresh.RequestRefresh();
             await LoadAsync();
         }

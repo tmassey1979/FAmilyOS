@@ -74,6 +74,13 @@ public sealed partial class FamilyPage
         var editName = new Button { Text = "Edit name", FontSize = 12 };
         editName.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         editName.Clicked += async (_, _) => await EditMyNameAsync(member);
+        if (_isAdultOrOwner)
+        {
+            var editBirthDate = new Button { Text = "Edit birth date", FontSize = 12 };
+            editBirthDate.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+            editBirthDate.Clicked += async (_, _) => await EditMemberDateOfBirthAsync(member, isSelf: true);
+            profileActions.Children.Add(editBirthDate);
+        }
         profileActions.Children.Add(changePhoto);
         profileActions.Children.Add(editName);
         if (!string.IsNullOrWhiteSpace(member.AvatarUrl))
@@ -84,6 +91,74 @@ public sealed partial class FamilyPage
             profileActions.Children.Add(removePhoto);
         }
         return profileActions;
+    }
+
+    private async Task EditMemberDateOfBirthAsync(FamilyMemberDto member, bool isSelf = false)
+    {
+        try
+        {
+            var current = await _family.GetMemberDateOfBirthAsync(member.Id);
+            var isYouth = string.Equals(member.Role, "Child", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(member.Role, "Teen", StringComparison.OrdinalIgnoreCase);
+            var entered = await DisplayPromptAsync(
+                "Date of birth",
+                isYouth
+                    ? $"Enter {member.DisplayName}'s birth date as YYYY-MM-DD. A date is required for Child and Teen profiles."
+                    : $"Enter {member.DisplayName}'s birth date as YYYY-MM-DD, or leave blank to clear it.",
+                "Save",
+                "Cancel",
+                initialValue: current.DateOfBirth?.ToString("yyyy-MM-dd"),
+                placeholder: "YYYY-MM-DD");
+            if (entered is null) return;
+
+            DateOnly? dateOfBirth = null;
+            if (!string.IsNullOrWhiteSpace(entered))
+            {
+                if (!DateOnly.TryParseExact(
+                        entered.Trim(),
+                        "yyyy-MM-dd",
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None,
+                        out var parsed))
+                {
+                    await DisplayAlert("Invalid date", "Enter the birth date as YYYY-MM-DD.", "OK");
+                    return;
+                }
+                dateOfBirth = parsed;
+            }
+            else if (isYouth)
+            {
+                await DisplayAlert("Birth date required", "Child and Teen profiles must have a birth date.", "OK");
+                return;
+            }
+
+            bool? shareBirthday = null;
+            if (isSelf && (string.Equals(member.Role, "Adult", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(member.Role, "Owner", StringComparison.OrdinalIgnoreCase)) && dateOfBirth.HasValue)
+            {
+                shareBirthday = await DisplayAlert(
+                    "Share your birthday?",
+                    "Add an all-day birthday to the family calendar? Your full birth date stays private.",
+                    "Share birthday",
+                    "Keep private");
+            }
+
+            await _family.UpdateMemberDateOfBirthAsync(member.Id, dateOfBirth, shareBirthday);
+            var updated = await _family.GetMemberDateOfBirthAsync(member.Id);
+            await DisplayAlert("Birth date saved", "The private birth date was updated.", "OK");
+            if (updated.SuggestedRole is not null
+                && !string.Equals(updated.SuggestedRole, member.Role, StringComparison.OrdinalIgnoreCase))
+            {
+                await DisplayAlert(
+                    "Experience suggestion",
+                    $"This birth date suggests the {updated.SuggestedRole} experience. The current {member.Role} role remains in effect until an Owner changes it.",
+                    "OK");
+            }
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Could not update birth date", ex.Message, "OK");
+        }
     }
 
     private async Task ChangeMyPhotoAsync()

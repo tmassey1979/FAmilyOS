@@ -199,6 +199,7 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
     {
         using var owner = _factory.CreateAuthenticatedClient("privacy-owner");
         using var child = _factory.CreateAuthenticatedClient("privacy-child");
+        using var teen = _factory.CreateAuthenticatedClient("privacy-teen");
 
         var createFamily = await owner.PostAsJsonAsync("/api/family", new
         {
@@ -215,7 +216,13 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
             "privacy-owner",
             "privacy-child",
             "privacy-child@integration.test",
-            "Privacy Child");
+            "Privacy Child",
+            FamilyOS.Domain.Common.FamilyRole.Child);
+        var teenMemberId = await _factory.CreateFamilyMemberAsync(
+            "privacy-owner",
+            "privacy-teen",
+            "privacy-teen@integration.test",
+            "Privacy Teen");
 
         var createOwnerEnvelope = await owner.PostAsJsonAsync("/api/finance/envelopes", new
         {
@@ -245,6 +252,20 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
         using var childEnvelopeJson = JsonDocument.Parse(await createChildEnvelope.Content.ReadAsStringAsync());
         var childEnvelopeId = childEnvelopeJson.RootElement.GetProperty("id").GetGuid();
 
+        var createTeenEnvelope = await owner.PostAsJsonAsync("/api/finance/envelopes", new
+        {
+            name = "Teen wallet",
+            category = "Rewards",
+            notes = "Teen's own Stars",
+            ownerMemberId = teenMemberId,
+            initialFundMinor = 500,
+            backingKind = "Cash",
+            physicalAccountId = (Guid?)null
+        });
+        Assert.Equal(HttpStatusCode.OK, createTeenEnvelope.StatusCode);
+        using var teenEnvelopeJson = JsonDocument.Parse(await createTeenEnvelope.Content.ReadAsStringAsync());
+        var teenEnvelopeId = teenEnvelopeJson.RootElement.GetProperty("id").GetGuid();
+
         var childEnvelopes = await child.GetAsync("/api/finance/envelopes");
         Assert.Equal(HttpStatusCode.OK, childEnvelopes.StatusCode);
         var childEnvelopeList = await childEnvelopes.Content.ReadAsStringAsync();
@@ -260,6 +281,22 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
         var childCanReadOwnEnvelope = await child.GetAsync(
             $"/api/finance/envelopes/{childEnvelopeId:D}");
         Assert.Equal(HttpStatusCode.OK, childCanReadOwnEnvelope.StatusCode);
+
+        var childCannotRecordSpending = await child.PostAsJsonAsync(
+            $"/api/finance/envelopes/{childEnvelopeId:D}/expense",
+            new { amountMinor = 100, memo = "Child spending must be guardian-approved" });
+        Assert.Equal(HttpStatusCode.Forbidden, childCannotRecordSpending.StatusCode);
+
+        var teenCanRecordOwnSpending = await teen.PostAsJsonAsync(
+            $"/api/finance/envelopes/{teenEnvelopeId:D}/expense",
+            new { amountMinor = 100, memo = "Teen purchase" });
+        Assert.True(teenCanRecordOwnSpending.StatusCode == HttpStatusCode.OK,
+            $"Teen should be able to spend from their own funded envelope. Status: {teenCanRecordOwnSpending.StatusCode}; body: {await teenCanRecordOwnSpending.Content.ReadAsStringAsync()}");
+
+        var teenCannotSpendFromChildWallet = await teen.PostAsJsonAsync(
+            $"/api/finance/envelopes/{childEnvelopeId:D}/expense",
+            new { amountMinor = 100, memo = "Other member wallet" });
+        Assert.Equal(HttpStatusCode.Forbidden, teenCannotSpendFromChildWallet.StatusCode);
 
         var childCannotCreatePhysicalAccount = await child.PostAsJsonAsync(
             "/api/finance/accounts",
@@ -650,6 +687,11 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
 
         var adultInviteAttempt = await teen.PostAsJsonAsync("/api/invites", new { role = "Child" });
         Assert.Equal(HttpStatusCode.OK, adultInviteAttempt.StatusCode);
+
+        var setBirthDate = await owner.PutAsJsonAsync(
+            $"/api/family/members/{memberId:D}/date-of-birth",
+            new { dateOfBirth = "2015-04-12" });
+        Assert.Equal(HttpStatusCode.NoContent, setBirthDate.StatusCode);
 
         var demote = await owner.PostAsJsonAsync(
             $"/api/family/members/{memberId:D}/change-role",

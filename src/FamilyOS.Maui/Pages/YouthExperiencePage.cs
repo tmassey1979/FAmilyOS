@@ -65,7 +65,10 @@ public sealed class YouthExperiencePage : ContentPage
             switch (current.Role.Trim().ToLowerInvariant())
             {
                 case "child":
-                    await BuildChildExperienceAsync(current.DisplayName, current.Id);
+                    if (string.Equals(current.ExperienceBand, "Toddler", StringComparison.OrdinalIgnoreCase))
+                        await BuildToddlerExperienceAsync(current.DisplayName, current.Id);
+                    else
+                        await BuildChildExperienceAsync(current.DisplayName, current.Id);
                     break;
                 case "teen":
                     await BuildTeenExperienceAsync(current.DisplayName, current.Id);
@@ -89,6 +92,85 @@ public sealed class YouthExperiencePage : ContentPage
         {
             _loading = false;
         }
+    }
+
+    private async Task BuildToddlerExperienceAsync(string displayName, Guid currentMemberId)
+    {
+        _content.Children.Clear();
+        _content.Children.Add(Caption("MY SPACE · LITTLE EXPLORER"));
+        _content.Children.Add(Heading($"Hi, {FirstName(displayName)}!"));
+        _content.Children.Add(Body("Big pictures, little steps. Your grown-up helps choose what comes next."));
+
+        var results = await LoadPersonalDataAsync();
+        var choresUnavailable = IsSectionUnavailable(results, "Chores");
+        var openTasks = results.Tasks.Count(task => !IsFinished(task.Status));
+        _content.Children.Add(ChildHeroCard("TODAY", choresUnavailable
+            ? "Let’s try again together."
+            : openTasks == 0 ? "All done for now!" : $"You have {openTasks} little steps.",
+            "You can do one thing at a time."));
+
+        _content.Children.Add(Section("MY ROUTINES"));
+        AddToddlerRoutineCard("🪥", "Brush teeth", "Morning and bedtime", "1. Get your toothbrush", "2. Brush, brush, brush", "3. Rinse with help");
+        AddToddlerRoutineCard("🌙", "Bedtime", "A cozy end to the day", "1. Put on pajamas", "2. Brush your teeth", "3. Story, cuddle, sleep");
+        AddToddlerRoutineCard("🚽", "Potty time", "Every try is a good try", "1. Sit and try", "2. Wash your hands", "3. Tell your grown-up");
+
+        _content.Children.Add(Section("MY CHORES"));
+        AddTaskPreview(results.Tasks, currentMemberId, childFriendly: true, dataUnavailable: choresUnavailable);
+        AddPrimaryButton("See my picture chores", async () => await Shell.Current.GoToAsync(nameof(TasksPage)));
+
+        _content.Children.Add(Section("ASK MY FAMILY"));
+        var askCard = new FoCard
+        {
+            MinimumHeightRequest = 76,
+            Content = new Grid
+            {
+                ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+                ColumnSpacing = 12,
+                Children =
+                {
+                    new Label { Text = "🙋", FontSize = 34, VerticalTextAlignment = TextAlignment.Center },
+                    new VerticalStackLayout
+                    {
+                        VerticalOptions = LayoutOptions.Center,
+                        Children = { HeadingSmall("I need help"), Body("Ask your grown-up to help with a request.") }
+                    }
+                }
+            }
+        };
+        _content.Children.Add(askCard);
+
+        _content.Children.Add(Section("MY FAMILY"));
+        AddYouthAction(_content, "⚙", "Grown-up settings", "Your grown-up can change your routines", nameof(SettingsPage));
+        AddLoadWarnings(results);
+    }
+
+    private void AddToddlerRoutineCard(string picture, string title, string subtitle, string stepOne, string stepTwo, string stepThree)
+    {
+        var steps = new VerticalStackLayout
+        {
+            Spacing = 5,
+            Children =
+            {
+                Body(stepOne),
+                Body(stepTwo),
+                Body(stepThree)
+            }
+        };
+        var content = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 12,
+            HorizontalOptions = LayoutOptions.Fill
+        };
+        content.Add(new Label { Text = picture, FontSize = 34, VerticalTextAlignment = TextAlignment.Center }, 0, 0);
+        content.Add(new VerticalStackLayout
+        {
+            Spacing = 5,
+            Children = { HeadingSmall(title), Caption(subtitle), steps }
+        }, 1, 0);
+        var card = new FoCard { Content = content };
+        SemanticProperties.SetDescription(card, $"{title}. {subtitle}. {stepOne}. {stepTwo}. {stepThree}.");
+        _content.Children.Add(card);
     }
 
     private async Task BuildChildExperienceAsync(string displayName, Guid currentMemberId)
@@ -116,6 +198,7 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Section("MY CHORES"));
         AddTaskPreview(results.Tasks, currentMemberId, childFriendly: true, dataUnavailable: choresUnavailable);
         _content.Children.Add(Section("MY MONEY"));
+        AddChildAction("money", "Open my money", "See what I have earned and saved", nameof(MyMoneyPage));
         if (allowanceUnavailable)
             _content.Children.Add(EmptyCard("Your money information couldn’t be loaded. Pull down to retry."));
         else if (personalEnvelopes.Count == 0)
@@ -123,9 +206,9 @@ public sealed class YouthExperiencePage : ContentPage
         else
             AddEnvelopePreview(personalEnvelopes.Take(3).ToList(), "🪙");
         _content.Children.Add(Section("MEALS I WANT"));
-        AddMealPreview(results.Meals, IsSectionUnavailable(results, "Meal ideas"));
+        AddMealPreview(results.Meals, IsSectionUnavailable(results, "Meal ideas"), childFriendly: true);
         _content.Children.Add(Section("MY REQUESTS"));
-        AddRequestPreview(results.Requests, IsSectionUnavailable(results, "Requests"));
+        AddRequestPreview(results.Requests, IsSectionUnavailable(results, "Requests"), childFriendly: true);
         _content.Children.Add(Section("MORE"));
         AddYouthAction(_content, "📅", "My week", "See what’s coming up", nameof(CalendarPage));
         AddYouthAction(_content, "☰", "Settings", "Manage my preferences", nameof(SettingsPage));
@@ -171,6 +254,7 @@ public sealed class YouthExperiencePage : ContentPage
         AddYouthAction(actions, "▦", "Calendar", "Plan the week ahead", nameof(CalendarPage), 0, 1);
         _content.Children.Add(actions);
         _content.Children.Add(Section("MORE"));
+        AddYouthAction(_content, "🪙", "My money", "Balances and activity", nameof(MyMoneyPage));
         AddYouthAction(_content, "◷", "Meal planning", "Share ideas and take part in the plan", nameof(MealsPage));
         AddYouthAction(_content, "☰", "Settings", "Manage my preferences", nameof(SettingsPage));
 
@@ -334,7 +418,7 @@ public sealed class YouthExperiencePage : ContentPage
                 ColumnSpacing = 10,
                 HorizontalOptions = LayoutOptions.Fill
             };
-            taskRow.Add(new Label { Text = childFriendly ? "🐉" : "•", FontSize = childFriendly ? 25 : 22, VerticalTextAlignment = TextAlignment.Center }, 0, 0);
+            taskRow.Add(new Label { Text = childFriendly ? "⭐" : "•", FontSize = childFriendly ? 25 : 22, VerticalTextAlignment = TextAlignment.Center }, 0, 0);
             taskRow.Add(cardContent, 1, 0);
             var card = new FoCard { Content = taskRow };
             _content.Children.Add(card);
@@ -389,7 +473,7 @@ public sealed class YouthExperiencePage : ContentPage
         }
     }
 
-    private void AddMealPreview(IReadOnlyList<MealNominationDto> nominations, bool dataUnavailable = false)
+    private void AddMealPreview(IReadOnlyList<MealNominationDto> nominations, bool dataUnavailable = false, bool childFriendly = false)
     {
         if (dataUnavailable)
         {
@@ -407,17 +491,17 @@ public sealed class YouthExperiencePage : ContentPage
         foreach (var nomination in visible)
         {
             var status = nomination.Status.Equals("Open", StringComparison.OrdinalIgnoreCase)
-                ? $"{nomination.VoteCount} vote{(nomination.VoteCount == 1 ? "" : "s")} · voting open"
+                ? childFriendly ? "You can vote for this meal" : $"{nomination.VoteCount} vote{(nomination.VoteCount == 1 ? "" : "s")} · voting open"
                 : nomination.Status.Equals("Selected", StringComparison.OrdinalIgnoreCase)
                     ? "Added to this week's plan"
-                    : "Not selected this week";
+                    : childFriendly ? "Maybe another week" : "Not selected this week";
             _content.Children.Add(InfoCard("🍽", nomination.Title, status, nomination.Note ?? "Family meal idea"));
         }
 
         AddSecondaryButton("Open meal planning", async () => await Shell.Current.GoToAsync(nameof(MealsPage)));
     }
 
-    private void AddRequestPreview(IReadOnlyList<FamilyRequestDto> requests, bool dataUnavailable = false)
+    private void AddRequestPreview(IReadOnlyList<FamilyRequestDto> requests, bool dataUnavailable = false, bool childFriendly = false)
     {
         if (dataUnavailable)
         {
@@ -437,8 +521,23 @@ public sealed class YouthExperiencePage : ContentPage
         }
 
         foreach (var request in latest)
-            _content.Children.Add(InfoCard("💡", request.Title, request.Status, $"{request.Type} · Created by you"));
+            _content.Children.Add(InfoCard("💡", request.Title,
+                FormatYouthRequestStatus(request.Status, childFriendly),
+                $"{request.Type} · {(childFriendly ? "You asked" : "Requested by you")}"));
     }
+
+    private static string FormatYouthRequestStatus(string status, bool childFriendly) => status switch
+    {
+        "Draft" => childFriendly ? "Not sent yet" : "Draft",
+        "Submitted" or "PendingApproval" or "UnderReview" => childFriendly ? "Waiting for your family" : "Waiting for review",
+        "WaitingForInformation" => childFriendly ? "Your family has a question" : "Needs your answer",
+        "ConditionallyApproved" => childFriendly ? "Approved with a few steps" : "Approved with conditions",
+        "Approved" => "Approved",
+        "Denied" => childFriendly ? "Not approved" : "Declined",
+        "Completed" => "Done",
+        "Cancelled" => "Cancelled",
+        _ => status.Replace('_', ' ')
+    };
 
     private void AddYouthAction(VerticalStackLayout host, string glyph, string title, string subtitle, string route)
     {
@@ -548,20 +647,82 @@ public sealed class YouthExperiencePage : ContentPage
 
     private static View CreateChildMascot()
     {
-        // A single, recognizable dragon character anchors the Child experience.
-        // Keep the illustration compact so the greeting remains readable on narrow phones.
-        var dragon = new Label
+        // A rounded, layered baby-dragon illustration keeps the Child space warm and playful.
+        // Build it from theme-aware MAUI shapes so it stays crisp at every display scale.
+        Border Part(double width, double height, double radius, string colorKey, double rotation = 0)
         {
-            Text = "🐉",
-            FontSize = 64,
-            WidthRequest = 76,
-            HeightRequest = 76,
-            HorizontalTextAlignment = TextAlignment.Center,
-            VerticalTextAlignment = TextAlignment.Center,
-            VerticalOptions = LayoutOptions.Center
+            var part = new Border
+            {
+                WidthRequest = width,
+                HeightRequest = height,
+                Rotation = rotation,
+                StrokeThickness = 0,
+                StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(radius) },
+                HorizontalOptions = LayoutOptions.Center,
+                VerticalOptions = LayoutOptions.Center
+            };
+            part.SetDynamicResource(VisualElement.BackgroundColorProperty, colorKey);
+            return part;
+        }
+
+        var art = new Grid { WidthRequest = 92, HeightRequest = 92, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+        var leftWing = Part(28, 36, 15, "AccentSkySoft", -28);
+        leftWing.HorizontalOptions = LayoutOptions.Start;
+        leftWing.Margin = new Thickness(2, 28, 0, 0);
+        var rightWing = Part(28, 36, 15, "AccentSkySoft", 28);
+        rightWing.HorizontalOptions = LayoutOptions.End;
+        rightWing.Margin = new Thickness(0, 28, 2, 0);
+        var tail = Part(27, 14, 7, "AccentSecondary", 24);
+        tail.HorizontalOptions = LayoutOptions.Start;
+        tail.VerticalOptions = LayoutOptions.End;
+        tail.Margin = new Thickness(7, 0, 0, 17);
+        var body = Part(42, 43, 21, "AccentSecondary");
+        body.VerticalOptions = LayoutOptions.End;
+        body.Margin = new Thickness(0, 0, 0, 3);
+        var belly = Part(24, 29, 12, "AccentSunshineSoft");
+        belly.VerticalOptions = LayoutOptions.End;
+        belly.Margin = new Thickness(0, 0, 0, 8);
+        var leftHorn = Part(10, 17, 5, "HeroAccent", -18);
+        leftHorn.HorizontalOptions = LayoutOptions.Start;
+        leftHorn.VerticalOptions = LayoutOptions.Start;
+        leftHorn.Margin = new Thickness(18, 3, 0, 0);
+        var rightHorn = Part(10, 17, 5, "HeroAccent", 18);
+        rightHorn.HorizontalOptions = LayoutOptions.End;
+        rightHorn.VerticalOptions = LayoutOptions.Start;
+        rightHorn.Margin = new Thickness(0, 3, 18, 0);
+
+        var face = new Grid
+        {
+            Padding = new Thickness(10, 13, 10, 1),
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+            RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) },
+            ColumnSpacing = 9,
+            RowSpacing = 0
         };
-        SemanticProperties.SetDescription(dragon, "A friendly green dragon, the Child space helper.");
-        return dragon;
+        var leftEye = Part(16, 20, 8, "BgSurface");
+        leftEye.Content = Part(7, 11, 4, "TextPrimary");
+        var rightEye = Part(16, 20, 8, "BgSurface");
+        rightEye.Content = Part(7, 11, 4, "TextPrimary");
+        face.Add(leftEye, 0, 0);
+        face.Add(rightEye, 1, 0);
+        var smile = new Label { Text = "⌣", FontSize = 19, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center, HeightRequest = 18 };
+        smile.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        face.Add(smile, 0, 1);
+        Grid.SetColumnSpan(smile, 2);
+
+        var head = Part(62, 57, 28, "AccentSecondary");
+        head.Content = face;
+        head.Margin = new Thickness(0, 13, 0, 0);
+        art.Children.Add(leftWing);
+        art.Children.Add(rightWing);
+        art.Children.Add(tail);
+        art.Children.Add(body);
+        art.Children.Add(belly);
+        art.Children.Add(leftHorn);
+        art.Children.Add(rightHorn);
+        art.Children.Add(head);
+        SemanticProperties.SetDescription(art, "A cheerful baby dragon helper with big friendly eyes, little wings and a smiling face.");
+        return art;
     }
 
     private static View CreateChildCategoryIllustration(string kind)
@@ -733,6 +894,8 @@ public sealed class YouthExperiencePage : ContentPage
 
     private static string FormatMoney(decimal amount, string currency)
     {
+        if (string.Equals(currency, "Stars", StringComparison.OrdinalIgnoreCase))
+            return $"⭐ {amount * 100m:N0} Stars";
         return $"{amount:N2} {currency.ToUpperInvariant()}";
     }
 

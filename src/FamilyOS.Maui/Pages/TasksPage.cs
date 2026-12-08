@@ -247,11 +247,15 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             var canManageHouseholdTasks = _canManageHouseholdTasks;
             _mine.IsVisible = true;
             _scope.IsVisible = canManageHouseholdTasks;
-            _createdByMe.IsVisible = true;
+            _createdByMe.IsVisible = canManageHouseholdTasks;
             _history.IsVisible = true;
             _create.IsVisible = canManageHouseholdTasks;
             _routinesSection.IsVisible = canManageHouseholdTasks;
-            if (!canManageHouseholdTasks) _showFamilyTasks = false;
+            if (!canManageHouseholdTasks)
+            {
+                _showFamilyTasks = false;
+                _showCreatedByMe = false;
+            }
             UpdateTaskViews();
 
             // Each view has a precise ownership meaning: assigned to me,
@@ -272,6 +276,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
 
             _heading.Text = _showFamilyTasks ? "Household tasks"
                 : _showCreatedByMe ? "Created by me"
+                : _showHistory && string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "Past chores"
+                : _showHistory && string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "Past responsibilities"
                 : _showHistory ? "Task history"
                 : string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "My chores"
                 : string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "My responsibilities"
@@ -301,12 +307,20 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
                 AddEmptyCard(_recurrences, "No recurring routines", "Add a daily, weekly, or monthly household routine.");
             if (tasks.Count == 0)
             {
-                var emptyTitle = _showHistory ? "No completed task history"
+                var isChild = string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase);
+                var isTeen = string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase);
+                var emptyTitle = _showHistory && isChild ? "No past chores yet"
+                    : _showHistory && isTeen ? "No past responsibilities yet"
+                    : _showHistory ? "No completed task history"
                     : _showCreatedByMe ? "You haven't created any tasks"
-                    : _showFamilyTasks ? "No household tasks" : "Nothing assigned to you";
-                var emptyBody = _showHistory ? "Completed, cancelled, declined and skipped tasks will be kept here."
+                    : _showFamilyTasks ? "No household tasks"
+                    : isChild ? "No chores to do right now"
+                    : isTeen ? "Nothing assigned right now" : "Nothing assigned to you";
+                var emptyBody = _showHistory ? "Finished and cancelled work will be kept here."
                     : _showCreatedByMe ? "Tasks you create for other people will appear here."
                     : _showFamilyTasks ? "Create a task and assign it to a household member."
+                    : isChild ? "When your family gives you a chore, you’ll see it here."
+                    : isTeen ? "New responsibilities will show up here when they’re assigned to you."
                     : "Tasks assigned to you will appear here.";
                 AddEmptyCard(_items, emptyTitle, emptyBody);
                 _status.Text = "You're all caught up.";
@@ -314,11 +328,13 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             else
             {
                 var overdue = tasks.Count(t => t.IsOverdue);
+                var taskNoun = string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "chore"
+                    : string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "responsibility" : "task";
                 _status.Text = overdue > 0
-                    ? $"{tasks.Count} task{(tasks.Count == 1 ? "" : "s")} \u00B7 {overdue} overdue"
+                    ? $"{tasks.Count} {taskNoun}{(tasks.Count == 1 ? "" : "s")} · {overdue} overdue"
                     : _showFamilyTasks
                         ? $"{tasks.Count} household task{(tasks.Count == 1 ? "" : "s")}"
-                        : $"{tasks.Count} task{(tasks.Count == 1 ? "" : "s")} assigned to you";
+                        : $"{tasks.Count} {taskNoun}{(tasks.Count == 1 ? "" : "s")} for you";
                 foreach (var task in tasks.OrderBy(t => t.IsOverdue ? 0 : 1).ThenBy(t => t.DueDate ?? DateTime.MaxValue))
                     AddTask(task);
             }
@@ -392,10 +408,13 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             _showFamilyTasks ? "FoPrimaryButtonStyle" : "FoGhostButtonStyle");
         _createdByMe.SetDynamicResource(VisualElement.StyleProperty,
             _showCreatedByMe ? "FoPrimaryButtonStyle" : "FoGhostButtonStyle");
+        _history.Text = string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "Past chores" : "History";
         _history.SetDynamicResource(VisualElement.StyleProperty,
             _showHistory ? "FoPrimaryButtonStyle" : "FoGhostButtonStyle");
         _heading.Text = _showFamilyTasks ? "Household tasks"
             : _showCreatedByMe ? "Created by me"
+            : _showHistory && string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "Past chores"
+            : _showHistory && string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "Past responsibilities"
             : _showHistory ? "Task history"
             : string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "My chores"
             : string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "My responsibilities"
@@ -455,6 +474,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             AlignItems = FlexAlignItems.Center
         };
         tags.Children.Add(CreateTaskChip(task.Priority, "BgSurfaceAlt", "TextPrimary"));
+        if (task.RewardStars > 0)
+            tags.Children.Add(CreateTaskChip($"{task.RewardStars} ★", "BgGlow", "AccentPrimary"));
         if (!string.IsNullOrWhiteSpace(task.Category))
             tags.Children.Add(CreateTaskChip(task.Category!, "BgSurfaceAlt", "TextPrimary"));
         if (task.IsOverdue)
@@ -475,14 +496,15 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         }
 
         var ownershipParts = new List<string>();
+        var isChildView = string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase);
         if (!string.IsNullOrWhiteSpace(task.CreatedByName))
             ownershipParts.Add(_currentMemberId.HasValue && task.CreatedByMemberId == _currentMemberId
-                ? "Created by you"
-                : $"Created by {task.CreatedByName}");
+                ? (isChildView ? "Added by you" : "Created by you")
+                : isChildView ? $"Added by {task.CreatedByName}" : $"Created by {task.CreatedByName}");
         if (!string.IsNullOrWhiteSpace(task.AssignedToName))
             ownershipParts.Add(_currentMemberId.HasValue && task.AssignedToMemberId == _currentMemberId
-                ? "Assigned to you"
-                : $"Assigned to {task.AssignedToName}");
+                ? (isChildView ? "For you" : "Assigned to you")
+                : isChildView ? $"For {task.AssignedToName}" : $"Assigned to {task.AssignedToName}");
         if (ownershipParts.Count > 0)
         {
             var ownership = new Label { Text = string.Join(" · ", ownershipParts), FontSize = 12 };
@@ -502,8 +524,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         }
 
         var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
-        var availableActions = ActionsFor(task.Status)
-            .Where(action => action.action == "assign"
+        var availableActions = ActionsFor(task.Status, task.RewardStars)
+            .Where(action => action.action is "assign" or "approve"
                 ? _canManageHouseholdTasks
                 : _currentMemberId.HasValue && task.AssignedToMemberId == _currentMemberId)
             .Take(2);
@@ -570,17 +592,19 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     private static string NormalizeTaskStatus(string? status) =>
         System.Text.RegularExpressions.Regex.Replace(status?.Trim() ?? string.Empty, @"[\s_-]+", string.Empty);
 
-    private static (string action, string label, bool primary)[] ActionsFor(string status) =>
+    private static (string action, string label, bool primary)[] ActionsFor(string status, long rewardStars) =>
         NormalizeTaskStatus(status) switch
         {
             // Older/unassigned tasks stay in Created until an adult assigns them.
-            // Make that first step visible instead of hiding it in the More menu.
             "Created" => new[] { ("assign", "Assign Task", true) },
             "Assigned" or "Reassigned" => new[] { ("accept", "Accept Task", true), ("decline", "Decline", false) },
+            "Accepted" when rewardStars > 0 => new[] { ("start", "Start Chore", true) },
             "Accepted" => new[] { ("start", "Start Task", true), ("complete", "Complete", false) },
+            "InProgress" when rewardStars > 0 => new[] { ("submit", "Submit for approval", true), ("pause", "Pause", false) },
             "InProgress" => new[] { ("complete", "Complete Task", true), ("pause", "Pause", false) },
-            "Paused" => new[] { ("resume", "Resume Task", true) },
+            "Paused" => new[] { ("resume", "Resume", true) },
             "Deferred" => new[] { ("start", "Start Task", true) },
+            "AwaitingApproval" => new[] { ("approve", "Approve reward", true) },
             _ => Array.Empty<(string, string, bool)>()
         };
 
@@ -698,6 +722,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             var updatedTask = action switch
             {
                 "accept" => await _tasks.RunActionAsync(task.Id, "accept"),
+                "submit" => await _tasks.SubmitForApprovalAsync(task.Id),
+                "approve" => await _tasks.ApproveRewardAsync(task.Id),
                 "decline" => await _tasks.DeclineAsync(task.Id),
                 "start" => await _tasks.RunActionAsync(task.Id, "start"),
                 "complete" => await _tasks.RunActionAsync(task.Id, "complete"),
@@ -714,7 +740,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
                 "accept" => "Accepted",
                 "decline" => "Declined",
                 "start" or "resume" => "InProgress",
-                "complete" => "Completed",
+                "complete" or "approve" => "Completed",
+                "submit" => "AwaitingApproval",
                 "pause" => "Paused",
                 "cancel" => "Cancelled",
                 "defer" => "Deferred",

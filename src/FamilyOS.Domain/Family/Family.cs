@@ -8,6 +8,9 @@ public class Family : Entity
     public string? TimeZone { get; private set; }
     public string? Currency { get; private set; }
 
+    /// <summary>USD value of one child reward Star. Default: 100 Stars = $1.00.</summary>
+    public decimal StarValueInUsd { get; private set; } = 0.01m;
+
     private readonly List<FamilyMember> _members = new();
     public IReadOnlyCollection<FamilyMember> Members => _members.AsReadOnly();
 
@@ -57,6 +60,28 @@ public class Family : Entity
             throw new ArgumentException("Family name is required.", nameof(name));
         Name = name.Trim();
         MarkUpdated();
+    }
+
+    public void SetStarValueInUsd(decimal value)
+    {
+        if (value <= 0m || value > 1m)
+            throw new ArgumentOutOfRangeException(nameof(value), "One Star must be worth more than $0 and no more than $1.");
+        StarValueInUsd = decimal.Round(value, 6, MidpointRounding.AwayFromZero);
+        MarkUpdated();
+    }
+
+    public long ConvertUsdMinorToStars(long usdMinor)
+    {
+        if (usdMinor < 0)
+            throw new ArgumentOutOfRangeException(nameof(usdMinor));
+        return decimal.ToInt64(decimal.Round((usdMinor / 100m) / StarValueInUsd, 0, MidpointRounding.AwayFromZero));
+    }
+
+    public long ConvertStarsToUsdMinor(long stars)
+    {
+        if (stars < 0)
+            throw new ArgumentOutOfRangeException(nameof(stars));
+        return decimal.ToInt64(decimal.Round(stars * StarValueInUsd * 100m, 0, MidpointRounding.AwayFromZero));
     }
 
     public void UpdateDetails(string name, string? timeZone, string? currency)

@@ -37,6 +37,11 @@ public record LedgerEntryDto(
     Guid? RelatedAllowanceId,
     DateTime OccurredAtUtc);
 
+public record SavingsGoalDto(
+    Guid Id, Guid OwnerMemberId, Guid EnvelopeId, string Name,
+    long TargetAmountMinor, long CurrentAmountMinor, string Currency,
+    decimal ProgressPercent, bool IsAchieved, bool IsArchived);
+
 public record AllowanceDto(
     Guid Id,
     string Name,
@@ -96,6 +101,11 @@ public record TransferBetweenEnvelopesCommand(
 
 public record ArchiveEnvelopeCommand(Guid EnvelopeId) : IRequest;
 
+public record ListSavingsGoalsQuery(bool IncludeArchived = false, Guid? OwnerMemberId = null) : IRequest<List<SavingsGoalDto>>;
+public record CreateSavingsGoalCommand(Guid OwnerMemberId, Guid EnvelopeId, string Name, long TargetAmountMinor) : IRequest<SavingsGoalDto>;
+public record UpdateSavingsGoalCommand(Guid GoalId, string Name, long TargetAmountMinor) : IRequest<SavingsGoalDto>;
+public record ArchiveSavingsGoalCommand(Guid GoalId) : IRequest;
+
 public record ListAllowancesQuery(bool IncludeEnded = false) : IRequest<List<AllowanceDto>>;
 
 public record CreateAllowanceCommand(
@@ -134,6 +144,10 @@ public class FinanceCommandHandlers :
     IRequestHandler<RecordExpenseCommand, BudgetEnvelopeDto>,
     IRequestHandler<TransferBetweenEnvelopesCommand, (BudgetEnvelopeDto Source, BudgetEnvelopeDto Target)>,
     IRequestHandler<ArchiveEnvelopeCommand>,
+    IRequestHandler<ListSavingsGoalsQuery, List<SavingsGoalDto>>,
+    IRequestHandler<CreateSavingsGoalCommand, SavingsGoalDto>,
+    IRequestHandler<UpdateSavingsGoalCommand, SavingsGoalDto>,
+    IRequestHandler<ArchiveSavingsGoalCommand>,
     IRequestHandler<ListAllowancesQuery, List<AllowanceDto>>,
     IRequestHandler<CreateAllowanceCommand, AllowanceDto>,
     IRequestHandler<PauseAllowanceCommand, AllowanceDto>,
@@ -159,11 +173,47 @@ public class FinanceCommandHandlers :
         if (!query.IncludeArchived)
             q = q.Where(e => e.Status == EnvelopeStatus.Active);
 
-        if (role == FamilyRole.Child || role == FamilyRole.Teen)
+        // Provision one personal wallet for every active family member whenever
+        // finance is opened. Repeated calls preserve existing balances and ledgers.
+        var members = await _db.FamilyMembers
+            .Where(m => m.FamilyId == familyId && m.IsActive)
+            .ToListAsync(ct);
+        var personal = await _db.BudgetEnvelopes
+            .Where(e => e.FamilyId == familyId && e.OwnerMemberId != null && e.Status == EnvelopeStatus.Active)
+            .ToListAsync(ct);
+        var changed = false;
+        foreach (var member in members)
+        {
+            var wallet = personal.FirstOrDefault(e => e.OwnerMemberId == member.Id);
+            var isYouth = member.Role is FamilyRole.Child or FamilyRole.Teen;
+            if (wallet is null)
+            {
+                wallet = BudgetEnvelope.Create(
+                    familyId, $"{member.DisplayName}'s Wallet", memberId,
+                    category: isYouth ? "Rewards" : "Personal",
+                    ownerMemberId: member.Id,
+                    currency: isYouth ? FinanceCurrency.Stars : FinanceCurrency.Usd);
+                _db.BudgetEnvelopes.Add(wallet);
+                personal.Add(wallet);
+                changed = true;
+            }
+            else if (isYouth && wallet.Currency != FinanceCurrency.Stars)
+            {
+                // At the default rate, one Star equals one cent. Existing cent
+                // balances retain the same value during this initial conversion.
+                wallet.SetCurrency(FinanceCurrency.Stars);
+                changed = true;
+            }
+        }
+        if (changed)
+            await _db.SaveChangesAsync(ct);
+
+        if (role is FamilyRole.Child or FamilyRole.Teen)
             q = q.Where(e => e.OwnerMemberId == null || e.OwnerMemberId == memberId);
 
         var list = await q.OrderBy(e => e.Name).ToListAsync(ct);
-        return list.Select(ToEnvelopeDto).ToList();
+        var starValueInUsd = await GetStarValueInUsdAsync(familyId, ct);
+        return list.Select(envelope => ToEnvelopeDto(envelope, starValueInUsd)).ToList();
     }
 
     public async Task<BudgetEnvelopeDto> Handle(GetEnvelopeQuery query, CancellationToken ct)
@@ -171,7 +221,7 @@ public class FinanceCommandHandlers :
         var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
         var env = await LoadEnvelopeAsync(query.EnvelopeId, familyId, ct);
         EnsureCanView(env, memberId, role);
-        return ToEnvelopeDto(env);
+        return ToEnvelopeDto(env, await GetStarValueInUsdAsync(familyId, ct));
     }
 
     public async Task<List<LedgerEntryDto>> Handle(GetEnvelopeLedgerQuery query, CancellationToken ct)
@@ -215,6 +265,14 @@ public class FinanceCommandHandlers :
                 ct);
             if (!ownerIsActiveFamilyMember)
                 throw new NotFoundException("FamilyMember", cmd.OwnerMemberId.Value);
+
+            var alreadyHasWallet = await _db.BudgetEnvelopes.AnyAsync(
+                envelope => envelope.FamilyId == familyId
+                    && envelope.OwnerMemberId == cmd.OwnerMemberId.Value
+                    && envelope.Status == EnvelopeStatus.Active,
+                ct);
+            if (alreadyHasWallet)
+                throw new ValidationException("OwnerMemberId", "Each family member can have only one active personal wallet. Personal wallets are created automatically.");
         }
 
         var env = BudgetEnvelope.Create(
@@ -225,7 +283,7 @@ public class FinanceCommandHandlers :
 
         _db.BudgetEnvelopes.Add(env);
         await _db.SaveChangesAsync(ct);
-        return ToEnvelopeDto(env);
+        return ToEnvelopeDto(env, await GetStarValueInUsdAsync(familyId, ct));
     }
 
     public async Task<BudgetEnvelopeDto> Handle(RenameEnvelopeCommand cmd, CancellationToken ct)
@@ -235,7 +293,7 @@ public class FinanceCommandHandlers :
         var env = await LoadEnvelopeAsync(cmd.EnvelopeId, familyId, ct);
         env.Rename(cmd.Name);
         await _db.SaveChangesAsync(ct);
-        return ToEnvelopeDto(env);
+        return ToEnvelopeDto(env, await GetStarValueInUsdAsync(familyId, ct));
     }
 
     public async Task<BudgetEnvelopeDto> Handle(FundEnvelopeCommand cmd, CancellationToken ct)
@@ -243,16 +301,20 @@ public class FinanceCommandHandlers :
         var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
         EnsureAdultOrOwner(role);
         var env = await LoadEnvelopeAsync(cmd.EnvelopeId, familyId, ct);
-        env.Fund(cmd.AmountMinor, memberId, cmd.Memo);
+        var ledgerEntry = env.Fund(cmd.AmountMinor, memberId, cmd.Memo);
+        _db.EnvelopeLedgerEntries.Add(ledgerEntry);
         await _db.SaveChangesAsync(ct);
-        return ToEnvelopeDto(env);
+        return ToEnvelopeDto(env, await GetStarValueInUsdAsync(familyId, ct));
     }
 
     public async Task<BudgetEnvelopeDto> Handle(RecordExpenseCommand cmd, CancellationToken ct)
     {
         var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        if (role == FamilyRole.Child)
+            throw new ForbiddenException("Child members cannot record spending. Ask a parent or guardian for help.");
+
         var env = await LoadEnvelopeAsync(cmd.EnvelopeId, familyId, ct);
-        if (role is FamilyRole.Child or FamilyRole.Teen)
+        if (role == FamilyRole.Teen)
         {
             if (env.OwnerMemberId != memberId)
                 throw new ForbiddenException("You can only spend from your own envelope.");
@@ -264,15 +326,24 @@ public class FinanceCommandHandlers :
 
         try
         {
-            env.RecordExpense(cmd.AmountMinor, memberId, cmd.Memo, cmd.ExternalRef);
+            var ledgerEntry = env.RecordExpense(cmd.AmountMinor, memberId, cmd.Memo, cmd.ExternalRef);
+            _db.EnvelopeLedgerEntries.Add(ledgerEntry);
         }
         catch (InvalidOperationException ex)
         {
             throw new BusinessRuleException(ex.Message);
         }
 
-        await _db.SaveChangesAsync(ct);
-        return ToEnvelopeDto(env);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Preserve EF's original exception for the API's development diagnostics.
+            throw;
+        }
+        return ToEnvelopeDto(env, await GetStarValueInUsdAsync(familyId, ct));
     }
 
     public async Task<(BudgetEnvelopeDto Source, BudgetEnvelopeDto Target)> Handle(
@@ -290,8 +361,9 @@ public class FinanceCommandHandlers :
 
         try
         {
-            source.TransferOut(cmd.AmountMinor, target.Id, memberId, correlation, cmd.Memo);
-            target.TransferIn(cmd.AmountMinor, source.Id, memberId, correlation, cmd.Memo);
+            var debit = source.TransferOut(cmd.AmountMinor, target.Id, memberId, correlation, cmd.Memo);
+            var credit = target.TransferIn(cmd.AmountMinor, source.Id, memberId, correlation, cmd.Memo);
+            _db.EnvelopeLedgerEntries.AddRange(debit, credit);
         }
         catch (InvalidOperationException ex)
         {
@@ -299,7 +371,8 @@ public class FinanceCommandHandlers :
         }
 
         await _db.SaveChangesAsync(ct);
-        return (ToEnvelopeDto(source), ToEnvelopeDto(target));
+        var starValueInUsd = await GetStarValueInUsdAsync(familyId, ct);
+        return (ToEnvelopeDto(source, starValueInUsd), ToEnvelopeDto(target, starValueInUsd));
     }
 
     public async Task Handle(ArchiveEnvelopeCommand cmd, CancellationToken ct)
@@ -315,6 +388,90 @@ public class FinanceCommandHandlers :
         {
             throw new BusinessRuleException(ex.Message);
         }
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task<List<SavingsGoalDto>> Handle(ListSavingsGoalsQuery query, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        var goals = _db.SavingsGoals.Where(goal => goal.FamilyId == familyId);
+        if (!query.IncludeArchived)
+            goals = goals.Where(goal => !goal.IsArchived);
+        if (role is FamilyRole.Child or FamilyRole.Teen)
+            goals = goals.Where(goal => goal.OwnerMemberId == memberId);
+        else if (query.OwnerMemberId.HasValue)
+            goals = goals.Where(goal => goal.OwnerMemberId == query.OwnerMemberId.Value);
+
+        var rows = await goals.OrderBy(goal => goal.Name).ToListAsync(ct);
+        var envelopeIds = rows.Select(goal => goal.EnvelopeId).Distinct().ToList();
+        var balances = await _db.BudgetEnvelopes.AsNoTracking()
+            .Where(envelope => envelope.FamilyId == familyId && envelopeIds.Contains(envelope.Id))
+            .ToDictionaryAsync(envelope => envelope.Id, envelope => envelope.BalanceMinor, ct);
+        return rows.Select(goal => ToSavingsGoalDto(goal,
+            balances.GetValueOrDefault(goal.EnvelopeId))).ToList();
+    }
+
+    public async Task<SavingsGoalDto> Handle(CreateSavingsGoalCommand cmd, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        var ownerId = role is FamilyRole.Child or FamilyRole.Teen ? memberId : cmd.OwnerMemberId;
+        if (ownerId == Guid.Empty)
+            throw new ValidationException("OwnerMemberId", "Choose a family member for this savings goal.");
+
+        var owner = await _db.FamilyMembers.FirstOrDefaultAsync(member =>
+            member.Id == ownerId && member.FamilyId == familyId && member.IsActive, ct);
+        if (owner is null)
+            throw new NotFoundException("FamilyMember", ownerId);
+        if ((role is FamilyRole.Child or FamilyRole.Teen) && ownerId != memberId)
+            throw new ForbiddenException("You can only create savings goals for yourself.");
+        if (role is not (FamilyRole.Child or FamilyRole.Teen or FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Your role cannot create savings goals.");
+
+        var envelope = await LoadEnvelopeAsync(cmd.EnvelopeId, familyId, ct);
+        if (envelope.OwnerMemberId != ownerId)
+            throw new ValidationException("EnvelopeId", "Choose the personal wallet belonging to this member.");
+
+        var goal = SavingsGoal.Create(familyId, ownerId, envelope.Id, memberId,
+            cmd.Name, cmd.TargetAmountMinor, envelope.Currency);
+        _db.SavingsGoals.Add(goal);
+        await _db.SaveChangesAsync(ct);
+        return ToSavingsGoalDto(goal, envelope.BalanceMinor);
+    }
+
+    public async Task<SavingsGoalDto> Handle(UpdateSavingsGoalCommand cmd, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        var goal = await _db.SavingsGoals.FirstOrDefaultAsync(item =>
+            item.Id == cmd.GoalId && item.FamilyId == familyId, ct)
+            ?? throw new NotFoundException("SavingsGoal", cmd.GoalId);
+        if (role is FamilyRole.Child or FamilyRole.Teen)
+        {
+            if (goal.OwnerMemberId != memberId)
+                throw new ForbiddenException("You can only update your own savings goals.");
+        }
+        else if (role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Your role cannot update savings goals.");
+
+        goal.Update(cmd.Name, cmd.TargetAmountMinor);
+        await _db.SaveChangesAsync(ct);
+        var envelope = await LoadEnvelopeAsync(goal.EnvelopeId, familyId, ct);
+        return ToSavingsGoalDto(goal, envelope.BalanceMinor);
+    }
+
+    public async Task Handle(ArchiveSavingsGoalCommand cmd, CancellationToken ct)
+    {
+        var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        var goal = await _db.SavingsGoals.FirstOrDefaultAsync(item =>
+            item.Id == cmd.GoalId && item.FamilyId == familyId, ct)
+            ?? throw new NotFoundException("SavingsGoal", cmd.GoalId);
+        if (role is FamilyRole.Child or FamilyRole.Teen)
+        {
+            if (goal.OwnerMemberId != memberId)
+                throw new ForbiddenException("You can only archive your own savings goals.");
+        }
+        else if (role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Your role cannot archive savings goals.");
+        goal.Archive();
         await _db.SaveChangesAsync(ct);
     }
 
@@ -408,6 +565,9 @@ public class FinanceCommandHandlers :
         var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
         EnsureAdultOrOwner(role);
 
+        var family = await _db.Families.AsNoTracking()
+            .FirstOrDefaultAsync(f => f.Id == familyId, ct)
+            ?? throw new NotFoundException("Family", familyId);
         var now = DateTime.UtcNow;
         var due = await _db.Allowances
             .Where(a => a.FamilyId == familyId && a.Status == AllowanceStatus.Active)
@@ -423,18 +583,30 @@ public class FinanceCommandHandlers :
 
             try
             {
+                var targetAmount = target.Currency == FinanceCurrency.Stars
+                    ? family.ConvertUsdMinorToStars(a.AmountMinor)
+                    : a.AmountMinor;
+
                 if (a.SourceEnvelopeId.HasValue)
                 {
                     var source = await LoadEnvelopeAsync(a.SourceEnvelopeId.Value, familyId, ct);
+                    var payoutUsdMinor = target.Currency == FinanceCurrency.Stars
+                        ? family.ConvertStarsToUsdMinor(targetAmount)
+                        : a.AmountMinor;
+                    var sourceAmount = source.Currency == FinanceCurrency.Stars
+                        ? family.ConvertUsdMinorToStars(payoutUsdMinor)
+                        : payoutUsdMinor;
                     var correlation = Guid.NewGuid();
-                    source.TransferOut(a.AmountMinor, target.Id, memberId, correlation,
+                    var debit = source.TransferOut(sourceAmount, target.Id, memberId, correlation,
                         $"Allowance: {a.Name}");
-                    target.TransferIn(a.AmountMinor, source.Id, memberId, correlation,
+                    var credit = target.TransferIn(targetAmount, source.Id, memberId, correlation,
                         $"Allowance: {a.Name}");
+                    _db.EnvelopeLedgerEntries.AddRange(debit, credit);
                 }
                 else
                 {
-                    target.ReceiveAllowancePayout(a.AmountMinor, memberId, a.Id, $"Allowance: {a.Name}");
+                    var payout = target.ReceiveAllowancePayout(targetAmount, memberId, a.Id, $"Allowance: {a.Name}");
+                    _db.EnvelopeLedgerEntries.Add(payout);
                 }
 
                 a.RecordPayout(now);
@@ -484,10 +656,28 @@ public class FinanceCommandHandlers :
         }
     }
 
-    private static BudgetEnvelopeDto ToEnvelopeDto(BudgetEnvelope e) => new(
+    private async Task<decimal> GetStarValueInUsdAsync(Guid familyId, CancellationToken ct)
+    {
+        var value = await _db.Families.AsNoTracking()
+            .Where(family => family.Id == familyId)
+            .Select(family => family.StarValueInUsd)
+            .FirstOrDefaultAsync(ct);
+        if (value <= 0m)
+            throw new NotFoundException("Family", familyId);
+        return value;
+    }
+
+    private static SavingsGoalDto ToSavingsGoalDto(SavingsGoal goal, long balanceMinor) => new(
+        goal.Id, goal.OwnerMemberId, goal.EnvelopeId, goal.Name,
+        goal.TargetAmountMinor, balanceMinor,
+        goal.Currency == FinanceCurrency.Stars ? "Stars" : "USD",
+        goal.ProgressPercent(balanceMinor), goal.IsAchieved(balanceMinor), goal.IsArchived);
+
+    private static BudgetEnvelopeDto ToEnvelopeDto(BudgetEnvelope e, decimal starValueInUsd) => new(
         e.Id, e.Name, e.Category, e.Notes,
-        e.BalanceMinor, e.BalanceUsd,
-        BudgetEnvelope.DefaultCurrencyCode,
+        e.BalanceMinor,
+        e.Currency == FinanceCurrency.Stars ? e.BalanceMinor * starValueInUsd : e.BalanceUsd,
+        e.Currency == FinanceCurrency.Stars ? "Stars" : "USD",
         e.Status.ToString(),
         e.OwnerMemberId, e.CreatedByMemberId, e.CreatedAtUtc,
         e.BackingKind.ToString(), e.PhysicalAccountId);

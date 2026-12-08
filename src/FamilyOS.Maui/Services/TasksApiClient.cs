@@ -60,6 +60,15 @@ public sealed class TasksApiClient
     public Task<FamilyTaskDto> SetPlannedTimesAsync(Guid taskId, PlannedTimesBody body, CancellationToken cancellationToken = default)
         => SendAsync<FamilyTaskDto>(HttpMethod.Put, $"api/tasks/{taskId:D}/planned-times", JsonBody(body), cancellationToken);
 
+    public Task<FamilyTaskDto> SetRewardAsync(Guid taskId, long rewardStars, CancellationToken cancellationToken = default)
+        => SendAsync<FamilyTaskDto>(HttpMethod.Put, $"api/tasks/{taskId:D}/reward", JsonBody(new RewardBody(rewardStars)), cancellationToken);
+
+    public Task<FamilyTaskDto> SubmitForApprovalAsync(Guid taskId, CancellationToken cancellationToken = default)
+        => SendAsync<FamilyTaskDto>(HttpMethod.Post, $"api/tasks/{taskId:D}/submit-for-approval", null, cancellationToken);
+
+    public Task<FamilyTaskDto> ApproveRewardAsync(Guid taskId, CancellationToken cancellationToken = default)
+        => SendAsync<FamilyTaskDto>(HttpMethod.Post, $"api/tasks/{taskId:D}/approve-reward", null, cancellationToken);
+
     /// <summary>Simple lifecycle actions without a body (accept/start/pause/resume/complete).</summary>
     public Task<FamilyTaskDto> RunActionAsync(Guid taskId, string action, CancellationToken cancellationToken = default)
     {
@@ -142,7 +151,8 @@ public sealed record FamilyTaskDto(
     bool IsRecurring = false,
     string? RecurrenceFrequency = null,
     Guid? CreatedByMemberId = null,
-    string? CreatedByName = null);
+    string? CreatedByName = null,
+    long RewardStars = 0);
 
 public sealed record RecurrenceDto(
     Guid Id, string Title, string? Description, string Frequency, int Interval,
@@ -163,7 +173,8 @@ public sealed record CreateTaskBody(
     int? EstimatedDurationMinutes = null,
     Guid? AssignToMemberId = null,
     string? PlannedStartTime = null,
-    string? PlannedEndTime = null);
+    string? PlannedEndTime = null,
+    long RewardStars = 0);
 
 public sealed record UpdateTaskDetailsBody(
     string? Title = null,
@@ -189,3 +200,4 @@ public sealed record TaskHistoryDto(
 internal sealed record NoteBody(string? Note, string? Reason);
 internal sealed record DeclineTaskBody(Guid? ReasonId, string? Note);
 internal sealed record AssignTaskBody(Guid AssignToMemberId);
+internal sealed record RewardBody(long RewardStars);

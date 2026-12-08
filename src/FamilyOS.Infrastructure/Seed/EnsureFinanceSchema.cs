@@ -12,6 +12,8 @@ public static class EnsureFinanceSchema
         {
             await db.Database.ExecuteSqlRawAsync(
                 """
+                ALTER TABLE familyos."Families"
+                    ADD COLUMN IF NOT EXISTS "StarValueInUsd" numeric(10,6) NOT NULL DEFAULT 0.01;
                 CREATE TABLE IF NOT EXISTS familyos."BudgetEnvelopes" (
                     "Id" uuid NOT NULL PRIMARY KEY,
                     "FamilyId" uuid NOT NULL,
@@ -67,6 +69,9 @@ public static class EnsureFinanceSchema
                     ON familyos."EnvelopeLedgerEntries" ("FamilyId");
                 CREATE INDEX IF NOT EXISTS "IX_EnvelopeLedgerEntries_CorrelationId"
                     ON familyos."EnvelopeLedgerEntries" ("CorrelationId");
+                CREATE UNIQUE INDEX IF NOT EXISTS "UX_EnvelopeLedgerEntries_TaskReward_ExternalRef"
+                    ON familyos."EnvelopeLedgerEntries" ("ExternalRef")
+                    WHERE "ExternalRef" LIKE 'task-reward:%';
 
                 CREATE TABLE IF NOT EXISTS familyos."Allowances" (
                     "Id" uuid NOT NULL PRIMARY KEY,
@@ -115,6 +120,25 @@ public static class EnsureFinanceSchema
                     ON familyos."PhysicalAccounts" ("FamilyId");
                 CREATE INDEX IF NOT EXISTS "IX_PhysicalAccounts_FamilyId_Name"
                     ON familyos."PhysicalAccounts" ("FamilyId", "Name");
+
+                CREATE TABLE IF NOT EXISTS familyos."SavingsGoals" (
+                    "Id" uuid NOT NULL PRIMARY KEY,
+                    "FamilyId" uuid NOT NULL,
+                    "OwnerMemberId" uuid NOT NULL,
+                    "EnvelopeId" uuid NOT NULL,
+                    "CreatedByMemberId" uuid NOT NULL,
+                    "Name" character varying(160) NOT NULL,
+                    "TargetAmountMinor" bigint NOT NULL,
+                    "Currency" character varying(10) NOT NULL,
+                    "IsArchived" boolean NOT NULL DEFAULT false,
+                    "CreatedAtUtc" timestamp with time zone NOT NULL,
+                    "UpdatedAtUtc" timestamp with time zone NULL,
+                    "IsDeleted" boolean NOT NULL DEFAULT false
+                );
+                CREATE INDEX IF NOT EXISTS "IX_SavingsGoals_FamilyId_OwnerMemberId_IsArchived"
+                    ON familyos."SavingsGoals" ("FamilyId", "OwnerMemberId", "IsArchived");
+                CREATE INDEX IF NOT EXISTS "IX_SavingsGoals_EnvelopeId"
+                    ON familyos."SavingsGoals" ("EnvelopeId");
 
                 CREATE TABLE IF NOT EXISTS familyos."Bills" (
                     "Id" uuid NOT NULL PRIMARY KEY,

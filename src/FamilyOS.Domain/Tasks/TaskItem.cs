@@ -18,6 +18,7 @@ public class TaskItem : Entity
     public DateTime? PlannedEndUtc { get; private set; }
     public int? EstimatedMinutes { get; private set; }
     public DateTime? CompletedAtUtc { get; private set; }
+    public long RewardStars { get; private set; }
     public Guid? RecurrenceDefinitionId { get; private set; }
     public bool CalendarBacked { get; private set; }
     public Guid? CalendarEventId { get; private set; }
@@ -122,10 +123,49 @@ public class TaskItem : Entity
         MarkUpdated();
     }
 
+    public void SetRewardStars(long rewardStars)
+    {
+        if (rewardStars < 0 || rewardStars > 1_000_000)
+            throw new ArgumentOutOfRangeException(nameof(rewardStars), "Reward must be between 0 and 1,000,000 Stars.");
+        if (Status is not (FamilyTaskStatus.Created or FamilyTaskStatus.Assigned or FamilyTaskStatus.Reassigned))
+            throw new InvalidOperationException("The reward can only be configured before the assignee accepts the task.");
+        RewardStars = rewardStars;
+        MarkUpdated();
+    }
+
+    public void SubmitForApproval(Guid memberId)
+    {
+        if (AssigneeMemberId != memberId)
+            throw new UnauthorizedAccessException("Only the assignee can submit this task for approval.");
+        if (RewardStars <= 0)
+            throw new InvalidOperationException("This task does not have a Star reward.");
+        if (Status is not (FamilyTaskStatus.Accepted or FamilyTaskStatus.InProgress or FamilyTaskStatus.Paused or FamilyTaskStatus.Deferred))
+            throw new InvalidOperationException($"Cannot submit task in status {Status}.");
+        CloseOpenSegment(memberId);
+        Status = FamilyTaskStatus.AwaitingApproval;
+        AddHistory(FamilyTaskStatus.AwaitingApproval, memberId, "Chore submitted for approval");
+        MarkUpdated();
+    }
+
+    public void ApproveReward(Guid adultMemberId)
+    {
+        if (Status != FamilyTaskStatus.AwaitingApproval)
+            throw new InvalidOperationException("This chore is not awaiting approval.");
+        Status = FamilyTaskStatus.Completed;
+        CompletedAtUtc = DateTime.UtcNow;
+        AddHistory(FamilyTaskStatus.Completed, adultMemberId, "Chore approved");
+        var duration = TimeSegments.Where(segment => segment.EndedAtUtc.HasValue).Sum(segment => segment.DurationMinutes);
+        AddDomainEvent(new FamilyOS.Contracts.Events.TaskCompleted(
+            Id, FamilyId, AssigneeMemberId!.Value, duration > 0 ? duration : null, DateTime.UtcNow));
+        MarkUpdated();
+    }
+
     public void Complete(Guid memberId)
     {
         if (AssigneeMemberId != memberId)
             throw new UnauthorizedAccessException("Only the assignee can complete this task.");
+        if (RewardStars > 0)
+            throw new InvalidOperationException("Rewarded chores must be submitted for adult approval.");
         if (Status is FamilyTaskStatus.Completed or FamilyTaskStatus.Cancelled)
             throw new InvalidOperationException($"Task is already {Status}.");
         if (Status is not (FamilyTaskStatus.Accepted or FamilyTaskStatus.InProgress or FamilyTaskStatus.Paused or FamilyTaskStatus.Deferred))

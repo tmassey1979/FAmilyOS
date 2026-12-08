@@ -117,6 +117,34 @@ public class TasksController : ControllerBase
     public async Task<ActionResult<TaskDto>> Complete(Guid id, CancellationToken ct)
         => Ok(await _mediator.Send(new CompleteTaskCommand(id), ct));
 
+    [HttpPut("{id:guid}/reward")]
+    public async Task<ActionResult<TaskDto>> SetReward(Guid id, [FromBody] RewardBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new SetTaskRewardCommand(id, body.RewardStars), ct));
+
+    [HttpPost("{id:guid}/submit-for-approval")]
+    public async Task<ActionResult<TaskDto>> SubmitForApproval(Guid id, CancellationToken ct)
+        => Ok(await _mediator.Send(new SubmitTaskForApprovalCommand(id), ct));
+
+    [HttpPost("{id:guid}/approve-reward")]
+    public async Task<ActionResult<TaskDto>> ApproveReward(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await _mediator.Send(new ApproveTaskRewardCommand(id), ct));
+        }
+        catch (DbUpdateException ex) when (
+            ex.InnerException?.Message.Contains(
+                "UX_EnvelopeLedgerEntries_TaskReward_ExternalRef", StringComparison.Ordinal) == true)
+        {
+            // A concurrent approval may have won the unique task-reward ledger
+            // key. Refreshing reveals the already-completed task and its credit.
+            return Conflict(new
+            {
+                error = "This chore reward was already approved or changed. Refresh the task before trying again."
+            });
+        }
+    }
+
     [HttpPost("{id:guid}/defer")]
     public async Task<ActionResult<TaskDto>> Defer(Guid id, [FromBody] NoteBody? body, CancellationToken ct)
         => Ok(await _mediator.Send(new DeferTaskCommand(id, body?.Note), ct));
@@ -144,6 +172,7 @@ public class TasksController : ControllerBase
             id, body.PlannedStartTime, body.PlannedEndTime, body.EstimatedDurationMinutes), ct));
 
     public record AssignBody(Guid AssignToMemberId);
+    public record RewardBody(long RewardStars);
     public record UpdateTaskDetailsBody(
         string? Title,
         string? Description,

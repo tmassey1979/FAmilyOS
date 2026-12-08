@@ -81,7 +81,8 @@ public sealed record PulseDto(
     List<PulseUpcomingItemDto> ComingUp,
     PulseHouseholdSummaryDto Household,
     PulseProcurementSummaryDto? Procurement,
-    List<PulseConditionItemDto> Conditions);
+    List<PulseConditionItemDto> Conditions,
+    string? BirthdayGreeting = null);
 
 public sealed record PulseNextActionDto(
     string Kind, Guid EntityId, string Title, string? Subtitle, string PrimaryAction, string? DueLabel);

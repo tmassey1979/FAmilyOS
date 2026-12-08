@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using FamilyOS.Domain.Common;
 
 namespace FamilyOS.Domain.Calendar;
@@ -15,6 +16,10 @@ public class CalendarEvent : Entity
     public Guid? LinkedRequestId { get; private set; }
     public Guid CreatedByMemberId { get; private set; }
     public bool IsCancelled { get; private set; }
+    public string? GeneratedEventKey { get; private set; }
+    public Guid? RelatedMemberId { get; private set; }
+    [NotMapped]
+    public bool IsSystemGenerated => !string.IsNullOrWhiteSpace(GeneratedEventKey);
 
     /// <summary>External provider key, e.g. "google". Null for FamilyOS-native events.</summary>
     public string? ExternalProvider { get; private set; }
@@ -50,6 +55,54 @@ public class CalendarEvent : Entity
             LinkedTaskId = linkedTaskId,
             LinkedRequestId = linkedRequestId
         };
+    }
+
+    public static CalendarEvent CreateGeneratedBirthday(
+        Guid familyId,
+        Guid memberId,
+        string generatedEventKey,
+        string title,
+        DateTime startUtc,
+        DateTime endUtc)
+    {
+        if (memberId == Guid.Empty)
+            throw new ArgumentException("Related member required.", nameof(memberId));
+        if (string.IsNullOrWhiteSpace(generatedEventKey))
+            throw new ArgumentException("Generated event key required.", nameof(generatedEventKey));
+
+        var ev = Create(
+            familyId,
+            title,
+            startUtc,
+            memberId,
+            endUtc,
+            allDay: true,
+            description: "Birthday celebration");
+        ev.GeneratedEventKey = generatedEventKey.Trim();
+        ev.RelatedMemberId = memberId;
+        return ev;
+    }
+
+    public void ApplyGeneratedBirthdayUpdate(string title, DateTime startUtc, DateTime endUtc)
+    {
+        var changed = Title != title.Trim()
+            || StartUtc != startUtc
+            || EndUtc != endUtc
+            || !AllDay
+            || Location is not null
+            || Description != "Birthday celebration"
+            || IsCancelled;
+
+        if (!changed) return;
+
+        Title = title.Trim();
+        StartUtc = startUtc;
+        EndUtc = endUtc;
+        AllDay = true;
+        Location = null;
+        Description = "Birthday celebration";
+        IsCancelled = false;
+        MarkUpdated();
     }
 
     /// <summary>Create from an external calendar provider (pull sync).</summary>
@@ -116,6 +169,7 @@ public class CalendarEvent : Entity
 
     public void Cancel()
     {
+        if (IsCancelled) return;
         IsCancelled = true;
         MarkUpdated();
     }

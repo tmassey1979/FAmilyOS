@@ -113,6 +113,7 @@ public class ThemeTokenTests
         Assert.Contains("[\"BgSurface\"] = Color.FromArgb(\"#FFFFFF\")", source, StringComparison.Ordinal);
     }
 
+    [Fact]
     public void Palette_resource_keys_are_unique()
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Colors.xaml");
@@ -200,7 +201,18 @@ public class ThemeTokenTests
         Assert.Contains("CreateChildMascot()", source, StringComparison.Ordinal);
         Assert.Contains("CreateChildCategoryIllustration(kind)", source, StringComparison.Ordinal);
         Assert.Contains("AddChildAction(\"chores\"", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("AddChildAction(\"money\"", source, StringComparison.Ordinal);
+        Assert.Contains("AddChildAction(\"money\"", source, StringComparison.Ordinal);
+        Assert.Contains("nameof(MyMoneyPage)", source, StringComparison.Ordinal);
+
+        var moneyPage = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MyMoneyPage.cs"));
+        Assert.Contains("OwnerMemberId == member.Id", moneyPage, StringComparison.Ordinal);
+        Assert.Contains("GetLedgerAsync", moneyPage, StringComparison.Ordinal);
+        Assert.DoesNotContain("FundAsync", moneyPage, StringComparison.Ordinal);
+        var teenSpendingGuard = moneyPage.IndexOf(
+            "if (member.Role.Equals(\"Teen\"", StringComparison.Ordinal);
+        var spendingAction = moneyPage.IndexOf("_financeApi.ExpenseAsync", StringComparison.Ordinal);
+        Assert.True(teenSpendingGuard >= 0 && spendingAction > teenSpendingGuard,
+            "Only the Teen experience may expose the personal spending action.");
         Assert.DoesNotContain("nameof(OutcomesPage)", source, StringComparison.Ordinal);
 
         var outcomesController = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/OutcomesController.cs"));
@@ -208,6 +220,118 @@ public class ThemeTokenTests
         Assert.Contains("AddChildAction(\"requests\"", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Color.FromArgb", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Colors.White", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Child_mascot_is_a_friendly_theme_aware_character_not_a_dragon_emoji()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+        Assert.Contains("A rounded, layered baby-dragon illustration", source, StringComparison.Ordinal);
+        var guidelines = File.ReadAllText(FindRepoFile("docs/design-system/AGE_EXPERIENCE_GUIDELINES.md"));
+        Assert.Contains("dark tribal or tattoo-like styling", guidelines, StringComparison.Ordinal);
+        Assert.Contains("big friendly eyes", source, StringComparison.Ordinal);
+        Assert.Contains("AccentSecondary", source, StringComparison.Ordinal);
+        Assert.Contains("AccentSunshineSoft", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("🐉", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Youth_task_screens_use_age_appropriate_labels_and_hide_adult_creation_views()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/TasksPage.cs"));
+        Assert.Contains("_createdByMe.IsVisible = canManageHouseholdTasks;", source, StringComparison.Ordinal);
+        Assert.Contains("Past chores", source, StringComparison.Ordinal);
+        Assert.Contains("Past responsibilities", source, StringComparison.Ordinal);
+        Assert.Contains("Added by", source, StringComparison.Ordinal);
+        Assert.Contains("For you", source, StringComparison.Ordinal);
+        Assert.Contains("_showCreatedByMe = false;", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Youth_request_screens_use_child_friendly_status_and_action_copy()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
+        Assert.Contains("Ask my family", source, StringComparison.Ordinal);
+        Assert.Contains("Your family has a question", source, StringComparison.Ordinal);
+        Assert.Contains("You asked", source, StringComparison.Ordinal);
+        Assert.Contains("What I asked for", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Requests_hide_creation_until_a_known_member_role_is_loaded()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
+        Assert.Contains("_createButton.IsVisible = !_showHistory && IsKnownMemberRole && !_isToddlerMember;", source, StringComparison.Ordinal);
+        Assert.Contains("currentMember?.ExperienceBand, \"Toddler\"", source, StringComparison.Ordinal);
+        Assert.Contains("if (_loading || !IsKnownMemberRole || _isToddlerMember) return;", source, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(_currentRole, \"Owner\", StringComparison.OrdinalIgnoreCase)", source, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(_currentRole, \"Adult\", StringComparison.OrdinalIgnoreCase)", source, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(_currentRole, \"Teen\", StringComparison.OrdinalIgnoreCase)", source, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(_currentRole, \"Child\", StringComparison.OrdinalIgnoreCase)", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Child_meal_experience_is_a_simple_read_only_plan_with_voting()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
+        Assert.Contains("_recipeMarketSection.IsVisible = !_isChildMember;", source, StringComparison.Ordinal);
+        Assert.Contains("_shopping.IsVisible = _canReviewMeals;", source, StringComparison.Ordinal);
+        Assert.Contains("if (_canReviewMeals)", source, StringComparison.Ordinal);
+        Assert.Contains("Suggest a meal", source, StringComparison.Ordinal);
+        Assert.Contains("Everyone can suggest and vote. Adults make the final plan.", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Child_meal_votes_use_simple_encouraging_language()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
+        Assert.Contains("_isChildMember ? \"You can vote for this meal\"", source, StringComparison.Ordinal);
+        Assert.Contains("_isChildMember ? \"This meal is on the plan\"", source, StringComparison.Ordinal);
+        Assert.Contains("_isChildMember ? \"Maybe another week\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"♡ I like this!\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"♥ I like this\"", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Youth_calendar_uses_personal_task_links_and_role_specific_copy()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/CalendarPage.cs"));
+        Assert.Contains("List<FamilyTaskDto> tasks = IsAdultMember", source, StringComparison.Ordinal);
+        Assert.Contains("IsChildMember ? \"My week\"", source, StringComparison.Ordinal);
+        Assert.Contains("IsTeenMember ? \"My calendar\"", source, StringComparison.Ordinal);
+        Assert.Contains("_add.IsVisible = IsKnownRole;", source, StringComparison.Ordinal);
+        Assert.Contains("IsChildMember ? \"Chore\"", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Meal_management_controls_start_hidden_until_role_is_known()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
+        Assert.Contains("_isChildMember = true;", source, StringComparison.Ordinal);
+        Assert.Contains("_recipeMarketSection.IsVisible = false;", source, StringComparison.Ordinal);
+        Assert.Contains("_newRecipeButton.IsVisible = false;", source, StringComparison.Ordinal);
+        Assert.Contains("_shopping.IsVisible = false;", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Child_dashboard_previews_translate_request_and_meal_statuses_into_simple_language()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+        Assert.Contains("childFriendly: true", source, StringComparison.Ordinal);
+        Assert.Contains("You can vote for this meal", source, StringComparison.Ordinal);
+        Assert.Contains("Waiting for your family", source, StringComparison.Ordinal);
+        Assert.Contains("Approved with a few steps", source, StringComparison.Ordinal);
+        Assert.Contains("You asked", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Calendar_hides_create_actions_and_task_details_for_unknown_roles()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/CalendarPage.cs"));
+        Assert.Contains("_add.IsVisible = IsKnownRole;", source, StringComparison.Ordinal);
+        Assert.Contains("List<FamilyTaskDto> tasks = IsAdultMember", source, StringComparison.Ordinal);
+        Assert.Contains(": IsYouthMember ? await _tasks.GetMyTasksAsync() : new List<FamilyTaskDto>();", source, StringComparison.Ordinal);
+        Assert.Contains("if (!IsKnownRole) return;", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -395,8 +519,8 @@ public class ThemeTokenTests
     {
         var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
 
-        Assert.Contains("Text = \"🐉\"", page, StringComparison.Ordinal);
-        Assert.Contains("friendly green dragon", page, StringComparison.Ordinal);
+        Assert.Contains("A rounded, layered baby-dragon illustration", page, StringComparison.Ordinal);
+        Assert.Contains("big friendly eyes", page, StringComparison.Ordinal);
         Assert.Contains("new Thickness(16, 16, 16, 24)", page, StringComparison.Ordinal);
         Assert.Contains("Orientation = ScrollOrientation.Vertical", page, StringComparison.Ordinal);
         Assert.Contains("new ColumnDefinition(GridLength.Star)", page, StringComparison.Ordinal);
@@ -430,10 +554,13 @@ public class ThemeTokenTests
         Assert.Contains("FamilyApiClient family", page, StringComparison.Ordinal);
         Assert.Contains("string.Equals(role, \"Owner\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
         Assert.Contains("string.Equals(role, \"Adult\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
-        Assert.Contains("string.Equals(role, \"Teen\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
-        Assert.Contains("if (_canManageEvents)", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("|| string.Equals(role, \"Teen\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
+        Assert.Contains("if (_canManageEvents && !item.IsSystemGenerated)", page, StringComparison.Ordinal);
+        Assert.Contains("FamilyOS birthday", page, StringComparison.Ordinal);
         Assert.Contains("Children cannot edit calendar events.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
         Assert.Contains("Children cannot cancel calendar events.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
+        Assert.Contains("FamilyOS-generated birthday events cannot be edited.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
+        Assert.Contains("FamilyOS-generated birthday events cannot be cancelled.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -468,8 +595,8 @@ public class ThemeTokenTests
         var guidelines = File.ReadAllText(FindRepoFile("docs/design-system/AGE_EXPERIENCE_GUIDELINES.md"));
 
         Assert.Contains("IsHistoryStatus(request.Status)", page, StringComparison.Ordinal);
-        Assert.Contains("Created by you", page, StringComparison.Ordinal);
-        Assert.Contains("Requested by {request.RequesterName}", page, StringComparison.Ordinal);
+        Assert.Contains("Requested by you", page, StringComparison.Ordinal);
+        Assert.Contains("Asked by {request.RequesterName}", page, StringComparison.Ordinal);
         Assert.Contains("Reviewing: you", page, StringComparison.Ordinal);
         Assert.Contains("Family review", page, StringComparison.Ordinal);
         Assert.Contains("canReviewFamilyRequests", page, StringComparison.Ordinal);
@@ -500,7 +627,7 @@ public class ThemeTokenTests
         var home = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/HomePage.cs"));
         var youth = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
 
-        Assert.Contains("Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, _googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }", settings, StringComparison.Ordinal);
+        Assert.Contains("Children = { heading, _status, profileCard, appearanceCard, accountCard, _starRateCard, quietCard, _googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }", settings, StringComparison.Ordinal);
         Assert.Contains("await app.SignOutAsync()", settings, StringComparison.Ordinal);
         Assert.Contains("public async Task SignOutAsync()", app, StringComparison.Ordinal);
         Assert.Contains("_offlineStore.ClearScope()", app, StringComparison.Ordinal);

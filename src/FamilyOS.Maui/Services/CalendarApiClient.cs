@@ -86,7 +86,7 @@ public sealed class CalendarApiClient
 
 public sealed record CalendarEventDto(
     Guid Id, string Title, string? Description, DateTime StartUtc, DateTime? EndUtc,
-    bool AllDay, string? Location, Guid? LinkedTaskId, Guid? LinkedRequestId);
+    bool AllDay, string? Location, Guid? LinkedTaskId, Guid? LinkedRequestId, bool IsSystemGenerated = false);
 
 public sealed record CalendarEventWriteDto(
     string Title, DateTime StartUtc, DateTime? EndUtc, bool AllDay, string? Location,

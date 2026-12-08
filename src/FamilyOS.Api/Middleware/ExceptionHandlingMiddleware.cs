@@ -110,6 +110,27 @@ public sealed class ExceptionHandlingMiddleware
         {
             problem["exception"] = ex.GetType().Name;
             problem["debugDetail"] = ex.GetBaseException().Message;
+            if (ex is DbUpdateConcurrencyException debugConcurrency)
+            {
+                problem["debugEntries"] = debugConcurrency.Entries.Select(entry =>
+                {
+                    var key = entry.Metadata.FindPrimaryKey();
+                    var keyValues = key is null
+                        ? "unknown"
+                        : string.Join(", ", key.Properties.Select(property =>
+                            $"{property.Name}={entry.Property(property.Name).CurrentValue ?? "null"}"));
+                    return new
+                    {
+                        entity = entry.Metadata.ClrType.Name,
+                        key = keyValues,
+                        state = entry.State.ToString(),
+                        modifiedProperties = entry.Properties
+                            .Where(property => property.IsModified)
+                            .Select(property => property.Metadata.Name)
+                            .ToArray()
+                    };
+                }).ToArray();
+            }
         }
 
         await context.Response.WriteAsync(JsonSerializer.Serialize(problem, JsonOptions));

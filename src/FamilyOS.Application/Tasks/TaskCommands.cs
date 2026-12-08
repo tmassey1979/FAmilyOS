@@ -21,7 +21,8 @@ public record TaskDto(
     bool IsRecurring = false,
     string? RecurrenceFrequency = null,
     Guid? CreatedByMemberId = null,
-    string? CreatedByName = null);
+    string? CreatedByName = null,
+    long RewardStars = 0);
 
 public record TaskHistoryDto(Guid Id, FamilyTaskStatus Status, Guid ActorMemberId, string ActorName, string Detail, DateTime TimestampUtc);
 
@@ -37,7 +38,8 @@ public record CreateTaskCommand(
     int Interval = 1,
     DayOfWeek? DayOfWeek = null,
     string? PlannedStartTime = null,
-    string? PlannedEndTime = null
+    string? PlannedEndTime = null,
+    long RewardStars = 0
 ) : IRequest<TaskDto>;
 
 public record CreateRecurrenceCommand(
@@ -63,6 +65,9 @@ public record StartTaskCommand(Guid TaskId) : IRequest<TaskDto>;
 public record PauseTaskCommand(Guid TaskId) : IRequest<TaskDto>;
 public record ResumeTaskCommand(Guid TaskId) : IRequest<TaskDto>;
 public record CompleteTaskCommand(Guid TaskId) : IRequest<TaskDto>;
+public record SubmitTaskForApprovalCommand(Guid TaskId) : IRequest<TaskDto>;
+public record ApproveTaskRewardCommand(Guid TaskId) : IRequest<TaskDto>;
+public record SetTaskRewardCommand(Guid TaskId, long RewardStars) : IRequest<TaskDto>;
 public record DeferTaskCommand(Guid TaskId, string? Note) : IRequest<TaskDto>;
 public record CancelTaskCommand(Guid TaskId, string? Reason) : IRequest<TaskDto>;
 public record SkipTaskCommand(Guid TaskId, string? Note) : IRequest<TaskDto>;

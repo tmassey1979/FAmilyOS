@@ -67,5 +67,6 @@ public interface IFamilyOsDbContext
     DbSet<Allowance> Allowances { get; }
     DbSet<PhysicalAccount> PhysicalAccounts { get; }
     DbSet<Bill> Bills { get; }
+    DbSet<SavingsGoal> SavingsGoals { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

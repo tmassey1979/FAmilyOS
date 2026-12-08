@@ -43,7 +43,7 @@ public class InvitesController : ControllerBase
     [HttpPost("{code}/accept")]
     [Authorize]
     public async Task<ActionResult<MemberDto>> Accept(string code, [FromBody] AcceptInviteBody? body, CancellationToken ct)
-        => Ok(await _mediator.Send(new AcceptInviteCommand(code, body?.DisplayName), ct));
+        => Ok(await _mediator.Send(new AcceptInviteCommand(code, body?.DisplayName, body?.DateOfBirth), ct));
 
     [HttpPost("{id:guid}/revoke")]
     [Authorize(Policy = FamilyAuthPolicies.AdultOrOwner)]
@@ -54,5 +54,5 @@ public class InvitesController : ControllerBase
     }
 
     public record CreateInviteBody(string Role, string? EmailHint = null, int? ValidDays = 14);
-    public record AcceptInviteBody(string? DisplayName);
+    public record AcceptInviteBody(string? DisplayName, DateOnly? DateOfBirth = null);
 }

@@ -35,6 +35,7 @@ public sealed class FinanceApiClient
         long initialFundMinor = 0,
         string backingKind = "Cash",
         Guid? physicalAccountId = null,
+        Guid? ownerMemberId = null,
         CancellationToken ct = default) =>
         PostAsync<BudgetEnvelopeDto>("api/finance/envelopes", new
         {
@@ -42,7 +43,8 @@ public sealed class FinanceApiClient
             category,
             initialFundMinor,
             backingKind,
-            physicalAccountId
+            physicalAccountId,
+            ownerMemberId
         }, ct);
 
     public Task<BudgetEnvelopeDto> RenameAsync(Guid id, string name, CancellationToken ct = default) =>
@@ -62,6 +64,20 @@ public sealed class FinanceApiClient
 
     public Task ArchiveAsync(Guid id, CancellationToken ct = default) =>
         PostAsync<object>($"api/finance/envelopes/{id}/archive", new { }, ct);
+
+    // ── Savings goals ─────────────────────────────────────────────────────────
+
+    public Task<List<SavingsGoalDto>> ListSavingsGoalsAsync(bool includeArchived = false, Guid? ownerMemberId = null, CancellationToken ct = default) =>
+        GetAsync<List<SavingsGoalDto>>($"api/finance/savings-goals?includeArchived={includeArchived.ToString().ToLowerInvariant()}&ownerMemberId={ownerMemberId}", ct);
+
+    public Task<SavingsGoalDto> CreateSavingsGoalAsync(Guid ownerMemberId, Guid envelopeId, string name, long targetAmountMinor, CancellationToken ct = default) =>
+        PostAsync<SavingsGoalDto>("api/finance/savings-goals", new { ownerMemberId, envelopeId, name, targetAmountMinor }, ct);
+
+    public Task<SavingsGoalDto> UpdateSavingsGoalAsync(Guid id, string name, long targetAmountMinor, CancellationToken ct = default) =>
+        PutAsync<SavingsGoalDto>($"api/finance/savings-goals/{id}", new { name, targetAmountMinor }, ct);
+
+    public Task ArchiveSavingsGoalAsync(Guid id, CancellationToken ct = default) =>
+        PostAsync<object>($"api/finance/savings-goals/{id}/archive", new { }, ct);
 
     // ── Physical accounts ─────────────────────────────────────────────────────
 
@@ -262,6 +278,18 @@ public sealed record BudgetEnvelopeDto(
     DateTime CreatedAtUtc,
     string BackingKind = "Cash",
     Guid? PhysicalAccountId = null);
+
+public sealed record SavingsGoalDto(
+    Guid Id,
+    Guid OwnerMemberId,
+    Guid EnvelopeId,
+    string Name,
+    long TargetAmountMinor,
+    long CurrentAmountMinor,
+    string Currency,
+    decimal ProgressPercent,
+    bool IsAchieved,
+    bool IsArchived);
 
 public sealed record PhysicalAccountDto(
     Guid Id,

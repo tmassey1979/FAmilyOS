@@ -89,11 +89,12 @@ public sealed class OnboardingApiClient
             $"api/invites/{Uri.EscapeDataString(NormalizeCode(code))}", null, authenticated: false, ct);
 
     public async Task<FamilyMemberDto> AcceptInviteAsync(
-        string code, string? displayName, CancellationToken ct = default)
+        string code, string? displayName, DateOnly? dateOfBirth = null, CancellationToken ct = default)
     {
         var body = JsonSerializer.Serialize(new
         {
-            displayName = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim()
+            displayName = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim(),
+            dateOfBirth
         }, JsonOptions);
         return await SendAsync<FamilyMemberDto>(HttpMethod.Post,
             $"api/invites/{Uri.EscapeDataString(NormalizeCode(code))}/accept",

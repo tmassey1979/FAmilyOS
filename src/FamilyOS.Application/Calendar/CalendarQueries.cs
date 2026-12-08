@@ -14,7 +14,8 @@ public record CalendarEventDto(
     bool AllDay,
     string? Location,
     Guid? LinkedTaskId,
-    Guid? LinkedRequestId);
+    Guid? LinkedRequestId,
+    bool IsSystemGenerated = false);
 
 public record GetUpcomingEventsQuery(int DaysAhead = 14) : IRequest<List<CalendarEventDto>>;
 public record GetEventsRangeQuery(DateTime FromUtc, DateTime ToUtc) : IRequest<List<CalendarEventDto>>;
@@ -43,7 +44,7 @@ public class CalendarQueryHandlers :
             .OrderBy(e => e.StartUtc)
             .Select(e => new CalendarEventDto(
                 e.Id, e.Title, e.Description, e.StartUtc, e.EndUtc, e.AllDay, e.Location,
-                e.LinkedTaskId, e.LinkedRequestId))
+                e.LinkedTaskId, e.LinkedRequestId, e.GeneratedEventKey != null))
             .ToListAsync(ct);
     }
 
@@ -58,7 +59,7 @@ public class CalendarQueryHandlers :
             .OrderBy(e => e.StartUtc)
             .Select(e => new CalendarEventDto(
                 e.Id, e.Title, e.Description, e.StartUtc, e.EndUtc, e.AllDay, e.Location,
-                e.LinkedTaskId, e.LinkedRequestId))
+                e.LinkedTaskId, e.LinkedRequestId, e.GeneratedEventKey != null))
             .ToListAsync(ct);
     }
 }

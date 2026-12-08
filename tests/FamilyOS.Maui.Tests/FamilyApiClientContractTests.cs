@@ -10,6 +10,20 @@ namespace FamilyOS.Maui.Tests;
 public sealed class FamilyApiClientContractTests
 {
     [Fact]
+    public async Task GetFamily_preserves_privacy_safe_experience_band_without_birth_date()
+    {
+        const string response = """
+            {"id":"11111111-1111-1111-1111-111111111111","name":"Home","timeZone":"America/Chicago","currency":"USD","members":[{"id":"22222222-2222-2222-2222-222222222222","userId":"33333333-3333-3333-3333-333333333333","displayName":"Little One","role":"Child","isActive":true,"experienceBand":"Toddler"}],"currentMemberId":"22222222-2222-2222-2222-222222222222"}
+            """;
+        using var fixture = CreateFixture(responseBody: response);
+
+        var family = await fixture.Client.GetFamilyAsync();
+
+        Assert.Equal("Toddler", family.Members.Single().ExperienceBand);
+        Assert.Null(typeof(FamilyMemberDto).GetProperty("DateOfBirth"));
+    }
+
+    [Fact]
     public async Task UpdateMemberRole_uses_the_owner_change_role_endpoint()
     {
         using var fixture = CreateFixture();

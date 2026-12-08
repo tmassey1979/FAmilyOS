@@ -162,6 +162,11 @@ public class FamilyController : ControllerBase
             return NotFound();
 
         family.UpdateDetails(body.Name, body.TimeZone, body.Currency);
+        if (body.StarValueInUsd.HasValue)
+        {
+            try { family.SetStarValueInUsd(body.StarValueInUsd.Value); }
+            catch (ArgumentOutOfRangeException ex) { return BadRequest(new { detail = ex.Message }); }
+        }
         await _db.SaveChangesAsync(ct);
         return Ok(await _mediator.Send(new GetMyFamilyQuery(), ct));
     }
@@ -186,7 +191,8 @@ public class FamilyController : ControllerBase
             body.Role,
             body.ExternalIdentityId,
             body.FirstName,
-            body.LastName), ct);
+            body.LastName,
+            body.DateOfBirth), ct);
         return Ok(dto);
     }
 
@@ -211,13 +217,29 @@ public class FamilyController : ControllerBase
         return Ok(await _mediator.Send(new UpdateMemberDisplayNameCommand(id, body.DisplayName.Trim()), ct));
     }
 
+    [HttpGet("members/{id:guid}/date-of-birth")]
+    [Authorize(Policy = FamilyAuthPolicies.AdultOrOwner)]
+    public async Task<ActionResult<DateOfBirthResponse>> GetDateOfBirth(Guid id, CancellationToken ct)
+    {
+        var dateOfBirth = await _mediator.Send(new GetMemberDateOfBirthQuery(id), ct);
+        return Ok(new DateOfBirthResponse(dateOfBirth.DateOfBirth, dateOfBirth.ShareBirthday, dateOfBirth.SuggestedRole?.ToString()));
+    }
+
+    [HttpPut("members/{id:guid}/date-of-birth")]
+    [Authorize(Policy = FamilyAuthPolicies.AdultOrOwner)]
+    public async Task<IActionResult> UpdateDateOfBirth(Guid id, [FromBody] DateOfBirthBody body, CancellationToken ct)
+    {
+        await _mediator.Send(new UpdateMemberDateOfBirthCommand(id, body.DateOfBirth, body.ShareBirthday), ct);
+        return NoContent();
+    }
+
     [HttpGet("decline-reasons")]
     [Authorize(Policy = FamilyAuthPolicies.FamilyMember)]
     public async Task<ActionResult<List<DeclineReasonDto>>> DeclineReasons(CancellationToken ct)
         => Ok(await _mediator.Send(new GetDeclineReasonsQuery(), ct));
 
     public record ResetFamilyBody(string Confirmation);
-    public record UpdateFamilyBody(string Name, string? TimeZone, string? Currency);
+    public record UpdateFamilyBody(string Name, string? TimeZone, string? Currency, decimal? StarValueInUsd = null);
 
     public record CreateFamilyBody(
         string Name,
@@ -234,9 +256,14 @@ public class FamilyController : ControllerBase
         FamilyRole Role,
         string? ExternalIdentityId,
         string? FirstName,
-        string? LastName);
+        string? LastName,
+        DateOnly? DateOfBirth = null);
 
     public record ChangeRoleBody(FamilyRole Role);
 
     public record DisplayNameBody(string DisplayName);
+
+    public record DateOfBirthBody(DateOnly? DateOfBirth, bool? ShareBirthday = null);
+
+    public record DateOfBirthResponse(DateOnly? DateOfBirth, bool ShareBirthday, string? SuggestedRole);
 }

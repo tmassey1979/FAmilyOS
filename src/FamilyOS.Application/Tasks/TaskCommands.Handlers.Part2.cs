@@ -4,6 +4,7 @@ using FamilyOS.Application.Interfaces;
 using FamilyOS.Domain.Common;
 using FamilyOS.Domain.Conditions;
 using FamilyOS.Domain.Notifications;
+using FamilyOS.Domain.Finance;
 using FamilyOS.Domain.Tasks;
 using FamilyOS.Domain.TimeIntelligence;
 using MediatR;
@@ -126,6 +127,106 @@ public partial class TaskCommandHandlers :
             }
             throw;
         }
+        return await ToDto(task, ct);
+    }
+
+    public async Task<TaskDto> Handle(SetTaskRewardCommand cmd, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        if (_current.Role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Only an adult can configure chore rewards.");
+        if (cmd.RewardStars < 0 || cmd.RewardStars > 1_000_000)
+            throw new ValidationException("RewardStars", "Reward must be between 0 and 1,000,000 Stars.");
+        var task = await GetTaskForFamily(cmd.TaskId, ct);
+        if (task.AssigneeMemberId is not Guid assigneeId)
+            throw new BusinessRuleException("Assign the chore before configuring its reward.");
+        var assigneeRole = await _db.FamilyMembers.AsNoTracking()
+            .Where(member => member.FamilyId == task.FamilyId && member.Id == assigneeId)
+            .Select(member => (FamilyRole?)member.Role)
+            .FirstOrDefaultAsync(ct);
+        if (assigneeRole is not (FamilyRole.Child or FamilyRole.Teen))
+            throw new BusinessRuleException("Star rewards can only be assigned to a child or teen.");
+        task.SetRewardStars(cmd.RewardStars);
+        await _db.SaveChangesAsync(ct);
+        return await ToDto(task, ct);
+    }
+
+    public async Task<TaskDto> Handle(SubmitTaskForApprovalCommand cmd, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        var task = await GetTaskForFamily(cmd.TaskId, ct);
+        var historyBefore = task.History.Count;
+        task.SubmitForApproval(_current.MemberId!.Value);
+        foreach (var entry in task.History.Skip(historyBefore))
+            TrackNewTaskHistory(entry);
+
+        var adultMemberIds = await _db.FamilyMembers.AsNoTracking()
+            .Where(member => member.FamilyId == task.FamilyId && member.IsActive &&
+                (member.Role == FamilyRole.Owner || member.Role == FamilyRole.Adult))
+            .Select(member => member.Id)
+            .ToListAsync(ct);
+        foreach (var adultId in adultMemberIds)
+        {
+            _db.Notifications.Add(Notification.Create(
+                task.FamilyId, adultId, NotificationType.Info,
+                $"Chore needs approval: {task.Title}",
+                $"A child submitted this chore for its {task.RewardStars}-Star reward.",
+                task.Id, "Task"));
+        }
+        await _db.SaveChangesAsync(ct);
+        foreach (var adultId in adultMemberIds)
+            await TryPushAsync(adultId, $"Chore needs approval: {task.Title}",
+                $"A child submitted this chore for its {task.RewardStars}-Star reward.", task.Id, "Task", ct);
+        return await ToDto(task, ct);
+    }
+
+    public async Task<TaskDto> Handle(ApproveTaskRewardCommand cmd, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        if (_current.Role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Only an adult can approve a chore reward.");
+
+        var task = await GetTaskForFamily(cmd.TaskId, ct);
+        if (task.AssigneeMemberId is not Guid childMemberId || task.RewardStars <= 0)
+            throw new BusinessRuleException("This task has no assigned Star reward.");
+        if (task.Status != FamilyTaskStatus.AwaitingApproval)
+            throw new BusinessRuleException("This chore is not awaiting approval.");
+
+        var wallet = await _db.BudgetEnvelopes
+            .Include(envelope => envelope.Ledger)
+            .FirstOrDefaultAsync(envelope =>
+                envelope.FamilyId == _current.FamilyId &&
+                envelope.OwnerMemberId == childMemberId &&
+                envelope.Status == EnvelopeStatus.Active, ct);
+        if (wallet is null || wallet.Currency != FinanceCurrency.Stars)
+            throw new BusinessRuleException("The child's Star wallet is not available.");
+
+        var historyBefore = task.History.Count;
+        task.ApproveReward(_current.MemberId!.Value);
+        foreach (var entry in task.History.Skip(historyBefore))
+            TrackNewTaskHistory(entry);
+
+        // The unique ledger ExternalRef is the final idempotency guard. Task
+        // completion and the reward credit are persisted in the same SaveChanges
+        // transaction, so a failed/duplicate credit cannot complete the chore.
+        wallet.ReceiveTaskReward(task.RewardStars, _current.MemberId!.Value, task.Id);
+        var actualMinutes = task.TimeSegments
+            .Where(segment => segment.EndedAtUtc.HasValue)
+            .Sum(segment => segment.DurationMinutes);
+        if (actualMinutes > 0)
+        {
+            _db.TaskTimingRecords.Add(TaskTimingRecord.Create(
+                task.FamilyId, task.Category ?? "General", actualMinutes,
+                childMemberId, task.Title.ToLowerInvariant(), task.Id));
+        }
+        await TrySpawnNextOccurrenceAsync(task, ct);
+        _db.Notifications.Add(Notification.Create(
+            task.FamilyId, childMemberId, NotificationType.Info,
+            $"Chore approved: {task.Title}",
+            $"You earned {task.RewardStars} Stars!", task.Id, "Task"));
+        await _db.SaveChangesAsync(ct);
+        await TryPushAsync(childMemberId, $"Chore approved: {task.Title}",
+            $"You earned {task.RewardStars} Stars!", task.Id, "Task", ct);
         return await ToDto(task, ct);
     }
 
@@ -405,6 +506,6 @@ public partial class TaskCommandHandlers :
             t.EstimatedMinutes, actualOrNull, t.Category,
             t.CalendarBacked, t.CreatedAtUtc, t.IsOverdue(),
             plannedStart, plannedEnd, variance,
-            t.RecurrenceDefinitionId, isRecurring, freq, t.CreatedByMemberId, creatorName);
+            t.RecurrenceDefinitionId, isRecurring, freq, t.CreatedByMemberId, creatorName, t.RewardStars);
     }
 }

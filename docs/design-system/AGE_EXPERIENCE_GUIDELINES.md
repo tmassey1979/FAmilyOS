@@ -2,6 +2,18 @@
 
 FamilyOS is one coherent product with three intentionally different experiences. Age-appropriate design is expressed through information hierarchy, language, autonomy, visual tone and permissions—not by changing the brand or treating a younger member as a smaller adult.
 
+## Toddler experience (ages 1–5)
+
+**Design goal:** Help a very young child follow familiar routines with pictures, repetition and caregiver support.
+
+- Keep the existing server-authoritative `Child` role and permissions; the toddler band changes presentation only.
+- Use large picture-led routine cards for bedtime, brushing teeth, potty tries and other caregiver-configured activities.
+- Offer preset choices only. Do not expose free-form task or request title/description entry to toddler members.
+- Keep each screen short, vertically scrollable and usable with large touch targets; avoid dense dashboards, small tabs and long instructions.
+- Use positive, neutral encouragement. Potty learning is never scored negatively, and missed attempts do not remove rewards or progress.
+- Let a parent or guardian configure routines, timing, pictures and rewards. Do not imply a local-only checklist is saved or shared.
+- Keep the baby-dragon helper, but let the routine pictures—not the mascot—carry the meaning.
+
 ## Child experience
 
 **Design goal:** Help a child understand what they can do next and feel capable doing it.
@@ -11,7 +23,7 @@ FamilyOS is one coherent product with three intentionally different experiences.
 - Prefer large, visual, recognizable cues and vertically stacked action cards over dense dashboards.
 - Keep primary choices focused on chores and requests; show personal money as a read-only summary until a member-scoped money detail screen exists. Place secondary destinations such as meals, goals and calendar lower in the hierarchy.
 - Never style a read-only summary as an action or render a card that appears tappable without a working destination.
-- Use the friendly FamilyOS dragon as the consistent Child-space mascot and simple vector illustrations for the main child actions; the dragon reinforces clear text labels and never replaces them. Keep all mascot artwork out of Teen and Adult dashboards.
+- Use a friendly, rounded baby-dragon character as the consistent Child-space mascot: oversized expressive eyes, a warm smile, soft green/teal shapes, a light belly and small rounded wings. Avoid fierce expressions, sharp/angular silhouettes, dark tribal or tattoo-like styling, and intimidating details. Pair the mascot with simple vector illustrations for child actions; artwork reinforces clear text labels and never replaces them. Keep all mascot artwork out of Teen and Adult dashboards.
 - Keep decorative artwork out of teen and adult dashboards so each age experience has its own visual maturity.
 - Use readable body text (14sp minimum for normal supporting copy) and touch targets at least 52dp high.
 - Explain money in simple terms. Show only data the signed-in child is allowed to see; money views remain read-only unless a separately authorized workflow exists.

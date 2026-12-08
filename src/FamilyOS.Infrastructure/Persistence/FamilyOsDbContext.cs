@@ -133,6 +133,7 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
         {
             e.HasKey(x => x.Id);
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.StarValueInUsd).HasPrecision(10, 6).HasDefaultValue(0.01m);
             e.HasMany(x => x.Members).WithOne().HasForeignKey(m => m.FamilyId);
             e.HasMany(x => x.DeclineReasons).WithOne().HasForeignKey(d => d.FamilyId);
             e.Navigation(x => x.Members).HasField("_members");
@@ -145,6 +146,8 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.FamilyId, x.UserId }).IsUnique();
             e.Property(x => x.DisplayName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.DateOfBirth).HasColumnType("date");
+            e.Property(x => x.ShareBirthday).HasDefaultValue(false);
             e.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.QuietHoursEnabled).HasDefaultValue(false);
             e.HasQueryFilter(x => !x.IsDeleted);
@@ -246,10 +249,12 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.FamilyId, x.StartUtc });
             e.HasIndex(x => new { x.FamilyId, x.ExternalProvider, x.ExternalEventId });
+            e.HasIndex(x => new { x.FamilyId, x.GeneratedEventKey }).IsUnique();
             e.Property(x => x.Title).HasMaxLength(300).IsRequired();
             e.Property(x => x.ExternalProvider).HasMaxLength(40);
             e.Property(x => x.ExternalEventId).HasMaxLength(256);
             e.Property(x => x.ExternalCalendarId).HasMaxLength(256);
+            e.Property(x => x.GeneratedEventKey).HasMaxLength(180);
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 

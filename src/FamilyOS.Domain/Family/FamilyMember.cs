@@ -10,6 +10,15 @@ public class FamilyMember : Entity
     public string DisplayName { get; private set; } = string.Empty;
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>
+    /// Date-only birth date. Kept on the member record and deliberately excluded
+    /// from household-wide member DTOs because a full birth date is private data.
+    /// </summary>
+    public DateOnly? DateOfBirth { get; private set; }
+
+    /// <summary>Adults opt in before their birthday is shown on the family calendar.</summary>
+    public bool ShareBirthday { get; private set; }
+
     /// <summary>Relative or absolute URL for the member's profile photo (e.g. /avatars/{file}).</summary>
     public string? AvatarUrl { get; private set; }
 
@@ -47,6 +56,20 @@ public class FamilyMember : Entity
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Display name required.");
         DisplayName = name.Trim();
+        MarkUpdated();
+    }
+
+    public void SetDateOfBirth(DateOnly? dateOfBirth)
+    {
+        if (DateOfBirth == dateOfBirth) return;
+        DateOfBirth = dateOfBirth;
+        MarkUpdated();
+    }
+
+    public void SetBirthdaySharing(bool shareBirthday)
+    {
+        if (ShareBirthday == shareBirthday) return;
+        ShareBirthday = shareBirthday;
         MarkUpdated();
     }
 

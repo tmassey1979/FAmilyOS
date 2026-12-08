@@ -11,6 +11,15 @@ public sealed class MealsPage : ContentPage
     private readonly MealsApiClient _api;
     private readonly FamilyApiClient _family;
     private bool _canReviewMeals;
+    private bool _isChildMember;
+    private bool _isTeenMember;
+    private readonly Label _pageTitle = new() { Text = "Meals", FontSize = 26, FontAttributes = FontAttributes.Bold };
+    private readonly Label _pageSubtitle = new() { FontSize = 14, LineBreakMode = LineBreakMode.WordWrap };
+    private readonly Label _participationHint = new() { FontSize = 12, LineBreakMode = LineBreakMode.WordWrap };
+    private readonly Button _nominateMealButton = new() { Text = "＋ Suggest a meal for this week" };
+    private readonly Button _newRecipeButton = new() { Text = "＋ Create a recipe" };
+    private readonly FlexLayout _browseLinks = new() { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
+    private readonly VerticalStackLayout _recipeMarketSection = new() { Spacing = 12 };
     private readonly VerticalStackLayout _planItems = new() { Spacing = 12 };
     private readonly VerticalStackLayout _nominationItems = new() { Spacing = 9 };
     private readonly VerticalStackLayout _recipeItems = new() { Spacing = 12 };
@@ -40,6 +49,11 @@ public sealed class MealsPage : ContentPage
         _api = api;
         _family = family;
         Title = "Meals";
+        _isChildMember = true;
+        _browseLinks.IsVisible = false;
+        _recipeMarketSection.IsVisible = false;
+        _newRecipeButton.IsVisible = false;
+        _shopping.IsVisible = false;
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         _previous.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         SemanticProperties.SetDescription(_previous, "Previous week");
@@ -52,7 +66,10 @@ public sealed class MealsPage : ContentPage
         _today.Clicked += async (_, _) => { _weekStart = MealMonday(DateTime.UtcNow); await LoadAsync(); };
         _shopping.Clicked += async (_, _) => await AddWeekToShoppingAsync();
 
-        var heading = Ui.PageHeader("Meals", "Plan the week together");
+        _pageTitle.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
+        _pageSubtitle.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+        _participationHint.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+        var heading = new VerticalStackLayout { Spacing = 4, Children = { _pageTitle, _pageSubtitle } };
         var range = new Grid
         {
             HorizontalOptions = LayoutOptions.Fill,
@@ -68,15 +85,13 @@ public sealed class MealsPage : ContentPage
         _today.Clicked += (_, _) => weekLabel.Text = WeekLabel();
 
         var nominationHeading = Ui.Section("Family meal vote");
-        var nominateMeal = new Button { Text = "＋ Suggest a meal for this week" };
-        nominateMeal.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
-        nominateMeal.Clicked += async (_, _) => await NominateMealAsync(null);
+        _nominateMealButton.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        _nominateMealButton.Clicked += async (_, _) => await NominateMealAsync(null);
         var recipeHeading = Ui.Section("Recipe market");
         var recipeSubheading = new Label { Text = "Browse family favorites, find something new, and add ideas to this week’s vote.", FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
         recipeSubheading.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
-        var newRecipe = new Button { Text = "＋ Create a recipe" };
-        newRecipe.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
-        newRecipe.Clicked += async (_, _) => await CreateRecipeAsync();
+        _newRecipeButton.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        _newRecipeButton.Clicked += async (_, _) => await CreateRecipeAsync();
         _recipeSearch.TextChanged += async (_, e) => await SearchRecipesAsync(e.NewTextValue);
         _recipeLoadMore.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         _recipeLoadMore.Clicked += async (_, _) => await LoadMoreRecipesAsync();
@@ -100,15 +115,23 @@ public sealed class MealsPage : ContentPage
             _recipeFilters.Children.Add(chip);
         }
 
-        var browse = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
         var recipesLink = new Button { Text = "Recipe library", FontSize = 12, Margin = new Thickness(0, 0, 8, 8) };
         recipesLink.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         recipesLink.Clicked += async (_, _) => await Shell.Current.GoToAsync(nameof(RecipesPage));
         var ingredientsLink = new Button { Text = "Ingredients", FontSize = 12, Margin = new Thickness(0, 0, 8, 8) };
         ingredientsLink.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         ingredientsLink.Clicked += async (_, _) => await Shell.Current.GoToAsync(nameof(IngredientsPage));
-        browse.Children.Add(recipesLink);
-        browse.Children.Add(ingredientsLink);
+        _browseLinks.Children.Add(recipesLink);
+        _browseLinks.Children.Add(ingredientsLink);
+
+        _recipeMarketSection.Children.Add(recipeHeading);
+        _recipeMarketSection.Children.Add(recipeSubheading);
+        _recipeMarketSection.Children.Add(_newRecipeButton);
+        _recipeMarketSection.Children.Add(_recipeSearch);
+        _recipeMarketSection.Children.Add(_recipeFilters);
+        _recipeMarketSection.Children.Add(_recipeSort);
+        _recipeMarketSection.Children.Add(_recipeItems);
+        _recipeMarketSection.Children.Add(_recipeLoadMore);
 
         var content = new VerticalStackLayout
         {
@@ -117,10 +140,10 @@ public sealed class MealsPage : ContentPage
             Spacing = 14,
             Children =
             {
-                heading, range, browse, _today, _shopping, _status,
+                heading, range, _browseLinks, _today, _shopping, _status,
                 Ui.Section("This week's plan"), _planItems,
-                nominationHeading, new Label { Text = "Everyone can suggest and vote. Parents make the final plan.", FontSize = 12 }, nominateMeal, _nominationItems,
-                recipeHeading, recipeSubheading, newRecipe, _recipeSearch, _recipeFilters, _recipeSort, _recipeItems, _recipeLoadMore
+                nominationHeading, _participationHint, _nominateMealButton, _nominationItems,
+                _recipeMarketSection
             }
         };
         Content = new RefreshView
@@ -150,13 +173,33 @@ public sealed class MealsPage : ContentPage
             {
                 var family = await _family.GetMyFamilyAsync();
                 var role = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
+                _isTeenMember = string.Equals(role, "Teen", StringComparison.OrdinalIgnoreCase);
                 _canReviewMeals = string.Equals(role, "Owner", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(role, "Adult", StringComparison.OrdinalIgnoreCase);
+                _isChildMember = !_isTeenMember && !_canReviewMeals;
             }
             catch
             {
+                // Unknown roles get the most limited, read-only youth presentation.
+                _isChildMember = true;
+                _isTeenMember = false;
                 _canReviewMeals = false;
             }
+
+            _pageTitle.Text = _isChildMember ? "Meals I like" : _isTeenMember ? "Meal planning" : "Meals";
+            _pageSubtitle.Text = _isChildMember
+                ? "See what’s on the menu and vote for meals you’d enjoy."
+                : _isTeenMember
+                    ? "Share ideas and help shape the family’s weekly plan."
+                    : "Plan the week together.";
+            _participationHint.Text = _isChildMember || _isTeenMember
+                ? "Everyone can suggest and vote. Adults make the final plan."
+                : "Everyone can suggest and vote. Parents make the final plan.";
+            _nominateMealButton.Text = _isChildMember ? "Suggest a meal" : "Suggest a meal for this week";
+            _browseLinks.IsVisible = !_isChildMember;
+            _recipeMarketSection.IsVisible = !_isChildMember;
+            _newRecipeButton.IsVisible = _canReviewMeals;
+            _shopping.IsVisible = _canReviewMeals;
 
             var plan = await _api.GetWeekAsync(_weekStart);
             var nominations = await _api.GetNominationsAsync(_weekStart);
@@ -170,10 +213,13 @@ public sealed class MealsPage : ContentPage
                 var dayTitle = new Label { Text = day.ToString("dddd, MMMM d"), FontSize = 16, FontAttributes = FontAttributes.Bold };
                 dayTitle.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
                 stack.Children.Add(dayTitle);
-                var dayShopping = new Button { Text = "🛒 Shopping list for this day", FontSize = 11, HorizontalOptions = LayoutOptions.Start };
-                dayShopping.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
-                dayShopping.Clicked += async (_, _) => await AddDayToShoppingAsync(day);
-                stack.Children.Add(dayShopping);
+                if (_canReviewMeals)
+                {
+                    var dayShopping = new Button { Text = "🛒 Shopping list for this day", FontSize = 11, HorizontalOptions = LayoutOptions.Start };
+                    dayShopping.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+                    dayShopping.Clicked += async (_, _) => await AddDayToShoppingAsync(day);
+                    stack.Children.Add(dayShopping);
+                }
                 foreach (var slot in Slots)
                 {
                     var slotDishes = plan.Entries
@@ -192,26 +238,38 @@ public sealed class MealsPage : ContentPage
 
                     foreach (var dish in slotDishes)
                     {
-                        var dishButton = new Button
+                        if (_canReviewMeals)
                         {
-                            Text = $"  •  {dish.DishName}   ·   Edit",
-                            HorizontalOptions = LayoutOptions.Fill,
-                            FontSize = 12
-                        };
-                        dishButton.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
-                        dishButton.Clicked += async (_, _) => await EditMealAsync(day, slot, dish);
-                        stack.Children.Add(dishButton);
+                            var dishButton = new Button
+                            {
+                                Text = $"  •  {dish.DishName}   ·   Edit",
+                                HorizontalOptions = LayoutOptions.Fill,
+                                FontSize = 12
+                            };
+                            dishButton.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+                            dishButton.Clicked += async (_, _) => await EditMealAsync(day, slot, dish);
+                            stack.Children.Add(dishButton);
+                        }
+                        else
+                        {
+                            var dishLabel = new Label { Text = $"•  {dish.DishName}", FontSize = 14, LineBreakMode = LineBreakMode.WordWrap };
+                            dishLabel.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
+                            stack.Children.Add(dishLabel);
+                        }
                     }
 
-                    var addDish = new Button
+                    if (_canReviewMeals)
                     {
-                        Text = slotDishes.Count == 0 ? "＋ Add dish" : "＋ Add another dish",
-                        HorizontalOptions = LayoutOptions.Start,
-                        FontSize = 11
-                    };
-                    addDish.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
-                    addDish.Clicked += async (_, _) => await EditMealAsync(day, slot, null);
-                    stack.Children.Add(addDish);
+                        var addDish = new Button
+                        {
+                            Text = slotDishes.Count == 0 ? "＋ Add dish" : "＋ Add another dish",
+                            HorizontalOptions = LayoutOptions.Start,
+                            FontSize = 11
+                        };
+                        addDish.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+                        addDish.Clicked += async (_, _) => await EditMealAsync(day, slot, null);
+                        stack.Children.Add(addDish);
+                    }
                 }
                 stack.Padding = new Thickness(14);
                 _planItems.Children.Add(Ui.ListCard(stack, "info"));
@@ -266,10 +324,10 @@ public sealed class MealsPage : ContentPage
                 stack.Children.Add(note);
             }
             var status = nomination.Status == "Open"
-                ? $"{nomination.VoteCount} vote{(nomination.VoteCount == 1 ? "" : "s")} · voting open"
+                ? _isChildMember ? "You can vote for this meal" : $"{nomination.VoteCount} vote{(nomination.VoteCount == 1 ? "" : "s")} · voting open"
                 : nomination.Status == "Selected"
-                    ? $"✓ Added to plan{(nomination.PlannedDayUtc is DateTime day ? $" · {day:ddd}" : "")}"
-                    : "Not selected this week";
+                    ? _isChildMember ? "This meal is on the plan" : $"✓ Added to plan{(nomination.PlannedDayUtc is DateTime day ? $" · {day:ddd}" : "")}"
+                    : _isChildMember ? "Maybe another week" : "Not selected this week";
             var meta = new Label { Text = status, FontSize = 11 };
             meta.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
             stack.Children.Add(meta);
@@ -277,7 +335,13 @@ public sealed class MealsPage : ContentPage
             if (nomination.Status == "Open")
             {
                 var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
-                var vote = new Button { Text = nomination.HasVoted ? "♥ Voted" : "♡ Vote", FontSize = 12 };
+                var vote = new Button
+                {
+                    Text = _isChildMember
+                        ? nomination.HasVoted ? "♥ I like this" : "♡ I like this!"
+                        : nomination.HasVoted ? "♥ Voted" : "♡ Vote",
+                    FontSize = 12
+                };
                 vote.SetDynamicResource(VisualElement.StyleProperty, nomination.HasVoted ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
                 vote.Clicked += async (_, _) =>
                 {
@@ -476,14 +540,17 @@ public sealed class MealsPage : ContentPage
         var shop = new Button { Text = "Shopping list", FontSize = 12 };
         shop.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         shop.Clicked += async (_, _) => await AddRecipeToShoppingAsync(recipe);
-        actions.Children.Add(apply);
-        actions.Children.Add(shop);
-        if (!recipe.IsBuiltIn)
+        if (_canReviewMeals)
         {
-            var delete = new Button { Text = "Delete", FontSize = 12 };
-            delete.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
-            delete.Clicked += async (_, _) => await DeleteRecipeAsync(recipe);
-            actions.Children.Add(delete);
+            actions.Children.Add(apply);
+            actions.Children.Add(shop);
+            if (!recipe.IsBuiltIn)
+            {
+                var delete = new Button { Text = "Delete", FontSize = 12 };
+                delete.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+                delete.Clicked += async (_, _) => await DeleteRecipeAsync(recipe);
+                actions.Children.Add(delete);
+            }
         }
         stack.Children.Add(actions);
         _recipeItems.Children.Add(Ui.ListCard(stack, "muted"));

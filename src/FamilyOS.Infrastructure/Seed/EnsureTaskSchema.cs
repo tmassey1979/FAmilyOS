@@ -18,7 +18,8 @@ public static class EnsureTaskSchema
                 ADD COLUMN IF NOT EXISTS "EstimatedMinutes" integer NULL,
                 ADD COLUMN IF NOT EXISTS "CompletedAtUtc" timestamp with time zone NULL,
                 ADD COLUMN IF NOT EXISTS "PlannedStartUtc" timestamp with time zone NULL,
-                ADD COLUMN IF NOT EXISTS "PlannedEndUtc" timestamp with time zone NULL;
+                ADD COLUMN IF NOT EXISTS "PlannedEndUtc" timestamp with time zone NULL,
+                ADD COLUMN IF NOT EXISTS "RewardStars" bigint NOT NULL DEFAULT 0;
             """);
 
         logger.LogInformation("Task schema ensured (EstimatedMinutes, CompletedAtUtc, PlannedStartUtc, PlannedEndUtc)");

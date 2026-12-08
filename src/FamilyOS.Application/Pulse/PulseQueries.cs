@@ -4,6 +4,7 @@ using FamilyOS.Domain.Common;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using FamilyOS.Domain.Conditions;
+using FamilyOS.Domain.Family;
 
 namespace FamilyOS.Application.Pulse;
 
@@ -21,7 +22,8 @@ public record PulseDto(
     List<UpcomingItemDto> ComingUp,
     HouseholdSummaryDto Household,
     ProcurementSummaryDto? Procurement,
-    List<ConditionItemDto> Conditions);
+    List<ConditionItemDto> Conditions,
+    string? BirthdayGreeting = null);
 
 public record NextActionDto(string Kind, Guid EntityId, string Title, string? Subtitle, string PrimaryAction, string? DueLabel);
 public record AttentionItemDto(string Kind, Guid EntityId, string Title, string Reason, string ActionLabel);
@@ -54,8 +56,26 @@ public class PulseQueryHandler : IRequestHandler<GetPulseQuery, PulseDto>
         var role = _current.Role ?? FamilyRole.Child;
 
         var member = await _db.FamilyMembers.AsNoTracking()
-            .FirstOrDefaultAsync(m => m.Id == memberId, ct);
+            .FirstOrDefaultAsync(m => m.Id == memberId && m.FamilyId == familyId, ct);
         var name = member?.DisplayName?.Split(' ').FirstOrDefault() ?? "there";
+        var family = await _db.Families.AsNoTracking()
+            .FirstOrDefaultAsync(f => f.Id == familyId, ct);
+        var localDate = GetFamilyLocalDate(family?.TimeZone, DateTimeOffset.UtcNow);
+        var suggestedRole = member?.DateOfBirth is DateOnly memberDateOfBirth && memberDateOfBirth <= localDate
+            ? AgeBasedExperiencePolicy.GetSuggestedRole(memberDateOfBirth, localDate)
+            : null;
+        string? birthdayGreeting = null;
+        if (member?.DateOfBirth is DateOnly dateOfBirth && dateOfBirth <= localDate
+            && BirthdayDatePolicy.IsBirthday(dateOfBirth, localDate))
+        {
+            birthdayGreeting = role switch
+            {
+                FamilyRole.Child => "Happy birthday! We hope your day is full of fun.",
+                FamilyRole.Teen => "Happy birthday! Make today yours.",
+                _ => $"Happy birthday, {name}!"
+            };
+        }
+
         // Greeting time-of-day is applied on the client (device local clock).
         // Server only supplies the display name so UTC hosts do not say "afternoon" at 6am local.
         var greeting = $"Welcome, {name}";
@@ -68,6 +88,11 @@ public class PulseQueryHandler : IRequestHandler<GetPulseQuery, PulseDto>
             FamilyRole.Teen => "Your assigned tasks and any answers needed from you.",
             _ => "Your tasks and requests — keep it moving."
         };
+
+        if (role != FamilyRole.Owner && suggestedRole.HasValue && suggestedRole.Value != role)
+        {
+            roleHint = $"Your age now suggests the {suggestedRole.Value} experience. Your current access stays the same until an Owner reviews your role.";
+        }
 
         NextActionDto? nextAction = null;
 
@@ -255,6 +280,27 @@ public class PulseQueryHandler : IRequestHandler<GetPulseQuery, PulseDto>
 
         return new PulseDto(
             greeting, roleLabel, roleHint,
-            nextAction, attention, waitingBlockers, upcoming, household, procurement, conditionItems);
+            nextAction, attention, waitingBlockers, upcoming, household, procurement, conditionItems, birthdayGreeting);
     }
+
+    private static DateOnly GetFamilyLocalDate(string? timeZoneId, DateTimeOffset utcNow)
+    {
+        if (string.IsNullOrWhiteSpace(timeZoneId))
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+
+        try
+        {
+            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utcNow, timeZone).DateTime);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+        }
+        catch (InvalidTimeZoneException)
+        {
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+        }
+    }
+
 }

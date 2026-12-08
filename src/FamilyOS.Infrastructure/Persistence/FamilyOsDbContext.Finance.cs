@@ -10,6 +10,7 @@ public partial class FamilyOsDbContext
     public DbSet<Allowance> Allowances => Set<Allowance>();
     public DbSet<PhysicalAccount> PhysicalAccounts => Set<PhysicalAccount>();
     public DbSet<Bill> Bills => Set<Bill>();
+    public DbSet<SavingsGoal> SavingsGoals => Set<SavingsGoal>();
 
     private static void ConfigureFinance(ModelBuilder modelBuilder)
     {
@@ -36,6 +37,7 @@ public partial class FamilyOsDbContext
             e.HasIndex(x => x.EnvelopeId);
             e.HasIndex(x => x.FamilyId);
             e.HasIndex(x => x.CorrelationId);
+            e.HasIndex(x => x.ExternalRef).IsUnique().HasFilter("\"ExternalRef\" LIKE 'task-reward:%'").HasDatabaseName("UX_EnvelopeLedgerEntries_TaskReward_ExternalRef");
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
             e.Property(x => x.Memo).HasMaxLength(500);
             e.Property(x => x.ExternalRef).HasMaxLength(200);
@@ -66,6 +68,16 @@ public partial class FamilyOsDbContext
             e.Property(x => x.LastFour).HasMaxLength(4);
             e.Property(x => x.Currency).HasConversion<string>().HasMaxLength(10);
             e.Property(x => x.Notes).HasMaxLength(1000);
+            e.HasQueryFilter(x => !x.IsDeleted);
+        });
+
+        modelBuilder.Entity<SavingsGoal>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.FamilyId, x.OwnerMemberId, x.IsArchived });
+            e.HasIndex(x => x.EnvelopeId);
+            e.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            e.Property(x => x.Currency).HasConversion<string>().HasMaxLength(10);
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 

@@ -3,7 +3,9 @@ namespace FamilyOS.Domain.Finance;
 /// <summary>Supported currencies for the finance module. v1 is USD-only.</summary>
 public enum FinanceCurrency
 {
-    Usd = 0
+    Usd = 0,
+    /// <summary>Whole reward points converted using the household Star rate.</summary>
+    Stars = 1
 }
 
 public enum EnvelopeStatus
@@ -29,7 +31,8 @@ public enum LedgerEntryKind
     /// <summary>Manual adjustment (owner-only; requires reason).</summary>
     Adjustment = 5,
     /// <summary>Bill payment drawn from an envelope.</summary>
-    BillPayment = 6
+    BillPayment = 6,
+    TaskReward = 7
 }
 
 public enum AllowanceStatus

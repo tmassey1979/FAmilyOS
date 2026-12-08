@@ -42,11 +42,21 @@ public sealed class FamilyApiClient
         => SendNoContentAsync(HttpMethod.Post, "api/family/reset", JsonContent.Create(new { confirmation }, options: JsonOptions), ct);
 
     public Task UpdateHouseholdAsync(string name, string? timeZone, string? currency, CancellationToken ct = default)
-        => SendNoContentAsync(HttpMethod.Put, "api/family", JsonContent.Create(new { name, timeZone, currency }, options: JsonOptions), ct);
+        => UpdateHouseholdAsync(name, timeZone, currency, null, ct);
+
+    public Task UpdateHouseholdAsync(string name, string? timeZone, string? currency, decimal? starValueInUsd, CancellationToken ct = default)
+        => SendNoContentAsync(HttpMethod.Put, "api/family", JsonContent.Create(new { name, timeZone, currency, starValueInUsd }, options: JsonOptions), ct);
 
     public Task UpdateMemberRoleAsync(Guid memberId, string role, CancellationToken ct = default)
         => SendNoContentAsync(HttpMethod.Post, $"api/family/members/{memberId:D}/change-role",
             JsonContent.Create(new { role }, options: JsonOptions), ct);
+
+    public Task<DateOfBirthResponse> GetMemberDateOfBirthAsync(Guid memberId, CancellationToken ct = default)
+        => SendAsync<DateOfBirthResponse>(HttpMethod.Get, $"api/family/members/{memberId:D}/date-of-birth", null, ct);
+
+    public Task UpdateMemberDateOfBirthAsync(Guid memberId, DateOnly? dateOfBirth, bool? shareBirthday = null, CancellationToken ct = default)
+        => SendNoContentAsync(HttpMethod.Put, $"api/family/members/{memberId:D}/date-of-birth",
+            JsonContent.Create(new { dateOfBirth, shareBirthday }, options: JsonOptions), ct);
 
     public Task RemoveMemberAsync(Guid memberId, CancellationToken ct = default)
         => SendNoContentAsync(HttpMethod.Post, $"api/family/members/{memberId:D}/deactivate", null, ct);
@@ -246,8 +256,8 @@ public sealed class FamilyApiClient
 }
 
 public sealed record FamilyInviteDto(Guid Id, string Code, string Role, string? EmailHint, DateTime ExpiresAtUtc, bool IsOpen, DateTime? AcceptedAtUtc, bool EmailSent = false);
-public sealed record FamilyDto(Guid Id, string Name, string? TimeZone, string? Currency, List<FamilyMemberDto> Members, Guid CurrentMemberId);
-public sealed record FamilyMemberDto(Guid Id, Guid UserId, string DisplayName, string Role, bool IsActive, string? AvatarUrl = null);
+public sealed record FamilyDto(Guid Id, string Name, string? TimeZone, string? Currency, List<FamilyMemberDto> Members, Guid CurrentMemberId, decimal StarValueInUsd = 0.01m);
+public sealed record FamilyMemberDto(Guid Id, Guid UserId, string DisplayName, string Role, bool IsActive, string? AvatarUrl = null, string? ExperienceBand = null);
 public sealed record SosResultDto(int AlertsSent, bool LocationIncluded);
 public sealed record LocationConsentDto(bool SharingEnabled, DateTime? ConsentUpdatedAtUtc);
 public sealed record BatteryConsentDto(bool BatterySharingEnabled);
@@ -259,3 +269,5 @@ public sealed record LocationHistoryConsentDto(bool HistoryEnabled);
 public sealed record LocationHistoryPointDto(double Latitude, double Longitude, double AccuracyMeters, DateTime RecordedAtUtc);
 public sealed record LocationTripDto(DateTime StartedAtUtc, DateTime EndedAtUtc, double StartLatitude, double StartLongitude, double EndLatitude, double EndLongitude, double DistanceMeters, double DurationMinutes);
 public sealed record CheckInDto(Guid Id, Guid RequesterMemberId, string RequesterName, Guid TargetMemberId, string TargetName, DateTime CreatedAtUtc, DateTime DueAtUtc, string Status, DateTime? RespondedAtUtc, string? ResponseMessage, bool CanRespond);
+
+public sealed record DateOfBirthResponse(DateOnly? DateOfBirth, bool ShareBirthday, string? SuggestedRole);
