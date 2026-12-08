@@ -42,6 +42,7 @@ public sealed class SettingsPage : ContentPage
     private readonly Button _signOut = new() { Text = "Sign out", HeightRequest = 48 };
     private readonly Button _resetFamily = new() { Text = "Reset family data", TextColor = Colors.White, BackgroundColor = (Color)Application.Current!.Resources["AccentDanger"], IsVisible = false };
     private readonly Border _resetCard;
+    private readonly View _googleCard;
     private bool _busy;
 #if DEBUG
     private const bool IsDebugBuild = true;
@@ -135,7 +136,7 @@ public sealed class SettingsPage : ContentPage
             toggleRow,
             timeRow,
             _save);
-        var googleCard = SettingsControlFactory.CreateCollapsibleSection(
+        _googleCard = SettingsControlFactory.CreateCollapsibleSection(
             "Google Calendar",
             "Connect your personal Google Calendar to sync events with the household calendar.",
             false,
@@ -190,7 +191,7 @@ public sealed class SettingsPage : ContentPage
                 {
                     Padding = new Thickness(18, 12),
                     Spacing = 14,
-                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }
+                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, notificationCard, _googleCard, pendingChangesCard, resetCard, _signOut }
                 }
             },
             Command = new Command(async () => await LoadAsync())
@@ -283,7 +284,7 @@ public sealed class SettingsPage : ContentPage
             _googleConnect.IsVisible = google?.Configured == true && google.Connected == false;
             _googleSync.IsVisible = google?.Configured == true && google.Connected;
             _googleDisconnect.IsVisible = google?.Configured == true && google.Connected;
-            _account.Text = $"Role: {me.Role ?? "Member"}\nMember ID: {me.MemberId?.ToString("D") ?? "Unavailable"}";
+            var isChild = string.Equals(me.Role, "Child", StringComparison.OrdinalIgnoreCase);\n            _account.Text = isChild ? $"Signed in as {_profile.DisplayName}" : $"Role: {me.Role ?? "Member"}";\n            _googleCard.IsVisible = !isChild;
             _household.Text = $"{family.Name}\n{family.Members.Count(x => x.IsActive)} active members";
             _resetFamily.IsVisible = SettingsAccessPolicy.CanResetFamilyData(
                 isDebugBuild: IsDebugBuild,
