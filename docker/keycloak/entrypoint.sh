@@ -101,7 +101,7 @@ apply_smtp() {
 }
 
 apply_auth_security_defaults() {
-  echo "entrypoint: waiting to apply optional MFA policy and disable password-grant flow..."
+  echo "entrypoint: waiting to apply optional MFA policy and native credential grant policy..."
   if ! wait_for_http; then
     echo "entrypoint: ERROR: Keycloak is not reachable; auth security defaults were not applied"
     return 1
