@@ -221,6 +221,46 @@ public partial class App : Application
         return _onboarding;
     }
 
+    /// <summary>Signs out the current account and returns the app to onboarding.</summary>
+    public async Task SignOutAsync()
+    {
+        var window = _startupWindow ?? throw new InvalidOperationException("The application window is not ready to sign out.");
+        SetSignOutRequired(true);
+        try
+        {
+            await _pushRegistration.StopAsync();
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.RecordException("AUTH push cleanup failed during sign-out", ex);
+        }
+
+        try
+        {
+            await _auth.SignOutAsync();
+        }
+        catch (Exception ex)
+        {
+            SetSignOutRequired(true);
+            _diagnostics.RecordException("AUTH local sign-out failed", ex);
+            throw;
+        }
+
+        _offlineStore.ClearScope();
+        _hasAuthenticatedSession = false;
+        _hasHousehold = false;
+        _requiresSubscription = false;
+        _shouldLockOnResume = false;
+        SetSignOutRequired(false);
+
+        await MainThread.InvokeOnMainThreadAsync(async () =>
+        {
+            if (_onboarding is not null)
+                await _onboarding.ResetForSignedOutAsync();
+            window.Page = GetOnboardingPage();
+        });
+    }
+
     private AppUnlockPage CreateUnlockPage(Window window)
     {
         var page = _services.GetRequiredService<AppUnlockPage>();
