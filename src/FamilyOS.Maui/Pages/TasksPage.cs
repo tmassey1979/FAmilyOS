@@ -470,11 +470,11 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
 
         var ownershipParts = new List<string>();
         if (!string.IsNullOrWhiteSpace(task.CreatedByName))
-            ownershipParts.Add(task.CreatedByMemberId == _currentMemberId
+            ownershipParts.Add(_currentMemberId.HasValue && task.CreatedByMemberId == _currentMemberId
                 ? "Created by you"
                 : $"Created by {task.CreatedByName}");
         if (!string.IsNullOrWhiteSpace(task.AssignedToName))
-            ownershipParts.Add(task.AssignedToMemberId == _currentMemberId
+            ownershipParts.Add(_currentMemberId.HasValue && task.AssignedToMemberId == _currentMemberId
                 ? "Assigned to you"
                 : $"Assigned to {task.AssignedToName}");
         if (ownershipParts.Count > 0)
@@ -499,7 +499,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         var availableActions = ActionsFor(task.Status)
             .Where(action => action.action == "assign"
                 ? _canManageHouseholdTasks
-                : task.AssignedToMemberId == _currentMemberId)
+                : _currentMemberId.HasValue && task.AssignedToMemberId == _currentMemberId)
             .Take(2);
         foreach (var (action, label, primary) in availableActions)
             actions.Children.Add(MakeActionButton(task, action, label, primary));
