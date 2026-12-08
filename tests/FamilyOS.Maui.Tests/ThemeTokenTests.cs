@@ -391,6 +391,21 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Child_dashboard_uses_a_dragon_and_youth_cards_constrain_content_to_phone_width()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+
+        Assert.Contains('Text = "🐉"', page, StringComparison.Ordinal);
+        Assert.Contains("friendly green dragon", page, StringComparison.Ordinal);
+        Assert.Contains("new Thickness(16, 16, 16, 24)", page, StringComparison.Ordinal);
+        Assert.Contains("Orientation = ScrollOrientation.Vertical", page, StringComparison.Ordinal);
+        Assert.Contains("new ColumnDefinition(GridLength.Star)", page, StringComparison.Ordinal);
+        Assert.Contains("HorizontalOptions = LayoutOptions.Fill", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("A friendly little FamilyOS helper character", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("CreateChildMascot", page.Substring(page.IndexOf("private static Border MascotEye", StringComparison.Ordinal) is var oldStart && oldStart >= 0 ? oldStart : page.Length), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Request_views_keep_terminal_items_in_history_and_separate_review_from_outgoing()
     {
         var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
