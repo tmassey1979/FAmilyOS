@@ -21,6 +21,10 @@ public class TasksController : ControllerBase
     public async Task<ActionResult<List<TaskDto>>> GetMine([FromQuery] FamilyTaskStatus? status, CancellationToken ct)
         => Ok(await _mediator.Send(new GetMyTasksQuery(status), ct));
 
+    [HttpGet("created-by-me")]
+    public async Task<ActionResult<List<TaskDto>>> GetCreatedByMe([FromQuery] FamilyTaskStatus? status, CancellationToken ct)
+        => Ok(await _mediator.Send(new GetCreatedByMeTasksQuery(status), ct));
+
     [HttpGet]
     public async Task<ActionResult<List<TaskDto>>> GetFamily([FromQuery] FamilyTaskStatus? status, CancellationToken ct)
         => Ok(await _mediator.Send(new GetFamilyTasksQuery(status), ct));
