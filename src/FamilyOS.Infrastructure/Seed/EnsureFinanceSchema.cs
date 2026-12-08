@@ -121,6 +121,25 @@ public static class EnsureFinanceSchema
                 CREATE INDEX IF NOT EXISTS "IX_PhysicalAccounts_FamilyId_Name"
                     ON familyos."PhysicalAccounts" ("FamilyId", "Name");
 
+                CREATE TABLE IF NOT EXISTS familyos."SavingsGoals" (
+                    "Id" uuid NOT NULL PRIMARY KEY,
+                    "FamilyId" uuid NOT NULL,
+                    "OwnerMemberId" uuid NOT NULL,
+                    "EnvelopeId" uuid NOT NULL,
+                    "CreatedByMemberId" uuid NOT NULL,
+                    "Name" character varying(160) NOT NULL,
+                    "TargetAmountMinor" bigint NOT NULL,
+                    "Currency" character varying(10) NOT NULL,
+                    "IsArchived" boolean NOT NULL DEFAULT false,
+                    "CreatedAtUtc" timestamp with time zone NOT NULL,
+                    "UpdatedAtUtc" timestamp with time zone NULL,
+                    "IsDeleted" boolean NOT NULL DEFAULT false
+                );
+                CREATE INDEX IF NOT EXISTS "IX_SavingsGoals_FamilyId_OwnerMemberId_IsArchived"
+                    ON familyos."SavingsGoals" ("FamilyId", "OwnerMemberId", "IsArchived");
+                CREATE INDEX IF NOT EXISTS "IX_SavingsGoals_EnvelopeId"
+                    ON familyos."SavingsGoals" ("EnvelopeId");
+
                 CREATE TABLE IF NOT EXISTS familyos."Bills" (
                     "Id" uuid NOT NULL PRIMARY KEY,
                     "FamilyId" uuid NOT NULL,
