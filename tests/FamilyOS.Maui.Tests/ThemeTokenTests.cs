@@ -180,10 +180,25 @@ public class ThemeTokenTests
             "docs/design-system/TOKENS.md",
             "docs/design-system/COMPONENTS.md",
             "docs/design-system/EXPO_MAPPING.md",
-            "docs/design-system/ADDING_A_SCREEN.md"
+            "docs/design-system/ADDING_A_SCREEN.md",
+            "docs/design-system/AGE_EXPERIENCE_GUIDELINES.md"
         ];
         foreach (var rel in docs)
             Assert.True(File.Exists(FindRepoFile(rel)), $"Missing {rel}");
+    }
+
+    [Fact]
+    public void Youth_dashboards_follow_age_appropriate_design_contract()
+    {
+        var path = FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs");
+        var source = File.ReadAllText(path);
+
+        Assert.Contains("new FoCard", source, StringComparison.Ordinal);
+        Assert.Contains("MinimumHeightRequest = 52", source, StringComparison.Ordinal);
+        Assert.Contains("SemanticProperties.SetDescription(card", source, StringComparison.Ordinal);
+        Assert.Contains("FontSize = 14", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Color.FromArgb", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Colors.White", source, StringComparison.Ordinal);
     }
 
     [Fact]
