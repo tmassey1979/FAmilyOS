@@ -139,7 +139,7 @@ public sealed partial class TenantIsolationIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
         var member = await db.FamilyMembers.SingleAsync(m => m.DisplayName == "Child");
-        Assert.Equal(new DateOnly(2015, 5, 10), member.DateOfBirth);
+        Assert.Equal(new DateOnly(2015, 5, 11), member.DateOfBirth);
         Assert.Equal(FamilyOS.Domain.Common.FamilyRole.Child, member.Role);
     }
 

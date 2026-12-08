@@ -58,6 +58,17 @@ public class FamilyMemberQuietHoursTests
     }
 
     [Fact]
+    public void SetDateOfBirth_does_not_change_the_authoritative_member_role()
+    {
+        var member = Member(FamilyRole.Child);
+
+        member.SetDateOfBirth(new DateOnly(2014, 6, 15));
+
+        member.Role.Should().Be(FamilyRole.Child);
+        member.DateOfBirth.Should().Be(new DateOnly(2014, 6, 15));
+    }
+
+    [Fact]
     public void SetDateOfBirth_can_clear_an_optional_adult_birth_date()
     {
         var member = Member(FamilyRole.Adult);

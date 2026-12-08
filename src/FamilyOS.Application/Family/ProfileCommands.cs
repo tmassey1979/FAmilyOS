@@ -96,25 +96,32 @@ public class ProfileCommandHandlers :
 
     public async Task<DateOnly?> Handle(GetMemberDateOfBirthQuery query, CancellationToken ct)
     {
-        var (familyId, _, actorRole) = await _current.RequireFamilyAsync(ct);
+        var (familyId, actorMemberId, actorRole) = await _current.RequireFamilyAsync(ct);
         if (actorRole is not (FamilyRole.Owner or FamilyRole.Adult))
             throw new ForbiddenException("Only an Owner or Adult can view family birth dates.");
 
         var member = await _db.FamilyMembers.AsNoTracking()
             .FirstOrDefaultAsync(m => m.Id == query.MemberId && m.FamilyId == familyId && m.IsActive, ct)
             ?? throw new NotFoundException("Member", query.MemberId);
+        if (actorRole == FamilyRole.Adult && member.Id != actorMemberId
+            && member.Role is not (FamilyRole.Child or FamilyRole.Teen))
+            throw new ForbiddenException("Adults can view their own birth date and dependent Child/Teen birth dates only.");
         return member.DateOfBirth;
     }
 
     public async Task<bool> Handle(UpdateMemberDateOfBirthCommand cmd, CancellationToken ct)
     {
-        var (familyId, _, actorRole) = await _current.RequireFamilyAsync(ct);
+        var (familyId, actorMemberId, actorRole) = await _current.RequireFamilyAsync(ct);
         if (actorRole is not (FamilyRole.Owner or FamilyRole.Adult))
             throw new ForbiddenException("Only an Owner or Adult can manage family birth dates.");
 
         var member = await _db.FamilyMembers
             .FirstOrDefaultAsync(m => m.Id == cmd.MemberId && m.FamilyId == familyId && m.IsActive, ct)
             ?? throw new NotFoundException("Member", cmd.MemberId);
+
+        if (actorRole == FamilyRole.Adult && member.Id != actorMemberId
+            && member.Role is not (FamilyRole.Child or FamilyRole.Teen))
+            throw new ForbiddenException("Adults can update their own birth date and dependent Child/Teen birth dates only.");
 
         if (cmd.DateOfBirth is null && (member.Role is FamilyRole.Child or FamilyRole.Teen))
             throw new DomainException("A Child or Teen must have a date of birth.");

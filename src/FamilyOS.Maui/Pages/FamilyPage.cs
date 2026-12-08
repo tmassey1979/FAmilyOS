@@ -222,9 +222,14 @@ public sealed partial class FamilyPage : ContentPage
         }
         else if (_isAdultOrOwner && member.IsActive)
         {
-            var birthDateButton = Ui.Action("Edit birth date");
-            birthDateButton.Clicked += async (_, _) => await EditMemberDateOfBirthAsync(member);
-            actions.Children.Add(birthDateButton);
+            var isYouth = string.Equals(member.Role, "Child", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(member.Role, "Teen", StringComparison.OrdinalIgnoreCase);
+            if (_isOwner || isYouth)
+            {
+                var birthDateButton = Ui.Action("Edit birth date");
+                birthDateButton.Clicked += async (_, _) => await EditMemberDateOfBirthAsync(member);
+                actions.Children.Add(birthDateButton);
+            }
             if (_isOwner)
             {
                 var roleButton = Ui.Action("Change role");
