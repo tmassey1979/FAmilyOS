@@ -34,6 +34,7 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
     public DbSet<MemberPlacePresence> MemberPlacePresences => Set<MemberPlacePresence>();
     public DbSet<MemberLocationHistory> MemberLocationHistory => Set<MemberLocationHistory>();
     public DbSet<CheckInRequest> CheckInRequests => Set<CheckInRequest>();
+    public DbSet<PottyAttempt> PottyAttempts => Set<PottyAttempt>();
     public DbSet<DeclineReason> DeclineReasons => Set<DeclineReason>();
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
     public DbSet<TaskHistoryEntry> TaskHistory => Set<TaskHistoryEntry>();
@@ -188,6 +189,13 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.HasIndex(x => new { x.FamilyId, x.RequesterMemberId, x.CreatedAtUtc });
             e.Property(x => x.Status).HasMaxLength(20).IsRequired();
             e.Property(x => x.ResponseMessage).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<PottyAttempt>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.FamilyId, x.MemberId, x.RecordedAtUtc });
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20).IsRequired();
         });
 
         modelBuilder.Entity<MemberLocationHistory>(e =>
