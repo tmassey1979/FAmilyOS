@@ -22,6 +22,17 @@
   "defaultSignatureAlgorithm": "RS256",
   "clients": [
     {
+      "clientId": "familyos-registration",
+      "name": "FamilyOS Account Registration Service",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false
+    },
+    {
       "clientId": "familyos-mobile",
       "name": "Family OS Mobile",
       "enabled": true,
