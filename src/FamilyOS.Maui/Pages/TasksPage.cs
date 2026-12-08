@@ -18,6 +18,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     private readonly VerticalStackLayout _recurrences;
     private readonly VerticalStackLayout _routinesSection = new() { Spacing = 8 };
     private bool _isYouthMember;
+    private string? _currentRole;
     private readonly Label _status;
     private readonly Button _refresh;
     private readonly Button _create;
@@ -234,6 +235,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
                 currentRole = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
             }
             catch { /* Task list remains useful when optional role context is unavailable. */ }
+            _currentRole = currentRole;
             _isYouthMember = YouthRolePolicy.IsYouthRole(currentRole);
             var canManageHouseholdTasks = YouthRolePolicy.CanManageHouseholdTasks(currentRole);
             _mine.IsVisible = true;
@@ -368,7 +370,9 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
 
     private void UpdateTaskViews()
     {
-        _mine.Text = _isYouthMember ? "My tasks" : "Assigned to me";
+        _mine.Text = string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "My chores"
+            : string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "My responsibilities"
+            : "Assigned to me";
         _mine.SetDynamicResource(VisualElement.StyleProperty,
             !_showFamilyTasks && !_showCreatedByMe && !_showHistory ? "FoPrimaryButtonStyle" : "FoGhostButtonStyle");
         _scope.Text = "Household";
@@ -381,7 +385,9 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         _heading.Text = _showFamilyTasks ? "Household tasks"
             : _showCreatedByMe ? "Created by me"
             : _showHistory ? "Task history"
-            : _isYouthMember ? "My responsibilities" : "Assigned to me";
+            : string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "My chores"
+            : string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "My responsibilities"
+            : "Assigned to me";
     }
 
     private void AddEmptyCard(VerticalStackLayout host, string title, string body)
