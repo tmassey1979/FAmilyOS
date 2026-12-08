@@ -1,6 +1,7 @@
 using Microsoft.Maui.ApplicationModel;
 using FamilyOS.Maui.Controls;
 using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Services.Api;
 
 namespace FamilyOS.Maui.Pages;
 
