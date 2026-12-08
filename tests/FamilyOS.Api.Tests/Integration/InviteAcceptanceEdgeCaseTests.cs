@@ -327,8 +327,8 @@ public sealed partial class TenantIsolationIntegrationTests
         using var acceptedJson = JsonDocument.Parse(await accepted.Content.ReadAsStringAsync());
         var memberId = acceptedJson.RootElement.GetProperty("id").GetGuid();
 
-        var missingDate = await owner.PutAsJsonAsync(
-            $"/api/family/members/{memberId:D}/role",
+        var missingDate = await owner.PostAsJsonAsync(
+            $"/api/family/members/{memberId:D}/change-role",
             new { role = "Teen" });
         Assert.Equal(HttpStatusCode.BadRequest, missingDate.StatusCode);
 
@@ -337,13 +337,13 @@ public sealed partial class TenantIsolationIntegrationTests
             new { dateOfBirth = "2010-04-12" });
         Assert.Equal(HttpStatusCode.NoContent, setDate.StatusCode);
 
-        var wrongRole = await owner.PutAsJsonAsync(
-            $"/api/family/members/{memberId:D}/role",
+        var wrongRole = await owner.PostAsJsonAsync(
+            $"/api/family/members/{memberId:D}/change-role",
             new { role = "Child" });
         Assert.Equal(HttpStatusCode.BadRequest, wrongRole.StatusCode);
 
-        var matchingRole = await owner.PutAsJsonAsync(
-            $"/api/family/members/{memberId:D}/role",
+        var matchingRole = await owner.PostAsJsonAsync(
+            $"/api/family/members/{memberId:D}/change-role",
             new { role = "Teen" });
         Assert.Equal(HttpStatusCode.OK, matchingRole.StatusCode);
     }

@@ -35,6 +35,11 @@ public sealed partial class TenantIsolationIntegrationTests
         var adultInvite = await member.PostAsJsonAsync("/api/invites", new { role = "Teen" });
         Assert.Equal(HttpStatusCode.OK, adultInvite.StatusCode);
 
+        var setBirthDate = await owner.PutAsJsonAsync(
+            $"/api/family/members/{memberId:D}/date-of-birth",
+            new { dateOfBirth = "2010-04-12" });
+        Assert.Equal(HttpStatusCode.NoContent, setBirthDate.StatusCode);
+
         var downgrade = await owner.PostAsJsonAsync(
             $"/api/family/members/{memberId:D}/change-role",
             new { role = "Teen" });

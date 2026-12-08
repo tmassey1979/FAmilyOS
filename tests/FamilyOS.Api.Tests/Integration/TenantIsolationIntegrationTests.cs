@@ -651,6 +651,11 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
         var adultInviteAttempt = await teen.PostAsJsonAsync("/api/invites", new { role = "Child" });
         Assert.Equal(HttpStatusCode.OK, adultInviteAttempt.StatusCode);
 
+        var setBirthDate = await owner.PutAsJsonAsync(
+            $"/api/family/members/{memberId:D}/date-of-birth",
+            new { dateOfBirth = "2015-04-12" });
+        Assert.Equal(HttpStatusCode.NoContent, setBirthDate.StatusCode);
+
         var demote = await owner.PostAsJsonAsync(
             $"/api/family/members/{memberId:D}/change-role",
             new { role = "Child" });
