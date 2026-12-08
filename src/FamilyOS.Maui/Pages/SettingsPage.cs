@@ -191,7 +191,7 @@ public sealed class SettingsPage : ContentPage
                 {
                     Padding = new Thickness(18, 12),
                     Spacing = 14,
-                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, notificationCard, _googleCard, pendingChangesCard, resetCard, _signOut }
+                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, _googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }
                 }
             },
             Command = new Command(async () => await LoadAsync())
