@@ -142,7 +142,7 @@ def patch_legal_acceptance_snapshot(name: str, raw: bytes) -> bytes:
             b.Property<Guid>("UserId").HasColumnType("uuid");
             b.HasKey("Id");
             b.HasIndex("FamilyId", "AcceptedAtUtc");
-            b.HasIndex("UserId", "TermsVersion", "PrivacyPolicyVersion", "EndUserLicenseAgreementVersion", "SubscriptionBillingTermsVersion", "AcceptableUsePolicyVersion").IsUnique();
+            b.HasIndex("UserId", "TermsVersion", "PrivacyPolicyVersion", "EndUserLicenseAgreementVersion", "SubscriptionBillingTermsVersion", "AcceptableUsePolicyVersion").IsUnique().HasDatabaseName("UX_LegalAcceptance_User_DocVersions");
             b.ToTable("LegalAgreementAcceptances", "familyos");
         });
 
