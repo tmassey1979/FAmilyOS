@@ -373,8 +373,10 @@ public partial class TaskCommandHandlers :
                 .FirstOrDefaultAsync(ct);
         }
 
+        var familyId = t.FamilyId;
+        var creatorId = t.CreatedByMemberId;
         var creatorName = await _db.FamilyMembers.AsNoTracking()
-            .Where(member => member.FamilyId == t.FamilyId && member.Id == t.CreatedByMemberId)
+            .Where(member => member.FamilyId == familyId && member.Id == creatorId)
             .Select(member => member.DisplayName)
             .FirstOrDefaultAsync(ct);
 
