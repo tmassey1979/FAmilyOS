@@ -339,7 +339,7 @@ public sealed class YouthExperiencePage : ContentPage
                     var entries = await _financeApi.GetLedgerAsync(envelope.Id, take: 12);
                     var summary = entries.Count == 0
                         ? "No money activity yet."
-                        : string.Join("\\n", entries.Select(entry =>
+                        : string.Join("\n", entries.Select(entry =>
                             $"{entry.OccurredAtUtc.ToLocalTime():MMM d} · {entry.Kind} · {FormatMoney(entry.AmountMinor / 100m, envelope.Currency)}{(string.IsNullOrWhiteSpace(entry.Memo) ? "" : $" · {entry.Memo}")}"));
                     await DisplayAlertAsync($"{envelope.Name} activity", summary, "Close");
                 }
