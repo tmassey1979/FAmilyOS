@@ -25,6 +25,8 @@ public partial class TaskCommandHandlers :
     IRequestHandler<PauseTaskCommand, TaskDto>,
     IRequestHandler<ResumeTaskCommand, TaskDto>,
     IRequestHandler<CompleteTaskCommand, TaskDto>,
+    IRequestHandler<SubmitTaskForApprovalCommand, TaskDto>,
+    IRequestHandler<ApproveTaskRewardCommand, TaskDto>,
     IRequestHandler<DeferTaskCommand, TaskDto>,
     IRequestHandler<CancelTaskCommand, TaskDto>,
     IRequestHandler<SkipTaskCommand, TaskDto>,
@@ -96,6 +98,12 @@ public partial class TaskCommandHandlers :
             _current.FamilyId!.Value, cmd.Title, _current.MemberId!.Value,
             cmd.Description, cmd.Priority, cmd.DueDate ?? recurrence?.NextOccurrenceUtc, cmd.Category,
             recurrenceDefinitionId: recurrence?.Id);
+
+        if (cmd.RewardStars > 0)
+        {
+            EnsureCanAssign();
+            task.SetRewardStars(cmd.RewardStars);
+        }
 
         var plannedStart = ParseTaskDateTime(cmd.PlannedStartTime);
         var plannedEnd = ParseTaskDateTime(cmd.PlannedEndTime);
