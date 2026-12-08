@@ -261,7 +261,8 @@ public class ThemeTokenTests
     public void Requests_hide_creation_until_a_known_member_role_is_loaded()
     {
         var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
-        Assert.Contains("_createButton.IsVisible = !_showHistory && IsKnownMemberRole;", source, StringComparison.Ordinal);
+        Assert.Contains("_createButton.IsVisible = !_showHistory && IsKnownMemberRole && !_isToddlerMember;", source, StringComparison.Ordinal);
+        Assert.Contains("currentMember?.ExperienceBand, \"Toddler\"", source, StringComparison.Ordinal);
         Assert.Contains("if (_loading || !IsKnownMemberRole) return;", source, StringComparison.Ordinal);
         Assert.Contains("string.Equals(_currentRole, \"Owner\", StringComparison.OrdinalIgnoreCase)", source, StringComparison.Ordinal);
         Assert.Contains("string.Equals(_currentRole, \"Adult\", StringComparison.OrdinalIgnoreCase)", source, StringComparison.Ordinal);
