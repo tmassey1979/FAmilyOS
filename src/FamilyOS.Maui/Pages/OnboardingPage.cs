@@ -519,6 +519,9 @@ public sealed class OnboardingPage : ContentPage
             }
 
             _activePlan = new SubscriptionPlan(false, true, true);
+#if DEBUG
+            await _subscriptions.ActivateTestPlanAsync(_activePlan);
+#endif
             _status.Text = "AlphaTesting access is active. Your household has full FamilyOS access at no cost.";
             await FinishAsync("Your free FamilyOS membership is active.");
         }
