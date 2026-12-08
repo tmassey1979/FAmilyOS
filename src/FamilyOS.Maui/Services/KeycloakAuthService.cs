@@ -123,6 +123,40 @@ public sealed class KeycloakAuthService : IAuthSessionService
         }
     }
 
+    public async Task<string> SignInWithPasswordAsync(string username, string password, string? oneTimeCode = null, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+            throw new AuthenticationFlowException("Enter your username or email and password.");
+
+        _diagnostics.RecordCheckpoint("AUTH native credential sign-in started; credential values omitted");
+        var form = new Dictionary<string, string>
+        {
+            ["grant_type"] = "password",
+            ["client_id"] = ClientId,
+            ["scope"] = "openid profile email offline_access",
+            ["username"] = username.Trim(),
+            ["password"] = password
+        };
+        if (!string.IsNullOrWhiteSpace(oneTimeCode))
+            form["totp"] = oneTimeCode.Trim();
+
+        try
+        {
+            var tokens = await RequestTokensAsync(form, cancellationToken);
+            await SaveTokensAsync(tokens, fallbackRefreshToken: null);
+            _diagnostics.RecordCheckpoint("AUTH native credential sign-in completed; tokens stored securely");
+            return tokens.AccessToken;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
+        {
+            _diagnostics.RecordCheckpoint("AUTH native credential sign-in rejected; provider details omitted");
+            throw new AuthenticationFlowException(
+                string.IsNullOrWhiteSpace(oneTimeCode)
+                    ? "Sign-in failed. Check your username and password. If your account requires an authenticator code, enter it and try again."
+                    : "Sign-in failed. Check your username, password, and authenticator code.");
+        }
+    }
+
     public async Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken = default)
     {
         _diagnostics.RecordCheckpoint("AUTH access-token lookup started");

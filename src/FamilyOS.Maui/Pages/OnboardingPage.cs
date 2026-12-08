@@ -12,6 +12,14 @@ public sealed class OnboardingPage : ContentPage
     private readonly StartupDiagnosticsService _diagnostics;
     private readonly ISubscriptionPurchaseService _subscriptions;
     private readonly PendingInviteLinkService _pendingInviteLinks;
+    private readonly Entry _username = new() { Placeholder = "Username or email", Keyboard = Keyboard.Email, ReturnType = ReturnType.Next };
+    private readonly Entry _password = new() { Placeholder = "Password", IsPassword = true, ReturnType = ReturnType.Next };
+    private readonly Entry _oneTimeCode = new() { Placeholder = "Authenticator code (if enabled)", Keyboard = Keyboard.Numeric, MaxLength = 6 };
+    private readonly Entry _registerUsername = new() { Placeholder = "Username", MaxLength = 32 };
+    private readonly Entry _registerEmail = new() { Placeholder = "Email address", Keyboard = Keyboard.Email, MaxLength = 254 };
+    private readonly Entry _registerDisplayName = new() { Placeholder = "Display name (optional)", MaxLength = 80 };
+    private readonly Entry _registerPassword = new() { Placeholder = "Password (12 characters minimum)", IsPassword = true, MaxLength = 128 };
+    private readonly Entry _registerConfirmPassword = new() { Placeholder = "Confirm password", IsPassword = true, MaxLength = 128 };
     private readonly Entry _familyName = new() { Placeholder = "Family name" };
     private readonly Entry _displayName = new() { Placeholder = "Your display name (optional)" };
     private readonly Entry _email = new() { Placeholder = "Email (optional)", Keyboard = Keyboard.Email };
@@ -23,7 +31,10 @@ public sealed class OnboardingPage : ContentPage
     private readonly Switch _annualBilling = new();
     private readonly Switch _locationModule = new();
     private readonly Switch _financeModule = new();
-    private readonly FoButton _signIn = new() { Title = "Sign in with FamilyOS" };
+    private readonly FoButton _signIn = new() { Title = "Sign in" };
+    private readonly FoButton _showRegister = new() { Title = "Create a new account", Variant = FoButtonVariant.Secondary };
+    private readonly FoButton _register = new() { Title = "Create account" };
+    private readonly FoButton _backToSignIn = new() { Title = "Back to sign in", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _haveInvite = new() { Title = "I have an invite code" };
     private readonly FoButton _createNew = new() { Title = "Create a new family", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _continueToSubscription = new() { Title = "Create household" };
@@ -33,6 +44,7 @@ public sealed class OnboardingPage : ContentPage
     private readonly FoButton _preview = new() { Title = "Check invite", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _join = new() { Title = "Join household" };
     private Border? _signInCard;
+    private Border? _registerCard;
     private Border? _choiceCard;
     private Border? _joinCard;
     private Border? _subscriptionCard;
@@ -64,6 +76,9 @@ public sealed class OnboardingPage : ContentPage
         Title = "Get started";
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         _signIn.Clicked += async (_, _) => await SignInAsync();
+        _showRegister.Clicked += (_, _) => ShowRegistrationStep();
+        _register.Clicked += async (_, _) => await RegisterAccountAsync();
+        _backToSignIn.Clicked += (_, _) => ShowSignInStep();
         _haveInvite.Clicked += (_, _) => ShowInviteStep();
         _createNew.Clicked += (_, _) => ShowCreateStep();
         _continueToSubscription.Clicked += async (_, _) => await CreateHouseholdAsync();
@@ -90,7 +105,14 @@ public sealed class OnboardingPage : ContentPage
         };
         intro.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
 
-        _signInCard = Card("Your account", new View[] { _signIn });
+        _signInCard = Card("Sign in to FamilyOS", new View[] { _username, _password, _oneTimeCode, _signIn, _showRegister });
+        _registerCard = Card("Create your FamilyOS account", new View[]
+        {
+            _registerUsername, _registerEmail, _registerDisplayName, _registerPassword, _registerConfirmPassword,
+            new Label { Text = "Use at least 12 characters with an uppercase letter, a lowercase letter, and a number. We’ll email a verification link; verify your address before signing in.", FontSize = 12 },
+            _register, _backToSignIn
+        });
+        _registerCard.IsVisible = false;
         _choiceCard = Card("Are you joining an existing family?", new View[]
         {
             new Label { Text = "If someone invited you, use their code. Otherwise, set up a new family.", FontSize = 13 },
@@ -138,7 +160,7 @@ public sealed class OnboardingPage : ContentPage
             {
                 Padding = new Thickness(20, 24),
                 Spacing = 16,
-                Children = { heading, intro, _status, _signInCard, _choiceCard, _joinCard, _createCard, _subscriptionCard }
+                Children = { heading, intro, _status, _signInCard, _registerCard, _choiceCard, _joinCard, _createCard, _subscriptionCard }
             }
         };
         UpdatePlanSummary();
@@ -227,14 +249,82 @@ public sealed class OnboardingPage : ContentPage
         UpdateEnabledState();
     }
 
+    private void ShowRegistrationStep()
+    {
+        _signInCard!.IsVisible = false;
+        _registerCard!.IsVisible = true;
+        _choiceCard!.IsVisible = false;
+        _joinCard!.IsVisible = false;
+        _createCard!.IsVisible = false;
+        _subscriptionCard!.IsVisible = false;
+        _status.Text = "Create an account. We’ll email you a verification link.";
+        UpdateEnabledState();
+    }
+
+    private void ShowSignInStep()
+    {
+        _registerCard!.IsVisible = false;
+        _signInCard!.IsVisible = true;
+        _status.Text = "Sign in with your username or email and password.";
+        UpdateEnabledState();
+    }
+
+    private async Task RegisterAccountAsync()
+    {
+        if (_busy) return;
+        if (!string.Equals(_registerPassword.Text, _registerConfirmPassword.Text, StringComparison.Ordinal))
+        {
+            _status.Text = "The passwords do not match.";
+            return;
+        }
+
+        _diagnostics.RecordCheckpoint("AUTH native account registration started; personal data omitted");
+        SetBusy(true, "Creating your account…", _register);
+        try
+        {
+            var result = await _api.RegisterAccountAsync(
+                _registerUsername.Text ?? string.Empty,
+                _registerEmail.Text ?? string.Empty,
+                _registerPassword.Text ?? string.Empty,
+                _registerDisplayName.Text);
+            _username.Text = _registerUsername.Text;
+            _password.Text = string.Empty;
+            _oneTimeCode.Text = string.Empty;
+            _registerPassword.Text = string.Empty;
+            _registerConfirmPassword.Text = string.Empty;
+            ShowSignInStep();
+            _status.Text = result.Message;
+            _diagnostics.RecordCheckpoint("AUTH native account registration accepted; verification email requested");
+        }
+        catch (FamilyApiException ex)
+        {
+            _status.Text = ex.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _status.Text = "FamilyOS could not be reached. Check your connection and try again.";
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.RecordCheckpoint($"AUTH native account registration failed; exception={ex.GetType().Name}");
+            _status.Text = "Account registration could not be completed. Try again later.";
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
     private async Task SignInAsync()
     {
         if (_busy) return;
         _diagnostics.RecordCheckpoint("AUTH onboarding sign-in button tapped");
-        SetBusy(true, "Opening secure sign-in…", _signIn);
+        SetBusy(true, "Signing in securely…", _signIn);
         try
         {
-            await _auth.SignInAsync();
+            await _auth.SignInWithPasswordAsync(_username.Text ?? string.Empty, _password.Text ?? string.Empty, _oneTimeCode.Text);
+            _password.Text = string.Empty;
+            _oneTimeCode.Text = string.Empty;
             _signedIn = true;
             SessionAuthenticated?.Invoke(this, EventArgs.Empty);
             var account = await _meApi.GetAsync();
@@ -694,6 +784,17 @@ public sealed class OnboardingPage : ContentPage
     private void UpdateEnabledState()
     {
         _signIn.IsEnabled = !_busy && !_signedIn;
+        _showRegister.IsEnabled = !_busy && !_signedIn;
+        _register.IsEnabled = !_busy;
+        _backToSignIn.IsEnabled = !_busy;
+        _registerUsername.IsEnabled = !_busy;
+        _registerEmail.IsEnabled = !_busy;
+        _registerDisplayName.IsEnabled = !_busy;
+        _registerPassword.IsEnabled = !_busy;
+        _registerConfirmPassword.IsEnabled = !_busy;
+        _username.IsEnabled = !_busy && !_signedIn;
+        _password.IsEnabled = !_busy && !_signedIn;
+        _oneTimeCode.IsEnabled = !_busy && !_signedIn;
         _haveInvite.IsEnabled = !_busy && _signedIn;
         _createNew.IsEnabled = !_busy && _signedIn;
         _continueToSubscription.IsEnabled = !_busy && _signedIn;

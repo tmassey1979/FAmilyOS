@@ -4,6 +4,7 @@ namespace FamilyOS.Maui.Services;
 public interface IAuthSessionService
 {
     Task<string> SignInAsync(CancellationToken cancellationToken = default);
+    Task<string> SignInWithPasswordAsync(string username, string password, string? oneTimeCode = null, CancellationToken cancellationToken = default);
     Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken = default);
     Task InvalidateSessionAsync() => SignOutAsync();
     Task SignOutAsync();

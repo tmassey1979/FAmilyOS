@@ -101,7 +101,7 @@ apply_smtp() {
 }
 
 apply_auth_security_defaults() {
-  echo "entrypoint: waiting to apply optional MFA policy and disable password-grant flow..."
+  echo "entrypoint: waiting to apply optional MFA policy and native credential grant policy..."
   if ! wait_for_http; then
     echo "entrypoint: ERROR: Keycloak is not reachable; auth security defaults were not applied"
     return 1
@@ -121,13 +121,14 @@ apply_auth_security_defaults() {
         -s "otpPolicyPeriod=30" \
         -s "otpPolicyLookAheadWindow=1" \
         -s "otpPolicyCodeReusable=false" \
-        -s "verifyEmail=true" >/dev/null 2>&1 \
-      && clients=$("${KC_HOME}/bin/kcadm.sh" get clients -q "clientId=familyos-mobile" 2>/dev/null); then
+        -s "verifyEmail=true" \
+        -s "passwordPolicy=length(12) and upperCase(1) and lowerCase(1) and digits(1)" >/dev/null 2>&1 \
+      && clients=$("${KC_HOME}/bin/kcadm.sh" get clients -r "$REALM" -q "clientId=familyos-mobile" 2>/dev/null); then
       client_id=$(printf '%s' "$clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
       if [ -n "$client_id" ] \
-        && "${KC_HOME}/bin/kcadm.sh" update "clients/${client_id}" \
-          -s "directAccessGrantsEnabled=false" >/dev/null 2>&1; then
-        echo "entrypoint: optional TOTP policy applied; Direct Access Grants disabled for FamilyOS mobile client"
+        && "${KC_HOME}/bin/kcadm.sh" update "clients/${client_id}" -r "$REALM" \
+          -s "directAccessGrantsEnabled=true" >/dev/null 2>&1; then
+        echo "entrypoint: optional TOTP policy applied; native username/password grant enabled for FamilyOS mobile client"
         return 0
       fi
     fi
@@ -138,7 +139,42 @@ apply_auth_security_defaults() {
     fi
   done
 
-  echo "entrypoint: ERROR: unable to apply optional TOTP policy and disable Direct Access Grants after ${SMTP_ATTEMPTS} attempts"
+  echo "entrypoint: ERROR: unable to apply optional TOTP policy and enable native credential grant after ${SMTP_ATTEMPTS} attempts"
+  return 1
+}
+
+apply_registration_service_account() {
+  local registration_secret="${KEYCLOAK_REGISTRATION_CLIENT_SECRET:-}"
+  if [ -z "$registration_secret" ]; then
+    echo "entrypoint: KEYCLOAK_REGISTRATION_CLIENT_SECRET is unset; native account registration remains disabled"
+    return 0
+  fi
+
+  local attempt clients registration_client_id
+  for attempt in $(seq 1 "$SMTP_ATTEMPTS"); do
+    if clients=$("${KC_HOME}/bin/kcadm.sh" get clients -r "$REALM" -q "clientId=familyos-registration" 2>/dev/null); then
+      registration_client_id=$(printf '%s' "$clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
+      if [ -n "$registration_client_id" ] \
+        && "${KC_HOME}/bin/kcadm.sh" update "clients/${registration_client_id}" -r "$REALM" \
+          -s "secret=$registration_secret" \
+          -s "serviceAccountsEnabled=true" \
+          -s "enabled=true" >/dev/null 2>&1 \
+        && "${KC_HOME}/bin/kcadm.sh" add-roles -r "$REALM" \
+          --uusername "service-account-familyos-registration" \
+          --cclientid "realm-management" \
+          --rolename "manage-users" >/dev/null 2>&1; then
+        echo "entrypoint: least-privilege manage-users role assigned to FamilyOS registration service account"
+        return 0
+      fi
+    fi
+
+    echo "entrypoint: registration service account setup is not ready (attempt ${attempt}/${SMTP_ATTEMPTS}); will retry"
+    if [ "$attempt" -lt "$SMTP_ATTEMPTS" ]; then
+      sleep "$SMTP_RETRY_SECONDS"
+    fi
+  done
+
+  echo "entrypoint: ERROR: unable to configure FamilyOS registration service account"
   return 1
 }
 
@@ -164,6 +200,10 @@ if ! apply_auth_security_defaults; then
   kill -TERM "$KC_PID" 2>/dev/null || true
   wait "$KC_PID" || true
   exit 1
+fi
+
+if ! apply_registration_service_account; then
+  echo "entrypoint: WARNING: native account registration is unavailable until the registration service account is configured"
 fi
 
 wait "$KC_PID"

@@ -171,6 +171,8 @@ try
         .AddCheck<KeycloakSigningKeysHealthCheck>("keycloak-signing-keys");
 
     builder.Services.AddHttpClient("posthog");
+    // Server-only Keycloak service-account transport for native account registration.
+    builder.Services.AddHttpClient("keycloak-registration");
     builder.Services.AddSingleton<IPostHogErrorReporter, PostHogErrorReporter>();
 
     var app = builder.Build();

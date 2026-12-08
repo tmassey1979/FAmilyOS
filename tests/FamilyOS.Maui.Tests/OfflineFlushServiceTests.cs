@@ -270,6 +270,8 @@ public sealed class OfflineFlushServiceTests
         public string? AccessToken { get; init; }
         public Func<CancellationToken, Task<string?>>? OnGetAccessToken { get; set; }
         public Task<string> SignInAsync(CancellationToken cancellationToken = default) => Task.FromResult("unused");
+        public Task<string> SignInWithPasswordAsync(string username, string password, string? oneTimeCode = null, CancellationToken cancellationToken = default)
+            => Task.FromResult("unused");
         public Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken = default) =>
             OnGetAccessToken?.Invoke(cancellationToken) ?? Task.FromResult(AccessToken);
         public Task SignOutAsync() => Task.CompletedTask;

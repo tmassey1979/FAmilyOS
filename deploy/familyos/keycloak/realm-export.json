@@ -22,11 +22,22 @@
   "defaultSignatureAlgorithm": "RS256",
   "clients": [
     {
+      "clientId": "familyos-registration",
+      "name": "FamilyOS Account Registration Service",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false
+    },
+    {
       "clientId": "familyos-mobile",
       "name": "Family OS Mobile",
       "enabled": true,
       "publicClient": true,
-      "directAccessGrantsEnabled": false,
+      "directAccessGrantsEnabled": true,
       "standardFlowEnabled": true,
       "protocol": "openid-connect",
       "redirectUris": [
@@ -81,5 +92,6 @@
         "description": "Standard Family OS user"
       }
     ]
-  }
+  },
+  "passwordPolicy": "length(12) and upperCase(1) and lowerCase(1) and digits(1)"
 }

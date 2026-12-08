@@ -56,6 +56,20 @@ public sealed class OnboardingApiClient
         }
     }
 
+    public Task<RegisterAccountResponse> RegisterAccountAsync(
+        string username, string email, string password, string? displayName, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(new
+        {
+            username = username.Trim(),
+            email = email.Trim(),
+            password,
+            displayName = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim()
+        }, JsonOptions);
+        return SendAsync<RegisterAccountResponse>(HttpMethod.Post, "api/auth/register",
+            new StringContent(body, Encoding.UTF8, "application/json"), authenticated: false, ct);
+    }
+
     public async Task<FamilyDto> CreateFamilyAsync(
         string name, string? displayName, string? email, string timeZone, CancellationToken ct = default)
     {
@@ -199,6 +213,8 @@ public sealed class OnboardingApiClient
     private static string NormalizeCode(string code)
         => (code ?? string.Empty).Trim().ToUpperInvariant().Replace(" ", string.Empty);
 }
+
+public sealed record RegisterAccountResponse(string Message);
 
 public sealed record InvitePreviewDto(string Code, string FamilyName, string Role, DateTime ExpiresAtUtc, bool IsOpen);
 

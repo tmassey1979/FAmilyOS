@@ -12,10 +12,9 @@ public sealed class NullEmailSender : IEmailSender
 
     public Task SendAsync(EmailMessage message, CancellationToken ct = default)
     {
-        var to = string.Join(", ", message.To);
-        _logger.LogInformation(
-            "NullEmailSender: to={To} subject={Subject} htmlLen={HtmlLen}",
-            to, message.Subject, message.HtmlBody?.Length ?? 0);
-        return Task.CompletedTask;
+        _logger.LogWarning(
+            "Email delivery is disabled; message was not sent (subject={Subject}).",
+            message.Subject);
+        throw new InvalidOperationException("Email delivery is not configured.");
     }
 }

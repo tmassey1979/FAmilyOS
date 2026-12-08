@@ -376,13 +376,17 @@ public sealed partial class FamilyPage : ContentPage
         var roles = new[] { "Adult", "Teen", "Child" };
         var role = await DisplayActionSheet("Invite role", "Cancel", null, roles);
         if (role is null or "Cancel") return;
-        var email = await DisplayPromptAsync("Email hint (optional)", "Email");
+        var email = await DisplayPromptAsync("Send invitation email", "Recipient email address", keyboard: Keyboard.Email);
         if (email is null) return;
         try
         {
-            var invite = await _family.CreateInviteAsync(role, string.IsNullOrWhiteSpace(email) ? null : email.Trim());
+            if (string.IsNullOrWhiteSpace(email)) return;
+            var invite = await _family.CreateInviteAsync(role, email.Trim());
             var household = _familyDto?.Name ?? "our family";
-            await DisplayAlert("Invite created", $"Code {invite.Code} for {household}", "OK");
+            var delivery = invite.EmailSent
+                ? $"An invitation email was sent to {email.Trim()} with a link that opens FamilyOS."
+                : "The invite was created, but the email could not be sent. You can still share the invite code manually.";
+            await DisplayAlert("Invite created", $"{delivery}\n\nInvite code: {invite.Code}\nHousehold: {household}", "OK");
             await LoadInvitesAsync();
         }
         catch (Exception ex)

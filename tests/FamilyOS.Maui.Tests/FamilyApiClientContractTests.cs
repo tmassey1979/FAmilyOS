@@ -107,6 +107,9 @@ public sealed class FamilyApiClientContractTests
         public Task<string> SignInAsync(CancellationToken cancellationToken = default)
             => Task.FromResult("test-token");
 
+        public Task<string> SignInWithPasswordAsync(string username, string password, string? oneTimeCode = null, CancellationToken cancellationToken = default)
+            => Task.FromResult("test-token");
+
         public Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken = default)
             => Task.FromResult<string?>("test-token");
 

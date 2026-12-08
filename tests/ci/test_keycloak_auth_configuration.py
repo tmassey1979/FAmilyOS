@@ -25,7 +25,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
                 self.assertTrue(realm["verifyEmail"])
                 self.assertTrue(mobile["publicClient"])
                 self.assertTrue(mobile["standardFlowEnabled"])
-                self.assertFalse(mobile["directAccessGrantsEnabled"])
+                self.assertTrue(mobile["directAccessGrantsEnabled"])
                 self.assertEqual("S256", mobile["attributes"]["pkce.code.challenge.method"])
                 self.assertEqual("totp", realm["otpPolicyType"])
                 self.assertEqual("HmacSHA1", realm["otpPolicyAlgorithm"])
@@ -38,6 +38,60 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
                     if action.get("enabled") and action.get("defaultAction")
                 }
                 self.assertNotIn("CONFIGURE_TOTP", forced_actions)
+
+    def test_native_credential_sign_in_uses_public_client_and_secure_token_storage(self):
+        auth = (ROOT / "src/FamilyOS.Maui/Services/KeycloakAuthService.cs").read_text(encoding="utf-8")
+        onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
+        interface = (ROOT / "src/FamilyOS.Maui/Services/IAuthSessionService.cs").read_text(encoding="utf-8")
+        entrypoint = (ROOT / "docker/keycloak/entrypoint.sh").read_text(encoding="utf-8")
+
+        self.assertIn('["grant_type"] = "password"', auth)
+        self.assertIn('["client_id"] = ClientId', auth)
+        self.assertIn('form["totp"] = oneTimeCode.Trim()', auth)
+        self.assertIn("await SaveTokensAsync(tokens, fallbackRefreshToken: null);", auth)
+        self.assertIn("SignInWithPasswordAsync", interface)
+        self.assertIn('directAccessGrantsEnabled=true', entrypoint)
+        self.assertNotIn('directAccessGrantsEnabled=false', entrypoint)
+        self.assertIn('Placeholder = "Username or email"', onboarding)
+        self.assertIn('Placeholder = "Password", IsPassword = true', onboarding)
+        self.assertIn('Placeholder = "Authenticator code (if enabled)"', onboarding)
+        self.assertIn("await _auth.SignInWithPasswordAsync", onboarding)
+        self.assertNotIn('RecordCheckpoint($"AUTH native credential sign-in started; username={username}', auth)
+
+    def test_native_registration_uses_server_service_account_and_email_verification(self):
+        controller = (ROOT / "src/FamilyOS.Api/Controllers/AuthController.cs").read_text(encoding="utf-8")
+        onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
+        api_client = (ROOT / "src/FamilyOS.Maui/Services/OnboardingApiClient.cs").read_text(encoding="utf-8")
+        entrypoint = (ROOT / "docker/keycloak/entrypoint.sh").read_text(encoding="utf-8")
+        compose = (ROOT / "deploy/familyos/docker-compose.yml").read_text(encoding="utf-8")
+
+        self.assertIn('[HttpPost("register")]', controller)
+        self.assertIn('[AllowAnonymous]', controller)
+        self.assertIn('[EnableRateLimiting("account-registration")]', controller)
+        self.assertIn('["grant_type"] = "client_credentials"', controller)
+        self.assertIn('requiredActions = new[] { "VERIFY_EMAIL" }', controller)
+        self.assertIn('new[] { "VERIFY_EMAIL" }', controller)
+        self.assertIn("Keycloak:RegistrationClientSecret", controller)
+        self.assertIn("manage-users", entrypoint)
+        self.assertIn("passwordPolicy=length(12) and upperCase(1) and lowerCase(1) and digits(1)", entrypoint)
+        self.assertIn("KEYCLOAK_REGISTRATION_CLIENT_SECRET", entrypoint)
+        self.assertIn("Keycloak__RegistrationClientSecret", compose)
+        self.assertIn("familyos-registration", compose)
+        for realm_path in (
+            ROOT / "docker/keycloak/realm-export.json",
+            ROOT / "deploy/familyos/keycloak/realm-export.json",
+        ):
+            realm = json.loads(realm_path.read_text(encoding="utf-8"))
+            registration_client = next(client for client in realm["clients"] if client["clientId"] == "familyos-registration")
+            self.assertTrue(registration_client["serviceAccountsEnabled"])
+            self.assertFalse(registration_client["publicClient"])
+            self.assertNotIn("secret", registration_client)
+            self.assertIn("upperCase(1)", realm["passwordPolicy"])
+            self.assertTrue(realm["bruteForceProtected"])
+        self.assertIn("RegisterAccountAsync", api_client)
+        self.assertIn("Create a new account", onboarding)
+        self.assertIn("RegisterAccountAsync(", onboarding)
+        self.assertIn("verify your address before signing in", onboarding)
 
     def test_release_build_uses_server_verified_play_checkout_and_cannot_activate_demo(self):
         program = (ROOT / "src/FamilyOS.Maui/MauiProgram.cs").read_text(encoding="utf-8")
@@ -236,7 +290,11 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("grep -Fq \"$SMTP_HOST\"", script)
         self.assertIn("FATAL: refusing to run Keycloak", script)
         self.assertIn("apply_auth_security_defaults", script)
-        self.assertIn("directAccessGrantsEnabled=false", script)
+        self.assertIn("directAccessGrantsEnabled=true", script)
+        self.assertNotIn("directAccessGrantsEnabled=false", script)
+        self.assertIn("passwordPolicy=length(12) and upperCase(1) and lowerCase(1) and digits(1)", script)
+        self.assertIn("apply_registration_service_account", script)
+        self.assertIn("manage-users", script)
         self.assertIn("otpPolicyType=totp", script)
         self.assertIn("verifyEmail=true", script)
 

@@ -88,6 +88,7 @@ services:
       JAVA_OPTS_APPEND: "-Xms64m -Xmx384m"
       KEYCLOAK_APPLY_SMTP: ${KEYCLOAK_APPLY_SMTP:-true}
       KEYCLOAK_REALM: familyos
+      KEYCLOAK_REGISTRATION_CLIENT_SECRET: ${KEYCLOAK_REGISTRATION_CLIENT_SECRET:-}
       EMAIL_RESEND_API_KEY: ${EMAIL_RESEND_API_KEY:-}
       EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-noreply@familyos.app}
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-FamilyOS}
@@ -129,6 +130,9 @@ services:
       Keycloak__Authority: "https://auth.${DOMAIN}/realms/familyos"
       Keycloak__MetadataAddress: "https://auth.${DOMAIN}/realms/familyos/.well-known/openid-configuration"
       Keycloak__Audience: familyos-mobile
+      Keycloak__Realm: familyos
+      Keycloak__RegistrationClientId: familyos-registration
+      Keycloak__RegistrationClientSecret: ${KEYCLOAK_REGISTRATION_CLIENT_SECRET:-}
       Seed__Enabled: ${SEED_ENABLED:-false}
       Database__MigrateOnStartup: ${DATABASE_MIGRATE_ON_STARTUP:-true}
       Auth__UseDevBypass: ${AUTH_USE_DEV_BYPASS:-false}

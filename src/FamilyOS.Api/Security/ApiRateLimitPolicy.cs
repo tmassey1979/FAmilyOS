@@ -20,6 +20,20 @@ public static class ApiRateLimitPolicy
     {
         ArgumentNullException.ThrowIfNull(options);
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.AddPolicy("account-registration", context =>
+        {
+            var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            return RateLimitPartition.GetFixedWindowLimiter($"account-registration:{ip}", _ =>
+                new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 5,
+                    Window = TimeSpan.FromHours(1),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                });
+        });
+
         options.AddPolicy("client-logs", context =>
         {
             var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";

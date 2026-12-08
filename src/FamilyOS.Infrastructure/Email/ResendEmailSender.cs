@@ -34,8 +34,8 @@ public sealed class ResendEmailSender : IEmailSender
 
         if (string.IsNullOrWhiteSpace(_options.Resend.ApiKey))
         {
-            _logger.LogWarning("Resend: ApiKey missing — email not sent (to={To})", string.Join(",", message.To));
-            return;
+            _logger.LogWarning("Resend API key is missing; email delivery is unavailable.");
+            throw new InvalidOperationException("Resend email delivery is not configured.");
         }
 
         var from = $"{_options.FromName} <{_options.FromAddress}>";
