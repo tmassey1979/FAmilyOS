@@ -36,6 +36,14 @@ client_id=familyos-mobile
 grant_type=password (native credential sign-in; no client secret is embedded in the app)
 ```
 
+## Native account registration
+
+The mobile app submits registration to the FamilyOS API. The API provisions users through a dedicated Keycloak service account; the mobile app never receives Keycloak admin credentials.
+
+For production, set `KEYCLOAK_REGISTRATION_CLIENT_SECRET` to a long random secret in the Portainer stack environment. The Keycloak startup script applies it to the `familyos-registration` confidential service client and grants only the `realm-management/manage-users` role to its service account. The API receives the same secret through its private container environment. If it is unset, sign-in remains available but account registration fails closed with HTTP 503.
+
+New accounts receive a Keycloak `VERIFY_EMAIL` action email and cannot sign in until the email address is verified. Keycloak enforces a 12-character minimum with uppercase, lowercase, and numeric characters, and realm brute-force protection remains enabled.
+
 ## Fingerprint MFA (WebAuthn)
 
 Keycloak uses **WebAuthn** for platform biometrics (Touch ID, Android fingerprint, Windows Hello).
