@@ -38,6 +38,23 @@ FamilyOS is one coherent product with three intentionally different experiences.
 - Show youth member summaries only to authorized adults; do not silently impersonate a child or teen or present their private dashboard as the guardian's own view.
 - Keep adult screens consistent with the shared FamilyOS design system: semantic theme tokens, shared components, clear hierarchy, accessible controls and light/dark theme support.
 
+## Ownership and workflow semantics
+
+Tasks and requests must communicate ownership explicitly rather than relying on one ambiguous "Assigned" label.
+
+- **Created by** identifies the member who initiated the item.
+- **Assigned to** identifies the member responsible for completing a task.
+- **Requested by** identifies the requester.
+- **Sent to** identifies the intended recipient when a request is addressed to a member.
+- **Reviewing / Assigned reviewer** identifies the adult or guardian responsible for approval.
+- **Completed by** identifies the member who completed the work and belongs in history/audit details.
+
+Active task views are separated into assigned-to-me, created-by-me, and (for authorized adults) household work. Completed, cancelled, skipped, and declined tasks leave active lists and remain available in History.
+
+Active request views show outgoing requests separately from incoming requests and adult family review. Completed, denied, and withdrawn requests leave active lists and remain available in History. A household-wide approval queue is not a substitute for a personal incoming inbox; direct recipient support must be represented in the domain and authorized by the API before a UI presents a request as addressed to a member.
+
+Child, Teen, and Adult screens use age-appropriate labels for these same underlying ownership facts. UI filtering is for clarity only; the API remains the security and authorization boundary.
+
 ## Shared requirements
 
 - Use the shared `Fo*` controls and semantic theme resources. Do not introduce hard-coded colors in page code.
