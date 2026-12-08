@@ -217,14 +217,14 @@ public class FamilyController : ControllerBase
     public async Task<ActionResult<DateOfBirthResponse>> GetDateOfBirth(Guid id, CancellationToken ct)
     {
         var dateOfBirth = await _mediator.Send(new GetMemberDateOfBirthQuery(id), ct);
-        return Ok(new DateOfBirthResponse(dateOfBirth));
+        return Ok(new DateOfBirthResponse(dateOfBirth.DateOfBirth, dateOfBirth.ShareBirthday));
     }
 
     [HttpPut("members/{id:guid}/date-of-birth")]
     [Authorize(Policy = FamilyAuthPolicies.AdultOrOwner)]
     public async Task<IActionResult> UpdateDateOfBirth(Guid id, [FromBody] DateOfBirthBody body, CancellationToken ct)
     {
-        await _mediator.Send(new UpdateMemberDateOfBirthCommand(id, body.DateOfBirth), ct);
+        await _mediator.Send(new UpdateMemberDateOfBirthCommand(id, body.DateOfBirth, body.ShareBirthday), ct);
         return NoContent();
     }
 
@@ -258,7 +258,7 @@ public class FamilyController : ControllerBase
 
     public record DisplayNameBody(string DisplayName);
 
-    public record DateOfBirthBody(DateOnly? DateOfBirth);
+    public record DateOfBirthBody(DateOnly? DateOfBirth, bool? ShareBirthday = null);
 
-    public record DateOfBirthResponse(DateOnly? DateOfBirth);
+    public record DateOfBirthResponse(DateOnly? DateOfBirth, bool ShareBirthday);
 }

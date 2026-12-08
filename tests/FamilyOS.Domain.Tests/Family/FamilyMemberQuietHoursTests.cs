@@ -69,6 +69,19 @@ public class FamilyMemberQuietHoursTests
     }
 
     [Fact]
+    public void Adult_birthday_sharing_is_opt_in()
+    {
+        var member = Member(FamilyRole.Adult);
+        member.SetDateOfBirth(new DateOnly(1980, 4, 12));
+
+        member.ShareBirthday.Should().BeFalse();
+
+        member.SetBirthdaySharing(true);
+
+        member.ShareBirthday.Should().BeTrue();
+    }
+
+    [Fact]
     public void SetDateOfBirth_can_clear_an_optional_adult_birth_date()
     {
         var member = Member(FamilyRole.Adult);

@@ -23,9 +23,11 @@ public record SetMyAvatarCommand(string AvatarUrl) : IRequest<ProfileDto>;
 
 public record ClearMyAvatarCommand() : IRequest<ProfileDto>;
 
-public record UpdateMemberDateOfBirthCommand(Guid MemberId, DateOnly? DateOfBirth) : IRequest<bool>;
+public record UpdateMemberDateOfBirthCommand(Guid MemberId, DateOnly? DateOfBirth, bool? ShareBirthday = null) : IRequest<bool>;
 
-public record GetMemberDateOfBirthQuery(Guid MemberId) : IRequest<DateOnly?>;
+public record MemberDateOfBirthDto(DateOnly? DateOfBirth, bool ShareBirthday);
+
+public record GetMemberDateOfBirthQuery(Guid MemberId) : IRequest<MemberDateOfBirthDto>;
 
 /// <summary>Owner (or self) can update another member's display name.</summary>
 public record UpdateMemberDisplayNameCommand(Guid MemberId, string DisplayName) : IRequest<MemberDto>;
@@ -37,7 +39,7 @@ public class ProfileCommandHandlers :
     IRequestHandler<ClearMyAvatarCommand, ProfileDto>,
     IRequestHandler<UpdateMemberDisplayNameCommand, MemberDto>,
     IRequestHandler<UpdateMemberDateOfBirthCommand, bool>,
-    IRequestHandler<GetMemberDateOfBirthQuery, DateOnly?>
+    IRequestHandler<GetMemberDateOfBirthQuery, MemberDateOfBirthDto>
 {
     private readonly IFamilyOsDbContext _db;
     private readonly ICurrentUserService _current;
@@ -94,7 +96,7 @@ public class ProfileCommandHandlers :
         return new MemberDto(member.Id, member.UserId, member.DisplayName, member.Role, member.IsActive, member.AvatarUrl);
     }
 
-    public async Task<DateOnly?> Handle(GetMemberDateOfBirthQuery query, CancellationToken ct)
+    public async Task<MemberDateOfBirthDto> Handle(GetMemberDateOfBirthQuery query, CancellationToken ct)
     {
         var (familyId, actorMemberId, actorRole) = await _current.RequireFamilyAsync(ct);
         if (actorRole is not (FamilyRole.Owner or FamilyRole.Adult))
@@ -106,7 +108,7 @@ public class ProfileCommandHandlers :
         if (actorRole == FamilyRole.Adult && member.Id != actorMemberId
             && member.Role is not (FamilyRole.Child or FamilyRole.Teen))
             throw new ForbiddenException("Adults can view their own birth date and dependent Child/Teen birth dates only.");
-        return member.DateOfBirth;
+        return new MemberDateOfBirthDto(member.DateOfBirth, member.ShareBirthday);
     }
 
     public async Task<bool> Handle(UpdateMemberDateOfBirthCommand cmd, CancellationToken ct)
@@ -122,6 +124,20 @@ public class ProfileCommandHandlers :
         if (actorRole == FamilyRole.Adult && member.Id != actorMemberId
             && member.Role is not (FamilyRole.Child or FamilyRole.Teen))
             throw new ForbiddenException("Adults can update their own birth date and dependent Child/Teen birth dates only.");
+
+        if (cmd.ShareBirthday.HasValue)
+        {
+            if (member.Role is FamilyRole.Owner or FamilyRole.Adult)
+            {
+                if (member.Id != actorMemberId)
+                    throw new ForbiddenException("Adults control whether their own birthday is shared.");
+                member.SetBirthdaySharing(cmd.ShareBirthday.Value);
+            }
+            else if (!cmd.ShareBirthday.Value)
+            {
+                throw new DomainException("Child and Teen birthdays are shared with the family calendar.");
+            }
+        }
 
         if (cmd.DateOfBirth is null && (member.Role is FamilyRole.Child or FamilyRole.Teen))
             throw new DomainException("A Child or Teen must have a date of birth.");

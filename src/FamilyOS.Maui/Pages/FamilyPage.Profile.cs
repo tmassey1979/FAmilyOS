@@ -78,7 +78,7 @@ public sealed partial class FamilyPage
         {
             var editBirthDate = new Button { Text = "Edit birth date", FontSize = 12 };
             editBirthDate.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
-            editBirthDate.Clicked += async (_, _) => await EditMemberDateOfBirthAsync(member);
+            editBirthDate.Clicked += async (_, _) => await EditMemberDateOfBirthAsync(member, isSelf: true);
             profileActions.Children.Add(editBirthDate);
         }
         profileActions.Children.Add(changePhoto);
@@ -93,7 +93,7 @@ public sealed partial class FamilyPage
         return profileActions;
     }
 
-    private async Task EditMemberDateOfBirthAsync(FamilyMemberDto member)
+    private async Task EditMemberDateOfBirthAsync(FamilyMemberDto member, bool isSelf = false)
     {
         try
         {
@@ -132,7 +132,18 @@ public sealed partial class FamilyPage
                 return;
             }
 
-            await _family.UpdateMemberDateOfBirthAsync(member.Id, dateOfBirth);
+            bool? shareBirthday = null;
+            if (isSelf && (string.Equals(member.Role, "Adult", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(member.Role, "Owner", StringComparison.OrdinalIgnoreCase)) && dateOfBirth.HasValue)
+            {
+                shareBirthday = await DisplayAlert(
+                    "Share your birthday?",
+                    "Add an all-day birthday to the family calendar? Your full birth date stays private.",
+                    "Share birthday",
+                    "Keep private");
+            }
+
+            await _family.UpdateMemberDateOfBirthAsync(member.Id, dateOfBirth, shareBirthday);
             await DisplayAlert("Birth date saved", "The private birth date was updated.", "OK");
         }
         catch (Exception ex)

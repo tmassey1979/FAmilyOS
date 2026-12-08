@@ -16,6 +16,9 @@ public class FamilyMember : Entity
     /// </summary>
     public DateOnly? DateOfBirth { get; private set; }
 
+    /// <summary>Adults opt in before their birthday is shown on the family calendar.</summary>
+    public bool ShareBirthday { get; private set; }
+
     /// <summary>Relative or absolute URL for the member's profile photo (e.g. /avatars/{file}).</summary>
     public string? AvatarUrl { get; private set; }
 
@@ -60,6 +63,13 @@ public class FamilyMember : Entity
     {
         if (DateOfBirth == dateOfBirth) return;
         DateOfBirth = dateOfBirth;
+        MarkUpdated();
+    }
+
+    public void SetBirthdaySharing(bool shareBirthday)
+    {
+        if (ShareBirthday == shareBirthday) return;
+        ShareBirthday = shareBirthday;
         MarkUpdated();
     }
 

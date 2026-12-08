@@ -17,6 +17,8 @@ public static class BirthdayCalendarEventSynchronizer
         Guid MemberId,
         string DisplayName,
         DateOnly DateOfBirth,
+        FamilyRole Role,
+        bool ShareBirthday,
         string? TimeZone);
 
     public static async Task SyncAsync(
@@ -34,6 +36,8 @@ public static class BirthdayCalendarEventSynchronizer
                 member.Id,
                 member.DisplayName,
                 member.DateOfBirth!.Value,
+                member.Role,
+                member.ShareBirthday,
                 family.TimeZone))
             .ToListAsync(cancellationToken);
 
@@ -50,6 +54,8 @@ public static class BirthdayCalendarEventSynchronizer
             var localNow = TimeZoneInfo.ConvertTime(now, timeZone);
             var localDate = DateOnly.FromDateTime(localNow.DateTime);
             if (member.DateOfBirth > localDate)
+                continue;
+            if ((member.Role is FamilyRole.Owner or FamilyRole.Adult) && !member.ShareBirthday)
                 continue;
 
             var eventDate = BirthdayDatePolicy.GetObservedBirthday(member.DateOfBirth, localDate.Year);
