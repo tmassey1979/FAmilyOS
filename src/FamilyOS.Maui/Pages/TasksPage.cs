@@ -22,8 +22,12 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     private readonly Button _refresh;
     private readonly Button _create;
     private readonly Button _scope;
+    private readonly Button _createdByMe;
+    private readonly Button _history;
     private readonly Label _heading;
     private bool _showFamilyTasks;
+    private bool _showCreatedByMe;
+    private bool _showHistory;
     private bool _loading;
     private string? _lastErrorDetails;
     private readonly Button _copyErrorButton = new() { Text = "Copy error details", IsVisible = false, FontSize = 12, HeightRequest = 36 };
@@ -85,9 +89,32 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         _scope.IsVisible = false;
         _scope.Clicked += async (_, _) =>
         {
-            _showFamilyTasks = !_showFamilyTasks;
-            _scope.Text = _showFamilyTasks ? "Mine" : "Family";
-            _heading.Text = _showFamilyTasks ? "Household tasks" : "My tasks";
+            _showFamilyTasks = true;
+            _showCreatedByMe = false;
+            _showHistory = false;
+            UpdateTaskViews();
+            await LoadAsync();
+        };
+
+        _createdByMe = new Button { Text = "Created by me", FontSize = 13, HeightRequest = 36, Padding = new Thickness(12, 0) };
+        _createdByMe.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+        _createdByMe.Clicked += async (_, _) =>
+        {
+            _showFamilyTasks = false;
+            _showCreatedByMe = true;
+            _showHistory = false;
+            UpdateTaskViews();
+            await LoadAsync();
+        };
+
+        _history = new Button { Text = "History", FontSize = 13, HeightRequest = 36, Padding = new Thickness(12, 0) };
+        _history.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+        _history.Clicked += async (_, _) =>
+        {
+            _showFamilyTasks = false;
+            _showCreatedByMe = false;
+            _showHistory = true;
+            UpdateTaskViews();
             await LoadAsync();
         };
 
@@ -114,7 +141,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             Direction = FlexDirection.Row,
             Wrap = FlexWrap.Wrap,
             AlignItems = FlexAlignItems.Center,
-            Children = { _scope, _create, _refresh }
+            Children = { _scope, _createdByMe, _history, _create, _refresh }
         };
         titleRow.Children.Add(actions);
 
@@ -198,15 +225,34 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             _isYouthMember = YouthRolePolicy.IsYouthRole(currentRole);
             var canManageHouseholdTasks = YouthRolePolicy.CanManageHouseholdTasks(currentRole);
             _scope.IsVisible = canManageHouseholdTasks;
+            _createdByMe.IsVisible = true;
+            _history.IsVisible = true;
             _create.IsVisible = canManageHouseholdTasks;
             _routinesSection.IsVisible = canManageHouseholdTasks;
             if (!canManageHouseholdTasks) _showFamilyTasks = false;
+            UpdateTaskViews();
 
-            // The core task list must not disappear just because the optional
-            // recurring-routines endpoint is temporarily unavailable.
+            // Each view has a precise ownership meaning: assigned to me,
+            // created by me, household-wide (adult only), or completed history.
             var tasks = _showFamilyTasks
                 ? await _tasks.GetFamilyTasksAsync()
-                : await _tasks.GetMyTasksAsync();
+                : _showCreatedByMe
+                    ? await _tasks.GetCreatedByMeTasksAsync()
+                    : _showHistory
+                        ? await GetHistoryTasksAsync()
+                        : await _tasks.GetMyTasksAsync();
+
+            tasks = tasks
+                .Where(task => _showHistory ? IsHistoryStatus(task.Status) : !IsHistoryStatus(task.Status))
+                .GroupBy(task => task.Id)
+                .Select(group => group.OrderByDescending(task => task.CreatedAtUtc).First())
+                .ToList();
+
+            _heading.Text = _showFamilyTasks ? "Household tasks"
+                : _showCreatedByMe ? "Created by me"
+                : _showHistory ? "Task history"
+                : _isYouthMember ? (string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "My chores" : "My responsibilities")
+                : "Assigned to me";
 
             List<RecurrenceDto> recurrences = new();
             string? recurrenceLoadError = null;
@@ -232,8 +278,14 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
                 AddEmptyCard(_recurrences, "No recurring routines", "Add a daily, weekly, or monthly household routine.");
             if (tasks.Count == 0)
             {
-                AddEmptyCard(_items, _showFamilyTasks ? "No household tasks" : "No assigned tasks",
-                    _showFamilyTasks ? "Create a task and assign it to a household member." : "Tasks assigned to you will appear here.");
+                var emptyTitle = _showHistory ? "No completed task history"
+                    : _showCreatedByMe ? "You haven't created any tasks"
+                    : _showFamilyTasks ? "No household tasks" : "Nothing assigned to you";
+                var emptyBody = _showHistory ? "Completed, cancelled, declined and skipped tasks will be kept here."
+                    : _showCreatedByMe ? "Tasks you create for other people will appear here."
+                    : _showFamilyTasks ? "Create a task and assign it to a household member."
+                    : "Tasks assigned to you will appear here.";
+                AddEmptyCard(_items, emptyTitle, emptyBody);
                 _status.Text = "You're all caught up.";
             }
             else
@@ -284,6 +336,36 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             _refresh.IsEnabled = true;
             _create.IsEnabled = true;
         }
+    }
+
+    private async Task<List<FamilyTaskDto>> GetHistoryTasksAsync()
+    {
+        var assigned = await _tasks.GetMyTasksAsync();
+        var created = await _tasks.GetCreatedByMeTasksAsync();
+        return assigned.Concat(created)
+            .Where(task => IsHistoryStatus(task.Status))
+            .GroupBy(task => task.Id)
+            .Select(group => group.First())
+            .OrderByDescending(task => task.CreatedAtUtc)
+            .ToList();
+    }
+
+    private static bool IsHistoryStatus(string? status) =>
+        NormalizeTaskStatus(status) is "Completed" or "Cancelled" or "Skipped" or "Declined";
+
+    private void UpdateTaskViews()
+    {
+        _scope.Text = "Household";
+        _scope.SetDynamicResource(VisualElement.StyleProperty,
+            _showFamilyTasks ? "FoPrimaryButtonStyle" : "FoGhostButtonStyle");
+        _createdByMe.SetDynamicResource(VisualElement.StyleProperty,
+            _showCreatedByMe ? "FoPrimaryButtonStyle" : "FoGhostButtonStyle");
+        _history.SetDynamicResource(VisualElement.StyleProperty,
+            _showHistory ? "FoPrimaryButtonStyle" : "FoGhostButtonStyle");
+        _heading.Text = _showFamilyTasks ? "Household tasks"
+            : _showCreatedByMe ? "Created by me"
+            : _showHistory ? "Task history"
+            : _isYouthMember ? "My responsibilities" : "Assigned to me";
     }
 
     private void AddEmptyCard(VerticalStackLayout host, string title, string body)
@@ -353,6 +435,18 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             content.Children.Add(description);
         }
 
+        var ownershipParts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(task.CreatedByName))
+            ownershipParts.Add($"Created by {task.CreatedByName}");
+        if (!string.IsNullOrWhiteSpace(task.AssignedToName))
+            ownershipParts.Add($"Assigned to {task.AssignedToName}");
+        if (ownershipParts.Count > 0)
+        {
+            var ownership = new Label { Text = string.Join(" · ", ownershipParts), FontSize = 12 };
+            ownership.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+            content.Children.Add(ownership);
+        }
+
         if (task.DueDate is { } due)
         {
             var dueLabel = new Label
@@ -367,7 +461,17 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
         foreach (var (action, label, primary) in ActionsFor(task.Status).Take(2))
             actions.Children.Add(MakeActionButton(task, action, label, primary));
-        actions.Children.Add(MakeMoreButton(task));
+        if (_showHistory)
+        {
+            var historyButton = new Button { Text = "View activity", FontSize = 13, HeightRequest = 44 };
+            historyButton.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+            historyButton.Clicked += async (_, _) => await ShowHistoryAsync(task.Id, task.Title);
+            actions.Children.Add(historyButton);
+        }
+        else
+        {
+            actions.Children.Add(MakeMoreButton(task));
+        }
         content.Children.Add(actions);
 
         var card = Ui.ListCard(content, isInProgress ? "info" : "muted", accent: isInProgress);
