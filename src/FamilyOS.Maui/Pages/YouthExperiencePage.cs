@@ -129,8 +129,7 @@ public sealed class YouthExperiencePage : ContentPage
         if (personalEnvelopes.Count == 0)
             _content.Children.Add(EmptyCard("Your personal money space is ready for your family to set up."));
         else
-            foreach (var envelope in personalEnvelopes.Take(3))
-                _content.Children.Add(InfoCard("🪙", envelope.Name, FormatMoney(envelope.BalanceMinor / 100m, envelope.Currency), "Your family keeps your balance safe."));
+            AddEnvelopePreview(personalEnvelopes.Take(3).ToList(), "🪙");
         _content.Children.Add(Section("MEALS I WANT"));
         AddMealPreview(results.Meals);
         _content.Children.Add(Section("MY REQUESTS"));
@@ -178,8 +177,7 @@ public sealed class YouthExperiencePage : ContentPage
         if (personalEnvelopes.Count == 0)
             _content.Children.Add(EmptyCard("No personal envelopes are available yet. Ask a family adult to help set up your budget."));
         else
-            foreach (var envelope in personalEnvelopes.Take(5))
-                _content.Children.Add(InfoCard("▣", envelope.Name, FormatMoney(envelope.BalanceMinor / 100m, envelope.Currency), envelope.Category ?? "Personal envelope"));
+            AddEnvelopePreview(personalEnvelopes.Take(5).ToList(), "▣");
         _content.Children.Add(Section("MEAL PLANNING"));
         AddMealPreview(results.Meals);
         _content.Children.Add(Section("REQUEST ACTIVITY"));
@@ -315,6 +313,52 @@ public sealed class YouthExperiencePage : ContentPage
             _content.Children.Add(card);
         }
         AddSecondaryButton("See all responsibilities", async () => await Shell.Current.GoToAsync(nameof(TasksPage)));
+    }
+
+    private void AddEnvelopePreview(IReadOnlyList<BudgetEnvelopeDto> envelopes, string glyph)
+    {
+        foreach (var envelope in envelopes)
+        {
+            var card = new VerticalStackLayout { Spacing = 8 };
+            card.Children.Add(InfoCard(glyph, envelope.Name,
+                FormatMoney(envelope.BalanceMinor / 100m, envelope.Currency),
+                envelope.Category ?? "Personal savings"));
+            var activity = new Button
+            {
+                Text = "View money activity",
+                FontSize = 12,
+                HorizontalOptions = LayoutOptions.Start,
+                Padding = new Thickness(12, 6)
+            };
+            activity.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+            activity.Clicked += async (_, _) =>
+            {
+                activity.IsEnabled = false;
+                try
+                {
+                    var entries = await _financeApi.GetLedgerAsync(envelope.Id, take: 12);
+                    var summary = entries.Count == 0
+                        ? "No money activity yet."
+                        : string.Join("\\n", entries.Select(entry =>
+                            $"{entry.OccurredAtUtc.ToLocalTime():MMM d} · {entry.Kind} · {FormatMoney(entry.AmountMinor / 100m, envelope.Currency)}{(string.IsNullOrWhiteSpace(entry.Memo) ? "" : $" · {entry.Memo}")}"));
+                    await DisplayAlertAsync($"{envelope.Name} activity", summary, "Close");
+                }
+                catch (FamilyApiException ex)
+                {
+                    await DisplayAlertAsync("Activity unavailable", ex.Message, "OK");
+                }
+                catch
+                {
+                    await DisplayAlertAsync("Activity unavailable", "Try again when your connection is available.", "OK");
+                }
+                finally
+                {
+                    activity.IsEnabled = true;
+                }
+            };
+            card.Children.Add(activity);
+            _content.Children.Add(card);
+        }
     }
 
     private void AddMealPreview(IReadOnlyList<MealNominationDto> nominations)
