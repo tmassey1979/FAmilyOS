@@ -132,6 +132,7 @@ public class RequestCommandHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         var request = await GetRequest(cmd.RequestId, ct);
+        await EnsureToddlerRequestIsPresetAsync(request.Type, request.Title, request.GetAnswers(), ct);
         var historyBefore = request.History.Count;
         request.Submit(_current.MemberId!.Value);
         TrackNewRequestHistory(request, historyBefore);
