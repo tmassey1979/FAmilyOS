@@ -548,20 +548,82 @@ public sealed class YouthExperiencePage : ContentPage
 
     private static View CreateChildMascot()
     {
-        // A single, recognizable dragon character anchors the Child experience.
-        // Keep the illustration compact so the greeting remains readable on narrow phones.
-        var dragon = new Label
+        // A rounded, layered baby-dragon illustration keeps the Child space warm and playful.
+        // Build it from theme-aware MAUI shapes so it stays crisp at every display scale.
+        Border Part(double width, double height, double radius, string colorKey, double rotation = 0)
         {
-            Text = "🐉",
-            FontSize = 64,
-            WidthRequest = 76,
-            HeightRequest = 76,
-            HorizontalTextAlignment = TextAlignment.Center,
-            VerticalTextAlignment = TextAlignment.Center,
-            VerticalOptions = LayoutOptions.Center
+            var part = new Border
+            {
+                WidthRequest = width,
+                HeightRequest = height,
+                Rotation = rotation,
+                StrokeThickness = 0,
+                StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(radius) },
+                HorizontalOptions = LayoutOptions.Center,
+                VerticalOptions = LayoutOptions.Center
+            };
+            part.SetDynamicResource(VisualElement.BackgroundColorProperty, colorKey);
+            return part;
+        }
+
+        var art = new Grid { WidthRequest = 92, HeightRequest = 92, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+        var leftWing = Part(28, 36, 15, "AccentSkySoft", -28);
+        leftWing.HorizontalOptions = LayoutOptions.Start;
+        leftWing.Margin = new Thickness(2, 28, 0, 0);
+        var rightWing = Part(28, 36, 15, "AccentSkySoft", 28);
+        rightWing.HorizontalOptions = LayoutOptions.End;
+        rightWing.Margin = new Thickness(0, 28, 2, 0);
+        var tail = Part(27, 14, 7, "AccentSecondary", 24);
+        tail.HorizontalOptions = LayoutOptions.Start;
+        tail.VerticalOptions = LayoutOptions.End;
+        tail.Margin = new Thickness(7, 0, 0, 17);
+        var body = Part(42, 43, 21, "AccentSecondary");
+        body.VerticalOptions = LayoutOptions.End;
+        body.Margin = new Thickness(0, 0, 0, 3);
+        var belly = Part(24, 29, 12, "AccentSunshineSoft");
+        belly.VerticalOptions = LayoutOptions.End;
+        belly.Margin = new Thickness(0, 0, 0, 8);
+        var leftHorn = Part(10, 17, 5, "HeroAccent", -18);
+        leftHorn.HorizontalOptions = LayoutOptions.Start;
+        leftHorn.VerticalOptions = LayoutOptions.Start;
+        leftHorn.Margin = new Thickness(18, 3, 0, 0);
+        var rightHorn = Part(10, 17, 5, "HeroAccent", 18);
+        rightHorn.HorizontalOptions = LayoutOptions.End;
+        rightHorn.VerticalOptions = LayoutOptions.Start;
+        rightHorn.Margin = new Thickness(0, 3, 18, 0);
+
+        var face = new Grid
+        {
+            Padding = new Thickness(10, 13, 10, 1),
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+            RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) },
+            ColumnSpacing = 9,
+            RowSpacing = 0
         };
-        SemanticProperties.SetDescription(dragon, "A friendly green dragon, the Child space helper.");
-        return dragon;
+        var leftEye = Part(16, 20, 8, "BgSurface");
+        leftEye.Content = Part(7, 11, 4, "TextPrimary");
+        var rightEye = Part(16, 20, 8, "BgSurface");
+        rightEye.Content = Part(7, 11, 4, "TextPrimary");
+        face.Add(leftEye, 0, 0);
+        face.Add(rightEye, 1, 0);
+        var smile = new Label { Text = "⌣", FontSize = 19, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center, HeightRequest = 18 };
+        smile.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        face.Add(smile, 0, 1);
+        Grid.SetColumnSpan(smile, 2);
+
+        var head = Part(62, 57, 28, "AccentSecondary");
+        head.Content = face;
+        head.Margin = new Thickness(0, 13, 0, 0);
+        art.Children.Add(leftWing);
+        art.Children.Add(rightWing);
+        art.Children.Add(tail);
+        art.Children.Add(body);
+        art.Children.Add(belly);
+        art.Children.Add(leftHorn);
+        art.Children.Add(rightHorn);
+        art.Children.Add(head);
+        SemanticProperties.SetDescription(art, "A cheerful baby dragon helper with big friendly eyes, little wings and a smiling face.");
+        return art;
     }
 
     private static View CreateChildCategoryIllustration(string kind)

@@ -247,7 +247,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             var canManageHouseholdTasks = _canManageHouseholdTasks;
             _mine.IsVisible = true;
             _scope.IsVisible = canManageHouseholdTasks;
-            _createdByMe.IsVisible = true;
+            _createdByMe.IsVisible = canManageHouseholdTasks;
             _history.IsVisible = true;
             _create.IsVisible = canManageHouseholdTasks;
             _routinesSection.IsVisible = canManageHouseholdTasks;
@@ -272,6 +272,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
 
             _heading.Text = _showFamilyTasks ? "Household tasks"
                 : _showCreatedByMe ? "Created by me"
+                : _showHistory && string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "Past chores"
+                : _showHistory && string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "Past responsibilities"
                 : _showHistory ? "Task history"
                 : string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "My chores"
                 : string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "My responsibilities"
@@ -301,12 +303,20 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
                 AddEmptyCard(_recurrences, "No recurring routines", "Add a daily, weekly, or monthly household routine.");
             if (tasks.Count == 0)
             {
-                var emptyTitle = _showHistory ? "No completed task history"
+                var isChild = string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase);
+                var isTeen = string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase);
+                var emptyTitle = _showHistory && isChild ? "No past chores yet"
+                    : _showHistory && isTeen ? "No past responsibilities yet"
+                    : _showHistory ? "No completed task history"
                     : _showCreatedByMe ? "You haven't created any tasks"
-                    : _showFamilyTasks ? "No household tasks" : "Nothing assigned to you";
-                var emptyBody = _showHistory ? "Completed, cancelled, declined and skipped tasks will be kept here."
+                    : _showFamilyTasks ? "No household tasks"
+                    : isChild ? "No chores to do right now"
+                    : isTeen ? "Nothing assigned right now" : "Nothing assigned to you";
+                var emptyBody = _showHistory ? "Finished and cancelled work will be kept here."
                     : _showCreatedByMe ? "Tasks you create for other people will appear here."
                     : _showFamilyTasks ? "Create a task and assign it to a household member."
+                    : isChild ? "When your family gives you a chore, you’ll see it here."
+                    : isTeen ? "New responsibilities will show up here when they’re assigned to you."
                     : "Tasks assigned to you will appear here.";
                 AddEmptyCard(_items, emptyTitle, emptyBody);
                 _status.Text = "You're all caught up.";
@@ -314,11 +324,13 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             else
             {
                 var overdue = tasks.Count(t => t.IsOverdue);
+                var taskNoun = string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "chore"
+                    : string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "responsibility" : "task";
                 _status.Text = overdue > 0
-                    ? $"{tasks.Count} task{(tasks.Count == 1 ? "" : "s")} \u00B7 {overdue} overdue"
+                    ? $"{tasks.Count} {taskNoun}{(tasks.Count == 1 ? "" : "s")} · {overdue} overdue"
                     : _showFamilyTasks
                         ? $"{tasks.Count} household task{(tasks.Count == 1 ? "" : "s")}"
-                        : $"{tasks.Count} task{(tasks.Count == 1 ? "" : "s")} assigned to you";
+                        : $"{tasks.Count} {taskNoun}{(tasks.Count == 1 ? "" : "s")} for you";
                 foreach (var task in tasks.OrderBy(t => t.IsOverdue ? 0 : 1).ThenBy(t => t.DueDate ?? DateTime.MaxValue))
                     AddTask(task);
             }
@@ -392,10 +404,13 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             _showFamilyTasks ? "FoPrimaryButtonStyle" : "FoGhostButtonStyle");
         _createdByMe.SetDynamicResource(VisualElement.StyleProperty,
             _showCreatedByMe ? "FoPrimaryButtonStyle" : "FoGhostButtonStyle");
+        _history.Text = string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "Past chores" : "History";
         _history.SetDynamicResource(VisualElement.StyleProperty,
             _showHistory ? "FoPrimaryButtonStyle" : "FoGhostButtonStyle");
         _heading.Text = _showFamilyTasks ? "Household tasks"
             : _showCreatedByMe ? "Created by me"
+            : _showHistory && string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "Past chores"
+            : _showHistory && string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "Past responsibilities"
             : _showHistory ? "Task history"
             : string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "My chores"
             : string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "My responsibilities"
@@ -475,14 +490,15 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         }
 
         var ownershipParts = new List<string>();
+        var isChildView = string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase);
         if (!string.IsNullOrWhiteSpace(task.CreatedByName))
             ownershipParts.Add(_currentMemberId.HasValue && task.CreatedByMemberId == _currentMemberId
-                ? "Created by you"
-                : $"Created by {task.CreatedByName}");
+                ? (isChildView ? "Added by you" : "Created by you")
+                : isChildView ? $"Added by {task.CreatedByName}" : $"Created by {task.CreatedByName}");
         if (!string.IsNullOrWhiteSpace(task.AssignedToName))
             ownershipParts.Add(_currentMemberId.HasValue && task.AssignedToMemberId == _currentMemberId
-                ? "Assigned to you"
-                : $"Assigned to {task.AssignedToName}");
+                ? (isChildView ? "For you" : "Assigned to you")
+                : isChildView ? $"For {task.AssignedToName}" : $"Assigned to {task.AssignedToName}");
         if (ownershipParts.Count > 0)
         {
             var ownership = new Label { Text = string.Join(" · ", ownershipParts), FontSize = 12 };

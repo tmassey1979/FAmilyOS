@@ -117,6 +117,13 @@ public sealed class RequestsPage : ContentPage
             }
             catch { _currentRole = null; _currentMemberId = null; _memberNames.Clear(); _queueButton.IsVisible = false; _showQueue = false; }
 
+            var isChildMember = string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase);
+            var isTeenMember = string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase);
+            _createButton.Text = isChildMember ? "Ask my family" : "New request";
+            _mineButton.Text = isChildMember ? "My asks" : "My requests";
+            _historyButton.Text = isChildMember ? "Past asks" : "History";
+            Title = isChildMember ? "My requests" : isTeenMember ? "Requests" : "Family requests";
+
             if (_showHistory) _showQueue = false;
             UpdateScopeButtons();
 
@@ -138,10 +145,15 @@ public sealed class RequestsPage : ContentPage
             _items.Children.Clear();
             if (rows.Count == 0)
             {
-                AddCard(_showHistory ? "No request history yet"
-                    : _showQueue ? "No requests awaiting family review" : "No active requests",
-                    _showHistory ? "Completed, denied and withdrawn requests will be kept here."
+                var isChildMember = string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase);
+                var isTeenMember = string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase);
+                AddCard(_showHistory ? (isChildMember ? "No past asks yet" : "No request history yet")
+                    : _showQueue ? "No requests awaiting family review"
+                    : isChildMember || isTeenMember ? "No requests yet" : "No active requests",
+                    _showHistory ? "Finished, denied and withdrawn requests will be kept here."
                     : _showQueue ? "Requests submitted by family members will appear here for review."
+                    : isChildMember ? "When you ask your family for something, it will show up here."
+                    : isTeenMember ? "Requests you make and their updates will show up here."
                     : "Requests you create will appear here.");
                 _status.Text = "You're all caught up.";
             }
@@ -709,6 +721,23 @@ public sealed class RequestsPage : ContentPage
         }
     }
 
+    private string FormatRequestStatusForMember(string status)
+    {
+        var isChildMember = string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase);
+        return status switch
+        {
+            "Draft" => isChildMember ? "Not sent yet" : "Draft",
+            "Submitted" or "PendingApproval" or "UnderReview" => isChildMember ? "Waiting for your family" : "Waiting for review",
+            "WaitingForInformation" => isChildMember ? "Your family has a question" : "Needs your answer",
+            "ConditionallyApproved" => isChildMember ? "Approved with a few steps" : "Approved with conditions",
+            "Approved" => "Approved",
+            "Denied" => isChildMember ? "Not approved" : "Declined",
+            "Completed" => "Done",
+            "Cancelled" => "Cancelled",
+            _ => status
+        };
+    }
+
     private static bool IsHistoryStatus(string? status) =>
         status is "Completed" or "Cancelled" or "Denied";
 
@@ -726,11 +755,12 @@ public sealed class RequestsPage : ContentPage
         title.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
         stack.Children.Add(title);
 
+        var isChildMember = string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase);
         var requesterLabel = request.RequesterMemberId == _currentMemberId
-            ? "Created by you"
-            : $"Requested by {request.RequesterName}";
-        var metaParts = new List<string> { request.Type, request.Status, requesterLabel };
-        if (request.CurrentApproverMemberId is Guid approverId)
+            ? (isChildMember ? "You asked" : "Requested by you")
+            : $"Asked by {request.RequesterName}";
+        var metaParts = new List<string> { request.Type, FormatRequestStatusForMember(request.Status), requesterLabel };
+        if (!isChildMember && request.CurrentApproverMemberId is Guid approverId)
         {
             var approverLabel = _memberNames.TryGetValue(approverId, out var approverName)
                 ? approverName
@@ -757,7 +787,7 @@ public sealed class RequestsPage : ContentPage
 
         if (request.Answers is { Count: > 0 })
         {
-            var answersHeading = new Label { Text = "Request details", FontAttributes = FontAttributes.Bold, FontSize = 14 };
+            var answersHeading = new Label { Text = isChildMember ? "What I asked for" : "Request details", FontAttributes = FontAttributes.Bold, FontSize = 14 };
             answersHeading.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
             stack.Children.Add(answersHeading);
             foreach (var answer in request.Answers.Where(pair => pair.Value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)))

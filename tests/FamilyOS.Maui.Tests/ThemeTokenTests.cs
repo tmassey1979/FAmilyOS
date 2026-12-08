@@ -211,6 +211,38 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Child_mascot_is_a_friendly_theme_aware_character_not_a_dragon_emoji()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+        Assert.Contains("A rounded, layered baby-dragon illustration", source, StringComparison.Ordinal);
+        Assert.Contains("big friendly eyes", source, StringComparison.Ordinal);
+        Assert.Contains("AccentSecondary", source, StringComparison.Ordinal);
+        Assert.Contains("AccentSunshineSoft", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("🐉", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Youth_task_screens_use_age_appropriate_labels_and_hide_adult_creation_views()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/TasksPage.cs"));
+        Assert.Contains("_createdByMe.IsVisible = canManageHouseholdTasks;", source, StringComparison.Ordinal);
+        Assert.Contains("Past chores", source, StringComparison.Ordinal);
+        Assert.Contains("Past responsibilities", source, StringComparison.Ordinal);
+        Assert.Contains("Added by", source, StringComparison.Ordinal);
+        Assert.Contains("For you", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Youth_request_screens_use_child_friendly_status_and_action_copy()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
+        Assert.Contains("Ask my family", source, StringComparison.Ordinal);
+        Assert.Contains("Your family has a question", source, StringComparison.Ordinal);
+        Assert.Contains("You asked", source, StringComparison.Ordinal);
+        Assert.Contains("What I asked for", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Button_styles_are_declared()
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Styles.xaml");
