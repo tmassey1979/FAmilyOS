@@ -59,7 +59,7 @@ public sealed class KrogerApiClientTests
         Assert.Contains("response_type=code", url, StringComparison.Ordinal);
         Assert.Contains("code_challenge_method=S256", url, StringComparison.Ordinal);
         Assert.Contains("state=csrf-state", url, StringComparison.Ordinal);
-        Assert.Contains("scope=profile.compact+cart.basic%3Awrite", url, StringComparison.Ordinal);
+        Assert.Contains("scope=profile.compact%20cart.basic%3Awrite", url, StringComparison.Ordinal);
     }
 
     [Fact]
