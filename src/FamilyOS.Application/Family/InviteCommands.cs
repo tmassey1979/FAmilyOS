@@ -1,3 +1,4 @@
+using System.Net;
 using FamilyOS.Application.Common;
 using FamilyOS.Application.Interfaces;
 using FamilyOS.Domain.Common;
@@ -14,7 +15,8 @@ public record InviteDto(
     string? EmailHint,
     DateTime ExpiresAtUtc,
     bool IsOpen,
-    DateTime? AcceptedAtUtc);
+    DateTime? AcceptedAtUtc,
+    bool EmailSent = false);
 
 public record InvitePreviewDto(
     string Code,
@@ -42,11 +44,19 @@ public class InviteCommandHandlers :
 {
     private readonly IFamilyOsDbContext _db;
     private readonly ICurrentUserService _current;
+    private readonly IEmailSender _emailSender;
+    private readonly ILogger<InviteCommandHandlers> _logger;
 
-    public InviteCommandHandlers(IFamilyOsDbContext db, ICurrentUserService current)
+    public InviteCommandHandlers(
+        IFamilyOsDbContext db,
+        ICurrentUserService current,
+        IEmailSender emailSender,
+        ILogger<InviteCommandHandlers> logger)
     {
         _db = db;
         _current = current;
+        _emailSender = emailSender;
+        _logger = logger;
     }
 
     public async Task<InviteDto> Handle(CreateInviteCommand cmd, CancellationToken ct)
@@ -61,7 +71,38 @@ public class InviteCommandHandlers :
         var invite = FamilyInvite.Create(familyId, memberId, cmd.Role, cmd.EmailHint, cmd.ValidDays);
         _db.FamilyInvites.Add(invite);
         await _db.SaveChangesAsync(ct);
-        return ToDto(invite);
+
+        var emailSent = false;
+        if (!string.IsNullOrWhiteSpace(invite.EmailHint))
+        {
+            var family = await _db.Families.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.Id == familyId, ct);
+            var familyName = family?.Name ?? "your household";
+            var safeFamilyName = WebUtility.HtmlEncode(familyName);
+            var safeCode = WebUtility.HtmlEncode(invite.Code);
+            var deepLink = $"familyos://invite/{Uri.EscapeDataString(invite.Code)}";
+            var safeDeepLink = WebUtility.HtmlEncode(deepLink);
+            var expires = invite.ExpiresAtUtc.ToUniversalTime().ToString("MMMM d, yyyy 'at' h:mm tt 'UTC'");
+            var html = $"<p>You have been invited to join <strong>{safeFamilyName}</strong> on FamilyOS.</p>" +
+                $"<p>Open the invitation in the FamilyOS app: <a href=\"{safeDeepLink}\">Accept your invitation</a></p>" +
+                $"<p>If the app does not open, enter this invite code: <strong>{safeCode}</strong></p>" +
+                $"<p>This invitation expires {WebUtility.HtmlEncode(expires)}.</p>";
+            var text = $"You have been invited to join {familyName} on FamilyOS.\n\n" +
+                $"Open in FamilyOS: {deepLink}\n\nInvite code: {invite.Code}\n\nExpires: {expires}.";
+            try
+            {
+                await _emailSender.SendAsync(invite.EmailHint, $"You're invited to join {familyName} on FamilyOS", html, text, ct);
+                emailSent = true;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The invite is already committed. Preserve it and report the delivery
+                // outcome so the caller can retry or share the code without duplicating it.
+                _logger.LogError(ex, "Family invite email delivery failed for invite {InviteId}", invite.Id);
+            }
+        }
+
+        return ToDto(invite) with { EmailSent = emailSent };
     }
 
     public async Task<List<InviteDto>> Handle(ListInvitesQuery query, CancellationToken ct)
