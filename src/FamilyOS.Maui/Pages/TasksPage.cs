@@ -361,9 +361,13 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
 
     private async Task<List<FamilyTaskDto>> GetHistoryTasksAsync()
     {
-        var assigned = await _tasks.GetMyTasksAsync();
-        var created = await _tasks.GetCreatedByMeTasksAsync();
-        return assigned.Concat(created)
+        var visibleTasks = _canManageHouseholdTasks
+            ? await _tasks.GetFamilyTasksAsync()
+            : (await _tasks.GetMyTasksAsync())
+                .Concat(await _tasks.GetCreatedByMeTasksAsync())
+                .ToList();
+
+        return visibleTasks
             .Where(task => IsHistoryStatus(task.Status))
             .GroupBy(task => task.Id)
             .Select(group => group.First())
