@@ -160,7 +160,7 @@ def patch_model_snapshot(name: str, raw: bytes) -> bytes:
         return raw
 
     # Match the closing brace of BuildModel, not an arbitrary nested entity block.
-    marker = "\\n    }\\n}"
+    marker = "\n    }\n}"
     insert_at = text.rfind(marker)
     if insert_at < 0:
         raise ValueError("Could not locate the final BuildModel/class boundary in the EF snapshot.")
@@ -168,7 +168,7 @@ def patch_model_snapshot(name: str, raw: bytes) -> bytes:
     if build_model_start < 0 or insert_at < build_model_start:
         raise ValueError("EF snapshot BuildModel boundary is invalid.")
 
-    text = text[:insert_at] + "\\n" + "\\n".join(additions) + text[insert_at:]
+    text = text[:insert_at] + "\n" + "\n".join(additions) + text[insert_at:]
     return text.encode("utf-8")
 
 
