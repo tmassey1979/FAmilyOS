@@ -150,7 +150,7 @@ apply_registration_service_account() {
     return 0
   fi
 
-  local attempt clients registration_client_id management_clients management_client_id
+  local attempt clients registration_client_id
   for attempt in $(seq 1 "$SMTP_ATTEMPTS"); do
     if clients=$("${KC_HOME}/bin/kcadm.sh" get clients -r "$REALM" -q "clientId=familyos-registration" 2>/dev/null); then
       registration_client_id=$(printf '%s' "$clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
@@ -159,16 +159,12 @@ apply_registration_service_account() {
           -s "secret=$registration_secret" \
           -s "serviceAccountsEnabled=true" \
           -s "enabled=true" >/dev/null 2>&1 \
-        && management_clients=$("${KC_HOME}/bin/kcadm.sh" get clients -r "$REALM" -q "clientId=realm-management" 2>/dev/null); then
-        management_client_id=$(printf '%s' "$management_clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
-        if [ -n "$management_client_id" ] \
-          && "${KC_HOME}/bin/kcadm.sh" add-roles -r "$REALM" \
-            --uusername "service-account-familyos-registration" \
-            --cclientid "$management_client_id" \
-            --rolename "manage-users" >/dev/null 2>&1; then
-          echo "entrypoint: least-privilege manage-users role assigned to FamilyOS registration service account"
-          return 0
-        fi
+        && "${KC_HOME}/bin/kcadm.sh" add-roles -r "$REALM" \
+          --uusername "service-account-familyos-registration" \
+          --cclientid "realm-management" \
+          --rolename "manage-users" >/dev/null 2>&1; then
+        echo "entrypoint: least-privilege manage-users role assigned to FamilyOS registration service account"
+        return 0
       fi
     fi
 
