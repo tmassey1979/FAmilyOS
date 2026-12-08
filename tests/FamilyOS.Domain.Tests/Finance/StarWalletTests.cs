@@ -5,6 +5,34 @@ namespace FamilyOS.Domain.Tests.Finance;
 
 public sealed class StarWalletTests
 {
+
+    [Fact]
+    public void Approved_task_reward_creates_a_star_credit_with_task_idempotency_reference()
+    {
+        var taskId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var wallet = BudgetEnvelope.Create(
+            Guid.NewGuid(), "Child wallet", Guid.NewGuid(),
+            ownerMemberId: Guid.NewGuid(), currency: FinanceCurrency.Stars);
+
+        var entry = wallet.ReceiveTaskReward(25, actorId, taskId);
+
+        Assert.Equal(LedgerEntryKind.TaskReward, entry.Kind);
+        Assert.Equal(25, entry.AmountMinor);
+        Assert.Equal(25, wallet.BalanceMinor);
+        Assert.Equal($"task-reward:{taskId:N}", entry.ExternalRef);
+        Assert.Equal(actorId, entry.ActorMemberId);
+    }
+
+    [Fact]
+    public void Task_rewards_cannot_be_credited_to_usd_envelopes()
+    {
+        var wallet = BudgetEnvelope.Create(Guid.NewGuid(), "Adult wallet", Guid.NewGuid());
+
+        Assert.Throws<InvalidOperationException>(() =>
+            wallet.ReceiveTaskReward(10, Guid.NewGuid(), Guid.NewGuid()));
+    }
+
     [Fact]
     public void Family_defaults_to_one_cent_per_star_and_validates_rate()
     {
