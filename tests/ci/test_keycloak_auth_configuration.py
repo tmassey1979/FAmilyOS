@@ -163,9 +163,10 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
 
         self.assertIn("await _subscriptions.ClearTestPlanAsync();", reset)
         self.assertIn("_householdCreated = false;", reset)
-        self.assertIn("_annualBilling.IsToggled = false;", reset)
-        self.assertIn("_locationModule.IsToggled = false;", reset)
-        self.assertIn("_financeModule.IsToggled = false;", reset)
+        self.assertIn("_billingCadence.SelectedIndex = 0;", reset)
+        self.assertIn("_legalAcceptance.IsChecked = false;", reset)
+        self.assertIn("_pricingOptions = null;", reset)
+        self.assertIn("_currentInvite = null;", reset)
         self.assertIn("_activePlan = null;", demo)
         self.assertNotIn("Preferences.", demo)
         self.assertEqual(3, app.count("await _onboarding.ResetForSignedOutAsync();"))
