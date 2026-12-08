@@ -7,6 +7,7 @@ namespace FamilyOS.Maui.Services;
 public interface ISubscriptionPurchaseService
 {
     Task<SubscriptionPlan?> GetCurrentPlanAsync(CancellationToken ct = default);
+    Task<SubscriptionPricingOptions?> GetPricingOptionsAsync(CancellationToken ct = default);
     Task<SubscriptionPlan> ActivateTestPlanAsync(SubscriptionPlan plan, CancellationToken ct = default);
     Task<SubscriptionPurchaseResult> PurchaseAsync(SubscriptionPlan plan, CancellationToken ct = default);
     Task<SubscriptionPurchaseResult> RestoreAsync(CancellationToken ct = default);
@@ -21,6 +22,8 @@ public enum SubscriptionPurchaseOutcome
     PartiallyCompleted,
     Failed
 }
+
+public sealed record SubscriptionPricingOptions(string MonthlyPrice, string AnnualPrice, string AnnualSavings, string CurrencyCode);
 
 public sealed record SubscriptionPurchaseResult(
     SubscriptionPurchaseOutcome Outcome,
@@ -61,6 +64,9 @@ public sealed class DemoSubscriptionPurchaseService : ISubscriptionPurchaseServi
         return Task.FromResult(_activePlan);
     }
 
+    public Task<SubscriptionPricingOptions?> GetPricingOptionsAsync(CancellationToken ct = default)
+        => Task.FromResult<SubscriptionPricingOptions?>(null);
+
     public Task<SubscriptionPlan> ActivateTestPlanAsync(SubscriptionPlan plan, CancellationToken ct = default)
     {
         _activePlan = plan;
@@ -96,6 +102,9 @@ public sealed class BillingNotConfiguredSubscriptionPurchaseService : ISubscript
 {
     public Task<SubscriptionPlan?> GetCurrentPlanAsync(CancellationToken ct = default)
         => Task.FromResult<SubscriptionPlan?>(null);
+
+    public Task<SubscriptionPricingOptions?> GetPricingOptionsAsync(CancellationToken ct = default)
+        => Task.FromResult<SubscriptionPricingOptions?>(null);
 
     public Task<SubscriptionPlan> ActivateTestPlanAsync(SubscriptionPlan plan, CancellationToken ct = default)
         => throw new InvalidOperationException(
