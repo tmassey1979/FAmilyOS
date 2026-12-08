@@ -15,6 +15,7 @@ FamilyOS is one coherent product with three intentionally different experiences.
 - Use readable body text (14sp minimum for normal supporting copy) and touch targets at least 52dp high.
 - Explain money in simple terms. Show only data the signed-in child is allowed to see; money views remain read-only unless a separately authorized workflow exists.
 - Never expose adult household administration, approval queues, bulk actions or private information belonging to another member.
+- Keep account settings personal: allow profile, appearance, notification preferences and sign-out; do not show technical member identifiers or adult-managed external integrations such as Google Calendar.
 
 ## Teen experience
 
