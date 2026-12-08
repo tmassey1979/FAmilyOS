@@ -55,14 +55,12 @@ This endpoint is the verification foundation, not the complete billing lifecycle
 
 ## Entitlement model
 
-- Core is mandatory for an active paid household.
-- Location and Finance are included features; their route-level keys are compatibility checks only, not separately purchased entitlements.
-- The Location + Finance bundle grants both optional entitlements and replaces separate add-on purchases.
+- The `core` key is the required household membership gate.
+- The single paid membership grants `core`, `location`, and `finance` together. Location and Finance keys remain only as route-level compatibility checks; they are never sold separately.
 - Entitlements belong to the household subscription owner and are shared with active household members according to household membership/authorization rules.
-- Feature availability, role authorization and member consent are separate checks. A paid Location entitlement must never enable location sharing without each member's explicit, revocable consent.
-- Expired, refunded, revoked or otherwise invalid purchases must remove the corresponding entitlement after server verification and lifecycle processing.
+- Feature availability, role authorization and member consent are separate checks. A membership must never enable location sharing without each member's explicit, revocable consent.
+- Expired, refunded, revoked or otherwise invalid purchases must remove the membership entitlement after server verification and lifecycle processing.
 - Support restore purchases, renewals, cancellation, grace period, billing retry, refunds/revocations and expiration. Cancellation does not immediately remove access while the verified paid period remains active.
-
 ## Onboarding sequence
 
 1. Authenticate the user.
@@ -149,7 +147,7 @@ Implementation is tracked in #175 and depends on the verified billing catalogue,
 
 
 
-The Debug-only demo provider displays a $0.01 placeholder total and never calls Google Play or grants a server entitlement. Release builds ignore this demo amount and use the localized store price returned by Google Play.
+The Debug-only demo provider never calls Google Play or grants a server entitlement and displays no simulated price. Release builds use the localized monthly and annual recurring prices returned by Google Play.
 
 
 
