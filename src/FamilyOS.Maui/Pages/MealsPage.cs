@@ -15,9 +15,9 @@ public sealed class MealsPage : ContentPage
     private readonly Button _recipeLoadMore = new() { Text = "Load more recipes", HorizontalOptions = LayoutOptions.Fill };
     private const int RecipeBatchSize = 24;
     private int _recipeTotalCount;
-    private readonly SearchBar _recipeSearch = new() { Placeholder = "Search meals, ingredients, or cuisine…", FontSize = 14 };
+    private readonly SearchBar _recipeSearch = new() { Placeholder = "Search meals, ingredients, or cuisine…", FontSize = 14, HorizontalOptions = LayoutOptions.Fill };
     private readonly FlexLayout _recipeFilters = new() { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
-    private readonly Picker _recipeSort = new() { Title = "Sort recipes", WidthRequest = 170 };
+    private readonly Picker _recipeSort = new() { Title = "Sort recipes", HorizontalOptions = LayoutOptions.Fill };
     private List<RecipeDto> _allRecipes = new();
     private List<RecipeMemberPreferenceDto> _recipePreferences = new();
     private CancellationTokenSource? _recipeSearchCts;
@@ -26,10 +26,10 @@ public sealed class MealsPage : ContentPage
     private bool _activeRecipeFavoritesOnly;
     private string _activeRecipeFilter = "All";
     private readonly Label _status = new() { FontSize = 13 };
-    private readonly Button _previous = new() { Text = "‹ Previous" };
-    private readonly Button _next = new() { Text = "Next ›" };
+    private readonly Button _previous = new() { Text = "‹", WidthRequest = 48, MinimumHeightRequest = 52, Padding = new Thickness(8, 0) };
+    private readonly Button _next = new() { Text = "›", WidthRequest = 48, MinimumHeightRequest = 52, Padding = new Thickness(8, 0) };
     private readonly Button _today = new() { Text = "This week" };
-    private readonly Button _shopping = new() { Text = "Send ingredients to shopping" };
+    private readonly Button _shopping = new() { Text = "Send ingredients to shopping", HorizontalOptions = LayoutOptions.Fill, MinimumHeightRequest = 52 };
     private DateTime _weekStart = MealMonday(DateTime.UtcNow);
     private bool _loading;
 
@@ -39,7 +39,9 @@ public sealed class MealsPage : ContentPage
         Title = "Meals";
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         _previous.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        SemanticProperties.SetDescription(_previous, "Previous week");
         _next.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        SemanticProperties.SetDescription(_next, "Next week");
         _today.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         _shopping.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         _previous.Clicked += async (_, _) => { _weekStart = _weekStart.AddDays(-7); await LoadAsync(); };
@@ -50,11 +52,12 @@ public sealed class MealsPage : ContentPage
         var heading = Ui.PageHeader("Meals", "Plan the week together");
         var range = new Grid
         {
+            HorizontalOptions = LayoutOptions.Fill,
             ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
             ColumnSpacing = 8,
             Children = { _previous, _next }
         };
-        var weekLabel = new Label { Text = WeekLabel(), HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
+        var weekLabel = new Label { Text = WeekLabel(), HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center, HorizontalOptions = LayoutOptions.Fill, LineBreakMode = LineBreakMode.WordWrap, FontSize = 14 };
         weekLabel.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
         range.Add(weekLabel, 1, 0);
         _previous.Clicked += (_, _) => weekLabel.Text = WeekLabel();
@@ -106,7 +109,8 @@ public sealed class MealsPage : ContentPage
 
         var content = new VerticalStackLayout
         {
-            Padding = new Thickness(18, 12),
+            HorizontalOptions = LayoutOptions.Fill,
+            Padding = new Thickness(16, 12, 16, 24),
             Spacing = 14,
             Children =
             {
@@ -118,7 +122,7 @@ public sealed class MealsPage : ContentPage
         };
         Content = new RefreshView
         {
-            Content = new ScrollView { Content = content },
+            Content = new ScrollView { Content = content, Orientation = ScrollOrientation.Vertical, HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill },
             Command = new Command(async () => await LoadAsync())
         };
     }
