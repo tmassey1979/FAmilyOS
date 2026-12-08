@@ -406,6 +406,23 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Calendar_and_meal_planner_controls_fit_narrow_phone_screens()
+    {
+        var calendar = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/CalendarPage.cs"));
+        var meals = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
+
+        Assert.Contains("WidthRequest = 48", calendar, StringComparison.Ordinal);
+        Assert.Contains("Previous 14 days", calendar, StringComparison.Ordinal);
+        Assert.Contains("Orientation = ScrollOrientation.Vertical", calendar, StringComparison.Ordinal);
+        Assert.Contains("LineBreakMode = LineBreakMode.WordWrap", calendar, StringComparison.Ordinal);
+
+        Assert.Contains("WidthRequest = 48", meals, StringComparison.Ordinal);
+        Assert.Contains("Previous week", meals, StringComparison.Ordinal);
+        Assert.Contains("Orientation = ScrollOrientation.Vertical", meals, StringComparison.Ordinal);
+        Assert.Contains("HorizontalOptions = LayoutOptions.Fill", meals, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Request_views_keep_terminal_items_in_history_and_separate_review_from_outgoing()
     {
         var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
