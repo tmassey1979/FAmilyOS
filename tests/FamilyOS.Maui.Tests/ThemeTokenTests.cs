@@ -271,6 +271,24 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Toddler_experience_uses_parent_managed_recurring_routines_and_picture_only_requests()
+    {
+        var youth = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+        Assert.Contains("task => task.IsRecurring && !IsFinished(task.Status)", youth, StringComparison.Ordinal);
+        Assert.Contains("GetToddlerRoutinePicture", youth, StringComparison.Ordinal);
+        Assert.DoesNotContain("AddToddlerRoutineCard(\"🪥\"", youth, StringComparison.Ordinal);
+
+        var requests = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
+        Assert.Contains("AddToddlerPresetChoices();", requests, StringComparison.Ordinal);
+        Assert.Contains("SubmitToddlerPresetAsync", requests, StringComparison.Ordinal);
+        Assert.Contains("I need the potty", requests, StringComparison.Ordinal);
+        Assert.Contains("if (_loading || !IsKnownMemberRole || _isToddlerMember) return;", requests, StringComparison.Ordinal);
+
+        var application = File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Requests/RequestCommands.cs"));
+        Assert.Contains("ToddlerRequestPresetPolicy.IsAllowed(type, title, answers)", application, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Child_meal_experience_is_a_simple_read_only_plan_with_voting()
     {
         var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
