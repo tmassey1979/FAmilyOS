@@ -617,9 +617,12 @@ public sealed class YouthExperiencePage : ContentPage
         return today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
     }
 
+    private sealed record SectionLoad<T>(List<T> Items, string? Error);
+
     private sealed record PersonalData(
         List<FamilyTaskDto> Tasks,
         List<BudgetEnvelopeDto> Envelopes,
         List<FamilyRequestDto> Requests,
-        List<MealNominationDto> Meals);
+        List<MealNominationDto> Meals,
+        List<string> Warnings);
 }
