@@ -55,7 +55,8 @@ public sealed class RequestsPage : ContentPage
         var tabs = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center, Children = { _mineButton, _queueButton } };
         var content = new VerticalStackLayout
         {
-            Padding = new Thickness(16, 12, 16, 28),
+            HorizontalOptions = LayoutOptions.Fill,
+            Padding = new Thickness(16, 12, 16, 24),
             Spacing = 14,
             Children =
             {
@@ -65,7 +66,7 @@ public sealed class RequestsPage : ContentPage
         };
         Content = new RefreshView
         {
-            Content = new ScrollView { Content = content },
+            Content = new ScrollView { Content = content, Orientation = ScrollOrientation.Vertical, HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill },
             Command = new Command(async () => await LoadAsync())
         };
     }
