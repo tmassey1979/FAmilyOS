@@ -1,0 +1,205 @@
+using FamilyOS.Maui.Services;
+using Microsoft.Maui.Controls.Shapes;
+
+namespace FamilyOS.Maui.Pages;
+
+/// <summary>
+/// Read-only personal money view for Child and Teen members. Spending and
+/// transfers remain governed by the existing server-side envelope permissions;
+/// purchase requests are handled in the Requests workflow.
+/// </summary>
+public sealed class MyMoneyPage : ContentPage
+{
+    private readonly FamilyApiClient _familyApi;
+    private readonly FinanceApiClient _financeApi;
+    private readonly VerticalStackLayout _content = new() { Spacing = 14, Padding = new Thickness(18, 14, 18, 24) };
+    private bool _loading;
+
+    public MyMoneyPage(FamilyApiClient familyApi, FinanceApiClient financeApi)
+    {
+        _familyApi = familyApi;
+        _financeApi = financeApi;
+        Title = "My Money";
+        Content = new RefreshView
+        {
+            Command = new Command(async () => await LoadAsync()),
+            Content = new ScrollView { Content = _content }
+        };
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_loading) return;
+        _loading = true;
+        _content.Children.Clear();
+        _content.Children.Add(Heading("My money"));
+        _content.Children.Add(Muted("Your balance and activity, straight from your family envelope."));
+        try
+        {
+            var family = await _familyApi.GetMyFamilyAsync();
+            var member = family.Members.FirstOrDefault(x => x.Id == family.CurrentMemberId);
+            if (member is null || !(member.Role.Equals("Child", StringComparison.OrdinalIgnoreCase)
+                || member.Role.Equals("Teen", StringComparison.OrdinalIgnoreCase)))
+            {
+                _content.Children.Add(Muted("This view is available to Child and Teen members."));
+                return;
+            }
+
+            var envelopes = (await _financeApi.ListEnvelopesAsync())
+                .Where(x => x.OwnerMemberId == member.Id)
+                .OrderBy(x => x.Name)
+                .ToList();
+
+            if (envelopes.Count == 0)
+            {
+                _content.Children.Add(Card(new VerticalStackLayout
+                {
+                    Spacing = 8,
+                    Children =
+                    {
+                        Heading("Your money space is ready"),
+                        Muted("Ask a parent or guardian to set up your personal envelope.")
+                    }
+                }));
+                return;
+            }
+
+            var totalMinor = envelopes.Sum(x => x.BalanceMinor);
+            var currencies = envelopes.Select(x => x.Currency).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var totalText = currencies.Count == 1
+                ? FormatMoney(totalMinor, currencies[0])
+                : $"{envelopes.Count} envelopes";
+            var totalBalance = new Label { Text = totalText, FontSize = 30, FontAttributes = FontAttributes.Bold };
+            totalBalance.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
+            _content.Children.Add(Card(new VerticalStackLayout
+            {
+                Spacing = 6,
+                Children =
+                {
+                    Muted(member.Role.Equals("Child", StringComparison.OrdinalIgnoreCase) ? "AVAILABLE TO YOU" : "TOTAL AVAILABLE"),
+                    totalBalance,
+                    Muted("This is your current server-backed balance.")
+                }
+            }));
+
+            foreach (var envelope in envelopes)
+            {
+                _content.Children.Add(Heading(envelope.Name));
+                _content.Children.Add(Card(new VerticalStackLayout
+                {
+                    Spacing = 6,
+                    Children =
+                    {
+                        new Label { Text = FormatMoney(envelope.BalanceMinor, envelope.Currency), FontSize = 22, FontAttributes = FontAttributes.Bold },
+                        Muted(string.IsNullOrWhiteSpace(envelope.Category) ? "Personal envelope" : envelope.Category!)
+                    }
+                }));
+
+                var ledger = await _financeApi.GetLedgerAsync(envelope.Id, 30);
+                if (ledger.Count == 0)
+                {
+                    _content.Children.Add(Muted("No activity yet. When money is earned or spent, it will show here."));
+                    continue;
+                }
+
+                _content.Children.Add(Muted("RECENT ACTIVITY"));
+                foreach (var entry in ledger.OrderByDescending(x => x.OccurredAtUtc))
+                {
+                    var amount = FormatMoney(entry.AmountMinor, envelope.Currency);
+                    var row = new Grid
+                    {
+                        ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+                        ColumnSpacing = 12
+                    };
+                    row.Add(new VerticalStackLayout
+                    {
+                        Spacing = 2,
+                        Children =
+                        {
+                            new Label { Text = FriendlyKind(entry.Kind), FontSize = 14, FontAttributes = FontAttributes.Bold },
+                            Muted(string.IsNullOrWhiteSpace(entry.Memo) ? entry.OccurredAtUtc.ToLocalTime().ToString("MMM d") : entry.Memo!)
+                        }
+                    }, 0, 0);
+                    row.Add(new VerticalStackLayout
+                    {
+                        Spacing = 2,
+                        HorizontalOptions = LayoutOptions.End,
+                        Children =
+                        {
+                            new Label { Text = amount, FontSize = 14, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.End },
+                            Muted($"Balance {FormatMoney(entry.BalanceAfterMinor, envelope.Currency)}")
+                        }
+                    }, 1, 0);
+                    _content.Children.Add(Card(row));
+                }
+            }
+
+            var request = new Button { Text = "Ask for a purchase or reward" };
+            request.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
+            request.Clicked += async (_, _) => await Shell.Current.GoToAsync(nameof(RequestsPage));
+            _content.Children.Add(request);
+        }
+        catch (FamilyApiException ex)
+        {
+            _content.Children.Add(Card(Muted(ex.Message)));
+        }
+        catch
+        {
+            _content.Children.Add(Card(Muted("Your money information could not load. Pull down to try again.")));
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string FriendlyKind(string kind) => kind switch
+    {
+        "AllowancePayout" => "Allowance earned",
+        "Expense" => "Spent",
+        "TransferIn" => "Money moved in",
+        "TransferOut" => "Money moved out",
+        "Fund" => "Money added",
+        _ => kind.Replace('_', ' ')
+    };
+
+    private static string FormatMoney(long minor, string currency)
+    {
+        try { return (minor / 100m).ToString("C", System.Globalization.CultureInfo.GetCultureInfo(currency)); }
+        catch { return $"{currency} {minor / 100m:0.00}"; }
+    }
+
+    private static View Card(View content)
+    {
+        var card = new Border
+        {
+            Padding = 14,
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = 16 },
+            Content = content
+        };
+        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
+        card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
+        return card;
+    }
+
+    private static Label Heading(string text)
+    {
+        var label = new Label { Text = text, FontSize = 20, FontAttributes = FontAttributes.Bold };
+        label.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        return label;
+    }
+
+    private static Label Muted(string text)
+    {
+        var label = new Label { Text = text, FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
+        label.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+        return label;
+    }
+}

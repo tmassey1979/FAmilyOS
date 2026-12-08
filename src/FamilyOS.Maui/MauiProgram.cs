@@ -79,6 +79,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<AppShell>();
         builder.Services.AddTransient<HomePage>();
         builder.Services.AddTransient<YouthExperiencePage>();
+        builder.Services.AddTransient<MyMoneyPage>();
         builder.Services.AddTransient<AppUnlockPage>();
         builder.Services.AddSingleton<PulseApiClient>();
         builder.Services.AddSingleton<TasksApiClient>();

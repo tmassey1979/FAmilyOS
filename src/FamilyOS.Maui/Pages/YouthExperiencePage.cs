@@ -116,6 +116,7 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Section("MY CHORES"));
         AddTaskPreview(results.Tasks, currentMemberId, childFriendly: true, dataUnavailable: choresUnavailable);
         _content.Children.Add(Section("MY MONEY"));
+        AddChildAction("money", "Open my money", "See what I have earned and saved", nameof(MyMoneyPage));
         if (allowanceUnavailable)
             _content.Children.Add(EmptyCard("Your money information couldn’t be loaded. Pull down to retry."));
         else if (personalEnvelopes.Count == 0)
@@ -171,6 +172,7 @@ public sealed class YouthExperiencePage : ContentPage
         AddYouthAction(actions, "▦", "Calendar", "Plan the week ahead", nameof(CalendarPage), 0, 1);
         _content.Children.Add(actions);
         _content.Children.Add(Section("MORE"));
+        AddYouthAction(_content, "🪙", "My money", "Balances and activity", nameof(MyMoneyPage));
         AddYouthAction(_content, "◷", "Meal planning", "Share ideas and take part in the plan", nameof(MealsPage));
         AddYouthAction(_content, "☰", "Settings", "Manage my preferences", nameof(SettingsPage));
 
