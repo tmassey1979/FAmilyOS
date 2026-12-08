@@ -76,6 +76,33 @@ public class FinanceController : ControllerBase
         return NoContent();
     }
 
+    // ── Savings goals ─────────────────────────────────────────────────────────
+
+    [HttpGet("savings-goals")]
+    public async Task<ActionResult<List<SavingsGoalDto>>> ListSavingsGoals(
+        [FromQuery] bool includeArchived = false, [FromQuery] Guid? ownerMemberId = null,
+        CancellationToken ct = default)
+        => Ok(await _mediator.Send(new ListSavingsGoalsQuery(includeArchived, ownerMemberId), ct));
+
+    [HttpPost("savings-goals")]
+    public async Task<ActionResult<SavingsGoalDto>> CreateSavingsGoal(
+        [FromBody] CreateSavingsGoalBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new CreateSavingsGoalCommand(
+            body.OwnerMemberId, body.EnvelopeId, body.Name, body.TargetAmountMinor), ct));
+
+    [HttpPut("savings-goals/{id:guid}")]
+    public async Task<ActionResult<SavingsGoalDto>> UpdateSavingsGoal(
+        Guid id, [FromBody] UpdateSavingsGoalBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new UpdateSavingsGoalCommand(
+            id, body.Name, body.TargetAmountMinor), ct));
+
+    [HttpPost("savings-goals/{id:guid}/archive")]
+    public async Task<IActionResult> ArchiveSavingsGoal(Guid id, CancellationToken ct)
+    {
+        await _mediator.Send(new ArchiveSavingsGoalCommand(id), ct);
+        return NoContent();
+    }
+
     // ── Physical accounts ─────────────────────────────────────────────────────
 
     [HttpGet("accounts")]
@@ -185,6 +212,9 @@ public class FinanceController : ControllerBase
     }
 
     // ── Bodies ────────────────────────────────────────────────────────────────
+
+    public record CreateSavingsGoalBody(Guid OwnerMemberId, Guid EnvelopeId, string Name, long TargetAmountMinor);
+    public record UpdateSavingsGoalBody(string Name, long TargetAmountMinor);
 
     public record CreateEnvelopeBody(
         string Name,
