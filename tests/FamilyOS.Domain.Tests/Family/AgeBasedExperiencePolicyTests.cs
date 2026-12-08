@@ -1,0 +1,47 @@
+using FamilyOS.Domain.Common;
+using FamilyOS.Domain.Family;
+using FluentAssertions;
+
+namespace FamilyOS.Domain.Tests.Family;
+
+public class AgeBasedExperiencePolicyTests
+{
+    [Theory]
+    [InlineData("2014-06-15", "2026-06-14", FamilyRole.Child)]
+    [InlineData("2014-06-15", "2026-06-15", FamilyRole.Teen)]
+    [InlineData("2008-06-15", "2026-06-14", FamilyRole.Teen)]
+    [InlineData("2008-06-15", "2026-06-15", FamilyRole.Adult)]
+    public void GetSuggestedRole_transitions_on_local_birthday(
+        string birthDate, string localDate, FamilyRole expected)
+    {
+        AgeBasedExperiencePolicy.GetSuggestedRole(
+            DateOnly.Parse(birthDate), DateOnly.Parse(localDate)).Should().Be(expected);
+    }
+
+    [Fact]
+    public void GetSuggestedRole_returns_null_when_birth_date_is_unknown()
+    {
+        AgeBasedExperiencePolicy.GetSuggestedRole(null, new DateOnly(2026, 12, 8))
+            .Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("2008-02-29", "2026-02-27", 17)]
+    [InlineData("2008-02-29", "2026-02-28", 18)]
+    [InlineData("2008-02-29", "2026-03-01", 18)]
+    public void CalculateAge_handles_leap_day_birthdays(
+        string birthDate, string localDate, int expectedAge)
+    {
+        AgeBasedExperiencePolicy.CalculateAge(
+            DateOnly.Parse(birthDate), DateOnly.Parse(localDate)).Should().Be(expectedAge);
+    }
+
+    [Fact]
+    public void CalculateAge_rejects_future_birth_date()
+    {
+        var act = () => AgeBasedExperiencePolicy.CalculateAge(
+            new DateOnly(2027, 1, 1), new DateOnly(2026, 12, 8));
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+}
