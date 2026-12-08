@@ -108,15 +108,15 @@ public sealed class GooglePlayBillingController : ControllerBase
                     trialOfferId);
             })
             .Where(x => !string.IsNullOrWhiteSpace(x.ProductId)
-                && x.Entitlements.Length > 0
+                && x.Entitlements.ToHashSet(StringComparer.Ordinal).SetEquals(["core", "location", "finance"])
                 && x.BasePlanIds.Length > 0
                 && x.Entitlements.All(IsSafeEntitlementKey))
             .OrderBy(x => x.ProductId, StringComparer.Ordinal)
             .ToArray();
 
-        if (products.Length == 0)
+        if (products.Length != 1)
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                new { code = "billing_catalog_not_configured" });
+                new { code = "single_membership_catalog_not_configured" });
 
         return Ok(new GooglePlayBillingCatalog(packageName, products));
     }
@@ -189,7 +189,7 @@ public sealed class GooglePlayBillingController : ControllerBase
             : null;
         if (!string.IsNullOrWhiteSpace(trialOfferId))
             allowedOffers = allowedOffers.Append(trialOfferId).Distinct(StringComparer.Ordinal).ToArray();
-        if (entitlementKeys.Length == 0
+        if (!entitlementKeys.ToHashSet(StringComparer.Ordinal).SetEquals(["core", "location", "finance"])
             || entitlementKeys.Any(x => x.Length > 100 || !IsSafeEntitlementKey(x))
             || string.IsNullOrWhiteSpace(lineItem.BasePlanId)
             || !allowedBasePlans.Contains(lineItem.BasePlanId, StringComparer.Ordinal)
