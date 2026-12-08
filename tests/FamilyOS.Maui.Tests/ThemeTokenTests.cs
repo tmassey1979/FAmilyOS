@@ -436,6 +436,10 @@ public class ThemeTokenTests
         Assert.Contains("_googleCard.IsVisible = !isChild;", settings, StringComparison.Ordinal);
         Assert.Contains("Signed in as {_profile.DisplayName}", settings, StringComparison.Ordinal);
         Assert.DoesNotContain("Member ID:", settings, StringComparison.Ordinal);
+
+        var youthPage = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+        Assert.DoesNotContain("AddChildAction(\"money\", \"My money\", balanceSummary, string.Empty)", youthPage, StringComparison.Ordinal);
+        Assert.DoesNotContain("Budget & savings\", \"My money and activity\", string.Empty", youthPage, StringComparison.Ordinal);
     }
 
     private static string FindRepoFile(string relative)
