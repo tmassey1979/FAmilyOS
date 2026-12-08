@@ -448,7 +448,12 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         header.Add(status, 1, 0);
         content.Children.Add(header);
 
-        var tags = new HorizontalStackLayout { Spacing = 6 };
+        var tags = new FlexLayout
+        {
+            Direction = FlexDirection.Row,
+            Wrap = FlexWrap.Wrap,
+            AlignItems = FlexAlignItems.Center
+        };
         tags.Children.Add(CreateTaskChip(task.Priority, "BgSurfaceAlt", "TextPrimary"));
         if (!string.IsNullOrWhiteSpace(task.Category))
             tags.Children.Add(CreateTaskChip(task.Category!, "BgSurfaceAlt", "TextPrimary"));
