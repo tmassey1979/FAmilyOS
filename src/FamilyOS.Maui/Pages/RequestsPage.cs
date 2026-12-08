@@ -709,8 +709,9 @@ public sealed class RequestsPage : ContentPage
 
     private void UpdateTabs()
     {
-        _mineButton.Opacity = _showQueue ? 0.65 : 1;
+        _mineButton.Opacity = !_showQueue && !_showHistory ? 1 : 0.65;
         _queueButton.Opacity = _showQueue ? 1 : 0.65;
+        _historyButton.Opacity = _showHistory ? 1 : 0.65;
     }
 
     private async Task AddRequestAsync(FamilyRequestDto request)
