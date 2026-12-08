@@ -122,7 +122,7 @@ def patch_legal_acceptance_snapshot(name: str, raw: bytes) -> bytes:
     text = raw.decode("utf-8")
     if "FamilyOS.Domain.Legal.LegalAgreementAcceptance" in text:
         return raw
-    marker = "\\n    }\\n}"
+    marker = "\n    }\n}"
     insert_at = text.rfind(marker)
     if insert_at < 0:
         raise ValueError("Could not locate the end of BuildModel in the EF snapshot.")
