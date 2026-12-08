@@ -142,6 +142,8 @@ public class FamilyCommandHandlers :
         var (familyId, _, role) = await _current.RequireFamilyAsync(ct);
         if (role is not (FamilyRole.Owner or FamilyRole.Adult))
             throw new ForbiddenException("Only Owner or Adult can add members.");
+        if (cmd.Role is FamilyRole.Child or FamilyRole.Teen)
+            throw new ValidationException("Role", "Child and Teen members must accept a family invitation so their date of birth and age-based experience can be verified.");
 
         var family = await _db.Families
             .Include(f => f.Members)
@@ -186,6 +188,7 @@ public class FamilyCommandHandlers :
                 cmd.FirstName ?? cmd.DisplayName.Split(' ').FirstOrDefault() ?? "Member",
                 cmd.LastName ?? "");
             _db.Users.Add(user);
+            await _db.SaveChangesAsync(ct);
         }
 
         if (family.Members.Any(m => m.UserId == user.Id && m.IsActive))

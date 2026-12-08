@@ -177,80 +177,7 @@ public sealed partial class TenantIsolationIntegrationTests
         Assert.Equal(new DateOnly(2015, 5, 11), correctedMember.DateOfBirth);
     }
 
-    [Fact]
-    public async Task Direct_child_member_creation_requires_and_persists_date_of_birth()
-    {
-        using var owner = _factory.CreateAuthenticatedClient("direct-child-dob-owner");
-        var createFamily = await owner.PostAsJsonAsync("/api/family", new
-        {
-            name = "Direct Child DOB Household",
-            timeZone = "America/Chicago",
-            currency = "USD",
-            ownerDisplayName = "Owner"
-        });
-        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
 
-        var uniqueId = Guid.NewGuid().ToString("N");
-        var memberBody = new
-        {
-            email = $"direct-child-{uniqueId}@example.test",
-            displayName = "Direct Child",
-            role = "Child",
-            externalIdentityId = $"direct-child-dob-{uniqueId}",
-            firstName = "Direct",
-            lastName = "Child"
-        };
-        var missingDate = await owner.PostAsJsonAsync("/api/family/members", memberBody);
-        Assert.Equal(HttpStatusCode.BadRequest, missingDate.StatusCode);
-
-        var mismatchedDate = await owner.PostAsJsonAsync(
-            "/api/family/members",
-            new
-            {
-                memberBody.email,
-                memberBody.displayName,
-                memberBody.role,
-                memberBody.externalIdentityId,
-                memberBody.firstName,
-                memberBody.lastName,
-                dateOfBirth = "2010-04-12"
-            });
-        Assert.Equal(HttpStatusCode.BadRequest, mismatchedDate.StatusCode);
-
-        var futureDate = await owner.PostAsJsonAsync(
-            "/api/family/members",
-            new
-            {
-                memberBody.email,
-                memberBody.displayName,
-                memberBody.role,
-                memberBody.externalIdentityId,
-                memberBody.firstName,
-                memberBody.lastName,
-                dateOfBirth = "2027-01-01"
-            });
-        Assert.Equal(HttpStatusCode.BadRequest, futureDate.StatusCode);
-
-        var withDate = await owner.PostAsJsonAsync("/api/family/members",
-            new
-            {
-                memberBody.email,
-                memberBody.displayName,
-                memberBody.role,
-                memberBody.externalIdentityId,
-                memberBody.firstName,
-                memberBody.lastName,
-                dateOfBirth = "2016-08-22"
-            });
-        var withDateBody = await withDate.Content.ReadAsStringAsync();
-        Assert.True(withDate.StatusCode == HttpStatusCode.OK,
-            $"Expected direct Child creation to succeed but received {(int)withDate.StatusCode}: {withDateBody}");
-
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
-        var member = await db.FamilyMembers.SingleAsync(m => m.DisplayName == "Direct Child");
-        Assert.Equal(new DateOnly(2016, 8, 22), member.DateOfBirth);
-    }
 
     [Fact]
     public async Task Birthday_event_sync_is_idempotent_and_tracks_member_changes()
@@ -266,17 +193,16 @@ public sealed partial class TenantIsolationIntegrationTests
         Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
 
         var uniqueId = Guid.NewGuid().ToString("N");
-        var createMember = await owner.PostAsJsonAsync("/api/family/members", new
-        {
-            email = $"birthday-{uniqueId}@example.test",
-            displayName = "Birthday Kid",
-            role = "Child",
-            externalIdentityId = $"birthday-{uniqueId}",
-            firstName = "Birthday",
-            lastName = "Kid",
-            dateOfBirth = "2016-08-22"
-        });
-        Assert.Equal(HttpStatusCode.OK, createMember.StatusCode);
+        using var child = _factory.CreateAuthenticatedClient($"birthday-child-{uniqueId}");
+        var createInvite = await owner.PostAsJsonAsync("/api/invites", new { role = "Child" });
+        Assert.Equal(HttpStatusCode.OK, createInvite.StatusCode);
+        using var inviteJson = JsonDocument.Parse(await createInvite.Content.ReadAsStringAsync());
+        var code = inviteJson.RootElement.GetProperty("code").GetString()
+            ?? throw new InvalidOperationException("Invite code was missing.");
+        var accepted = await child.PostAsJsonAsync(
+            $"/api/invites/{Uri.EscapeDataString(code)}/accept",
+            new { displayName = "Birthday Kid", dateOfBirth = "2016-08-22" });
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
@@ -341,6 +267,39 @@ public sealed partial class TenantIsolationIntegrationTests
     }
 
 
+
+    [Fact]
+    public async Task Direct_child_member_creation_is_rejected_and_requires_invitation_acceptance()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("direct-child-block-owner");
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Direct Child Block Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        var uniqueId = Guid.NewGuid().ToString("N");
+        var response = await owner.PostAsJsonAsync("/api/family/members", new
+        {
+            email = $"blocked-child-{uniqueId}@example.test",
+            displayName = "Blocked Child",
+            role = "Child",
+            externalIdentityId = $"blocked-child-{uniqueId}",
+            firstName = "Blocked",
+            lastName = "Child",
+            dateOfBirth = "2016-08-22"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("invitation", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+        Assert.Empty(await db.FamilyMembers.Where(m => m.DisplayName == "Blocked Child").ToListAsync());
+        Assert.Empty(await db.Users.Where(u => u.Email == $"blocked-child-{uniqueId}@example.test").ToListAsync());
+    }
 
     private static int CountOccurrences(string value, string search)
     {
