@@ -17,11 +17,9 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     private readonly VerticalStackLayout _items;
     private readonly VerticalStackLayout _recurrences;
     private readonly VerticalStackLayout _routinesSection = new() { Spacing = 8 };
-    private bool _isYouthMember;
     private bool _canManageHouseholdTasks;
     private string? _currentRole;
     private Guid? _currentMemberId;
-    private string? _currentMemberName;
     private readonly Label _status;
     private readonly Button _refresh;
     private readonly Button _create;
@@ -236,17 +234,14 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             {
                 var family = await _family.GetMyFamilyAsync();
                 _currentMemberId = family.CurrentMemberId;
-                _currentMemberName = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.DisplayName;
                 currentRole = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
             }
             catch
             {
                 _currentMemberId = null;
-                _currentMemberName = null;
                 /* Task list remains useful when optional role context is unavailable. */
             }
             _currentRole = currentRole;
-            _isYouthMember = YouthRolePolicy.IsYouthRole(currentRole);
             _canManageHouseholdTasks = YouthRolePolicy.CanManageHouseholdTasks(currentRole);
             var canManageHouseholdTasks = _canManageHouseholdTasks;
             _mine.IsVisible = true;
