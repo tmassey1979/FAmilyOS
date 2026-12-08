@@ -428,7 +428,9 @@ public class ThemeTokenTests
         var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/CalendarPage.cs"));
 
         Assert.Contains("FamilyApiClient family", page, StringComparison.Ordinal);
-        Assert.Contains("_canManageEvents = !string.Equals(role, \"Child\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(role, \"Owner\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(role, \"Adult\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(role, \"Teen\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
         Assert.Contains("if (_canManageEvents)", page, StringComparison.Ordinal);
         Assert.Contains("Children cannot edit calendar events.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
         Assert.Contains("Children cannot cancel calendar events.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
