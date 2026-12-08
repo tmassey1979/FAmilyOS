@@ -39,6 +39,22 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
                 }
                 self.assertNotIn("CONFIGURE_TOTP", forced_actions)
 
+    def test_native_credential_sign_in_uses_public_client_and_secure_token_storage(self):
+        auth = (ROOT / "src/FamilyOS.Maui/Services/KeycloakAuthService.cs").read_text(encoding="utf-8")
+        onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
+        interface = (ROOT / "src/FamilyOS.Maui/Services/IAuthSessionService.cs").read_text(encoding="utf-8")
+
+        self.assertIn('["grant_type"] = "password"', auth)
+        self.assertIn('["client_id"] = ClientId', auth)
+        self.assertIn('form["totp"] = oneTimeCode.Trim()', auth)
+        self.assertIn("await SaveTokensAsync(tokens, fallbackRefreshToken: null);", auth)
+        self.assertIn("SignInWithPasswordAsync", interface)
+        self.assertIn('Placeholder = "Username or email"', onboarding)
+        self.assertIn('Placeholder = "Password", IsPassword = true', onboarding)
+        self.assertIn('Placeholder = "Authenticator code (if enabled)"', onboarding)
+        self.assertIn("await _auth.SignInWithPasswordAsync", onboarding)
+        self.assertNotIn('RecordCheckpoint($"AUTH native credential sign-in started; username={username}', auth)
+
     def test_release_build_uses_server_verified_play_checkout_and_cannot_activate_demo(self):
         program = (ROOT / "src/FamilyOS.Maui/MauiProgram.cs").read_text(encoding="utf-8")
         purchase_service = (ROOT / "src/FamilyOS.Maui/Services/SubscriptionPurchaseService.cs").read_text(encoding="utf-8")
