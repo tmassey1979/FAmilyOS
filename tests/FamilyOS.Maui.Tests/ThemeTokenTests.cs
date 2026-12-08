@@ -365,6 +365,18 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Youth_home_previews_hide_terminal_tasks_and_requests()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+
+        Assert.Contains("tasks.Where(task => !IsFinished(task.Status))", page, StringComparison.Ordinal);
+        Assert.Contains("requests", page, StringComparison.Ordinal);
+        Assert.Contains(".Where(request => !IsFinishedRequest(request.Status))", page, StringComparison.Ordinal);
+        Assert.Contains("IsFinishedRequest(string status)", page, StringComparison.Ordinal);
+        Assert.Contains("|| status.Equals(\"Declined\"", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Request_views_keep_terminal_items_in_history_and_separate_review_from_outgoing()
     {
         var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
