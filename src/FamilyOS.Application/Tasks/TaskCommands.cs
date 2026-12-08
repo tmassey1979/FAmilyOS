@@ -19,7 +19,9 @@ public record TaskDto(
     int? VarianceMinutes,
     Guid? RecurrenceDefinitionId = null,
     bool IsRecurring = false,
-    string? RecurrenceFrequency = null);
+    string? RecurrenceFrequency = null,
+    Guid? CreatedByMemberId = null,
+    string? CreatedByName = null);
 
 public record TaskHistoryDto(Guid Id, FamilyTaskStatus Status, Guid ActorMemberId, string ActorName, string Detail, DateTime TimestampUtc);
 
@@ -67,6 +69,7 @@ public record SkipTaskCommand(Guid TaskId, string? Note) : IRequest<TaskDto>;
 public record ReassignTaskCommand(Guid TaskId, Guid NewAssigneeMemberId) : IRequest<TaskDto>;
 public record GetTaskQuery(Guid TaskId) : IRequest<TaskDto>;
 public record GetMyTasksQuery(FamilyTaskStatus? Status = null) : IRequest<List<TaskDto>>;
+public record GetCreatedByMeTasksQuery(FamilyTaskStatus? Status = null) : IRequest<List<TaskDto>>;
 public record GetFamilyTasksQuery(FamilyTaskStatus? Status = null) : IRequest<List<TaskDto>>;
 public record GetTaskHistoryQuery(Guid TaskId) : IRequest<List<TaskHistoryDto>>;
 public record UpdateTaskDetailsCommand(
