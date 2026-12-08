@@ -812,6 +812,8 @@ public sealed class YouthExperiencePage : ContentPage
 
     private static string FormatMoney(decimal amount, string currency)
     {
+        if (string.Equals(currency, "Stars", StringComparison.OrdinalIgnoreCase))
+            return $"⭐ {amount * 100m:N0} Stars";
         return $"{amount:N2} {currency.ToUpperInvariant()}";
     }
 

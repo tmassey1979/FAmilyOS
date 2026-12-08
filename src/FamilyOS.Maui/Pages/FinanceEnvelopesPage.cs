@@ -13,6 +13,7 @@ public sealed class FinanceEnvelopesPage : ContentPage
     private bool _loading;
     private List<BudgetEnvelopeDto> _envelopes = [];
     private List<AllowanceDto> _allowanceCache = [];
+    private decimal _starValueInUsd = 0.01m;
 
     public FinanceEnvelopesPage(FinanceApiClient api, FamilyApiClient familyApi)
     {
@@ -65,9 +66,11 @@ public sealed class FinanceEnvelopesPage : ContentPage
         {
             var envTask = _api.ListEnvelopesAsync();
             var allTask = _api.ListAllowancesAsync();
-            await Task.WhenAll(envTask, allTask);
+            var familyTask = _familyApi.GetFamilyAsync();
+            await Task.WhenAll(envTask, allTask, familyTask);
             _envelopes = envTask.Result;
             _allowanceCache = allTask.Result;
+            _starValueInUsd = familyTask.Result.StarValueInUsd;
             _status.Text = "";
 
             if (_envelopes.Count == 0)
@@ -97,7 +100,9 @@ public sealed class FinanceEnvelopesPage : ContentPage
         meta.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
         var balance = new Label
         {
-            Text = $"${e.BalanceUsd:0.00}",
+            Text = string.Equals(e.Currency, "Stars", StringComparison.OrdinalIgnoreCase)
+                ? $"⭐ {e.BalanceMinor:N0}  ·  {(e.BalanceMinor * _starValueInUsd):C}"
+                : $"${e.BalanceUsd:0.00}",
             FontSize = 18,
             FontAttributes = FontAttributes.Bold,
             HorizontalTextAlignment = TextAlignment.End

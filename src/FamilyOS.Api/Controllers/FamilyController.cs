@@ -162,6 +162,11 @@ public class FamilyController : ControllerBase
             return NotFound();
 
         family.UpdateDetails(body.Name, body.TimeZone, body.Currency);
+        if (body.StarValueInUsd.HasValue)
+        {
+            try { family.SetStarValueInUsd(body.StarValueInUsd.Value); }
+            catch (ArgumentOutOfRangeException ex) { return BadRequest(new { detail = ex.Message }); }
+        }
         await _db.SaveChangesAsync(ct);
         return Ok(await _mediator.Send(new GetMyFamilyQuery(), ct));
     }
@@ -234,7 +239,7 @@ public class FamilyController : ControllerBase
         => Ok(await _mediator.Send(new GetDeclineReasonsQuery(), ct));
 
     public record ResetFamilyBody(string Confirmation);
-    public record UpdateFamilyBody(string Name, string? TimeZone, string? Currency);
+    public record UpdateFamilyBody(string Name, string? TimeZone, string? Currency, decimal? StarValueInUsd = null);
 
     public record CreateFamilyBody(
         string Name,

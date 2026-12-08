@@ -73,7 +73,7 @@ public sealed class MyMoneyPage : ContentPage
             var totalMinor = envelopes.Sum(x => x.BalanceMinor);
             var currencies = envelopes.Select(x => x.Currency).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var totalText = currencies.Count == 1
-                ? FormatMoney(totalMinor, currencies[0])
+                ? FormatBalance(totalMinor, currencies[0])
                 : $"{envelopes.Count} envelopes";
             var totalBalance = new Label { Text = totalText, FontSize = 30, FontAttributes = FontAttributes.Bold };
             totalBalance.SetDynamicResource(Label.TextColorProperty, "AccentGlow");
@@ -96,7 +96,7 @@ public sealed class MyMoneyPage : ContentPage
                     Spacing = 6,
                     Children =
                     {
-                        new Label { Text = FormatMoney(envelope.BalanceMinor, envelope.Currency), FontSize = 22, FontAttributes = FontAttributes.Bold },
+                        new Label { Text = FormatBalance(envelope.BalanceMinor, envelope.Currency), FontSize = 22, FontAttributes = FontAttributes.Bold },
                         Muted(string.IsNullOrWhiteSpace(envelope.Category) ? "Personal envelope" : envelope.Category!)
                     }
                 }));
@@ -111,7 +111,7 @@ public sealed class MyMoneyPage : ContentPage
                 _content.Children.Add(Muted("RECENT ACTIVITY"));
                 foreach (var entry in ledger.OrderByDescending(x => x.OccurredAtUtc))
                 {
-                    var amount = FormatMoney(entry.AmountMinor, envelope.Currency);
+                    var amount = FormatBalance(entry.AmountMinor, envelope.Currency);
                     var row = new Grid
                     {
                         ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
@@ -133,7 +133,7 @@ public sealed class MyMoneyPage : ContentPage
                         Children =
                         {
                             new Label { Text = amount, FontSize = 14, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.End },
-                            Muted($"Balance {FormatMoney(entry.BalanceAfterMinor, envelope.Currency)}")
+                            Muted($"Balance {FormatBalance(entry.BalanceAfterMinor, envelope.Currency)}")
                         }
                     }, 1, 0);
                     _content.Children.Add(Card(row));
@@ -169,10 +169,12 @@ public sealed class MyMoneyPage : ContentPage
         _ => kind.Replace('_', ' ')
     };
 
-    private static string FormatMoney(long minor, string currency)
+    private static string FormatBalance(long amount, string currency)
     {
-        try { return (minor / 100m).ToString("C", System.Globalization.CultureInfo.GetCultureInfo(currency)); }
-        catch { return $"{currency} {minor / 100m:0.00}"; }
+        if (string.Equals(currency, "Stars", StringComparison.OrdinalIgnoreCase))
+            return $"⭐ {amount:N0} Stars";
+        try { return (amount / 100m).ToString("C", System.Globalization.CultureInfo.GetCultureInfo(currency)); }
+        catch { return $"{currency} {amount / 100m:0.00}"; }
     }
 
     private static View Card(View content)

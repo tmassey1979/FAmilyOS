@@ -1,0 +1,46 @@
+using FamilyOS.Domain.Family;
+using FamilyOS.Domain.Finance;
+
+namespace FamilyOS.Domain.Tests.Finance;
+
+public sealed class StarWalletTests
+{
+    [Fact]
+    public void Family_defaults_to_one_cent_per_star_and_validates_rate()
+    {
+        var family = Family.Create("Massey");
+        Assert.Equal(0.01m, family.StarValueInUsd);
+
+        family.SetStarValueInUsd(0.025m);
+        Assert.Equal(0.025m, family.StarValueInUsd);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => family.SetStarValueInUsd(0m));
+        Assert.Throws<ArgumentOutOfRangeException>(() => family.SetStarValueInUsd(1.01m));
+    }
+
+    [Fact]
+    public void Star_wallet_cannot_be_backed_by_a_physical_account()
+    {
+        Assert.Throws<ArgumentException>(() => BudgetEnvelope.Create(
+            Guid.NewGuid(), "Child wallet", Guid.NewGuid(),
+            backingKind: EnvelopeBackingKind.PhysicalAccount,
+            physicalAccountId: Guid.NewGuid(),
+            currency: FinanceCurrency.Stars));
+    }
+
+    [Fact]
+    public void Converting_a_personal_wallet_to_stars_preserves_the_minor_unit_balance()
+    {
+        var wallet = BudgetEnvelope.Create(
+            Guid.NewGuid(), "Child wallet", Guid.NewGuid(),
+            ownerMemberId: Guid.NewGuid());
+        wallet.Fund(1250, Guid.NewGuid(), "Existing balance");
+
+        wallet.SetCurrency(FinanceCurrency.Stars);
+
+        Assert.Equal(FinanceCurrency.Stars, wallet.Currency);
+        Assert.Equal(1250, wallet.BalanceMinor);
+        Assert.Equal(12.50m, wallet.BalanceUsd);
+        Assert.Equal(EnvelopeBackingKind.Cash, wallet.BackingKind);
+    }
+}

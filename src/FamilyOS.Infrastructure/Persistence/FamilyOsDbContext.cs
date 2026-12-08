@@ -133,6 +133,7 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
         {
             e.HasKey(x => x.Id);
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.StarValueInUsd).HasPrecision(10, 6).HasDefaultValue(0.01m);
             e.HasMany(x => x.Members).WithOne().HasForeignKey(m => m.FamilyId);
             e.HasMany(x => x.DeclineReasons).WithOne().HasForeignKey(d => d.FamilyId);
             e.Navigation(x => x.Members).HasField("_members");

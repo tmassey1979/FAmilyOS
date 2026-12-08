@@ -42,7 +42,10 @@ public sealed class FamilyApiClient
         => SendNoContentAsync(HttpMethod.Post, "api/family/reset", JsonContent.Create(new { confirmation }, options: JsonOptions), ct);
 
     public Task UpdateHouseholdAsync(string name, string? timeZone, string? currency, CancellationToken ct = default)
-        => SendNoContentAsync(HttpMethod.Put, "api/family", JsonContent.Create(new { name, timeZone, currency }, options: JsonOptions), ct);
+        => UpdateHouseholdAsync(name, timeZone, currency, null, ct);
+
+    public Task UpdateHouseholdAsync(string name, string? timeZone, string? currency, decimal? starValueInUsd, CancellationToken ct = default)
+        => SendNoContentAsync(HttpMethod.Put, "api/family", JsonContent.Create(new { name, timeZone, currency, starValueInUsd }, options: JsonOptions), ct);
 
     public Task UpdateMemberRoleAsync(Guid memberId, string role, CancellationToken ct = default)
         => SendNoContentAsync(HttpMethod.Post, $"api/family/members/{memberId:D}/change-role",
@@ -253,7 +256,7 @@ public sealed class FamilyApiClient
 }
 
 public sealed record FamilyInviteDto(Guid Id, string Code, string Role, string? EmailHint, DateTime ExpiresAtUtc, bool IsOpen, DateTime? AcceptedAtUtc, bool EmailSent = false);
-public sealed record FamilyDto(Guid Id, string Name, string? TimeZone, string? Currency, List<FamilyMemberDto> Members, Guid CurrentMemberId);
+public sealed record FamilyDto(Guid Id, string Name, string? TimeZone, string? Currency, List<FamilyMemberDto> Members, Guid CurrentMemberId, decimal StarValueInUsd = 0.01m);
 public sealed record FamilyMemberDto(Guid Id, Guid UserId, string DisplayName, string Role, bool IsActive, string? AvatarUrl = null);
 public sealed record SosResultDto(int AlertsSent, bool LocationIncluded);
 public sealed record LocationConsentDto(bool SharingEnabled, DateTime? ConsentUpdatedAtUtc);

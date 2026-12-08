@@ -12,6 +12,8 @@ public static class EnsureFinanceSchema
         {
             await db.Database.ExecuteSqlRawAsync(
                 """
+                ALTER TABLE familyos."Families"
+                    ADD COLUMN IF NOT EXISTS "StarValueInUsd" numeric(10,6) NOT NULL DEFAULT 0.01;
                 CREATE TABLE IF NOT EXISTS familyos."BudgetEnvelopes" (
                     "Id" uuid NOT NULL PRIMARY KEY,
                     "FamilyId" uuid NOT NULL,

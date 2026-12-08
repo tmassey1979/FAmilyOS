@@ -51,7 +51,8 @@ public class BudgetEnvelope : Entity
         long initialFundMinor = 0,
         Guid? fundedByMemberId = null,
         EnvelopeBackingKind backingKind = EnvelopeBackingKind.Cash,
-        Guid? physicalAccountId = null)
+        Guid? physicalAccountId = null,
+        FinanceCurrency currency = FinanceCurrency.Usd)
     {
         if (familyId == Guid.Empty)
             throw new ArgumentException("FamilyId is required.", nameof(familyId));
@@ -63,6 +64,8 @@ public class BudgetEnvelope : Entity
             throw new ArgumentException("Initial fund cannot be negative.", nameof(initialFundMinor));
 
         ValidateBacking(backingKind, physicalAccountId);
+        if (currency == FinanceCurrency.Stars && backingKind != EnvelopeBackingKind.Cash)
+            throw new ArgumentException("Star envelopes cannot be backed by a physical bank account.", nameof(backingKind));
 
         var envelope = new BudgetEnvelope
         {
@@ -72,7 +75,7 @@ public class BudgetEnvelope : Entity
             Notes = NormalizeOptional(notes),
             OwnerMemberId = ownerMemberId,
             CreatedByMemberId = createdByMemberId,
-            Currency = FinanceCurrency.Usd,
+            Currency = currency,
             Status = EnvelopeStatus.Active,
             BalanceMinor = 0,
             BackingKind = backingKind,
@@ -120,6 +123,18 @@ public class BudgetEnvelope : Entity
     public void SetNotes(string? notes)
     {
         Notes = NormalizeOptional(notes);
+        MarkUpdated();
+    }
+
+    public void SetCurrency(FinanceCurrency currency)
+    {
+        EnsureActive();
+        if (currency == FinanceCurrency.Stars && BackingKind != EnvelopeBackingKind.Cash)
+        {
+            BackingKind = EnvelopeBackingKind.Cash;
+            PhysicalAccountId = null;
+        }
+        Currency = currency;
         MarkUpdated();
     }
 

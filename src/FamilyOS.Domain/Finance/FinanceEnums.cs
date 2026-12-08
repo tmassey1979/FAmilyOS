@@ -3,7 +3,9 @@ namespace FamilyOS.Domain.Finance;
 /// <summary>Supported currencies for the finance module. v1 is USD-only.</summary>
 public enum FinanceCurrency
 {
-    Usd = 0
+    Usd = 0,
+    /// <summary>Whole reward points converted using the household Star rate.</summary>
+    Stars = 1
 }
 
 public enum EnvelopeStatus

@@ -28,6 +28,9 @@ public sealed class SettingsPage : ContentPage
     };
     private ProfileDto? _profile;
     private readonly Label _household = new() { FontSize = 14 };
+    private readonly Entry _starValue = new() { Keyboard = Keyboard.Numeric, Placeholder = "0.01", WidthRequest = 140 };
+    private readonly Button _saveStarValue = new() { Text = "Save Star value" };
+    private View _starRateCard = new ContentView();
     private readonly Label _status = new() { FontSize = 12 };
     private readonly Label _googleStatus = new() { FontSize = 13 };
     private readonly Button _googleConnect = new() { Text = "Connect Google Calendar" };
@@ -65,6 +68,8 @@ public sealed class SettingsPage : ContentPage
         _account.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
         _household.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
         _save.Clicked += async (_, _) => await SaveAsync();
+        _saveStarValue.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
+        _saveStarValue.Clicked += async (_, _) => await SaveStarValueAsync();
         _googleConnect.Clicked += async (_, _) => await ConnectGoogleCalendarAsync();
         _googleSync.Clicked += async (_, _) => await SyncGoogleCalendarAsync();
         _googleDisconnect.Clicked += async (_, _) => await DisconnectGoogleCalendarAsync();
@@ -117,6 +122,26 @@ public sealed class SettingsPage : ContentPage
                 new BoxView { HeightRequest = 1, Opacity = 0.18 },
                 new Label { Text = "Household", FontAttributes = FontAttributes.Bold },
                 _household
+            }
+        });
+        _starRateCard = Card("Children's Star conversion", new VerticalStackLayout
+        {
+            Spacing = 8,
+            Children =
+            {
+                new Label { Text = "Set the dollar value of one Star. The default is 100 Stars = $1.00.", FontSize = 13 },
+                new HorizontalStackLayout { Spacing = 8, Children = { new Label { Text = "$ per Star", VerticalOptions = LayoutOptions.Center }, _starValue } },
+                _saveStarValue
+            }
+        });
+        _starRateCard = Card("Children's Star conversion", new VerticalStackLayout
+        {
+            Spacing = 8,
+            Children =
+            {
+                new Label { Text = "Set the dollar value of one Star. The default is 100 Stars = $1.00.", FontSize = 13 },
+                new HorizontalStackLayout { Spacing = 8, Children = { new Label { Text = "$ per Star", VerticalOptions = LayoutOptions.Center }, _starValue } },
+                _saveStarValue
             }
         });
         var toggleRow = SettingsControlFactory.CreateSwitchRow("Enable quiet hours", _enabled);
@@ -192,7 +217,7 @@ public sealed class SettingsPage : ContentPage
                 {
                     Padding = new Thickness(18, 12),
                     Spacing = 14,
-                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, _googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }
+                    Children = { heading, _status, profileCard, appearanceCard, accountCard, _starRateCard, quietCard, _googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }
                 }
             },
             Command = new Command(async () => await LoadAsync())
@@ -291,6 +316,10 @@ public sealed class SettingsPage : ContentPage
             _googleDisconnect.IsVisible = google?.Configured == true && google.Connected;
             _account.Text = isChild ? $"Signed in as {_profile.DisplayName}" : $"Role: {me.Role ?? "Member"}";
             _household.Text = $"{family.Name}\n{family.Members.Count(x => x.IsActive)} active members";
+            _starValue.Text = family.StarValueInUsd.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+            _starRateCard.IsVisible = string.Equals(me.Role, "Owner", StringComparison.OrdinalIgnoreCase);
+            _starValue.Text = family.StarValueInUsd.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+            _starRateCard.IsVisible = string.Equals(me.Role, "Owner", StringComparison.OrdinalIgnoreCase);
             _resetFamily.IsVisible = SettingsAccessPolicy.CanResetFamilyData(
                 isDebugBuild: IsDebugBuild,
                 isOwner: string.Equals(me.Role, "Owner", StringComparison.OrdinalIgnoreCase));
@@ -471,6 +500,53 @@ public sealed class SettingsPage : ContentPage
             _resetFamily.IsEnabled = true;
         }
 #endif
+    }
+
+    private async Task SaveStarValueAsync()
+    {
+        if (_busy) return;
+        if (!decimal.TryParse(_starValue.Text, System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture, out var value) || value <= 0m || value > 1m)
+        {
+            _status.Text = "Enter a Star value greater than $0 and no more than $1 (for example, 0.01).";
+            return;
+        }
+
+        _busy = true;
+        _saveStarValue.IsEnabled = false;
+        try
+        {
+            var family = await _family.GetFamilyAsync();
+            await _family.UpdateHouseholdAsync(family.Name, family.TimeZone, family.Currency, value);
+            _starValue.Text = value.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+            _status.Text = $"Star value saved: 1 Star = {value:C}.";
+        }
+        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch { _status.Text = "Could not save the Star conversion rate. Try again."; }
+        finally { _busy = false; _saveStarValue.IsEnabled = true; }
+    }
+
+    private async Task SaveStarValueAsync()
+    {
+        if (_busy) return;
+        if (!decimal.TryParse(_starValue.Text, System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture, out var value) || value <= 0m || value > 1m)
+        {
+            _status.Text = "Enter a Star value greater than $0 and no more than $1 (for example, 0.01).";
+            return;
+        }
+        _busy = true;
+        _saveStarValue.IsEnabled = false;
+        try
+        {
+            var family = await _family.GetFamilyAsync();
+            await _family.UpdateHouseholdAsync(family.Name, family.TimeZone, family.Currency, value);
+            _starValue.Text = value.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+            _status.Text = $"Star value saved: 1 Star = {value:C}.";
+        }
+        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch { _status.Text = "Could not save the Star conversion rate. Try again."; }
+        finally { _busy = false; _saveStarValue.IsEnabled = true; }
     }
 
     private async Task SaveAsync()

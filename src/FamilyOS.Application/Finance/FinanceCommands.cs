@@ -159,7 +159,42 @@ public class FinanceCommandHandlers :
         if (!query.IncludeArchived)
             q = q.Where(e => e.Status == EnvelopeStatus.Active);
 
-        if (role == FamilyRole.Child || role == FamilyRole.Teen)
+        // Provision one personal wallet for every active family member whenever
+        // finance is opened. Repeated calls preserve existing balances and ledgers.
+        var members = await _db.FamilyMembers
+            .Where(m => m.FamilyId == familyId && m.IsActive)
+            .ToListAsync(ct);
+        var personal = await _db.BudgetEnvelopes
+            .Where(e => e.FamilyId == familyId && e.OwnerMemberId != null && e.Status == EnvelopeStatus.Active)
+            .ToListAsync(ct);
+        var changed = false;
+        foreach (var member in members)
+        {
+            var wallet = personal.FirstOrDefault(e => e.OwnerMemberId == member.Id);
+            var isYouth = member.Role is FamilyRole.Child or FamilyRole.Teen;
+            if (wallet is null)
+            {
+                wallet = BudgetEnvelope.Create(
+                    familyId, $"{member.DisplayName}'s Wallet", memberId,
+                    category: isYouth ? "Rewards" : "Personal",
+                    ownerMemberId: member.Id,
+                    currency: isYouth ? FinanceCurrency.Stars : FinanceCurrency.Usd);
+                _db.BudgetEnvelopes.Add(wallet);
+                personal.Add(wallet);
+                changed = true;
+            }
+            else if (isYouth && wallet.Currency != FinanceCurrency.Stars)
+            {
+                // At the default rate, one Star equals one cent. Existing cent
+                // balances retain the same value during this initial conversion.
+                wallet.SetCurrency(FinanceCurrency.Stars);
+                changed = true;
+            }
+        }
+        if (changed)
+            await _db.SaveChangesAsync(ct);
+
+        if (role is FamilyRole.Child or FamilyRole.Teen)
             q = q.Where(e => e.OwnerMemberId == null || e.OwnerMemberId == memberId);
 
         var list = await q.OrderBy(e => e.Name).ToListAsync(ct);
@@ -215,6 +250,14 @@ public class FinanceCommandHandlers :
                 ct);
             if (!ownerIsActiveFamilyMember)
                 throw new NotFoundException("FamilyMember", cmd.OwnerMemberId.Value);
+
+            var alreadyHasWallet = await _db.BudgetEnvelopes.AnyAsync(
+                envelope => envelope.FamilyId == familyId
+                    && envelope.OwnerMemberId == cmd.OwnerMemberId.Value
+                    && envelope.Status == EnvelopeStatus.Active,
+                ct);
+            if (alreadyHasWallet)
+                throw new ValidationException("OwnerMemberId", "Each family member can have only one active personal wallet. Personal wallets are created automatically.");
         }
 
         var env = BudgetEnvelope.Create(
@@ -486,8 +529,8 @@ public class FinanceCommandHandlers :
 
     private static BudgetEnvelopeDto ToEnvelopeDto(BudgetEnvelope e) => new(
         e.Id, e.Name, e.Category, e.Notes,
-        e.BalanceMinor, e.BalanceUsd,
-        BudgetEnvelope.DefaultCurrencyCode,
+        e.BalanceMinor, e.Currency == FinanceCurrency.Stars ? e.BalanceMinor * 0.01m : e.BalanceUsd,
+        e.Currency == FinanceCurrency.Stars ? "Stars" : "USD",
         e.Status.ToString(),
         e.OwnerMemberId, e.CreatedByMemberId, e.CreatedAtUtc,
         e.BackingKind.ToString(), e.PhysicalAccountId);
