@@ -19,6 +19,10 @@ public sealed class LegalAgreementsControllerTests
         var userId = Guid.NewGuid();
         var controller = new LegalAgreementsController(db, new TestCurrentUserService(userId));
 
+        var beforeAcceptance = Assert.IsType<OkObjectResult>(
+            await controller.GetAcceptanceStatus(CancellationToken.None));
+        Assert.False(Assert.IsType<LegalAgreementAcceptanceStatus>(beforeAcceptance.Value).IsAccepted);
+
         var first = await controller.RecordAcceptance(
             new LegalAgreementAcceptanceRequest(true, "0.1.0"),
             CancellationToken.None);
@@ -35,6 +39,9 @@ public sealed class LegalAgreementsControllerTests
         Assert.StartsWith("draft-", firstResponse.SubscriptionBillingTermsVersion);
         Assert.StartsWith("draft-", firstResponse.AcceptableUsePolicyVersion);
         Assert.Equal(1, await db.LegalAgreementAcceptances.CountAsync());
+        var afterAcceptance = Assert.IsType<OkObjectResult>(
+            await controller.GetAcceptanceStatus(CancellationToken.None));
+        Assert.True(Assert.IsType<LegalAgreementAcceptanceStatus>(afterAcceptance.Value).IsAccepted);
         var saved = await db.LegalAgreementAcceptances.SingleAsync();
         Assert.Equal(userId, saved.UserId);
         Assert.Equal("0.1.0", saved.AppVersion);
