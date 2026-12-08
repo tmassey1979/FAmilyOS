@@ -117,6 +117,28 @@ public class TasksController : ControllerBase
     public async Task<ActionResult<TaskDto>> Complete(Guid id, CancellationToken ct)
         => Ok(await _mediator.Send(new CompleteTaskCommand(id), ct));
 
+    [HttpPost("{id:guid}/submit-for-approval")]
+    public async Task<ActionResult<TaskDto>> SubmitForApproval(Guid id, CancellationToken ct)
+        => Ok(await _mediator.Send(new SubmitTaskForApprovalCommand(id), ct));
+
+    [HttpPost("{id:guid}/approve-reward")]
+    public async Task<ActionResult<TaskDto>> ApproveReward(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await _mediator.Send(new ApproveTaskRewardCommand(id), ct));
+        }
+        catch (DbUpdateException)
+        {
+            // A concurrent approval may have won the unique task-reward ledger
+            // key. Refreshing reveals the already-completed task and its credit.
+            return Conflict(new
+            {
+                error = "This chore reward was already approved or changed. Refresh the task before trying again."
+            });
+        }
+    }
+
     [HttpPost("{id:guid}/defer")]
     public async Task<ActionResult<TaskDto>> Defer(Guid id, [FromBody] NoteBody? body, CancellationToken ct)
         => Ok(await _mediator.Send(new DeferTaskCommand(id, body?.Note), ct));
