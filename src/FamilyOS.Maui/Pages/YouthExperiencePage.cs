@@ -134,6 +134,7 @@ public sealed class YouthExperiencePage : ContentPage
         AddMealPreview(results.Meals);
         _content.Children.Add(Section("MY REQUESTS"));
         AddRequestPreview(results.Requests);
+        AddLoadWarnings(results);
     }
 
     private async Task BuildTeenExperienceAsync(string displayName, Guid currentMemberId)
@@ -182,6 +183,7 @@ public sealed class YouthExperiencePage : ContentPage
         AddMealPreview(results.Meals);
         _content.Children.Add(Section("REQUEST ACTIVITY"));
         AddRequestPreview(results.Requests);
+        AddLoadWarnings(results);
     }
 
     private void BuildGuardianExperience(IReadOnlyList<FamilyMemberDto> youthMembers)
@@ -217,18 +219,30 @@ public sealed class YouthExperiencePage : ContentPage
 
     private async Task<PersonalData> LoadPersonalDataAsync()
     {
-        var tasksTask = TryLoadAsync(() => _tasksApi.GetMyTasksAsync());
-        var envelopesTask = TryLoadAsync(() => _financeApi.ListEnvelopesAsync());
-        var requestsTask = TryLoadAsync(() => _requestsApi.GetMineAsync());
-        var mealsTask = TryLoadAsync(() => _mealsApi.GetNominationsAsync(CurrentWeekStartUtc()));
+        var tasksTask = LoadSectionAsync(() => _tasksApi.GetMyTasksAsync(), "Chores");
+        var envelopesTask = LoadSectionAsync(() => _financeApi.ListEnvelopesAsync(), "Allowance");
+        var requestsTask = LoadSectionAsync(() => _requestsApi.GetMineAsync(), "Requests");
+        var mealsTask = LoadSectionAsync(() => _mealsApi.GetNominationsAsync(CurrentWeekStartUtc()), "Meal ideas");
         await Task.WhenAll(tasksTask, envelopesTask, requestsTask, mealsTask);
-        return new PersonalData(tasksTask.Result, envelopesTask.Result, requestsTask.Result, mealsTask.Result);
+        var sections = new[] { tasksTask.Result, envelopesTask.Result, requestsTask.Result, mealsTask.Result };
+        var warnings = sections.Where(section => !string.IsNullOrWhiteSpace(section.Error))
+            .Select(section => section.Error!).ToList();
+        return new PersonalData(tasksTask.Result.Items, envelopesTask.Result.Items,
+            requestsTask.Result.Items, mealsTask.Result.Items, warnings);
     }
 
-    private static async Task<List<T>> TryLoadAsync<T>(Func<Task<List<T>>> load)
+    private static async Task<SectionLoad<T>> LoadSectionAsync<T>(Func<Task<List<T>>> load, string section)
     {
-        try { return await load(); }
-        catch { return []; }
+        try { return new SectionLoad<T>(await load(), null); }
+        catch (FamilyApiException ex) { return new SectionLoad<T>([], $"{section}: {ex.Message}"); }
+        catch (HttpRequestException) { return new SectionLoad<T>([], $"{section}: couldn't reach FamilyOS. Check your connection."); }
+        catch { return new SectionLoad<T>([], $"{section}: couldn't be loaded. Pull down to retry."); }
+    }
+
+    private void AddLoadWarnings(PersonalData data)
+    {
+        if (data.Warnings.Count == 0) return;
+        _content.Children.Add(EmptyCard("Some information is unavailable right now:\\n" + string.Join("\\n", data.Warnings)));
     }
 
     private void AddTaskPreview(IReadOnlyList<FamilyTaskDto> tasks, bool childFriendly)
