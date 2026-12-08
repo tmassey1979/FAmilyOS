@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FamilyOS.Application.Family;
 
 public record FamilyDto(Guid Id, string Name, string? TimeZone, string? Currency, List<MemberDto> Members, Guid CurrentMemberId, decimal StarValueInUsd = 0.01m);
-public record MemberDto(Guid Id, Guid UserId, string DisplayName, FamilyRole Role, bool IsActive, string? AvatarUrl = null);
+public record MemberDto(Guid Id, Guid UserId, string DisplayName, FamilyRole Role, bool IsActive, string? AvatarUrl = null, string? ExperienceBand = null);
 public record DeclineReasonDto(Guid Id, string Text, int SortOrder, bool IsEnabled);
 
 public record GetMyFamilyQuery() : IRequest<FamilyDto>;
