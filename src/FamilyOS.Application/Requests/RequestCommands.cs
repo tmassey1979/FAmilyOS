@@ -303,7 +303,7 @@ public class RequestCommandHandlers :
 
         // Youth history is strictly personal. Adults and Owners can review the
         // household archive, while each record still retains its requester.
-        if (_current.Role is FamilyRole.Child or FamilyRole.Teen)
+        if (_current.Role is not (FamilyRole.Owner or FamilyRole.Adult))
             requests = requests.Where(request => request.RequesterMemberId == _current.MemberId);
 
         var list = await requests.OrderByDescending(request => request.CreatedAtUtc).ToListAsync(ct);
