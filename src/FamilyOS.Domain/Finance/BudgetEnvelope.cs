@@ -303,6 +303,22 @@ public class BudgetEnvelope : Entity
         return entry;
     }
 
+    public EnvelopeLedgerEntry ReceiveTaskReward(long stars, Guid actorMemberId, Guid taskId)
+    {
+        EnsureActive();
+        if (Currency != FinanceCurrency.Stars)
+            throw new InvalidOperationException("Task rewards can only be credited to a Star wallet.");
+        if (stars <= 0)
+            throw new ArgumentOutOfRangeException(nameof(stars), "Task reward must be positive.");
+        BalanceMinor += stars;
+        var entry = EnvelopeLedgerEntry.Create(
+            Id, FamilyId, LedgerEntryKind.TaskReward, stars, BalanceMinor,
+            actorMemberId, "Approved chore reward", externalRef: $"task-reward:{taskId:N}");
+        _ledger.Add(entry);
+        MarkUpdated();
+        return entry;
+    }
+
     public decimal BalanceUsd => BalanceMinor / 100m;
 
     public static string FormatUsd(long minor) =>
