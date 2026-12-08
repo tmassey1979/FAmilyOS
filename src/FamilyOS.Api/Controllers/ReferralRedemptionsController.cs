@@ -1,3 +1,4 @@
+using FamilyOS.Domain.Common;
 using System.Security.Cryptography;
 using System.Text;
 using FamilyOS.Application.Interfaces;
