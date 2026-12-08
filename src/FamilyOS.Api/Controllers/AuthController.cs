@@ -41,8 +41,11 @@ public sealed class AuthController : ControllerBase
             || !MailAddress.TryCreate(email, out var parsedEmail)
             || !string.Equals(parsedEmail.Address, email, StringComparison.OrdinalIgnoreCase))
             return BadRequest(new { error = "Enter a valid email address." });
-        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length is < 12 or > 128)
-            return BadRequest(new { error = "Password must be between 12 and 128 characters." });
+        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length is < 12 or > 128
+            || !Regex.IsMatch(request.Password, "[A-Z]", RegexOptions.CultureInvariant)
+            || !Regex.IsMatch(request.Password, "[a-z]", RegexOptions.CultureInvariant)
+            || !Regex.IsMatch(request.Password, "[0-9]", RegexOptions.CultureInvariant))
+            return BadRequest(new { error = "Password must be 12–128 characters and include an uppercase letter, a lowercase letter, and a number." });
 
         var authorityValue = _configuration["Keycloak:Authority"];
         var clientId = _configuration["Keycloak:RegistrationClientId"] ?? "familyos-registration";
