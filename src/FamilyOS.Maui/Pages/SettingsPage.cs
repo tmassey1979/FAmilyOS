@@ -284,7 +284,9 @@ public sealed class SettingsPage : ContentPage
             _googleConnect.IsVisible = google?.Configured == true && google.Connected == false;
             _googleSync.IsVisible = google?.Configured == true && google.Connected;
             _googleDisconnect.IsVisible = google?.Configured == true && google.Connected;
-            var isChild = string.Equals(me.Role, "Child", StringComparison.OrdinalIgnoreCase);\n            _account.Text = isChild ? $"Signed in as {_profile.DisplayName}" : $"Role: {me.Role ?? "Member"}";\n            _googleCard.IsVisible = !isChild;
+            var isChild = string.Equals(me.Role, "Child", StringComparison.OrdinalIgnoreCase);
+            _account.Text = isChild ? $"Signed in as {_profile.DisplayName}" : $"Role: {me.Role ?? "Member"}";
+            _googleCard.IsVisible = !isChild;
             _household.Text = $"{family.Name}\n{family.Members.Count(x => x.IsActive)} active members";
             _resetFamily.IsVisible = SettingsAccessPolicy.CanResetFamilyData(
                 isDebugBuild: IsDebugBuild,
