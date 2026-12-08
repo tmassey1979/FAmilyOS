@@ -269,7 +269,7 @@ public class FinanceCommandHandlers :
 
         _db.BudgetEnvelopes.Add(env);
         await _db.SaveChangesAsync(ct);
-        return ToEnvelopeDto(env);
+        return ToEnvelopeDto(env, await GetStarValueInUsdAsync(familyId, ct));
     }
 
     public async Task<BudgetEnvelopeDto> Handle(RenameEnvelopeCommand cmd, CancellationToken ct)
@@ -279,7 +279,7 @@ public class FinanceCommandHandlers :
         var env = await LoadEnvelopeAsync(cmd.EnvelopeId, familyId, ct);
         env.Rename(cmd.Name);
         await _db.SaveChangesAsync(ct);
-        return ToEnvelopeDto(env);
+        return ToEnvelopeDto(env, await GetStarValueInUsdAsync(familyId, ct));
     }
 
     public async Task<BudgetEnvelopeDto> Handle(FundEnvelopeCommand cmd, CancellationToken ct)
@@ -289,7 +289,7 @@ public class FinanceCommandHandlers :
         var env = await LoadEnvelopeAsync(cmd.EnvelopeId, familyId, ct);
         env.Fund(cmd.AmountMinor, memberId, cmd.Memo);
         await _db.SaveChangesAsync(ct);
-        return ToEnvelopeDto(env);
+        return ToEnvelopeDto(env, await GetStarValueInUsdAsync(familyId, ct));
     }
 
     public async Task<BudgetEnvelopeDto> Handle(RecordExpenseCommand cmd, CancellationToken ct)
@@ -316,7 +316,7 @@ public class FinanceCommandHandlers :
         }
 
         await _db.SaveChangesAsync(ct);
-        return ToEnvelopeDto(env);
+        return ToEnvelopeDto(env, await GetStarValueInUsdAsync(familyId, ct));
     }
 
     public async Task<(BudgetEnvelopeDto Source, BudgetEnvelopeDto Target)> Handle(
