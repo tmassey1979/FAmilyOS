@@ -154,7 +154,9 @@ public class TaskItem : Entity
         Status = FamilyTaskStatus.Completed;
         CompletedAtUtc = DateTime.UtcNow;
         AddHistory(FamilyTaskStatus.Completed, adultMemberId, "Chore approved");
-        AddDomainEvent(new FamilyOS.Contracts.Events.TaskCompleted(Id, FamilyId, AssigneeMemberId!.Value, null, DateTime.UtcNow));
+        var duration = TimeSegments.Where(segment => segment.EndedAtUtc.HasValue).Sum(segment => segment.DurationMinutes);
+        AddDomainEvent(new FamilyOS.Contracts.Events.TaskCompleted(
+            Id, FamilyId, AssigneeMemberId!.Value, duration > 0 ? duration : null, DateTime.UtcNow));
         MarkUpdated();
     }
 
