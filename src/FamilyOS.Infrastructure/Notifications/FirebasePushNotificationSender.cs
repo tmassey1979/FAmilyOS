@@ -8,6 +8,8 @@ namespace FamilyOS.Infrastructure.Notifications;
 /// <summary>Sends push notifications to active Android/iOS FCM registrations.</summary>
 public sealed class FirebasePushNotificationSender : IPushNotificationSender
 {
+    public bool IsConfigured => true;
+
     private const int MaximumTokensPerMessage = 500;
     private readonly IFamilyOsDbContext _db;
     private readonly FirebaseMessaging _messaging;
