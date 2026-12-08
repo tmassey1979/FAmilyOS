@@ -49,6 +49,7 @@ public sealed class HomePage : ContentPage
         RowSpacing = 10
     };
     private readonly HorizontalStackLayout _members = new() { Spacing = 12 };
+    private readonly VerticalStackLayout _youthSpotlightHost = new() { Spacing = 0 };
     private readonly Button _editToggle = new()
     {
         Text = "All features",
@@ -188,6 +189,7 @@ public sealed class HomePage : ContentPage
             {
                 scan,
                 BuildWelcomePanel(),
+                _youthSpotlightHost,
                 SectionLabel("YOUR PEOPLE"),
                 membersScroll,
                 BuildStatusPanel(),
@@ -359,6 +361,7 @@ public sealed class HomePage : ContentPage
             catch { _family = null; }
 
             BindMembers(_family);
+            BindYouthSpotlight(_family);
             _greeting.Text = LocalGreeting(pulse.Greeting);
             _roleHint.Text = pulse.RoleHint ?? "Your household at a glance.";
             BindNextUp(pulse);
@@ -384,6 +387,7 @@ public sealed class HomePage : ContentPage
         _statsGrid.Children.Clear();
         _moduleGrid.Children.Clear();
         _members.Children.Clear();
+        _youthSpotlightHost.Children.Clear();
         BindWelcomeSummary(null);
     }
 
@@ -392,6 +396,64 @@ public sealed class HomePage : ContentPage
         _welcomeFamilyName.Text = HomeDashboardPresentation.FormatFamilyWelcome(family?.Name);
         var activeMemberCount = family?.Members.Count(member => member.IsActive) ?? 0;
         _welcomePeople.Text = HomeDashboardPresentation.FormatPeopleSummary(activeMemberCount);
+    }
+
+    private void BindYouthSpotlight(FamilyDto? family)
+    {
+        _youthSpotlightHost.Children.Clear();
+        if (family is null)
+            return;
+
+        var current = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId);
+        var role = current?.Role ?? "Adult";
+        var isYouth = role.Equals("Child", StringComparison.OrdinalIgnoreCase)
+            || role.Equals("Teen", StringComparison.OrdinalIgnoreCase);
+        var youthCount = family.Members.Count(member => member.IsActive
+            && (member.Role.Equals("Child", StringComparison.OrdinalIgnoreCase)
+                || member.Role.Equals("Teen", StringComparison.OrdinalIgnoreCase)));
+        var title = isYouth ? "Your own FamilyOS space" : "Child & Teen spaces";
+        var subtitle = isYouth
+            ? "Chores, money, requests, meals and goals—all in one place."
+            : youthCount == 0
+                ? "Create a Child or Teen invite to give younger family members their own experience."
+                : $"{youthCount} young family member{(youthCount == 1 ? "" : "s")} with age-appropriate spaces for growing independence.";
+
+        var heading = new Label { Text = title, FontSize = 17, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap };
+        heading.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        var description = new Label { Text = subtitle, FontSize = 12, LineBreakMode = LineBreakMode.WordWrap };
+        description.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+        var cta = new Button
+        {
+            Text = isYouth ? "Open My Space" : "Explore My Space",
+            FontSize = 13,
+            HeightRequest = 38,
+            HorizontalOptions = LayoutOptions.Start,
+            Padding = new Thickness(16, 0)
+        };
+        cta.SetDynamicResource(Button.BackgroundColorProperty, "AccentPrimary");
+        cta.SetDynamicResource(Button.TextColorProperty, "TextOnAccent");
+        cta.CornerRadius = 19;
+        cta.Clicked += async (_, _) =>
+        {
+            try { await Shell.Current.GoToAsync("//youth"); }
+            catch { }
+        };
+
+        var content = new VerticalStackLayout
+        {
+            Spacing = 8,
+            Children = { heading, description, cta }
+        };
+        var card = new Border
+        {
+            Padding = new Thickness(16),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = 20 },
+            Content = content
+        };
+        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
+        card.SetDynamicResource(Border.StrokeProperty, "AccentSecondary");
+        _youthSpotlightHost.Children.Add(card);
     }
 
     private void BindMembers(FamilyDto? family)
