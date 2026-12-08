@@ -377,6 +377,10 @@ public class ThemeTokenTests
         Assert.Contains(".Where(request => !IsFinishedRequest(request.Status))", page, StringComparison.Ordinal);
         Assert.Contains("IsFinishedRequest(string status)", page, StringComparison.Ordinal);
         Assert.Contains("|| status.Equals(\"Declined\"", page, StringComparison.Ordinal);
+        Assert.Contains("Created by {task.CreatedByName}", page, StringComparison.Ordinal);
+        Assert.Contains("Assigned to {task.AssignedToName}", page, StringComparison.Ordinal);
+        Assert.Contains("Created by you", page, StringComparison.Ordinal);
+        Assert.Contains("currentMemberId, childFriendly:", page, StringComparison.Ordinal);
     }
 
     [Fact]
