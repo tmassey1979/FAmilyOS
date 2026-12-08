@@ -235,7 +235,72 @@ public sealed class YouthExperiencePage : ContentPage
         {
             var due = task.DueDate is null ? "No due date" : $"Due {task.DueDate.Value.ToLocalTime():ddd, MMM d}";
             var status = task.Status.Replace('_', ' ');
-            _content.Children.Add(InfoCard(childFriendly ? "⭐" : "•", task.Title, status, due));
+            var details = new VerticalStackLayout
+            {
+                Spacing = 3,
+                Children = { HeadingSmall(task.Title), Body(status), Caption(due) }
+            };
+            var cardContent = new VerticalStackLayout { Spacing = 9, Children = { details } };
+            (string Label, string Action)? action = task.Status.ToLowerInvariant() switch
+            {
+                "created" or "assigned" => ("Accept", "accept"),
+                "accepted" => ("Start", "start"),
+                "inprogress" => (childFriendly ? "I finished!" : "Complete", "complete"),
+                "paused" => ("Resume", "resume"),
+                _ => null
+            };
+            if (action is { } nextAction)
+            {
+                var button = new Button
+                {
+                    Text = nextAction.Label,
+                    FontSize = childFriendly ? 15 : 13,
+                    HeightRequest = childFriendly ? 44 : 38,
+                    HorizontalOptions = LayoutOptions.Start,
+                    Padding = new Thickness(18, 0)
+                };
+                button.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
+                button.Clicked += async (_, _) =>
+                {
+                    button.IsEnabled = false;
+                    try
+                    {
+                        await _tasksApi.RunActionAsync(task.Id, nextAction.Action);
+                        await LoadAsync();
+                    }
+                    catch (FamilyApiException ex)
+                    {
+                        await DisplayAlert("Could not update chore", ex.Message, "OK");
+                    }
+                    catch
+                    {
+                        await DisplayAlert("Could not update chore", "Try again in a moment.", "OK");
+                    }
+                    finally
+                    {
+                        button.IsEnabled = true;
+                    }
+                };
+                cardContent.Children.Add(button);
+            }
+            var card = new Border
+            {
+                Padding = new Thickness(14),
+                StrokeThickness = 1,
+                StrokeShape = new RoundRectangle { CornerRadius = 16 },
+                Content = new HorizontalStackLayout
+                {
+                    Spacing = 12,
+                    Children =
+                    {
+                        new Label { Text = childFriendly ? "⭐" : "•", FontSize = childFriendly ? 26 : 20, VerticalTextAlignment = TextAlignment.Center },
+                        cardContent
+                    }
+                }
+            };
+            card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
+            card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
+            _content.Children.Add(card);
         }
         AddSecondaryButton("See all responsibilities", async () => await Shell.Current.GoToAsync(nameof(TasksPage)));
     }
