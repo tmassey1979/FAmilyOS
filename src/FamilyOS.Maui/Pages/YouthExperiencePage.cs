@@ -130,6 +130,9 @@ public sealed class YouthExperiencePage : ContentPage
         AddMealPreview(results.Meals, IsSectionUnavailable(results, "Meal ideas"));
         _content.Children.Add(Section("MY REQUESTS"));
         AddRequestPreview(results.Requests, IsSectionUnavailable(results, "Requests"));
+        _content.Children.Add(Section("MORE"));
+        AddYouthAction(_content, "🏆", "My goals", "See what I’m working toward", nameof(OutcomesPage));
+        AddYouthAction(_content, "📅", "My week", "See what’s coming up", nameof(CalendarPage));
         AddLoadWarnings(results);
     }
 
