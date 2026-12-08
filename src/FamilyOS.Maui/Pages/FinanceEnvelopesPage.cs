@@ -6,6 +6,7 @@ namespace FamilyOS.Maui.Pages;
 public sealed class FinanceEnvelopesPage : ContentPage
 {
     private readonly FinanceApiClient _api;
+    private readonly FamilyApiClient _familyApi;
     private readonly VerticalStackLayout _list = new() { Spacing = 10 };
     private readonly VerticalStackLayout _allowances = new() { Spacing = 8 };
     private readonly Label _status = new() { FontSize = 13 };
@@ -13,9 +14,10 @@ public sealed class FinanceEnvelopesPage : ContentPage
     private List<BudgetEnvelopeDto> _envelopes = [];
     private List<AllowanceDto> _allowanceCache = [];
 
-    public FinanceEnvelopesPage(FinanceApiClient api)
+    public FinanceEnvelopesPage(FinanceApiClient api, FamilyApiClient familyApi)
     {
         _api = api;
+        _familyApi = familyApi;
         Title = "Envelopes";
         _status.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
 
@@ -165,9 +167,27 @@ public sealed class FinanceEnvelopesPage : ContentPage
         var name = await DisplayPromptAsync("New envelope", "Name", "Create", "Cancel", maxLength: 80);
         if (string.IsNullOrWhiteSpace(name)) return;
         var category = await DisplayPromptAsync("Category (optional)", "e.g. Groceries, Fun", "Save", "Skip", maxLength: 40);
+        Guid? ownerMemberId = null;
         try
         {
-            await _api.CreateEnvelopeAsync(name.Trim(), string.IsNullOrWhiteSpace(category) ? null : category.Trim());
+            var family = await _familyApi.GetMyFamilyAsync();
+            var members = family.Members.Where(member => member.IsActive).ToList();
+            var sharedOption = "Shared household";
+            var memberOptions = members.Select(member => $"{member.DisplayName} — {member.Role}").ToList();
+            var options = new[] { sharedOption }.Concat(memberOptions).ToArray();
+            var selected = await DisplayActionSheet("Who is this envelope for?", "Cancel", null, options);
+            if (string.IsNullOrWhiteSpace(selected) || selected == "Cancel") return;
+            if (selected != sharedOption)
+            {
+                var index = memberOptions.IndexOf(selected);
+                if (index < 0) return;
+                ownerMemberId = members[index].Id;
+            }
+
+            await _api.CreateEnvelopeAsync(
+                name.Trim(),
+                string.IsNullOrWhiteSpace(category) ? null : category.Trim(),
+                ownerMemberId: ownerMemberId);
             await LoadAsync();
         }
         catch (FamilyApiException ex) { _status.Text = ex.Message; }

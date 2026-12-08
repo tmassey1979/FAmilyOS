@@ -35,6 +35,7 @@ public sealed class FinanceApiClient
         long initialFundMinor = 0,
         string backingKind = "Cash",
         Guid? physicalAccountId = null,
+        Guid? ownerMemberId = null,
         CancellationToken ct = default) =>
         PostAsync<BudgetEnvelopeDto>("api/finance/envelopes", new
         {
@@ -42,7 +43,8 @@ public sealed class FinanceApiClient
             category,
             initialFundMinor,
             backingKind,
-            physicalAccountId
+            physicalAccountId,
+            ownerMemberId
         }, ct);
 
     public Task<BudgetEnvelopeDto> RenameAsync(Guid id, string name, CancellationToken ct = default) =>
