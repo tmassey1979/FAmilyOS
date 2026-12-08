@@ -14,6 +14,8 @@ FamilyOS offers one recurring membership. The membership includes all FamilyOS f
 
 The live subscription product, base plan, price, billing period, and currency are determined by the active Google Play catalog and must be displayed exactly as localized by Google Play. Never show a placeholder or hard-coded price as a real offer.
 
+Planned U.S. pricing for the single membership is $9.99 per month or $109.89 per year. The annual target is $9.99 less than twelve monthly payments ($119.88). These targets must be configured in Google Play and verified against its actual price points before publication; the localized store price and required renewal disclosure control at checkout.
+
 ## 2. Billing provider
 
 For Android purchases, Google Play processes the payment and manages the store subscription. Your purchase is subject to Google Play's terms, payment method rules, and account settings. FamilyOS receives purchase information needed to verify the subscription and manage membership access; FamilyOS does not receive your full payment card details from Google Play.
