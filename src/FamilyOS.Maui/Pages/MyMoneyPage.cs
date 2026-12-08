@@ -151,6 +151,53 @@ public sealed class MyMoneyPage : ContentPage
                 Children = { goalName, goalTarget, addGoal }
             }));
 
+            if (member.Role.Equals("Teen", StringComparison.OrdinalIgnoreCase))
+            {
+                _content.Children.Add(Heading("Track your spending"));
+                _content.Children.Add(Muted("Record purchases from your own wallet so your balance and activity stay up to date."));
+                var spendAmount = new Entry
+                {
+                    Placeholder = envelopes[0].Currency.Equals("Stars", StringComparison.OrdinalIgnoreCase)
+                        ? "Amount in whole Stars"
+                        : "Amount in cents",
+                    Keyboard = Keyboard.Numeric
+                };
+                var spendMemo = new Entry { Placeholder = "What did you spend it on?" };
+                var spendButton = new Button { Text = "Record spending" };
+                spendButton.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
+                spendButton.Clicked += async (_, _) =>
+                {
+                    if (!long.TryParse(spendAmount.Text, out var amount) || amount <= 0)
+                    {
+                        await DisplayAlert("Check the amount", "Enter a positive amount to record.", "OK");
+                        return;
+                    }
+
+                    var unit = envelopes[0].Currency.Equals("Stars", StringComparison.OrdinalIgnoreCase)
+                        ? "Stars"
+                        : "cents";
+                    var confirmed = await DisplayAlert("Confirm spending",
+                        $"Record {amount:N0} {unit} from your wallet?", "Record", "Cancel");
+                    if (!confirmed) return;
+
+                    try
+                    {
+                        await _financeApi.ExpenseAsync(envelopes[0].Id, amount,
+                            string.IsNullOrWhiteSpace(spendMemo.Text) ? "Teen spending" : spendMemo.Text.Trim());
+                        await LoadAsync();
+                    }
+                    catch (FamilyApiException ex)
+                    {
+                        await DisplayAlert("Could not record spending", ex.Message, "OK");
+                    }
+                };
+                _content.Children.Add(Card(new VerticalStackLayout
+                {
+                    Spacing = 8,
+                    Children = { spendAmount, spendMemo, spendButton }
+                }));
+            }
+
             foreach (var envelope in envelopes)
             {
                 _content.Children.Add(Heading(envelope.Name));
