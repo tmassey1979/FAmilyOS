@@ -201,6 +201,10 @@ public class ThemeTokenTests
         Assert.Contains("CreateChildCategoryIllustration(kind)", source, StringComparison.Ordinal);
         Assert.Contains("AddChildAction(\"chores\"", source, StringComparison.Ordinal);
         Assert.DoesNotContain("AddChildAction(\"money\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("nameof(OutcomesPage)", source, StringComparison.Ordinal);
+
+        var outcomesController = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/OutcomesController.cs"));
+        Assert.Contains("Authorize(Policy = FamilyAuthPolicies.AdultOrOwner)", outcomesController, StringComparison.Ordinal);
         Assert.Contains("AddChildAction(\"requests\"", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Color.FromArgb", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Colors.White", source, StringComparison.Ordinal);
