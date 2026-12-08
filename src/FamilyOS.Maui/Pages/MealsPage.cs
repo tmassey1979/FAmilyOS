@@ -9,6 +9,8 @@ public sealed class MealsPage : ContentPage
 {
     private static readonly string[] Slots = ["Breakfast", "Lunch", "Dinner", "Snack"];
     private readonly MealsApiClient _api;
+    private readonly FamilyApiClient _family;
+    private bool _canReviewMeals;
     private readonly VerticalStackLayout _planItems = new() { Spacing = 12 };
     private readonly VerticalStackLayout _nominationItems = new() { Spacing = 9 };
     private readonly VerticalStackLayout _recipeItems = new() { Spacing = 12 };
@@ -33,9 +35,10 @@ public sealed class MealsPage : ContentPage
     private DateTime _weekStart = MealMonday(DateTime.UtcNow);
     private bool _loading;
 
-    public MealsPage(MealsApiClient api)
+    public MealsPage(MealsApiClient api, FamilyApiClient family)
     {
         _api = api;
+        _family = family;
         Title = "Meals";
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         _previous.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
@@ -142,6 +145,19 @@ public sealed class MealsPage : ContentPage
         _status.Text = "Loading this week's meals…";
         try
         {
+            // Meal decisions are reserved for household adults, matching the API authorization rule.
+            try
+            {
+                var family = await _family.GetMyFamilyAsync();
+                var role = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
+                _canReviewMeals = string.Equals(role, "Owner", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(role, "Adult", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                _canReviewMeals = false;
+            }
+
             var plan = await _api.GetWeekAsync(_weekStart);
             var nominations = await _api.GetNominationsAsync(_weekStart);
             _planItems.Children.Clear();
@@ -268,11 +284,14 @@ public sealed class MealsPage : ContentPage
                     try { await _api.VoteForMealAsync(nomination.Id, nomination.HasVoted); await LoadAsync(); }
                     catch (Exception ex) { await DisplayAlertAsync("Vote not saved", ex is FamilyApiException ? ex.Message : "Please try again.", "OK"); }
                 };
-                var decide = new Button { Text = "Parent review", FontSize = 12 };
-                decide.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
-                decide.Clicked += async (_, _) => await ReviewNominationAsync(nomination);
                 actions.Children.Add(vote);
-                actions.Children.Add(decide);
+                if (_canReviewMeals)
+                {
+                    var decide = new Button { Text = "Parent review", FontSize = 12, MinimumHeightRequest = 52 };
+                    decide.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+                    decide.Clicked += async (_, _) => await ReviewNominationAsync(nomination);
+                    actions.Children.Add(decide);
+                }
                 stack.Children.Add(actions);
             }
             _nominationItems.Children.Add(Ui.ListCard(stack, "violet"));
