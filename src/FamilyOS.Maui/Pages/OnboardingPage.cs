@@ -191,6 +191,7 @@ public sealed class OnboardingPage : ContentPage
             new Label { Text = "Have an invitation or alpha-testing code? Apply it for promotional access without a payment. This does not cancel an existing Google Play subscription.", FontSize = 13 },
             new HorizontalStackLayout { Spacing = 8, Children = { _referralCode, _redeemReferralCode } },
             new Label { Text = "Your membership unlocks the full FamilyOS experience for your household. Google Play confirms the recurring amount and renewal details before purchase.", FontSize = 12 },
+            new Label { Text = "An introductory trial may be available to eligible new subscribers. Google Play shows the exact trial, renewal price and date before you confirm.", FontSize = 12 },
             new Label { Text = "Before you continue", FontSize = 16, FontAttributes = FontAttributes.Bold },
             legalAgreementRow,
             new VerticalStackLayout { Spacing = 6, Children = { _termsLink, _privacyLink, _eulaLink, _billingTermsLink, _acceptableUseLink } },
