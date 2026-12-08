@@ -1,4 +1,5 @@
 using FamilyOS.Application.Interfaces;
+using FamilyOS.Domain.Common;
 using FamilyOS.Domain.Calendar;
 using FamilyOS.Domain.Family;
 using Microsoft.EntityFrameworkCore;
