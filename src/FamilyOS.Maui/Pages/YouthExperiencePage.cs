@@ -114,7 +114,6 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Section("WHAT I CAN DO"));
 
         AddChildAction("chores", "My chores", "See what I need to do", nameof(TasksPage));
-        AddChildAction("money", "My money", balanceSummary, string.Empty);
         AddChildAction("requests", "My requests", "Ask for something", nameof(RequestsPage));
 
         _content.Children.Add(Section("MY CHORES"));
@@ -171,10 +170,9 @@ public sealed class YouthExperiencePage : ContentPage
             ColumnSpacing = 12,
             RowSpacing = 12
         };
-        AddYouthAction(actions, "▤", "Budget & savings", "My money and activity", string.Empty, 0, 0);
-        AddYouthAction(actions, "✓", "Responsibilities", "Tasks and commitments", nameof(TasksPage), 1, 0);
-        AddYouthAction(actions, "↗", "Requests", $"{pendingRequests} awaiting a decision or update", nameof(RequestsPage), 0, 1);
-        AddYouthAction(actions, "▦", "Calendar", "Plan the week ahead", nameof(CalendarPage), 1, 1);
+        AddYouthAction(actions, "✓", "Responsibilities", "Tasks and commitments", nameof(TasksPage), 0, 0);
+        AddYouthAction(actions, "↗", "Requests", $"{pendingRequests} awaiting a decision or update", nameof(RequestsPage), 1, 0);
+        AddYouthAction(actions, "▦", "Calendar", "Plan the week ahead", nameof(CalendarPage), 0, 1);
         _content.Children.Add(actions);
         _content.Children.Add(Section("MORE"));
         AddYouthAction(_content, "◷", "Meal planning", "Share ideas and take part in the plan", nameof(MealsPage));
