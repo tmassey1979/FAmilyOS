@@ -139,8 +139,26 @@ public sealed partial class TenantIsolationIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
         var member = await db.FamilyMembers.SingleAsync(m => m.DisplayName == "Child");
-        Assert.Equal(new DateOnly(2015, 5, 11), member.DateOfBirth);
+        Assert.Equal(new DateOnly(2015, 5, 10), member.DateOfBirth);
         Assert.Equal(FamilyOS.Domain.Common.FamilyRole.Child, member.Role);
+
+        var ownerBirthDate = await owner.GetAsync($"/api/family/members/{member.Id:D}/date-of-birth");
+        Assert.Equal(HttpStatusCode.OK, ownerBirthDate.StatusCode);
+        using var ownerBirthDateJson = JsonDocument.Parse(await ownerBirthDate.Content.ReadAsStringAsync());
+        Assert.Equal("2015-05-10", ownerBirthDateJson.RootElement.GetProperty("dateOfBirth").GetString());
+
+        var childBirthDate = await invitee.GetAsync($"/api/family/members/{member.Id:D}/date-of-birth");
+        Assert.Equal(HttpStatusCode.Forbidden, childBirthDate.StatusCode);
+
+        var corrected = await owner.PutAsJsonAsync(
+            $"/api/family/members/{member.Id:D}/date-of-birth",
+            new { dateOfBirth = "2015-05-11" });
+        Assert.Equal(HttpStatusCode.NoContent, corrected.StatusCode);
+
+        await using var verifyScope = _factory.Services.CreateAsyncScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+        var correctedMember = await verifyDb.FamilyMembers.SingleAsync(m => m.Id == member.Id);
+        Assert.Equal(new DateOnly(2015, 5, 11), correctedMember.DateOfBirth);
     }
 
     [Fact]
@@ -156,12 +174,13 @@ public sealed partial class TenantIsolationIntegrationTests
         });
         Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
 
+        var uniqueId = Guid.NewGuid().ToString("N");
         var memberBody = new
         {
-            email = "direct-child@example.test",
+            email = $"direct-child-{uniqueId}@example.test",
             displayName = "Direct Child",
             role = "Child",
-            externalIdentityId = "direct-child-dob-user",
+            externalIdentityId = $"direct-child-dob-{uniqueId}",
             firstName = "Direct",
             lastName = "Child"
         };
@@ -179,7 +198,9 @@ public sealed partial class TenantIsolationIntegrationTests
                 memberBody.lastName,
                 dateOfBirth = "2016-08-22"
             });
-        Assert.Equal(HttpStatusCode.OK, withDate.StatusCode);
+        var withDateBody = await withDate.Content.ReadAsStringAsync();
+        Assert.True(withDate.StatusCode == HttpStatusCode.OK,
+            $"Expected direct Child creation to succeed but received {(int)withDate.StatusCode}: {withDateBody}");
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
