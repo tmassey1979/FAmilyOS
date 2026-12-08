@@ -474,6 +474,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             AlignItems = FlexAlignItems.Center
         };
         tags.Children.Add(CreateTaskChip(task.Priority, "BgSurfaceAlt", "TextPrimary"));
+        if (task.RewardStars > 0)
+            tags.Children.Add(CreateTaskChip($"{task.RewardStars} ★", "BgGlow", "AccentPrimary"));
         if (!string.IsNullOrWhiteSpace(task.Category))
             tags.Children.Add(CreateTaskChip(task.Category!, "BgSurfaceAlt", "TextPrimary"));
         if (task.IsOverdue)
@@ -522,8 +524,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         }
 
         var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
-        var availableActions = ActionsFor(task.Status)
-            .Where(action => action.action == "assign"
+        var availableActions = ActionsFor(task.Status, task.RewardStars)
+            .Where(action => action.action is "assign" or "approve"
                 ? _canManageHouseholdTasks
                 : _currentMemberId.HasValue && task.AssignedToMemberId == _currentMemberId)
             .Take(2);
@@ -590,17 +592,19 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     private static string NormalizeTaskStatus(string? status) =>
         System.Text.RegularExpressions.Regex.Replace(status?.Trim() ?? string.Empty, @"[\s_-]+", string.Empty);
 
-    private static (string action, string label, bool primary)[] ActionsFor(string status) =>
+    private static (string action, string label, bool primary)[] ActionsFor(string status, long rewardStars) =>
         NormalizeTaskStatus(status) switch
         {
             // Older/unassigned tasks stay in Created until an adult assigns them.
-            // Make that first step visible instead of hiding it in the More menu.
             "Created" => new[] { ("assign", "Assign Task", true) },
             "Assigned" or "Reassigned" => new[] { ("accept", "Accept Task", true), ("decline", "Decline", false) },
+            "Accepted" when rewardStars > 0 => new[] { ("start", "Start Chore", true) },
             "Accepted" => new[] { ("start", "Start Task", true), ("complete", "Complete", false) },
+            "InProgress" when rewardStars > 0 => new[] { ("submit", "Submit for approval", true), ("pause", "Pause", false) },
             "InProgress" => new[] { ("complete", "Complete Task", true), ("pause", "Pause", false) },
-            "Paused" => new[] { ("resume", "Resume Task", true) },
+            "Paused" => new[] { ("resume", "Resume", true) },
             "Deferred" => new[] { ("start", "Start Task", true) },
+            "AwaitingApproval" => new[] { ("approve", "Approve reward", true) },
             _ => Array.Empty<(string, string, bool)>()
         };
 
@@ -718,6 +722,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             var updatedTask = action switch
             {
                 "accept" => await _tasks.RunActionAsync(task.Id, "accept"),
+                "submit" => await _tasks.SubmitForApprovalAsync(task.Id),
+                "approve" => await _tasks.ApproveRewardAsync(task.Id),
                 "decline" => await _tasks.DeclineAsync(task.Id),
                 "start" => await _tasks.RunActionAsync(task.Id, "start"),
                 "complete" => await _tasks.RunActionAsync(task.Id, "complete"),
@@ -734,7 +740,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
                 "accept" => "Accepted",
                 "decline" => "Declined",
                 "start" or "resume" => "InProgress",
-                "complete" => "Completed",
+                "complete" or "approve" => "Completed",
+                "submit" => "AwaitingApproval",
                 "pause" => "Paused",
                 "cancel" => "Cancelled",
                 "defer" => "Deferred",
