@@ -1022,8 +1022,8 @@ public sealed class OnboardingPage : ContentPage
         _create.IsEnabled = !_busy && _signedIn && _householdCreated
             && _legalAcceptance.IsChecked && (_activePlan is not null || _pricingOptions is not null);
         _create.IsVisible = _householdCreated;
-        _restorePurchases.IsEnabled = !_busy && _signedIn && _householdCreated;
-        _restorePurchases.IsVisible = _householdCreated;
+        _restorePurchases.IsEnabled = !_busy && _signedIn && _householdCreated && _activePlan is null;
+        _restorePurchases.IsVisible = _householdCreated && _activePlan is null;
 #endif
         _preview.IsEnabled = !_busy;
         _join.IsEnabled = !_busy && _signedIn && _currentInvite?.IsOpen == true;
