@@ -122,7 +122,7 @@ public sealed class RequestsPage : ContentPage
 
             var isChildMember = string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase);
             var isTeenMember = string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase);
-            _createButton.Text = isChildMember ? "Ask my family" : "New request";
+            _createButton.Text = _isToddlerMember ? "Ask my grown-up" : isChildMember ? "Ask my family" : "New request";
             _mineButton.Text = isChildMember ? "My asks" : "My requests";
             _historyButton.Text = isChildMember ? "Past asks" : "History";
             Title = isChildMember ? "My requests" : isTeenMember ? "Requests" : "Family requests";
