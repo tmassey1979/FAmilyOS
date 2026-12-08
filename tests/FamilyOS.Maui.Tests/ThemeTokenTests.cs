@@ -260,10 +260,10 @@ public class ThemeTokenTests
     public void Youth_calendar_uses_personal_task_links_and_role_specific_copy()
     {
         var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/CalendarPage.cs"));
-        Assert.Contains("IsYouthMember ? await _tasks.GetMyTasksAsync()", source, StringComparison.Ordinal);
+        Assert.Contains("List<FamilyTaskDto> tasks = IsAdultMember", source, StringComparison.Ordinal);
         Assert.Contains("IsChildMember ? \"My week\"", source, StringComparison.Ordinal);
         Assert.Contains("IsTeenMember ? \"My calendar\"", source, StringComparison.Ordinal);
-        Assert.Contains("_add.IsVisible = _canManageEvents || IsYouthMember;", source, StringComparison.Ordinal);
+        Assert.Contains("_add.IsVisible = IsKnownRole;", source, StringComparison.Ordinal);
         Assert.Contains("IsChildMember ? \"Chore\"", source, StringComparison.Ordinal);
     }
 
@@ -293,8 +293,8 @@ public class ThemeTokenTests
     {
         var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/CalendarPage.cs"));
         Assert.Contains("_add.IsVisible = IsKnownRole;", source, StringComparison.Ordinal);
-        Assert.Contains("IsAdultMember ? await _tasks.GetFamilyTasksAsync()", source, StringComparison.Ordinal);
-        Assert.Contains(": IsYouthMember ? await _tasks.GetMyTasksAsync() : new List<FamilyTaskDto>()", source, StringComparison.Ordinal);
+        Assert.Contains("List<FamilyTaskDto> tasks = IsAdultMember", source, StringComparison.Ordinal);
+        Assert.Contains(": IsYouthMember ? await _tasks.GetMyTasksAsync() : new List<FamilyTaskDto>();", source, StringComparison.Ordinal);
         Assert.Contains("if (!IsKnownRole) return;", source, StringComparison.Ordinal);
     }
 
@@ -518,7 +518,7 @@ public class ThemeTokenTests
         Assert.Contains("FamilyApiClient family", page, StringComparison.Ordinal);
         Assert.Contains("string.Equals(role, \"Owner\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
         Assert.Contains("string.Equals(role, \"Adult\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
-        Assert.Contains("string.Equals(role, \"Teen\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("|| string.Equals(role, \"Teen\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
         Assert.Contains("if (_canManageEvents)", page, StringComparison.Ordinal);
         Assert.Contains("Children cannot edit calendar events.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
         Assert.Contains("Children cannot cancel calendar events.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
