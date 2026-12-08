@@ -21,6 +21,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     private readonly Label _status;
     private readonly Button _refresh;
     private readonly Button _create;
+    private readonly Button _mine;
     private readonly Button _scope;
     private readonly Button _createdByMe;
     private readonly Button _history;
@@ -76,6 +77,17 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             VerticalTextAlignment = TextAlignment.Center
         };
         _heading.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+
+        _mine = new Button { Text = "Assigned to me", FontSize = 13, HeightRequest = 36, Padding = new Thickness(12, 0) };
+        _mine.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
+        _mine.Clicked += async (_, _) =>
+        {
+            _showFamilyTasks = false;
+            _showCreatedByMe = false;
+            _showHistory = false;
+            UpdateTaskViews();
+            await LoadAsync();
+        };
 
         _scope = new Button
         {
@@ -141,7 +153,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             Direction = FlexDirection.Row,
             Wrap = FlexWrap.Wrap,
             AlignItems = FlexAlignItems.Center,
-            Children = { _scope, _createdByMe, _history, _create, _refresh }
+            Children = { _mine, _scope, _createdByMe, _history, _create, _refresh }
         };
         titleRow.Children.Add(actions);
 
@@ -224,6 +236,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             catch { /* Task list remains useful when optional role context is unavailable. */ }
             _isYouthMember = YouthRolePolicy.IsYouthRole(currentRole);
             var canManageHouseholdTasks = YouthRolePolicy.CanManageHouseholdTasks(currentRole);
+            _mine.IsVisible = true;
             _scope.IsVisible = canManageHouseholdTasks;
             _createdByMe.IsVisible = true;
             _history.IsVisible = true;
@@ -355,6 +368,9 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
 
     private void UpdateTaskViews()
     {
+        _mine.Text = _isYouthMember ? "My tasks" : "Assigned to me";
+        _mine.SetDynamicResource(VisualElement.StyleProperty,
+            !_showFamilyTasks && !_showCreatedByMe && !_showHistory ? "FoPrimaryButtonStyle" : "FoGhostButtonStyle");
         _scope.Text = "Household";
         _scope.SetDynamicResource(VisualElement.StyleProperty,
             _showFamilyTasks ? "FoPrimaryButtonStyle" : "FoGhostButtonStyle");
