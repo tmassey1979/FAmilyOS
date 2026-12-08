@@ -1,5 +1,7 @@
 # FamilyOS Location and Safety Feature Consent
 
+**Document version:** draft-2026-12-08.1
+
 **DRAFT — MUST MATCH ACTUAL APP BEHAVIOR; COUNSEL REVIEW REQUIRED**  
 Version: 0.1-draft  
 Effective date: [EFFECTIVE DATE]
