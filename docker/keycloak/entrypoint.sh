@@ -126,8 +126,8 @@ apply_auth_security_defaults() {
       client_id=$(printf '%s' "$clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
       if [ -n "$client_id" ] \
         && "${KC_HOME}/bin/kcadm.sh" update "clients/${client_id}" \
-          -s "directAccessGrantsEnabled=false" >/dev/null 2>&1; then
-        echo "entrypoint: optional TOTP policy applied; Direct Access Grants disabled for FamilyOS mobile client"
+          -s "directAccessGrantsEnabled=true" >/dev/null 2>&1; then
+        echo "entrypoint: optional TOTP policy applied; native username/password grant enabled for FamilyOS mobile client"
         return 0
       fi
     fi
@@ -138,7 +138,7 @@ apply_auth_security_defaults() {
     fi
   done
 
-  echo "entrypoint: ERROR: unable to apply optional TOTP policy and disable Direct Access Grants after ${SMTP_ATTEMPTS} attempts"
+  echo "entrypoint: ERROR: unable to apply optional TOTP policy and enable native credential grant after ${SMTP_ATTEMPTS} attempts"
   return 1
 }
 
