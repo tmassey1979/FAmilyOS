@@ -211,7 +211,7 @@ public sealed class RequestsPage : ContentPage
 
     private async Task CreateRequestAsync()
     {
-        if (_loading || !IsKnownMemberRole) return;
+        if (_loading || !IsKnownMemberRole || _isToddlerMember) return;
         _createButton.IsEnabled = false;
         try
         {
