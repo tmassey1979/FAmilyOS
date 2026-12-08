@@ -127,8 +127,8 @@ public class TaskItem : Entity
     {
         if (rewardStars < 0 || rewardStars > 1_000_000)
             throw new ArgumentOutOfRangeException(nameof(rewardStars), "Reward must be between 0 and 1,000,000 Stars.");
-        if (Status is FamilyTaskStatus.Completed or FamilyTaskStatus.Cancelled or FamilyTaskStatus.Skipped or FamilyTaskStatus.AwaitingApproval)
-            throw new InvalidOperationException("The reward cannot be changed after work has been submitted or closed.");
+        if (Status is not (FamilyTaskStatus.Created or FamilyTaskStatus.Assigned or FamilyTaskStatus.Reassigned))
+            throw new InvalidOperationException("The reward can only be configured before the assignee accepts the task.");
         RewardStars = rewardStars;
         MarkUpdated();
     }
