@@ -227,9 +227,7 @@ public sealed class OnboardingPage : ContentPage
             _activePlan = _householdCreated ? await _subscriptions.GetCurrentPlanAsync() : null;
             if (_activePlan is not null)
             {
-                _annualBilling.IsToggled = _activePlan.IsAnnual;
-                _locationModule.IsToggled = _activePlan.LocationEnabled;
-                _financeModule.IsToggled = _activePlan.FinanceEnabled;
+                _billingCadence.SelectedIndex = _activePlan.IsAnnual ? 1 : 0;
             }
             _diagnostics.RecordCheckpoint($"AUTH onboarding session check completed; signed_in={_signedIn}; demo_plan_active={_activePlan is not null}");
             _status.Text = _signedIn ? "You're signed in. Choose how you want to get started." : "Sign in to get started.";
@@ -278,9 +276,9 @@ public sealed class OnboardingPage : ContentPage
         _signedIn = false;
         _householdCreated = false;
         _activePlan = null;
-        _annualBilling.IsToggled = false;
-        _locationModule.IsToggled = false;
-        _financeModule.IsToggled = false;
+        _billingCadence.SelectedIndex = 0;
+        _legalAcceptance.IsChecked = false;
+        _pricingOptions = null;
         _currentInvite = null;
         _signInCard!.IsVisible = true;
         _choiceCard!.IsVisible = false;
@@ -380,9 +378,7 @@ public sealed class OnboardingPage : ContentPage
             _activePlan = _householdCreated ? await _subscriptions.GetCurrentPlanAsync() : null;
             if (_activePlan is not null)
             {
-                _annualBilling.IsToggled = _activePlan.IsAnnual;
-                _locationModule.IsToggled = _activePlan.LocationEnabled;
-                _financeModule.IsToggled = _activePlan.FinanceEnabled;
+                _billingCadence.SelectedIndex = _activePlan.IsAnnual ? 1 : 0;
             }
             _diagnostics.RecordCheckpoint("AUTH onboarding sign-in succeeded; household state reconciled");
             _status.Text = "You're signed in. Choose how you want to get started.";
@@ -505,9 +501,7 @@ public sealed class OnboardingPage : ContentPage
             if (result.Outcome == SubscriptionPurchaseOutcome.Completed && result.ActivePlan is not null)
             {
                 _activePlan = result.ActivePlan;
-                _annualBilling.IsToggled = result.ActivePlan.IsAnnual;
-                _locationModule.IsToggled = result.ActivePlan.LocationEnabled;
-                _financeModule.IsToggled = result.ActivePlan.FinanceEnabled;
+                _billingCadence.SelectedIndex = result.ActivePlan.IsAnnual ? 1 : 0;
                 _status.Text = "Your verified subscription was restored. Continue to FamilyOS when ready.";
                 UpdatePlanSummary();
             }
@@ -736,18 +730,62 @@ public sealed class OnboardingPage : ContentPage
     }
 
     private SubscriptionPlan CurrentSelection()
-        => new(_annualBilling.IsToggled, _locationModule.IsToggled, _financeModule.IsToggled);
+        => new(_billingCadence.SelectedIndex == 1, true, true);
 
     private void UpdatePlanSummary()
     {
-        var plan = CurrentSelection();
 #if DEBUG
-        var amount = plan.TotalPrice.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
-        _planSummary.Text = $"{plan.ModulesLabel}\n{amount} / {plan.BillingLabel} · Core required";
+        _planSummary.Text = "Full FamilyOS membership · Debug test mode · No real payment";
 #else
-        _planSummary.Text = $"{plan.ModulesLabel}\nGoogle Play displays your local price and billing period before you confirm.";
+        if (_pricingOptions is null)
+        {
+            _planSummary.Text = "Live Google Play pricing is unavailable. Retry before purchasing.";
+            return;
+        }
+
+        _planSummary.Text = _billingCadence.SelectedIndex == 1
+            ? $"{_pricingOptions.AnnualPrice} / year\nSave {_pricingOptions.AnnualSavings} compared with 12 monthly payments."
+            : $"{_pricingOptions.MonthlyPrice} / month\nBilled monthly. Cancel through Google Play.";
 #endif
     }
+
+    private async Task LoadPricingOptionsAsync()
+    {
+#if !DEBUG
+        try { _pricingOptions = await _subscriptions.GetPricingOptionsAsync(); }
+        catch (Exception ex)
+        {
+            _diagnostics.RecordCheckpoint($"BILLING localized price lookup failed; exception={ex.GetType().Name}");
+            _pricingOptions = null;
+        }
+#endif
+        UpdatePlanSummary();
+        UpdateEnabledState();
+    }
+
+    private async Task ShowFeaturesAndRoadmapAsync()
+    {
+        var details = string.Join(Environment.NewLine,
+            "INCLUDED WITH YOUR MEMBERSHIP",
+            "• Family dashboard, profiles and shared household settings",
+            "• Tasks, chores, routines, requests and approvals",
+            "• Shared calendar and family chat",
+            "• Location sharing, saved places and safety check-ins (with each member’s consent)",
+            "• Meal planning, recipes and family preferences",
+            "• Family finances: budgets, bills, accounts and allowances",
+            "• Shopping, procurement, notifications and household coordination",
+            "",
+            "ON THE ROADMAP",
+            "• Smarter AI-assisted family planning and suggestions",
+            "• More integrations and automated workflows",
+            "• Richer household insights and reporting",
+            "",
+            "Roadmap items are planned work, not current features or guaranteed delivery dates.");
+        await DisplayAlertAsync("Your FamilyOS membership", details, "Sounds good");
+    }
+
+    private static Task OpenLegalDocumentAsync(string fileName)
+        => Launcher.OpenAsync(new Uri("https://github.com/tmassey1979/FAmilyOS/blob/main/docs/legal/" + Uri.EscapeDataString(fileName)));
 
     private static View ToggleRow(string title, Switch toggle)
     {
