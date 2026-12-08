@@ -263,7 +263,7 @@ public class ThemeTokenTests
         var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
         Assert.Contains("_createButton.IsVisible = !_showHistory && IsKnownMemberRole && !_isToddlerMember;", source, StringComparison.Ordinal);
         Assert.Contains("currentMember?.ExperienceBand, \"Toddler\"", source, StringComparison.Ordinal);
-        Assert.Contains("if (_loading || !IsKnownMemberRole) return;", source, StringComparison.Ordinal);
+        Assert.Contains("if (_loading || !IsKnownMemberRole || _isToddlerMember) return;", source, StringComparison.Ordinal);
         Assert.Contains("string.Equals(_currentRole, \"Owner\", StringComparison.OrdinalIgnoreCase)", source, StringComparison.Ordinal);
         Assert.Contains("string.Equals(_currentRole, \"Adult\", StringComparison.OrdinalIgnoreCase)", source, StringComparison.Ordinal);
         Assert.Contains("string.Equals(_currentRole, \"Teen\", StringComparison.OrdinalIgnoreCase)", source, StringComparison.Ordinal);
