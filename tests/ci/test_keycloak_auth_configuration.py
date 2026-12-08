@@ -58,6 +58,29 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("await _auth.SignInWithPasswordAsync", onboarding)
         self.assertNotIn('RecordCheckpoint($"AUTH native credential sign-in started; username={username}', auth)
 
+    def test_native_registration_uses_server_service_account_and_email_verification(self):
+        controller = (ROOT / "src/FamilyOS.Api/Controllers/AuthController.cs").read_text(encoding="utf-8")
+        onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
+        api_client = (ROOT / "src/FamilyOS.Maui/Services/OnboardingApiClient.cs").read_text(encoding="utf-8")
+        entrypoint = (ROOT / "docker/keycloak/entrypoint.sh").read_text(encoding="utf-8")
+        compose = (ROOT / "deploy/familyos/docker-compose.yml").read_text(encoding="utf-8")
+
+        self.assertIn('[HttpPost("register")]', controller)
+        self.assertIn('[AllowAnonymous]', controller)
+        self.assertIn('[EnableRateLimiting("account-registration")]', controller)
+        self.assertIn('["grant_type"] = "client_credentials"', controller)
+        self.assertIn('requiredActions = new[] { "VERIFY_EMAIL" }', controller)
+        self.assertIn('new[] { "VERIFY_EMAIL" }', controller)
+        self.assertIn("Keycloak:RegistrationClientSecret", controller)
+        self.assertIn("manage-users", entrypoint)
+        self.assertIn("KEYCLOAK_REGISTRATION_CLIENT_SECRET", entrypoint)
+        self.assertIn("Keycloak__RegistrationClientSecret", compose)
+        self.assertIn("familyos-registration", compose)
+        self.assertIn("RegisterAccountAsync", api_client)
+        self.assertIn("Create a new account", onboarding)
+        self.assertIn("RegisterAccountAsync(", onboarding)
+        self.assertIn("You must verify it before signing in", onboarding)
+
     def test_release_build_uses_server_verified_play_checkout_and_cannot_activate_demo(self):
         program = (ROOT / "src/FamilyOS.Maui/MauiProgram.cs").read_text(encoding="utf-8")
         purchase_service = (ROOT / "src/FamilyOS.Maui/Services/SubscriptionPurchaseService.cs").read_text(encoding="utf-8")
