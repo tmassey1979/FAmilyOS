@@ -16,7 +16,7 @@ public sealed class RequestsPage : ContentPage
     private readonly VerticalStackLayout _items = new() { Spacing = 12 };
     private readonly Label _status = new() { FontSize = 13 };
     private readonly Button _mineButton = new() { Text = "My requests" };
-    private readonly Button _queueButton = new() { Text = "Family queue" };
+    private readonly Button _queueButton = new() { Text = "Family queue", IsVisible = false };
     private readonly Button _refreshButton = new() { Text = "Refresh" };
     private readonly Button _createButton = new() { Text = "New request" };
     private bool _showQueue;
@@ -95,8 +95,11 @@ public sealed class RequestsPage : ContentPage
             {
                 var family = await _familyApi.GetMyFamilyAsync();
                 _currentRole = family.Members.FirstOrDefault(m => m.Id == family.CurrentMemberId)?.Role;
+                var isYouth = YouthRolePolicy.IsYouthRole(_currentRole);
+                _queueButton.IsVisible = !isYouth && !string.IsNullOrWhiteSpace(_currentRole);
+                if (isYouth) _showQueue = false;
             }
-            catch { _currentRole = null; }
+            catch { _currentRole = null; _queueButton.IsVisible = false; _showQueue = false; }
 
             var rows = _showQueue
                 ? await _api.GetApprovalQueueAsync()

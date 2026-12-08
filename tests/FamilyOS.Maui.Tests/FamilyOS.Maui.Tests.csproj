@@ -30,6 +30,7 @@
     <Compile Include="../../src/FamilyOS.Maui/Services/SettingsAccessPolicy.cs" Link="Services/SettingsAccessPolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/QuietHoursSettingsPolicy.cs" Link="Services/QuietHoursSettingsPolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/HomeDashboardPresentation.cs" Link="Services/HomeDashboardPresentation.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/YouthRolePolicy.cs" Link="Services/YouthRolePolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineQueuePolicy.cs" Link="Services/Offline/OfflineQueuePolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineScopePolicy.cs" Link="Services/Offline/OfflineScopePolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineDataProtector.cs" Link="Services/Offline/OfflineDataProtector.cs" />

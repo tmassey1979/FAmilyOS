@@ -19,25 +19,31 @@
          remain visible in both light and dark app themes. Raster tab icons
          are not consistently tinted by Android Shell across API levels. -->
     <TabBar>
-        <Tab Title="Home"
+        <Tab x:Name="HomeTab" Title="Home"
              Icon="menu_home.png"
              Route="home">
             <ShellContent x:Name="HomeShellContent" Title="Home"
                           ContentTemplate="{DataTemplate pages:HomePage}" />
         </Tab>
-        <Tab Title="Family"
+        <Tab x:Name="FamilyTab" Title="Family"
              Icon="menu_family.png"
              Route="family">
             <ShellContent x:Name="FamilyShellContent" Title="Family"
                           ContentTemplate="{DataTemplate pages:FamilyPage}" />
         </Tab>
-        <Tab Title="Finance"
+        <Tab x:Name="YouthTab" Title="My Space"
+             Icon="menu_family.png"
+             Route="youth">
+            <ShellContent x:Name="YouthShellContent" Title="My Space"
+                          ContentTemplate="{DataTemplate pages:YouthExperiencePage}" />
+        </Tab>
+        <Tab x:Name="FinanceTab" Title="Finance"
              Icon="menu_finance.png"
              Route="finance">
             <ShellContent x:Name="FinanceShellContent" Title="Finance"
                           ContentTemplate="{DataTemplate pages:BudgetPage}" />
         </Tab>
-        <Tab Title="Map"
+        <Tab x:Name="MapTab" Title="Map"
              Icon="menu_map.png"
              Route="map">
             <ShellContent x:Name="MapShellContent" Title="Map"

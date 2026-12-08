@@ -16,6 +16,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     private readonly PulseRefreshSignal _pulseRefresh;
     private readonly VerticalStackLayout _items;
     private readonly VerticalStackLayout _recurrences;
+    private readonly VerticalStackLayout _routinesSection = new() { Spacing = 8 };
+    private bool _isYouthMember;
     private readonly Label _status;
     private readonly Button _refresh;
     private readonly Button _create;
@@ -60,6 +62,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         _create.SetDynamicResource(Button.TextColorProperty, "TextOnAccent");
         _create.CornerRadius = 18;
         _create.Clicked += async (_, _) => await CreateTaskAsync();
+        _create.IsVisible = false;
 
         _heading = new Label
         {
@@ -79,6 +82,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             VerticalOptions = LayoutOptions.Center
         };
         _scope.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+        _scope.IsVisible = false;
         _scope.Clicked += async (_, _) =>
         {
             _showFamilyTasks = !_showFamilyTasks;
@@ -138,19 +142,17 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         };
         routinesHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
 
+        _routinesSection.Children.Add(routinesTitle);
+        _routinesSection.Children.Add(routinesHint);
+        _routinesSection.Children.Add(CreateRecurrenceButton());
+        _routinesSection.Children.Add(_recurrences);
+        _routinesSection.IsVisible = false;
+
         var layout = new VerticalStackLayout
         {
             Padding = new Thickness(16, 12),
             Spacing = 14,
-            Children =
-            {
-                header,
-                _items,
-                routinesTitle,
-                routinesHint,
-                CreateRecurrenceButton(),
-                _recurrences
-            }
+            Children = { header, _items, _routinesSection }
         };
         Content = new RefreshView
         {
@@ -186,6 +188,20 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         _status.Text = "Loading your tasks\u2026";
         try
         {
+            string? currentRole = null;
+            try
+            {
+                var family = await _family.GetMyFamilyAsync();
+                currentRole = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
+            }
+            catch { /* Task list remains useful when optional role context is unavailable. */ }
+            _isYouthMember = YouthRolePolicy.IsYouthRole(currentRole);
+            var canManageHouseholdTasks = YouthRolePolicy.CanManageHouseholdTasks(currentRole);
+            _scope.IsVisible = canManageHouseholdTasks;
+            _create.IsVisible = canManageHouseholdTasks;
+            _routinesSection.IsVisible = canManageHouseholdTasks;
+            if (!canManageHouseholdTasks) _showFamilyTasks = false;
+
             // The core task list must not disappear just because the optional
             // recurring-routines endpoint is temporarily unavailable.
             var tasks = _showFamilyTasks
@@ -196,7 +212,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             string? recurrenceLoadError = null;
             try
             {
-                recurrences = await _tasks.GetRecurrencesAsync();
+                if (canManageHouseholdTasks)
+                    recurrences = await _tasks.GetRecurrencesAsync();
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

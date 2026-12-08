@@ -49,12 +49,15 @@ public sealed class HomePage : ContentPage
         RowSpacing = 10
     };
     private readonly HorizontalStackLayout _members = new() { Spacing = 12 };
+    private readonly VerticalStackLayout _youthSpotlightHost = new() { Spacing = 0 };
+    private bool _hasRoutedYouthMember;
     private readonly Button _editToggle = new()
     {
         Text = "All features",
         FontSize = 14,
-        Padding = new Thickness(14, 6),
-        HeightRequest = 36,
+        Padding = new Thickness(16, 8),
+        HeightRequest = 48,
+        MinimumHeightRequest = 48,
         VerticalOptions = LayoutOptions.Center,
         HorizontalOptions = LayoutOptions.End,
         BackgroundColor = Colors.Transparent,
@@ -144,7 +147,7 @@ public sealed class HomePage : ContentPage
             var header = new Grid
             {
                 Padding = new Thickness(8, 0, 8, 0),
-                HeightRequest = 52,
+                HeightRequest = 60,
                 ColumnDefinitions =
                 {
                     new ColumnDefinition(GridLength.Star),
@@ -188,6 +191,7 @@ public sealed class HomePage : ContentPage
             {
                 scan,
                 BuildWelcomePanel(),
+                _youthSpotlightHost,
                 SectionLabel("YOUR PEOPLE"),
                 membersScroll,
                 BuildStatusPanel(),
@@ -354,11 +358,28 @@ public sealed class HomePage : ContentPage
                 return;
             }
 
-            var pulse = await _pulseApi.GetPulseAsync();
+            // Resolve the authenticated household role before loading the optional
+            // Pulse dashboard. Youth members must still reach My Space when Pulse
+            // is unavailable or temporarily returning an error.
             try { _family = await _familyApi.GetMyFamilyAsync(); }
             catch { _family = null; }
 
             BindMembers(_family);
+            BindYouthSpotlight(_family);
+
+            if (!_hasRoutedYouthMember && _family is not null)
+            {
+                var currentMember = _family.Members.FirstOrDefault(member => member.Id == _family.CurrentMemberId);
+                var isYouthMember = YouthRolePolicy.IsYouthRole(currentMember?.Role);
+                if (isYouthMember)
+                {
+                    _hasRoutedYouthMember = true;
+                    await Shell.Current.GoToAsync("//youth");
+                    return;
+                }
+            }
+
+            var pulse = await _pulseApi.GetPulseAsync();
             _greeting.Text = LocalGreeting(pulse.Greeting);
             _roleHint.Text = pulse.RoleHint ?? "Your household at a glance.";
             BindNextUp(pulse);
@@ -384,6 +405,9 @@ public sealed class HomePage : ContentPage
         _statsGrid.Children.Clear();
         _moduleGrid.Children.Clear();
         _members.Children.Clear();
+        _youthSpotlightHost.Children.Clear();
+        _hasRoutedYouthMember = false;
+        _family = null;
         BindWelcomeSummary(null);
     }
 
@@ -392,6 +416,61 @@ public sealed class HomePage : ContentPage
         _welcomeFamilyName.Text = HomeDashboardPresentation.FormatFamilyWelcome(family?.Name);
         var activeMemberCount = family?.Members.Count(member => member.IsActive) ?? 0;
         _welcomePeople.Text = HomeDashboardPresentation.FormatPeopleSummary(activeMemberCount);
+    }
+
+    private void BindYouthSpotlight(FamilyDto? family)
+    {
+        _youthSpotlightHost.Children.Clear();
+        if (family is null)
+            return;
+
+        var current = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId);
+        var role = current?.Role ?? "Adult";
+        var isYouth = role.Equals("Child", StringComparison.OrdinalIgnoreCase)
+            || role.Equals("Teen", StringComparison.OrdinalIgnoreCase);
+        var youthCount = family.Members.Count(member => member.IsActive
+            && (member.Role.Equals("Child", StringComparison.OrdinalIgnoreCase)
+                || member.Role.Equals("Teen", StringComparison.OrdinalIgnoreCase)));
+        var title = isYouth ? "Your own FamilyOS space" : "Child & Teen spaces";
+        var subtitle = isYouth
+            ? "Chores, money, requests, meals and goals—all in one place."
+            : youthCount == 0
+                ? "Create a Child or Teen invite to give younger family members their own experience."
+                : $"{youthCount} young family member{(youthCount == 1 ? "" : "s")} with age-appropriate spaces for growing independence.";
+
+        var heading = new Label { Text = title, FontSize = 19, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap };
+        heading.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        var description = new Label { Text = subtitle, FontSize = 14, LineBreakMode = LineBreakMode.WordWrap };
+        description.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+        var cta = new Button
+        {
+            Text = isYouth ? "Open My Space" : "Explore My Space",
+            FontSize = 15,
+            HeightRequest = 52,
+            MinimumHeightRequest = 52,
+            HorizontalOptions = LayoutOptions.Start,
+            Padding = new Thickness(16, 0)
+        };
+        cta.SetDynamicResource(Button.BackgroundColorProperty, "AccentPrimary");
+        cta.SetDynamicResource(Button.TextColorProperty, "TextOnAccent");
+        cta.CornerRadius = 19;
+        cta.Clicked += async (_, _) =>
+        {
+            try { await Shell.Current.GoToAsync("//youth"); }
+            catch { }
+        };
+
+        var content = new VerticalStackLayout
+        {
+            Spacing = 8,
+            Children = { heading, description, cta }
+        };
+        var card = new Border
+        {
+            Content = content
+        };
+        card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
+        _youthSpotlightHost.Children.Add(card);
     }
 
     private void BindMembers(FamilyDto? family)
