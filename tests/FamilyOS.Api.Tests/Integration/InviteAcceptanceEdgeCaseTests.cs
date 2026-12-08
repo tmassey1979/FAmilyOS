@@ -301,6 +301,53 @@ public sealed partial class TenantIsolationIntegrationTests
         Assert.Empty(await db.Users.Where(u => u.Email == $"blocked-child-{uniqueId}@example.test").ToListAsync());
     }
 
+    [Fact]
+    public async Task Role_changes_require_dob_and_match_the_age_based_experience()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("role-transition-owner");
+        using var adult = _factory.CreateAuthenticatedClient("role-transition-adult");
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Role Transition Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        var invite = await owner.PostAsJsonAsync("/api/invites", new { role = "Adult" });
+        Assert.Equal(HttpStatusCode.OK, invite.StatusCode);
+        using var inviteJson = JsonDocument.Parse(await invite.Content.ReadAsStringAsync());
+        var code = inviteJson.RootElement.GetProperty("code").GetString()
+            ?? throw new InvalidOperationException("Invite code was missing.");
+        var accepted = await adult.PostAsJsonAsync(
+            $"/api/invites/{Uri.EscapeDataString(code)}/accept",
+            new { displayName = "Young Adult" });
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        using var acceptedJson = JsonDocument.Parse(await accepted.Content.ReadAsStringAsync());
+        var memberId = acceptedJson.RootElement.GetProperty("id").GetGuid();
+
+        var missingDate = await owner.PutAsJsonAsync(
+            $"/api/family/members/{memberId:D}/role",
+            new { role = "Teen" });
+        Assert.Equal(HttpStatusCode.BadRequest, missingDate.StatusCode);
+
+        var setDate = await owner.PutAsJsonAsync(
+            $"/api/family/members/{memberId:D}/date-of-birth",
+            new { dateOfBirth = "2010-04-12" });
+        Assert.Equal(HttpStatusCode.NoContent, setDate.StatusCode);
+
+        var wrongRole = await owner.PutAsJsonAsync(
+            $"/api/family/members/{memberId:D}/role",
+            new { role = "Child" });
+        Assert.Equal(HttpStatusCode.BadRequest, wrongRole.StatusCode);
+
+        var matchingRole = await owner.PutAsJsonAsync(
+            $"/api/family/members/{memberId:D}/role",
+            new { role = "Teen" });
+        Assert.Equal(HttpStatusCode.OK, matchingRole.StatusCode);
+    }
+
     private static int CountOccurrences(string value, string search)
     {
         var count = 0;

@@ -216,6 +216,22 @@ public class FamilyCommandHandlers :
         if (member.Id == actorMemberId && cmd.Role != FamilyRole.Owner)
             throw new DomainException("Owner cannot demote themselves. Transfer ownership first.");
 
+        if ((cmd.Role is FamilyRole.Child or FamilyRole.Teen) && member.DateOfBirth is null)
+            throw new ValidationException("DateOfBirth", "A date of birth is required before assigning a Child or Teen role.");
+
+        if (member.DateOfBirth is DateOnly dateOfBirth)
+        {
+            var family = await _db.Families.AsNoTracking()
+                .FirstOrDefaultAsync(f => f.Id == familyId, ct)
+                ?? throw new NotFoundException("Family", familyId);
+            var localDate = GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow);
+            if (dateOfBirth > localDate)
+                throw new ValidationException("DateOfBirth", "Birth date cannot be in the future.");
+            var suggestedRole = AgeBasedExperiencePolicy.GetSuggestedRole(dateOfBirth, localDate);
+            if (cmd.Role != FamilyRole.Owner && suggestedRole != cmd.Role)
+                throw new ValidationException("Role", $"This birth date suggests the {suggestedRole} experience.");
+        }
+
         if (cmd.Role == FamilyRole.Owner && member.Role != FamilyRole.Owner)
         {
             var owners = await _db.FamilyMembers
