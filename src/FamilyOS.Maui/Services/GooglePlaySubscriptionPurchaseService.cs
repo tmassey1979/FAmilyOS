@@ -104,8 +104,16 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         if (!account.HasHousehold || !account.UserId.HasValue)
             return Failed("Create or join a household before purchasing a subscription.");
 
+        if (account.HasCoreEntitlement)
+        {
+            var current = await GetCurrentPlanAsync(ct);
+            return current is { LocationEnabled: true, FinanceEnabled: true }
+                ? new SubscriptionPurchaseResult(SubscriptionPurchaseOutcome.Completed, current)
+                : Failed("The existing membership does not include all current FamilyOS features. Contact support before changing subscriptions.");
+        }
+
         GooglePlayBillingCatalogDto catalog;
-        try { catalog = await _onboarding.GetGooglePlayBillingCatalogAsync(ct); }
+        try { catalog = await _onboarding.GetGooglePlayBillingCatalogAsync(ct);
         catch (FamilyApiException) { return Failed("Google Play billing is not configured on the FamilyOS server yet."); }
 
         if (!string.Equals(catalog.PackageName, AppInfo.PackageName, StringComparison.Ordinal))
@@ -124,14 +132,6 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
             var membership = FindCoreProduct(catalog);
             if (membership is null)
                 return Failed("The full-access FamilyOS membership is not configured in Google Play.");
-
-            if (account.HasCoreEntitlement)
-            {
-                var current = await GetCurrentPlanAsync(ct);
-                return current is { LocationEnabled: true, FinanceEnabled: true }
-                    ? new SubscriptionPurchaseResult(SubscriptionPurchaseOutcome.Completed, current)
-                    : Failed("The existing membership does not include all current FamilyOS features. Contact support before changing subscriptions.");
-            }
 
             var purchase = await PurchaseAndVerifyAsync(membership, plan.IsAnnual, account.UserId.Value, ct);
             if (purchase.Outcome != SubscriptionPurchaseOutcome.Completed)
