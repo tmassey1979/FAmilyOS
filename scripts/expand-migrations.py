@@ -29,21 +29,19 @@ def load_b64(name: str) -> str | None:
     return None
 
 
-def patch_billing_snapshot(name: str, raw: bytes) -> bytes:
+def patch_model_snapshot(name: str, raw: bytes) -> bytes:
+    """Add post-baseline entities to the generated EF snapshot in one insertion.
+
+    The snapshot is expanded from a compressed baseline. All supplemental model
+    metadata must be inserted together immediately before BuildModel closes;
+    repeated independent insertions made the generated file fragile.
+    """
     if name != "FamilyOsDbContextModelSnapshot.cs":
         return raw
+
     text = raw.decode("utf-8")
-    if "FamilyOS.Domain.Billing.GooglePlayPurchaseRecord" in text:
-        return raw
-
-    # The compressed snapshot predates the billing entities. Keep the source
-    # snapshot reproducible by adding the same model metadata that DbContext uses.
-    marker = "\n    }\n}"
-    insert_at = text.rfind(marker)
-    if insert_at < 0:
-        raise ValueError("Could not locate the end of BuildModel in the EF snapshot.")
-
-    billing_model = r"""
+    entities = [
+        ("FamilyOS.Domain.Billing.GooglePlayPurchaseRecord", r"""
         modelBuilder.Entity("FamilyOS.Domain.Billing.GooglePlayPurchaseRecord", b =>
         {
             b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
@@ -68,6 +66,15 @@ def patch_billing_snapshot(name: str, raw: bytes) -> bytes:
             b.ToTable("GooglePlayPurchaseRecords", "familyos");
         });
 
+        modelBuilder.Entity("FamilyOS.Domain.Billing.GooglePlayPurchaseRecord", b =>
+        {
+            b.HasOne("FamilyOS.Domain.Family.Family", null).WithMany().HasForeignKey("FamilyId")
+                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict).IsRequired();
+            b.HasOne("FamilyOS.Domain.Family.User", null).WithMany().HasForeignKey("UserId")
+                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict).IsRequired();
+        });
+"""),
+        ("FamilyOS.Domain.Billing.FamilyEntitlement", r"""
         modelBuilder.Entity("FamilyOS.Domain.Billing.FamilyEntitlement", b =>
         {
             b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
@@ -84,49 +91,15 @@ def patch_billing_snapshot(name: str, raw: bytes) -> bytes:
             b.ToTable("FamilyEntitlements", "familyos");
         });
 
-        modelBuilder.Entity("FamilyOS.Domain.Billing.GooglePlayPurchaseRecord", b =>
-        {
-            b.HasOne("FamilyOS.Domain.Family.Family", null)
-                .WithMany()
-                .HasForeignKey("FamilyId")
-                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict)
-                .IsRequired();
-
-            b.HasOne("FamilyOS.Domain.Family.User", null)
-                .WithMany()
-                .HasForeignKey("UserId")
-                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict)
-                .IsRequired();
-        });
-
         modelBuilder.Entity("FamilyOS.Domain.Billing.FamilyEntitlement", b =>
         {
-            b.HasOne("FamilyOS.Domain.Billing.GooglePlayPurchaseRecord", null)
-                .WithMany()
-                .HasForeignKey("SourcePurchaseId")
-                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict);
-
-            b.HasOne("FamilyOS.Domain.Family.Family", null)
-                .WithMany()
-                .HasForeignKey("FamilyId")
-                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict)
-                .IsRequired();
+            b.HasOne("FamilyOS.Domain.Billing.GooglePlayPurchaseRecord", null).WithMany()
+                .HasForeignKey("SourcePurchaseId").OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict);
+            b.HasOne("FamilyOS.Domain.Family.Family", null).WithMany().HasForeignKey("FamilyId")
+                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict).IsRequired();
         });
-"""
-    text = text[:insert_at] + billing_model + text[insert_at:]
-    return text.encode("utf-8")
-
-def patch_legal_acceptance_snapshot(name: str, raw: bytes) -> bytes:
-    if name != "FamilyOsDbContextModelSnapshot.cs":
-        return raw
-    text = raw.decode("utf-8")
-    if "FamilyOS.Domain.Legal.LegalAgreementAcceptance" in text:
-        return raw
-    marker = "\n    }\n}"
-    insert_at = text.rfind(marker)
-    if insert_at < 0:
-        raise ValueError("Could not locate the end of BuildModel in the EF snapshot.")
-    legal_model = r"""
+"""),
+        ("FamilyOS.Domain.Legal.LegalAgreementAcceptance", r"""
         modelBuilder.Entity("FamilyOS.Domain.Legal.LegalAgreementAcceptance", b =>
         {
             b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
@@ -148,32 +121,13 @@ def patch_legal_acceptance_snapshot(name: str, raw: bytes) -> bytes:
 
         modelBuilder.Entity("FamilyOS.Domain.Legal.LegalAgreementAcceptance", b =>
         {
-            b.HasOne("FamilyOS.Domain.Family.Family", null)
-                .WithMany()
-                .HasForeignKey("FamilyId")
+            b.HasOne("FamilyOS.Domain.Family.Family", null).WithMany().HasForeignKey("FamilyId")
                 .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict);
-
-            b.HasOne("FamilyOS.Domain.Family.User", null)
-                .WithMany()
-                .HasForeignKey("UserId")
-                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict)
-                .IsRequired();
+            b.HasOne("FamilyOS.Domain.Family.User", null).WithMany().HasForeignKey("UserId")
+                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict).IsRequired();
         });
-"""
-    text = text[:insert_at] + legal_model + text[insert_at:]
-    return text.encode("utf-8")
-
-def patch_referral_redemption_snapshot(name: str, raw: bytes) -> bytes:
-    if name != "FamilyOsDbContextModelSnapshot.cs":
-        return raw
-    text = raw.decode("utf-8")
-    if "FamilyOS.Domain.Billing.FamilyReferralRedemption" in text:
-        return raw
-    marker = "\n    }\n}"
-    insert_at = text.rfind(marker)
-    if insert_at < 0:
-        raise ValueError("Could not locate the end of BuildModel in the EF snapshot.")
-    referral_model = r"""
+"""),
+        ("FamilyOS.Domain.Billing.FamilyReferralRedemption", r"""
         modelBuilder.Entity("FamilyOS.Domain.Billing.FamilyReferralRedemption", b =>
         {
             b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
@@ -190,21 +144,33 @@ def patch_referral_redemption_snapshot(name: str, raw: bytes) -> bytes:
 
         modelBuilder.Entity("FamilyOS.Domain.Billing.FamilyReferralRedemption", b =>
         {
-            b.HasOne("FamilyOS.Domain.Family.Family", null)
-                .WithMany()
-                .HasForeignKey("FamilyId")
-                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict)
-                .IsRequired();
-
-            b.HasOne("FamilyOS.Domain.Family.User", null)
-                .WithMany()
-                .HasForeignKey("UserId")
-                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict)
-                .IsRequired();
+            b.HasOne("FamilyOS.Domain.Family.Family", null).WithMany().HasForeignKey("FamilyId")
+                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict).IsRequired();
+            b.HasOne("FamilyOS.Domain.Family.User", null).WithMany().HasForeignKey("UserId")
+                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict).IsRequired();
         });
-"""
-    text = text[:insert_at] + referral_model + text[insert_at:]
+""")
+    ]
+
+    additions = []
+    for entity_name, model in entities:
+        if entity_name not in text:
+            additions.append(model)
+    if not additions:
+        return raw
+
+    # Match the closing brace of BuildModel, not an arbitrary nested entity block.
+    marker = "\n    }\n}"
+    insert_at = text.rfind(marker)
+    if insert_at < 0:
+        raise ValueError("Could not locate the final BuildModel/class boundary in the EF snapshot.")
+    build_model_start = text.rfind("protected override void BuildModel")
+    if build_model_start < 0 or insert_at < build_model_start:
+        raise ValueError("EF snapshot BuildModel boundary is invalid.")
+
+    text = text[:insert_at] + "\n" + "\n".join(additions) + text[insert_at:]
     return text.encode("utf-8")
+
 
 def main() -> int:
     DEST.mkdir(parents=True, exist_ok=True)
@@ -214,9 +180,7 @@ def main() -> int:
             print(f"Missing migration payload for {name}", file=sys.stderr)
             return 1
         raw = gzip.decompress(base64.b64decode(b64))
-        raw = patch_billing_snapshot(name, raw)
-        raw = patch_legal_acceptance_snapshot(name, raw)
-        raw = patch_referral_redemption_snapshot(name, raw)
+        raw = patch_model_snapshot(name, raw)
         path = DEST / name
         path.write_bytes(raw)
         print(f"Wrote {path.relative_to(ROOT)} ({len(raw)} bytes)")
