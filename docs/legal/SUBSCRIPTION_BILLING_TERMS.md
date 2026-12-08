@@ -1,5 +1,7 @@
 # FamilyOS Subscription and Billing Terms
 
+**Document version:** draft-2026-12-08.1
+
 **DRAFT — COUNSEL REVIEW REQUIRED; CONFIGURATION MUST MATCH GOOGLE PLAY**  
 Version: 0.1-draft  
 Effective date: [EFFECTIVE DATE]
