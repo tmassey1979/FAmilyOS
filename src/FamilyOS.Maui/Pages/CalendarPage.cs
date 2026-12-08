@@ -104,7 +104,9 @@ public sealed class CalendarPage : ContentPage
             {
                 var family = await _family.GetMyFamilyAsync();
                 var role = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
-                _canManageEvents = !string.Equals(role, "Child", StringComparison.OrdinalIgnoreCase);
+                _canManageEvents = string.Equals(role, "Owner", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(role, "Adult", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(role, "Teen", StringComparison.OrdinalIgnoreCase);
             }
             catch
             {
