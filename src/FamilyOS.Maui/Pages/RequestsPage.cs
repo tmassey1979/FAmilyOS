@@ -26,6 +26,7 @@ public sealed class RequestsPage : ContentPage
     private Guid? _currentMemberId;
     private readonly Dictionary<Guid, string> _memberNames = new();
     private string? _currentRole;
+    private bool _isToddlerMember;
     private string? _lastErrorDetails;
     private readonly Button _copyErrorButton = new() { Text = "Copy error details", IsVisible = false, FontSize = 12 };
 
