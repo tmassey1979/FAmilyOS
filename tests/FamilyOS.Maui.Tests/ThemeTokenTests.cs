@@ -286,6 +286,16 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Calendar_hides_create_actions_and_task_details_for_unknown_roles()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/CalendarPage.cs"));
+        Assert.Contains("_add.IsVisible = IsKnownRole;", source, StringComparison.Ordinal);
+        Assert.Contains("IsAdultMember ? await _tasks.GetFamilyTasksAsync()", source, StringComparison.Ordinal);
+        Assert.Contains(": IsYouthMember ? await _tasks.GetMyTasksAsync() : new List<FamilyTaskDto>()", source, StringComparison.Ordinal);
+        Assert.Contains("if (!IsKnownRole) return;", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Button_styles_are_declared()
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Styles.xaml");

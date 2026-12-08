@@ -111,7 +111,7 @@ public sealed class CalendarPage : ContentPage
                 _currentRole = role;
                 _canManageEvents = string.Equals(role, "Owner", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(role, "Adult", StringComparison.OrdinalIgnoreCase);
-                _add.IsVisible = _canManageEvents || IsYouthMember;
+                _add.IsVisible = IsKnownRole;
                 _pageTitle.Text = IsChildMember ? "My week"
                     : IsTeenMember ? "My calendar" : "Family calendar";
                 _pageSubtitle.Text = IsChildMember ? "See what’s happening with your family."
@@ -132,7 +132,9 @@ public sealed class CalendarPage : ContentPage
             _taskTitles.Clear();
             try
             {
-                var tasks = IsYouthMember ? await _tasks.GetMyTasksAsync() : await _tasks.GetFamilyTasksAsync();
+                List<FamilyTaskDto> tasks = IsAdultMember
+                    ? await _tasks.GetFamilyTasksAsync()
+                    : IsYouthMember ? await _tasks.GetMyTasksAsync() : new List<FamilyTaskDto>();
                 foreach (var task in tasks)
                     _taskTitles[task.Id] = task.Title;
             }
@@ -246,7 +248,10 @@ public sealed class CalendarPage : ContentPage
         Guid? linkedTaskId = null;
         try
         {
-            var tasks = IsYouthMember ? await _tasks.GetMyTasksAsync() : await _tasks.GetFamilyTasksAsync();
+            if (!IsKnownRole) return;
+            List<FamilyTaskDto> tasks = IsAdultMember
+                ? await _tasks.GetFamilyTasksAsync()
+                : await _tasks.GetMyTasksAsync();
             var linkable = tasks.Where(t => t.Status is not ("Completed" or "Cancelled" or "Skipped"))
                 .OrderBy(t => t.DueDate ?? DateTime.MaxValue).ThenBy(t => t.Title).ToList();
             if (linkable.Count > 0)
@@ -350,6 +355,9 @@ public sealed class CalendarPage : ContentPage
     private bool IsChildMember => string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase);
     private bool IsTeenMember => string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase);
     private bool IsYouthMember => IsChildMember || IsTeenMember;
+    private bool IsAdultMember => string.Equals(_currentRole, "Owner", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(_currentRole, "Adult", StringComparison.OrdinalIgnoreCase);
+    private bool IsKnownRole => IsAdultMember || IsYouthMember;
 
     private void AddInfoCard(string title, string detail)
     {
