@@ -21,7 +21,11 @@ public record UpdateMyDisplayNameCommand(string DisplayName) : IRequest<ProfileD
 
 public record SetMyAvatarCommand(string AvatarUrl) : IRequest<ProfileDto>;
 
-public record ClearMyAvatarCommand() : IRequest<ProfileDto>;\n\npublic record UpdateMemberDateOfBirthCommand(Guid MemberId, DateOnly? DateOfBirth) : IRequest<bool>;
+public record ClearMyAvatarCommand() : IRequest<ProfileDto>;
+
+public record UpdateMemberDateOfBirthCommand(Guid MemberId, DateOnly? DateOfBirth) : IRequest<bool>;
+
+public record GetMemberDateOfBirthQuery(Guid MemberId) : IRequest<DateOnly?>;
 
 /// <summary>Owner (or self) can update another member's display name.</summary>
 public record UpdateMemberDisplayNameCommand(Guid MemberId, string DisplayName) : IRequest<MemberDto>;
@@ -31,7 +35,9 @@ public class ProfileCommandHandlers :
     IRequestHandler<UpdateMyDisplayNameCommand, ProfileDto>,
     IRequestHandler<SetMyAvatarCommand, ProfileDto>,
     IRequestHandler<ClearMyAvatarCommand, ProfileDto>,
-    IRequestHandler<UpdateMemberDisplayNameCommand, MemberDto>
+    IRequestHandler<UpdateMemberDisplayNameCommand, MemberDto>,
+    IRequestHandler<UpdateMemberDateOfBirthCommand, bool>,
+    IRequestHandler<GetMemberDateOfBirthQuery, DateOnly?>
 {
     private readonly IFamilyOsDbContext _db;
     private readonly ICurrentUserService _current;
@@ -88,6 +94,18 @@ public class ProfileCommandHandlers :
         return new MemberDto(member.Id, member.UserId, member.DisplayName, member.Role, member.IsActive, member.AvatarUrl);
     }
 
+    public async Task<DateOnly?> Handle(GetMemberDateOfBirthQuery query, CancellationToken ct)
+    {
+        var (familyId, _, actorRole) = await _current.RequireFamilyAsync(ct);
+        if (actorRole is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Only an Owner or Adult can view family birth dates.");
+
+        var member = await _db.FamilyMembers.AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == query.MemberId && m.FamilyId == familyId && m.IsActive, ct)
+            ?? throw new NotFoundException("Member", query.MemberId);
+        return member.DateOfBirth;
+    }
+
     public async Task<bool> Handle(UpdateMemberDateOfBirthCommand cmd, CancellationToken ct)
     {
         var (familyId, _, actorRole) = await _current.RequireFamilyAsync(ct);
@@ -98,7 +116,7 @@ public class ProfileCommandHandlers :
             .FirstOrDefaultAsync(m => m.Id == cmd.MemberId && m.FamilyId == familyId && m.IsActive, ct)
             ?? throw new NotFoundException("Member", cmd.MemberId);
 
-        if (cmd.DateOfBirth is null && member.Role is FamilyRole.Child or FamilyRole.Teen)
+        if (cmd.DateOfBirth is null && (member.Role is FamilyRole.Child or FamilyRole.Teen))
             throw new DomainException("A Child or Teen must have a date of birth.");
 
         if (cmd.DateOfBirth is DateOnly dateOfBirth)

@@ -220,15 +220,21 @@ public sealed partial class FamilyPage : ContentPage
         {
             actions.Children.Add(BuildSelfProfileActions(member));
         }
-        else if (_isOwner && member.IsActive)
+        else if (_isAdultOrOwner && member.IsActive)
         {
-            var roleButton = Ui.Action("Change role");
-            roleButton.Clicked += async (_, _) => await ChangeMemberRoleAsync(member);
-            var removeButton = Ui.Action("Remove member");
-            removeButton.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
-            removeButton.Clicked += async (_, _) => await DeactivateMemberAsync(member);
-            actions.Children.Add(roleButton);
-            actions.Children.Add(removeButton);
+            var birthDateButton = Ui.Action("Edit birth date");
+            birthDateButton.Clicked += async (_, _) => await EditMemberDateOfBirthAsync(member);
+            actions.Children.Add(birthDateButton);
+            if (_isOwner)
+            {
+                var roleButton = Ui.Action("Change role");
+                roleButton.Clicked += async (_, _) => await ChangeMemberRoleAsync(member);
+                var removeButton = Ui.Action("Remove member");
+                removeButton.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+                removeButton.Clicked += async (_, _) => await DeactivateMemberAsync(member);
+                actions.Children.Add(roleButton);
+                actions.Children.Add(removeButton);
+            }
         }
 
         if (actions.Children.Count > 0)

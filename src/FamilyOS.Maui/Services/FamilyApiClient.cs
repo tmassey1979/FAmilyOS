@@ -48,6 +48,13 @@ public sealed class FamilyApiClient
         => SendNoContentAsync(HttpMethod.Post, $"api/family/members/{memberId:D}/change-role",
             JsonContent.Create(new { role }, options: JsonOptions), ct);
 
+    public Task<DateOfBirthResponse> GetMemberDateOfBirthAsync(Guid memberId, CancellationToken ct = default)
+        => SendAsync<DateOfBirthResponse>(HttpMethod.Get, $"api/family/members/{memberId:D}/date-of-birth", null, ct);
+
+    public Task UpdateMemberDateOfBirthAsync(Guid memberId, DateOnly? dateOfBirth, CancellationToken ct = default)
+        => SendNoContentAsync(HttpMethod.Put, $"api/family/members/{memberId:D}/date-of-birth",
+            JsonContent.Create(new { dateOfBirth }, options: JsonOptions), ct);
+
     public Task RemoveMemberAsync(Guid memberId, CancellationToken ct = default)
         => SendNoContentAsync(HttpMethod.Post, $"api/family/members/{memberId:D}/deactivate", null, ct);
 
@@ -259,3 +266,5 @@ public sealed record LocationHistoryConsentDto(bool HistoryEnabled);
 public sealed record LocationHistoryPointDto(double Latitude, double Longitude, double AccuracyMeters, DateTime RecordedAtUtc);
 public sealed record LocationTripDto(DateTime StartedAtUtc, DateTime EndedAtUtc, double StartLatitude, double StartLongitude, double EndLatitude, double EndLongitude, double DistanceMeters, double DurationMinutes);
 public sealed record CheckInDto(Guid Id, Guid RequesterMemberId, string RequesterName, Guid TargetMemberId, string TargetName, DateTime CreatedAtUtc, DateTime DueAtUtc, string Status, DateTime? RespondedAtUtc, string? ResponseMessage, bool CanRespond);
+
+public sealed record DateOfBirthResponse(DateOnly? DateOfBirth);

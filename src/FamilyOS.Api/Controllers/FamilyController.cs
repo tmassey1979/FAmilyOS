@@ -211,6 +211,14 @@ public class FamilyController : ControllerBase
         return Ok(await _mediator.Send(new UpdateMemberDisplayNameCommand(id, body.DisplayName.Trim()), ct));
     }
 
+    [HttpGet("members/{id:guid}/date-of-birth")]
+    [Authorize(Policy = FamilyAuthPolicies.AdultOrOwner)]
+    public async Task<ActionResult<DateOfBirthResponse>> GetDateOfBirth(Guid id, CancellationToken ct)
+    {
+        var dateOfBirth = await _mediator.Send(new GetMemberDateOfBirthQuery(id), ct);
+        return Ok(new DateOfBirthResponse(dateOfBirth));
+    }
+
     [HttpPut("members/{id:guid}/date-of-birth")]
     [Authorize(Policy = FamilyAuthPolicies.AdultOrOwner)]
     public async Task<IActionResult> UpdateDateOfBirth(Guid id, [FromBody] DateOfBirthBody body, CancellationToken ct)
@@ -246,5 +254,9 @@ public class FamilyController : ControllerBase
 
     public record ChangeRoleBody(FamilyRole Role);
 
-    public record DisplayNameBody(string DisplayName);\n\n    public record DateOfBirthBody(DateOnly? DateOfBirth);
+    public record DisplayNameBody(string DisplayName);
+
+    public record DateOfBirthBody(DateOnly? DateOfBirth);
+
+    public record DateOfBirthResponse(DateOnly? DateOfBirth);
 }
