@@ -97,15 +97,19 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Body("Your own place to see what’s next, earn, save, and ask your family."));
 
         var results = await LoadPersonalDataAsync();
+        var choresUnavailable = IsSectionUnavailable(results, "Chores");
+        var allowanceUnavailable = IsSectionUnavailable(results, "Allowance");
         var taskCount = results.Tasks.Count(task => !IsFinished(task.Status));
         var personalEnvelopes = results.Envelopes.Where(envelope => envelope.OwnerMemberId == currentMemberId).ToList();
         var balanceCurrencies = personalEnvelopes.Select(envelope => envelope.Currency).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var balanceSummary = personalEnvelopes.Count == 0 ? "Set up your allowance" : balanceCurrencies.Count == 1
             ? FormatMoney(personalEnvelopes.Sum(envelope => envelope.BalanceMinor / 100m), balanceCurrencies[0]) + " saved"
             : $"{personalEnvelopes.Count} savings envelopes";
-        _content.Children.Add(ChildHeroCard("⭐", "YOUR DAY", taskCount == 0
-            ? "You’re all caught up!"
-            : $"You have {taskCount} chore{(taskCount == 1 ? "" : "s")} to work on.", "Let’s do one thing at a time."));
+        _content.Children.Add(ChildHeroCard("⭐", "YOUR DAY", choresUnavailable
+            ? "Your chores couldn’t load just now."
+            : taskCount == 0
+                ? "You’re all caught up!"
+                : $"You have {taskCount} chore{(taskCount == 1 ? "" : "s")} to work on.", "Let’s do one thing at a time."));
         _content.Children.Add(Section("WHAT I CAN DO"));
 
         var actions = new Grid
@@ -124,16 +128,18 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(actions);
 
         _content.Children.Add(Section("MY CHORES"));
-        AddTaskPreview(results.Tasks, childFriendly: true);
+        AddTaskPreview(results.Tasks, childFriendly: true, dataUnavailable: choresUnavailable);
         _content.Children.Add(Section("MY MONEY"));
-        if (personalEnvelopes.Count == 0)
+        if (allowanceUnavailable)
+            _content.Children.Add(EmptyCard("Your money information couldn’t be loaded. Pull down to retry."));
+        else if (personalEnvelopes.Count == 0)
             _content.Children.Add(EmptyCard("Your personal money space is ready for your family to set up."));
         else
             AddEnvelopePreview(personalEnvelopes.Take(3).ToList(), "🪙");
         _content.Children.Add(Section("MEALS I WANT"));
-        AddMealPreview(results.Meals);
+        AddMealPreview(results.Meals, IsSectionUnavailable(results, "Meal ideas"));
         _content.Children.Add(Section("MY REQUESTS"));
-        AddRequestPreview(results.Requests);
+        AddRequestPreview(results.Requests, IsSectionUnavailable(results, "Requests"));
         AddLoadWarnings(results);
     }
 
@@ -145,6 +151,8 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Body("Your responsibilities, money, plans, and requests—organized in one place."));
 
         var results = await LoadPersonalDataAsync();
+        var choresUnavailable = IsSectionUnavailable(results, "Chores");
+        var allowanceUnavailable = IsSectionUnavailable(results, "Allowance");
         var openTasks = results.Tasks.Count(task => !IsFinished(task.Status));
         var pendingRequests = results.Requests.Count(request =>
             request.Status.Equals("Draft", StringComparison.OrdinalIgnoreCase)
@@ -161,8 +169,8 @@ public sealed class YouthExperiencePage : ContentPage
             ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
             ColumnSpacing = 10
         };
-        summary.Add(MetricCard("AVAILABLE", totalBalanceSummary, "Across my envelopes"), 0, 0);
-        summary.Add(MetricCard("RESPONSIBILITIES", openTasks.ToString(), "Still to complete"), 1, 0);
+        summary.Add(MetricCard("AVAILABLE", allowanceUnavailable ? "Unavailable" : totalBalanceSummary, allowanceUnavailable ? "Money data couldn’t load" : "Across my envelopes"), 0, 0);
+        summary.Add(MetricCard("RESPONSIBILITIES", choresUnavailable ? "Unavailable" : openTasks.ToString(), choresUnavailable ? "Task data couldn’t load" : "Still to complete"), 1, 0);
         _content.Children.Add(summary);
         _content.Children.Add(Section("MY DASHBOARD"));
         AddYouthAction(_content, "📊", "Budget & savings", "Your personal envelopes and activity are below", string.Empty);
@@ -173,16 +181,18 @@ public sealed class YouthExperiencePage : ContentPage
         AddYouthAction(_content, "▦", "Calendar", "Plan the week and see commitments", nameof(CalendarPage));
 
         _content.Children.Add(Section("UP NEXT"));
-        AddTaskPreview(results.Tasks, childFriendly: false);
+        AddTaskPreview(results.Tasks, childFriendly: false, dataUnavailable: choresUnavailable);
         _content.Children.Add(Section("MY ENVELOPES"));
-        if (personalEnvelopes.Count == 0)
+        if (allowanceUnavailable)
+            _content.Children.Add(EmptyCard("Your money information couldn’t be loaded. Pull down to retry."));
+        else if (personalEnvelopes.Count == 0)
             _content.Children.Add(EmptyCard("No personal envelopes are available yet. Ask a family adult to help set up your budget."));
         else
             AddEnvelopePreview(personalEnvelopes.Take(5).ToList(), "▣");
         _content.Children.Add(Section("MEAL PLANNING"));
-        AddMealPreview(results.Meals);
+        AddMealPreview(results.Meals, IsSectionUnavailable(results, "Meal ideas"));
         _content.Children.Add(Section("REQUEST ACTIVITY"));
-        AddRequestPreview(results.Requests);
+        AddRequestPreview(results.Requests, IsSectionUnavailable(results, "Requests"));
         AddLoadWarnings(results);
     }
 
@@ -238,14 +248,23 @@ public sealed class YouthExperiencePage : ContentPage
         catch { return new SectionLoad<T>([], $"{section}: couldn't be loaded. Pull down to retry."); }
     }
 
+    private static bool IsSectionUnavailable(PersonalData data, string section) =>
+        data.Warnings.Any(warning => warning.StartsWith(section + ":", StringComparison.OrdinalIgnoreCase));
+
     private void AddLoadWarnings(PersonalData data)
     {
         if (data.Warnings.Count == 0) return;
         _content.Children.Add(EmptyCard("Some information is unavailable right now:\n" + string.Join("\n", data.Warnings)));
     }
 
-    private void AddTaskPreview(IReadOnlyList<FamilyTaskDto> tasks, bool childFriendly)
+    private void AddTaskPreview(IReadOnlyList<FamilyTaskDto> tasks, bool childFriendly, bool dataUnavailable = false)
     {
+        if (dataUnavailable)
+        {
+            _content.Children.Add(EmptyCard("Chore information couldn’t be loaded. Pull down to retry."));
+            return;
+        }
+
         var active = tasks.Where(task => !IsFinished(task.Status))
             .OrderBy(task => task.DueDate ?? DateTime.MaxValue).Take(4).ToList();
         if (active.Count == 0)
@@ -374,8 +393,14 @@ public sealed class YouthExperiencePage : ContentPage
         }
     }
 
-    private void AddMealPreview(IReadOnlyList<MealNominationDto> nominations)
+    private void AddMealPreview(IReadOnlyList<MealNominationDto> nominations, bool dataUnavailable = false)
     {
+        if (dataUnavailable)
+        {
+            _content.Children.Add(EmptyCard("Meal ideas couldn’t be loaded. Pull down to retry."));
+            return;
+        }
+
         var visible = nominations.OrderByDescending(item => item.VoteCount).Take(3).ToList();
         if (visible.Count == 0)
         {
@@ -396,8 +421,14 @@ public sealed class YouthExperiencePage : ContentPage
         AddSecondaryButton("Open meal planning", async () => await Shell.Current.GoToAsync(nameof(MealsPage)));
     }
 
-    private void AddRequestPreview(IReadOnlyList<FamilyRequestDto> requests)
+    private void AddRequestPreview(IReadOnlyList<FamilyRequestDto> requests, bool dataUnavailable = false)
     {
+        if (dataUnavailable)
+        {
+            _content.Children.Add(EmptyCard("Your requests couldn’t be loaded. Pull down to retry."));
+            return;
+        }
+
         var latest = requests.OrderByDescending(request => request.CreatedAtUtc).Take(3).ToList();
         if (latest.Count == 0)
         {
