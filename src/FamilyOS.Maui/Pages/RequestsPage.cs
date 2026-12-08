@@ -145,8 +145,6 @@ public sealed class RequestsPage : ContentPage
             _items.Children.Clear();
             if (rows.Count == 0)
             {
-                var isChildMember = string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase);
-                var isTeenMember = string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase);
                 AddCard(_showHistory ? (isChildMember ? "No past asks yet" : "No request history yet")
                     : _showQueue ? "No requests awaiting family review"
                     : isChildMember || isTeenMember ? "No requests yet" : "No active requests",

@@ -334,7 +334,7 @@ public sealed class YouthExperiencePage : ContentPage
                 ColumnSpacing = 10,
                 HorizontalOptions = LayoutOptions.Fill
             };
-            taskRow.Add(new Label { Text = childFriendly ? "🐉" : "•", FontSize = childFriendly ? 25 : 22, VerticalTextAlignment = TextAlignment.Center }, 0, 0);
+            taskRow.Add(new Label { Text = childFriendly ? "⭐" : "•", FontSize = childFriendly ? 25 : 22, VerticalTextAlignment = TextAlignment.Center }, 0, 0);
             taskRow.Add(cardContent, 1, 0);
             var card = new FoCard { Content = taskRow };
             _content.Children.Add(card);

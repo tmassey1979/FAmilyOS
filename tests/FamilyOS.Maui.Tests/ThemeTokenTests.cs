@@ -438,8 +438,8 @@ public class ThemeTokenTests
     {
         var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
 
-        Assert.Contains("Text = \"🐉\"", page, StringComparison.Ordinal);
-        Assert.Contains("friendly green dragon", page, StringComparison.Ordinal);
+        Assert.Contains("A rounded, layered baby-dragon illustration", page, StringComparison.Ordinal);
+        Assert.Contains("big friendly eyes", page, StringComparison.Ordinal);
         Assert.Contains("new Thickness(16, 16, 16, 24)", page, StringComparison.Ordinal);
         Assert.Contains("Orientation = ScrollOrientation.Vertical", page, StringComparison.Ordinal);
         Assert.Contains("new ColumnDefinition(GridLength.Star)", page, StringComparison.Ordinal);
@@ -511,8 +511,8 @@ public class ThemeTokenTests
         var guidelines = File.ReadAllText(FindRepoFile("docs/design-system/AGE_EXPERIENCE_GUIDELINES.md"));
 
         Assert.Contains("IsHistoryStatus(request.Status)", page, StringComparison.Ordinal);
-        Assert.Contains("Created by you", page, StringComparison.Ordinal);
-        Assert.Contains("Requested by {request.RequesterName}", page, StringComparison.Ordinal);
+        Assert.Contains("Requested by you", page, StringComparison.Ordinal);
+        Assert.Contains("Asked by {request.RequesterName}", page, StringComparison.Ordinal);
         Assert.Contains("Reviewing: you", page, StringComparison.Ordinal);
         Assert.Contains("Family review", page, StringComparison.Ordinal);
         Assert.Contains("canReviewFamilyRequests", page, StringComparison.Ordinal);
