@@ -207,7 +207,11 @@ public class ThemeTokenTests
         Assert.Contains("OwnerMemberId == member.Id", moneyPage, StringComparison.Ordinal);
         Assert.Contains("GetLedgerAsync", moneyPage, StringComparison.Ordinal);
         Assert.DoesNotContain("FundAsync", moneyPage, StringComparison.Ordinal);
-        Assert.DoesNotContain("ExpenseAsync", moneyPage, StringComparison.Ordinal);
+        var teenSpendingGuard = moneyPage.IndexOf(
+            "if (member.Role.Equals(\"Teen\"", StringComparison.Ordinal);
+        var spendingAction = moneyPage.IndexOf("_financeApi.ExpenseAsync", StringComparison.Ordinal);
+        Assert.True(teenSpendingGuard >= 0 && spendingAction > teenSpendingGuard,
+            "Only the Teen experience may expose the personal spending action.");
         Assert.DoesNotContain("nameof(OutcomesPage)", source, StringComparison.Ordinal);
 
         var outcomesController = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/OutcomesController.cs"));
