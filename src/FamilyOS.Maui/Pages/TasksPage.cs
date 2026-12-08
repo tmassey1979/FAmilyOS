@@ -195,9 +195,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
                 currentRole = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
             }
             catch { /* Task list remains useful when optional role context is unavailable. */ }
-            _isYouthMember = string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase);
-            var canManageHouseholdTasks = !_isYouthMember && !string.IsNullOrWhiteSpace(currentRole);
+            _isYouthMember = YouthRolePolicy.IsYouthRole(currentRole);
+            var canManageHouseholdTasks = YouthRolePolicy.CanManageHouseholdTasks(currentRole);
             _scope.IsVisible = canManageHouseholdTasks;
             _create.IsVisible = canManageHouseholdTasks;
             _routinesSection.IsVisible = canManageHouseholdTasks;
