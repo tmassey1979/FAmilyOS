@@ -15,7 +15,7 @@ public sealed class YouthExperiencePage : ContentPage
     private readonly FinanceApiClient _financeApi;
     private readonly RequestsApiClient _requestsApi;
     private readonly MealsApiClient _mealsApi;
-    private readonly VerticalStackLayout _content = new() { Spacing = 20, Padding = new Thickness(20, 20, 20, 32) };
+    private readonly VerticalStackLayout _content = new() { Spacing = 16, Padding = new Thickness(16, 16, 16, 24), HorizontalOptions = LayoutOptions.Fill };
     private bool _loading;
 
     public YouthExperiencePage(
@@ -33,7 +33,8 @@ public sealed class YouthExperiencePage : ContentPage
         Title = "My Space";
         Content = new RefreshView
         {
-            Content = new ScrollView { Content = _content },
+            HorizontalOptions = LayoutOptions.Fill,
+            Content = new ScrollView { Content = _content, Orientation = ScrollOrientation.Vertical, HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill },
             Command = new Command(async () => await LoadAsync())
         };
     }
@@ -333,7 +334,7 @@ public sealed class YouthExperiencePage : ContentPage
                     Spacing = 12,
                     Children =
                     {
-                        new Label { Text = childFriendly ? "⭐" : "•", FontSize = childFriendly ? 28 : 22, VerticalTextAlignment = TextAlignment.Center },
+                        new Label { Text = childFriendly ? "🐉" : "•", FontSize = childFriendly ? 25 : 22, VerticalTextAlignment = TextAlignment.Center },
                         cardContent
                     }
                 }
@@ -469,13 +470,23 @@ public sealed class YouthExperiencePage : ContentPage
     {
         var icon = new Label { Text = glyph, FontSize = vertical ? 30 : 26, VerticalTextAlignment = TextAlignment.Center };
         icon.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
-        var name = new Label { Text = title, FontSize = vertical ? 16 : 17, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap };
+        var name = new Label { Text = title, FontSize = vertical ? 16 : 17, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap, HorizontalOptions = LayoutOptions.Fill };
         name.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-        var note = new Label { Text = subtitle, FontSize = 14, LineBreakMode = LineBreakMode.WordWrap };
+        var note = new Label { Text = subtitle, FontSize = 14, LineBreakMode = LineBreakMode.WordWrap, HorizontalOptions = LayoutOptions.Fill };
         note.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        View layout = vertical
-            ? new VerticalStackLayout { Spacing = 7, Children = { icon, name, note } }
-            : new HorizontalStackLayout { Spacing = 14, Children = { icon, new VerticalStackLayout { Spacing = 3, Children = { name, note } } } };
+        View layout;
+        if (vertical)
+        {
+            layout = new VerticalStackLayout { Spacing = 7, HorizontalOptions = LayoutOptions.Fill, Children = { icon, name, note } };
+        }
+        else
+        {
+            var details = new VerticalStackLayout { Spacing = 3, HorizontalOptions = LayoutOptions.Fill, Children = { name, note } };
+            var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) }, ColumnSpacing = 10, HorizontalOptions = LayoutOptions.Fill };
+            row.Add(icon, 0, 0);
+            row.Add(details, 1, 0);
+            layout = row;
+        }
         var card = new FoCard
         {
             MinimumHeightRequest = vertical ? 124 : 76,
@@ -488,18 +499,22 @@ public sealed class YouthExperiencePage : ContentPage
 
     private View ChildHeroCard(string eyebrow, string title, string subtitle)
     {
-        var content = new HorizontalStackLayout
+        var details = new VerticalStackLayout
         {
-            Spacing = 16,
+            Spacing = 6,
             VerticalOptions = LayoutOptions.Center,
-            Children = { CreateChildMascot(), new VerticalStackLayout
-                {
-                    Spacing = 8,
-                    VerticalOptions = LayoutOptions.Center,
-                    Children = { Caption(eyebrow), Heading(title), Body(subtitle) }
-                }
-            }
+            HorizontalOptions = LayoutOptions.Fill,
+            Children = { Caption(eyebrow), new Label { Text = title, FontSize = 22, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap, HorizontalOptions = LayoutOptions.Fill }, Body(subtitle) }
         };
+        var content = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 10,
+            HorizontalOptions = LayoutOptions.Fill,
+            VerticalOptions = LayoutOptions.Center
+        };
+        content.Add(CreateChildMascot(), 0, 0);
+        content.Add(details, 1, 0);
         return new FoCard { Tone = FoCardTone.Accent, Content = content };
     }
 
@@ -509,18 +524,19 @@ public sealed class YouthExperiencePage : ContentPage
         {
             Spacing = 4,
             VerticalOptions = LayoutOptions.Center,
+            HorizontalOptions = LayoutOptions.Fill,
             Children = { HeadingSmall(title), Body(subtitle) }
         };
-        var card = new FoCard
+        var content = new Grid
         {
-            MinimumHeightRequest = 100,
-            Content = new HorizontalStackLayout
-            {
-                Spacing = 14,
-                VerticalOptions = LayoutOptions.Center,
-                Children = { CreateChildCategoryIllustration(kind), details }
-            }
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 12,
+            HorizontalOptions = LayoutOptions.Fill,
+            VerticalOptions = LayoutOptions.Center
         };
+        content.Add(CreateChildCategoryIllustration(kind), 0, 0);
+        content.Add(details, 1, 0);
+        var card = new FoCard { MinimumHeightRequest = 92, Content = content };
         SemanticProperties.SetDescription(card, $"{title}. {subtitle}");
         if (!string.IsNullOrWhiteSpace(route))
         {
@@ -534,93 +550,23 @@ public sealed class YouthExperiencePage : ContentPage
 
     private static View CreateChildMascot()
     {
-        var face = new Grid
+        // A single, recognizable dragon character anchors the Child experience.
+        // Keep the illustration compact so the greeting remains readable on narrow phones.
+        var dragon = new Label
         {
-            WidthRequest = 78,
-            HeightRequest = 72,
-            RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) },
-            Padding = new Thickness(12, 12, 12, 9)
-        };
-        var eyes = new HorizontalStackLayout
-        {
-            HorizontalOptions = LayoutOptions.Center,
-            VerticalOptions = LayoutOptions.End,
-            Spacing = 16,
-            Children =
-            {
-                MascotEye(),
-                MascotEye()
-            }
-        };
-        var smile = new Label
-        {
-            Text = "⌣",
-            FontSize = 25,
+            Text = "🐉",
+            FontSize = 64,
+            WidthRequest = 76,
+            HeightRequest = 76,
             HorizontalTextAlignment = TextAlignment.Center,
             VerticalTextAlignment = TextAlignment.Center,
-            Margin = new Thickness(0, -8, 0, 0)
-        };
-        smile.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-        face.Add(eyes, 0, 0);
-        face.Add(smile, 0, 1);
-
-        var head = new Border
-        {
-            WidthRequest = 78,
-            HeightRequest = 72,
-            StrokeThickness = 2,
-            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(25) },
-            Content = face,
-            HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.Center
         };
-        head.SetDynamicResource(VisualElement.BackgroundColorProperty, "AccentSkySoft");
-
-        var scene = new Grid
-        {
-            WidthRequest = 104,
-            HeightRequest = 92,
-            Children =
-            {
-                MascotDecoration(12, 12, 14),
-                MascotDecoration(82, 19, 9),
-                head
-            }
-        };
-        SemanticProperties.SetDescription(scene, "A friendly little FamilyOS helper character smiling.");
-        return scene;
+        SemanticProperties.SetDescription(dragon, "A friendly green dragon, the Child space helper.");
+        return dragon;
     }
 
-    private static Border MascotEye()
-    {
-        var eye = new Border
-        {
-            WidthRequest = 8,
-            HeightRequest = 8,
-            StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(4) }
-        };
-        eye.SetDynamicResource(VisualElement.BackgroundColorProperty, "TextPrimary");
-        return eye;
-    }
-
-    private static Border MascotDecoration(double x, double y, double size)
-    {
-        var dot = new Border
-        {
-            WidthRequest = size,
-            HeightRequest = size,
-            HorizontalOptions = LayoutOptions.Start,
-            VerticalOptions = LayoutOptions.Start,
-            Margin = new Thickness(x, y, 0, 0),
-            StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(size / 2) }
-        };
-        dot.SetDynamicResource(VisualElement.BackgroundColorProperty, "AccentSunshineSoft");
-        return dot;
-    }
-
-    private static View CreateChildCategoryIllustration(string kind)
+        private static View CreateChildCategoryIllustration(string kind)
     {
         var art = new Grid { WidthRequest = 68, HeightRequest = 68 };
         var tile = new Border
@@ -696,16 +642,18 @@ public sealed class YouthExperiencePage : ContentPage
         var text = new VerticalStackLayout
         {
             Spacing = 5,
+            HorizontalOptions = LayoutOptions.Fill,
             Children = { HeadingSmall(title), Body(value), Caption(detail) }
         };
-        return new FoCard
+        var content = new Grid
         {
-            Content = new HorizontalStackLayout
-            {
-                Spacing = 14,
-                Children = { new Label { Text = glyph, FontSize = 28, VerticalTextAlignment = TextAlignment.Center }, text }
-            }
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 12,
+            HorizontalOptions = LayoutOptions.Fill
         };
+        content.Add(new Label { Text = glyph, FontSize = 26, VerticalTextAlignment = TextAlignment.Center }, 0, 0);
+        content.Add(text, 1, 0);
+        return new FoCard { Content = content };
     }
 
     private View EmptyCard(string message)
@@ -739,7 +687,7 @@ public sealed class YouthExperiencePage : ContentPage
 
     private static Label Heading(string text)
     {
-        var label = new Label { Text = text, FontSize = 28, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap };
+        var label = new Label { Text = text, FontSize = 25, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap, HorizontalOptions = LayoutOptions.Fill };
         label.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         return label;
     }
