@@ -123,10 +123,10 @@ public sealed class KeycloakAuthService : IAuthSessionService
         }
     }
 
-    public async Task<string> SignInWithPasswordAsync(string username, string password, string? oneTimeCode = null, CancellationToken cancellationToken = default)
+    public async Task<string> SignInWithPasswordAsync(string email, string password, string? oneTimeCode = null, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
-            throw new AuthenticationFlowException("Enter your username or email and password.");
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            throw new AuthenticationFlowException("Enter your email address and password.");
 
         _diagnostics.RecordCheckpoint("AUTH native credential sign-in started; credential values omitted");
         var form = new Dictionary<string, string>
@@ -134,7 +134,7 @@ public sealed class KeycloakAuthService : IAuthSessionService
             ["grant_type"] = "password",
             ["client_id"] = ClientId,
             ["scope"] = "openid profile email offline_access",
-            ["username"] = username.Trim(),
+            ["username"] = email.Trim(),
             ["password"] = password
         };
         if (!string.IsNullOrWhiteSpace(oneTimeCode))
@@ -152,8 +152,8 @@ public sealed class KeycloakAuthService : IAuthSessionService
             _diagnostics.RecordCheckpoint("AUTH native credential sign-in rejected; provider details omitted");
             throw new AuthenticationFlowException(
                 string.IsNullOrWhiteSpace(oneTimeCode)
-                    ? "Sign-in failed. Check your username and password. If your account requires an authenticator code, enter it and try again."
-                    : "Sign-in failed. Check your username, password, and authenticator code.");
+                    ? "Sign-in failed. Check your email and password. If your account requires an authenticator code, enter it and try again."
+                    : "Sign-in failed. Check your email, password, and authenticator code.");
         }
     }
 
