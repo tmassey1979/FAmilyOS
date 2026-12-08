@@ -31,7 +31,8 @@ public enum LedgerEntryKind
     /// <summary>Manual adjustment (owner-only; requires reason).</summary>
     Adjustment = 5,
     /// <summary>Bill payment drawn from an envelope.</summary>
-    BillPayment = 6
+    BillPayment = 6,
+    TaskReward = 7
 }
 
 public enum AllowanceStatus
