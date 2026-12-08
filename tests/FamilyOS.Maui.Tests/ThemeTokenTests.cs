@@ -289,6 +289,22 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Toddler_potty_chart_records_positive_attempts_without_penalties()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+        Assert.Contains("AddToddlerPottyChart(pottyChart, currentMemberId)", page, StringComparison.Ordinal);
+        Assert.Contains("Every try counts.", page, StringComparison.Ordinal);
+        Assert.Contains("RecordToddlerPottyAttemptAsync(memberId, \"Tried\")", page, StringComparison.Ordinal);
+        Assert.Contains("RecordToddlerPottyAttemptAsync(memberId, \"UsedPotty\")", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("accident", page, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("punishment", page, StringComparison.OrdinalIgnoreCase);
+
+        var api = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/ToddlerRoutinesController.cs"));
+        Assert.Contains("AgeBasedExperiencePolicy.GetExperienceBand", api, StringComparison.Ordinal);
+        Assert.Contains("currentRole == FamilyRole.Child && currentMemberId == target.Id", api, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Child_meal_experience_is_a_simple_read_only_plan_with_voting()
     {
         var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
