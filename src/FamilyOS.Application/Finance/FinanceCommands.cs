@@ -198,7 +198,8 @@ public class FinanceCommandHandlers :
             q = q.Where(e => e.OwnerMemberId == null || e.OwnerMemberId == memberId);
 
         var list = await q.OrderBy(e => e.Name).ToListAsync(ct);
-        return list.Select(ToEnvelopeDto).ToList();
+        var starValueInUsd = await GetStarValueInUsdAsync(familyId, ct);
+        return list.Select(envelope => ToEnvelopeDto(envelope, starValueInUsd)).ToList();
     }
 
     public async Task<BudgetEnvelopeDto> Handle(GetEnvelopeQuery query, CancellationToken ct)
@@ -206,7 +207,7 @@ public class FinanceCommandHandlers :
         var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
         var env = await LoadEnvelopeAsync(query.EnvelopeId, familyId, ct);
         EnsureCanView(env, memberId, role);
-        return ToEnvelopeDto(env);
+        return ToEnvelopeDto(env, await GetStarValueInUsdAsync(familyId, ct));
     }
 
     public async Task<List<LedgerEntryDto>> Handle(GetEnvelopeLedgerQuery query, CancellationToken ct)
@@ -342,7 +343,8 @@ public class FinanceCommandHandlers :
         }
 
         await _db.SaveChangesAsync(ct);
-        return (ToEnvelopeDto(source), ToEnvelopeDto(target));
+        var starValueInUsd = await GetStarValueInUsdAsync(familyId, ct);
+        return (ToEnvelopeDto(source, starValueInUsd), ToEnvelopeDto(target, starValueInUsd));
     }
 
     public async Task Handle(ArchiveEnvelopeCommand cmd, CancellationToken ct)
@@ -540,9 +542,21 @@ public class FinanceCommandHandlers :
         }
     }
 
-    private static BudgetEnvelopeDto ToEnvelopeDto(BudgetEnvelope e) => new(
+    private async Task<decimal> GetStarValueInUsdAsync(Guid familyId, CancellationToken ct)
+    {
+        var value = await _db.Families.AsNoTracking()
+            .Where(family => family.Id == familyId)
+            .Select(family => family.StarValueInUsd)
+            .FirstOrDefaultAsync(ct);
+        if (value <= 0m)
+            throw new NotFoundException("Family", familyId);
+        return value;
+    }
+
+    private static BudgetEnvelopeDto ToEnvelopeDto(BudgetEnvelope e, decimal starValueInUsd) => new(
         e.Id, e.Name, e.Category, e.Notes,
-        e.BalanceMinor, e.Currency == FinanceCurrency.Stars ? e.BalanceMinor * 0.01m : e.BalanceUsd,
+        e.BalanceMinor,
+        e.Currency == FinanceCurrency.Stars ? e.BalanceMinor * starValueInUsd : e.BalanceUsd,
         e.Currency == FinanceCurrency.Stars ? "Stars" : "USD",
         e.Status.ToString(),
         e.OwnerMemberId, e.CreatedByMemberId, e.CreatedAtUtc,
