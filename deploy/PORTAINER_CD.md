@@ -91,6 +91,37 @@ docker network inspect proxy --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'
 Set `FORWARDED_HEADERS_KNOWN_NETWORKS` to that exact CIDR in Portainer → Stacks → familyos →
 Environment variables, then trigger the GitOps update. Do not use `0.0.0.0/0` or guess the subnet.
 
+## Transactional and Keycloak email credentials
+
+FamilyOS has two separate email senders: the API sends family invitations through
+`IEmailSender`, while Keycloak sends account-verification and password-recovery
+messages through realm SMTP. Configure both paths in Portainer.
+
+For Resend:
+- `EMAIL_PROVIDER=Resend`
+- `EMAIL_RESEND_API_KEY=re_...`
+- `KEYCLOAK_SMTP_HOST=smtp.resend.com`
+- `KEYCLOAK_SMTP_PORT=587`
+- `KEYCLOAK_SMTP_USER=resend`
+- `KEYCLOAK_SMTP_PASSWORD` may be left blank because the Keycloak entrypoint falls
+  back to `EMAIL_RESEND_API_KEY`; setting it explicitly is also supported.
+
+For Amazon SES:
+- `EMAIL_PROVIDER=Ses`
+- `EMAIL_SES_SMTP_USERNAME` and `EMAIL_SES_SMTP_PASSWORD` for API invitations
+- `KEYCLOAK_SMTP_HOST=email-smtp.us-east-1.amazonaws.com`
+- `KEYCLOAK_SMTP_PORT=587`
+- `KEYCLOAK_SMTP_USER` = the SES SMTP username
+- `KEYCLOAK_SMTP_PASSWORD` = the SES SMTP password (not the AWS secret access key)
+
+Use a sender address/domain verified by the selected provider and complete its required
+DNS authentication (SPF/DKIM). Do not assume that a successful API build means mail is
+configured. After changing Portainer variables, redeploy the stack and inspect the
+Keycloak startup log for the secret-safe message confirming SMTP configuration was
+applied and read back. Then verify a new account email and a FamilyOS invitation against
+real inboxes, including spam/suppression behavior. Never paste provider secrets into
+GitHub, source files or chat.
+
 ## Firebase push notification credentials
 
 The `familyos` GitOps stack reads Firebase values from its Portainer stack environment variables.
