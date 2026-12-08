@@ -334,3 +334,5 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+        self.assertIn("KEYCLOAK_SMTP_PASSWORD: ${KEYCLOAK_SMTP_PASSWORD:-}", compose)
