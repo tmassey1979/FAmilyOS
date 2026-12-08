@@ -734,7 +734,7 @@ public sealed class RequestsPage : ContentPage
             var approverLabel = _memberNames.TryGetValue(approverId, out var approverName)
                 ? approverName
                 : "a family reviewer";
-            metaParts.Add(approverId == _currentMemberId ? "Assigned to you" : $"Reviewing: {approverLabel}");
+            metaParts.Add(approverId == _currentMemberId ? "Reviewing: you" : $"Reviewing: {approverLabel}");
         }
         if (request.Amount is not null) metaParts.Add(request.Amount.Value.ToString("C"));
         var meta = new Label { Text = string.Join(" · ", metaParts), FontSize = 13 };
