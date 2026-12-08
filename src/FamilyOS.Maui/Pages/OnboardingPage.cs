@@ -228,6 +228,18 @@ public sealed class OnboardingPage : ContentPage
         try
         {
             _signedIn = !string.IsNullOrWhiteSpace(await _auth.GetAccessTokenAsync());
+            if (_signedIn)
+            {
+                try
+                {
+                    var acceptance = await _api.GetLegalAgreementAcceptanceStatusAsync();
+                    _legalAcceptance.IsChecked = acceptance.IsAccepted;
+                }
+                catch (Exception)
+                {
+                    _legalAcceptance.IsChecked = false;
+                }
+            }
             var account = _signedIn ? await _meApi.GetAsync() : null;
             _householdCreated = account?.HasHousehold == true;
             _activePlan = _householdCreated ? await _subscriptions.GetCurrentPlanAsync() : null;
@@ -381,6 +393,15 @@ public sealed class OnboardingPage : ContentPage
             _oneTimeCode.Text = string.Empty;
             _signedIn = true;
             SessionAuthenticated?.Invoke(this, EventArgs.Empty);
+            try
+            {
+                var acceptance = await _api.GetLegalAgreementAcceptanceStatusAsync();
+                _legalAcceptance.IsChecked = acceptance.IsAccepted;
+            }
+            catch (Exception)
+            {
+                _legalAcceptance.IsChecked = false;
+            }
             var account = await _meApi.GetAsync();
             _householdCreated = account.HasHousehold;
             _activePlan = _householdCreated ? await _subscriptions.GetCurrentPlanAsync() : null;
