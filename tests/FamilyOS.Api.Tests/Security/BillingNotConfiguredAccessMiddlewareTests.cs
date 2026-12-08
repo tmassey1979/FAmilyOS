@@ -63,6 +63,7 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
     [InlineData("POST", "/api/family")]
     [InlineData("POST", "/api/family/reset")]
     [InlineData("POST", "/api/billing/google-play/verify")]
+    [InlineData("POST", "/api/billing/referrals/redeem")]
     [InlineData("GET", "/api/billing/google-play/catalog")]
     [InlineData("POST", "/api/legal/acceptance")]
     [InlineData("GET", "/api/legal/acceptance")]
