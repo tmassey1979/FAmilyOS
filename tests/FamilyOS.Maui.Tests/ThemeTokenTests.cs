@@ -254,6 +254,27 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Youth_calendar_uses_personal_task_links_and_role_specific_copy()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/CalendarPage.cs"));
+        Assert.Contains("IsYouthMember ? await _tasks.GetMyTasksAsync()", source, StringComparison.Ordinal);
+        Assert.Contains("IsChildMember ? \"My week\"", source, StringComparison.Ordinal);
+        Assert.Contains("IsTeenMember ? \"My calendar\"", source, StringComparison.Ordinal);
+        Assert.Contains("_add.IsVisible = _canManageEvents || IsYouthMember;", source, StringComparison.Ordinal);
+        Assert.Contains("IsChildMember ? \"Chore\"", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Meal_management_controls_start_hidden_until_role_is_known()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
+        Assert.Contains("_isChildMember = true;", source, StringComparison.Ordinal);
+        Assert.Contains("_recipeMarketSection.IsVisible = false;", source, StringComparison.Ordinal);
+        Assert.Contains("_newRecipeButton.IsVisible = false;", source, StringComparison.Ordinal);
+        Assert.Contains("_shopping.IsVisible = false;", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Button_styles_are_declared()
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Styles.xaml");

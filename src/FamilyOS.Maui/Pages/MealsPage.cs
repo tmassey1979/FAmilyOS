@@ -49,6 +49,11 @@ public sealed class MealsPage : ContentPage
         _api = api;
         _family = family;
         Title = "Meals";
+        _isChildMember = true;
+        _browseLinks.IsVisible = false;
+        _recipeMarketSection.IsVisible = false;
+        _newRecipeButton.IsVisible = false;
+        _shopping.IsVisible = false;
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         _previous.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         SemanticProperties.SetDescription(_previous, "Previous week");
@@ -168,10 +173,10 @@ public sealed class MealsPage : ContentPage
             {
                 var family = await _family.GetMyFamilyAsync();
                 var role = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
-                _isChildMember = string.Equals(role, "Child", StringComparison.OrdinalIgnoreCase);
                 _isTeenMember = string.Equals(role, "Teen", StringComparison.OrdinalIgnoreCase);
                 _canReviewMeals = string.Equals(role, "Owner", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(role, "Adult", StringComparison.OrdinalIgnoreCase);
+                _isChildMember = !_isTeenMember && !_canReviewMeals;
             }
             catch
             {

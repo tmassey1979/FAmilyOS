@@ -11,6 +11,9 @@ public sealed class CalendarPage : ContentPage
     private readonly TasksApiClient _tasks;
     private readonly FamilyApiClient _family;
     private bool _canManageEvents;
+    private string? _currentRole;
+    private readonly Label _pageTitle = new() { Text = "Calendar", FontSize = 26, FontAttributes = FontAttributes.Bold };
+    private readonly Label _pageSubtitle = new() { FontSize = 14, LineBreakMode = LineBreakMode.WordWrap };
     private readonly Dictionary<Guid, string> _taskTitles = new();
     private readonly VerticalStackLayout _events;
     private readonly Label _rangeLabel;
@@ -28,6 +31,9 @@ public sealed class CalendarPage : ContentPage
         _tasks = tasks;
         _family = family;
         Title = "Calendar";
+        _pageTitle.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
+        _pageSubtitle.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+        _add.IsVisible = false;
 
         _status = new Label { FontSize = 13 };
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
@@ -64,16 +70,13 @@ public sealed class CalendarPage : ContentPage
         Grid.SetColumn(_next, 2);
 
         _events = new VerticalStackLayout { Spacing = 12 };
+        var heading = new VerticalStackLayout { Spacing = 5, Children = { _pageTitle, _pageSubtitle, _add } };
         var content = new VerticalStackLayout
         {
             HorizontalOptions = LayoutOptions.Fill,
             Padding = new Thickness(16, 12, 16, 28),
             Spacing = 14,
-            Children =
-            {
-                Ui.PageHeader("Calendar", "Your family, on the same page", _add),
-                toolbar, _today, _status, _events
-            }
+            Children = { heading, toolbar, _today, _status, _events }
         };
         Content = new RefreshView
         {
@@ -105,20 +108,31 @@ public sealed class CalendarPage : ContentPage
             {
                 var family = await _family.GetMyFamilyAsync();
                 var role = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
+                _currentRole = role;
                 _canManageEvents = string.Equals(role, "Owner", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(role, "Adult", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(role, "Teen", StringComparison.OrdinalIgnoreCase);
+                    || string.Equals(role, "Adult", StringComparison.OrdinalIgnoreCase);
+                _add.IsVisible = _canManageEvents || IsYouthMember;
+                _pageTitle.Text = IsChildMember ? "My week"
+                    : IsTeenMember ? "My calendar" : "Family calendar";
+                _pageSubtitle.Text = IsChildMember ? "See what’s happening with your family."
+                    : IsTeenMember ? "Keep track of your plans and family events."
+                    : "Your family, on the same page.";
+                _add.Text = IsChildMember || IsTeenMember ? "Add to my calendar" : "New event";
             }
             catch
             {
+                _currentRole = null;
                 _canManageEvents = false;
+                _add.IsVisible = false;
+                _pageTitle.Text = "Calendar";
+                _pageSubtitle.Text = "Your calendar is unavailable until your family profile loads.";
             }
 
             var events = await _calendar.GetRangeAsync(_rangeStart, end);
             _taskTitles.Clear();
             try
             {
-                var tasks = await _tasks.GetFamilyTasksAsync();
+                var tasks = IsYouthMember ? await _tasks.GetMyTasksAsync() : await _tasks.GetFamilyTasksAsync();
                 foreach (var task in tasks)
                     _taskTitles[task.Id] = task.Title;
             }
@@ -129,7 +143,11 @@ public sealed class CalendarPage : ContentPage
             _events.Children.Clear();
             if (events.Count == 0)
             {
-                AddInfoCard("No events in this period", "Move to another date range or add a family event.");
+                AddInfoCard(
+                    IsChildMember ? "Nothing planned yet" : IsTeenMember ? "No upcoming events" : "No events in this period",
+                    IsChildMember ? "Family plans and events will show up here."
+                    : IsTeenMember ? "Your plans and family events will show up here."
+                    : "Move to another date range or add a family event.");
                 _status.Text = "Calendar is up to date.";
             }
             else
@@ -194,7 +212,7 @@ public sealed class CalendarPage : ContentPage
         if (item.LinkedTaskId is not null || item.LinkedRequestId is not null)
         {
             var linked = item.LinkedTaskId is Guid taskId
-                ? $"Task: {_taskTitles.GetValueOrDefault(taskId, "Linked family task")}"
+                ? $"{(IsChildMember ? "Chore" : IsTeenMember ? "Responsibility" : "Task")}: {_taskTitles.GetValueOrDefault(taskId, "Linked task")}"
                 : "Linked to a family request";
             var linkLabel = new Label { Text = linked, FontSize = 12 };
             linkLabel.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
@@ -228,7 +246,7 @@ public sealed class CalendarPage : ContentPage
         Guid? linkedTaskId = null;
         try
         {
-            var tasks = await _tasks.GetFamilyTasksAsync();
+            var tasks = IsYouthMember ? await _tasks.GetMyTasksAsync() : await _tasks.GetFamilyTasksAsync();
             var linkable = tasks.Where(t => t.Status is not ("Completed" or "Cancelled" or "Skipped"))
                 .OrderBy(t => t.DueDate ?? DateTime.MaxValue).ThenBy(t => t.Title).ToList();
             if (linkable.Count > 0)
@@ -328,6 +346,10 @@ public sealed class CalendarPage : ContentPage
             await DisplayAlertAsync("Calendar update failed", ex is FamilyApiException ? ex.Message : "The event could not be saved.", "OK");
         }
     }
+
+    private bool IsChildMember => string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase);
+    private bool IsTeenMember => string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase);
+    private bool IsYouthMember => IsChildMember || IsTeenMember;
 
     private void AddInfoCard(string title, string detail)
     {
