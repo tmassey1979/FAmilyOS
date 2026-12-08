@@ -1,5 +1,7 @@
 # FamilyOS End User License Agreement
 
+**Document version:** draft-2026-12-08.1
+
 **DRAFT — COUNSEL REVIEW REQUIRED**  
 Version: 0.1-draft  
 Effective date: [EFFECTIVE DATE]
