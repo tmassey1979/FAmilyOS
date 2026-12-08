@@ -18,7 +18,7 @@ Do not expose separate module products in the public catalog. The server catalog
 
 The configured `AlphaTesting` referral code is `alphatesting` (case-insensitive). It is redeemed by the authenticated household owner through `POST /api/billing/referrals/redeem` after household creation. The API validates the code server-side, stores only a SHA-256 code hash in an append-only household redemption record, and grants `core`, `location`, and `finance` as active, non-expiring entitlements. No Google Play purchase record or payment is created.
 
-Redemption is idempotent per household and code. The same household can retry safely; the same code can be used by other eligible households. The app requires legal agreement acceptance before applying the code. The referral redemption endpoint remains available before the household has a paid membership, but it requires an authenticated household owner.
+Redemption is idempotent per household and code. The same household can retry safely; the same code can be used by other eligible households. The app requires legal agreement acceptance before applying the code. The referral redemption endpoint remains available before the household has a paid membership, but it requires an authenticated household owner. Redemption does not cancel an existing Google Play subscription or refund prior charges; users must manage any existing Play subscription separately.
 ## Android purchase provider
 
 Google Play Billing is the only in-app purchase provider in this Android implementation. Stripe is out of scope. Do not enable checkout until the corresponding subscriptions and base plans have been created in Play Console and their exact product/base-plan/offer identifiers are supplied through deployment configuration.
