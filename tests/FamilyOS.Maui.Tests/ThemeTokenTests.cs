@@ -303,6 +303,9 @@ public class ThemeTokenTests
         var api = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/ToddlerRoutinesController.cs"));
         Assert.Contains("AgeBasedExperiencePolicy.GetExperienceBand", api, StringComparison.Ordinal);
         Assert.Contains("ToddlerChartAccessPolicy.CanAccess(currentRole, currentMemberId, target.Id)", api, StringComparison.Ordinal);
+        var family = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/FamilyPage.cs"));
+        Assert.Contains("View potty chart", family, StringComparison.Ordinal);
+        Assert.Contains("GetPottyChartAsync(member.Id)", family, StringComparison.Ordinal);
     }
 
     [Fact]
