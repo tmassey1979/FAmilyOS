@@ -59,7 +59,8 @@ public sealed class FamilyOsApiFactory : WebApplicationFactory<Program>, IAsyncL
         string ownerExternalIdentityId,
         string memberExternalIdentityId,
         string memberEmail,
-        string displayName)
+        string displayName,
+        FamilyRole role = FamilyRole.Teen)
     {
         await using var scope = Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
@@ -70,7 +71,7 @@ public sealed class FamilyOsApiFactory : WebApplicationFactory<Program>, IAsyncL
             ?? throw new InvalidOperationException("The owner must create a family before adding a test member.");
 
         var memberUser = User.Create(memberExternalIdentityId, memberEmail, displayName, "Test");
-        var member = FamilyMember.Create(familyId, memberUser.Id, FamilyRole.Teen, displayName);
+        var member = FamilyMember.Create(familyId, memberUser.Id, role, displayName);
         memberUser.AssignToFamily(familyId, member.Id);
 
         db.Users.Add(memberUser);
