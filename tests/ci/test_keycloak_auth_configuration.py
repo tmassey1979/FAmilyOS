@@ -290,7 +290,11 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("grep -Fq \"$SMTP_HOST\"", script)
         self.assertIn("FATAL: refusing to run Keycloak", script)
         self.assertIn("apply_auth_security_defaults", script)
-        self.assertIn("directAccessGrantsEnabled=false", script)
+        self.assertIn("directAccessGrantsEnabled=true", script)
+        self.assertNotIn("directAccessGrantsEnabled=false", script)
+        self.assertIn("passwordPolicy=length(12) and upperCase(1) and lowerCase(1) and digits(1)", script)
+        self.assertIn("apply_registration_service_account", script)
+        self.assertIn("manage-users", script)
         self.assertIn("otpPolicyType=totp", script)
         self.assertIn("verifyEmail=true", script)
 
