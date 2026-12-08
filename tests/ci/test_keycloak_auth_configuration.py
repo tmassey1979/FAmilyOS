@@ -264,7 +264,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("targetHouseholdHasCore", middleware)
         self.assertIn("if (!isApiRequest && !isRealtimeRequest && !isAvatarRequest)", middleware)
 
-    def test_release_billing_gate_does_not_expose_household_context(self):
+    def test_release_billing_gate_exposes_context_only_after_verified_entitlement(self):
         program = (ROOT / "src/FamilyOS.Api/Program.cs").read_text(encoding="utf-8")
 
         self.assertIn("var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement", program)
