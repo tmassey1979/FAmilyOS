@@ -395,6 +395,7 @@ public class ThemeTokenTests
         Assert.Contains("IsHistoryStatus(request.Status)", page, StringComparison.Ordinal);
         Assert.Contains("Created by you", page, StringComparison.Ordinal);
         Assert.Contains("Requested by {request.RequesterName}", page, StringComparison.Ordinal);
+        Assert.Contains("Reviewing: you", page, StringComparison.Ordinal);
         Assert.Contains("Family review", page, StringComparison.Ordinal);
         Assert.Contains("canReviewFamilyRequests", page, StringComparison.Ordinal);
         Assert.Contains("string.Equals(_currentRole, \"Owner\"", page, StringComparison.Ordinal);
