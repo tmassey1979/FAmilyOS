@@ -542,9 +542,12 @@ public class ThemeTokenTests
         Assert.Contains("string.Equals(role, \"Owner\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
         Assert.Contains("string.Equals(role, \"Adult\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
         Assert.DoesNotContain("|| string.Equals(role, \"Teen\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
-        Assert.Contains("if (_canManageEvents)", page, StringComparison.Ordinal);
+        Assert.Contains("if (_canManageEvents && !item.IsSystemGenerated)", page, StringComparison.Ordinal);
+        Assert.Contains("FamilyOS birthday", page, StringComparison.Ordinal);
         Assert.Contains("Children cannot edit calendar events.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
         Assert.Contains("Children cannot cancel calendar events.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
+        Assert.Contains("FamilyOS-generated birthday events cannot be edited.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
+        Assert.Contains("FamilyOS-generated birthday events cannot be cancelled.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
     }
 
     [Fact]
