@@ -16,14 +16,14 @@ public sealed class OnboardingPage : ContentPage
     private readonly StartupDiagnosticsService _diagnostics;
     private readonly ISubscriptionPurchaseService _subscriptions;
     private readonly PendingInviteLinkService _pendingInviteLinks;
-    private readonly Entry _username = new() { Placeholder = "Username or email", Keyboard = Keyboard.Email, ReturnType = ReturnType.Next };
-    private readonly Entry _password = new() { Placeholder = "Password", IsPassword = true, ReturnType = ReturnType.Next };
+    private readonly Entry _loginEmail = new() { Placeholder = "Email address", Keyboard = Keyboard.Email, ReturnType = ReturnType.Next, BackgroundColor = Colors.Transparent };
+    private readonly Entry _password = new() { Placeholder = "Password", IsPassword = true, ReturnType = ReturnType.Next, BackgroundColor = Colors.Transparent };
     private readonly Entry _oneTimeCode = new() { Placeholder = "Authenticator code (if enabled)", Keyboard = Keyboard.Numeric, MaxLength = 6 };
-    private readonly Entry _registerUsername = new() { Placeholder = "Username", MaxLength = 32 };
-    private readonly Entry _registerEmail = new() { Placeholder = "Email address", Keyboard = Keyboard.Email, MaxLength = 254 };
+    
+    private readonly Entry _registerEmail = new() { Placeholder = "Email address", Keyboard = Keyboard.Email, MaxLength = 254, BackgroundColor = Colors.Transparent };
     private readonly Entry _registerDisplayName = new() { Placeholder = "Display name (optional)", MaxLength = 80 };
-    private readonly Entry _registerPassword = new() { Placeholder = "Password (12 characters minimum)", IsPassword = true, MaxLength = 128 };
-    private readonly Entry _registerConfirmPassword = new() { Placeholder = "Confirm password", IsPassword = true, MaxLength = 128 };
+    private readonly Entry _registerPassword = new() { Placeholder = "Password (12 characters minimum)", IsPassword = true, MaxLength = 128, BackgroundColor = Colors.Transparent };
+    private readonly Entry _registerConfirmPassword = new() { Placeholder = "Confirm password", IsPassword = true, MaxLength = 128, BackgroundColor = Colors.Transparent };
     private readonly Entry _familyName = new() { Placeholder = "Family name" };
     private readonly Entry _displayName = new() { Placeholder = "Your display name (optional)" };
     private readonly Entry _email = new() { Placeholder = "Email (optional)", Keyboard = Keyboard.Email };
@@ -89,6 +89,7 @@ public sealed class OnboardingPage : ContentPage
         _pendingInviteLinks = pendingInviteLinks;
         Title = "Get started";
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+        BackgroundColor = Color.FromArgb("#F7FAFF");
         _signIn.Clicked += async (_, _) => await SignInAsync();
         _showRegister.Clicked += (_, _) => ShowRegistrationStep();
         _register.Clicked += async (_, _) => await RegisterAccountAsync();
@@ -121,20 +122,34 @@ public sealed class OnboardingPage : ContentPage
         _acceptableUseLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("ACCEPTABLE_USE_POLICY.md");
         _locationConsentLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("LOCATION_AND_SAFETY_CONSENT.md");
 
-        var heading = new Label { Text = "Let’s get your family set up", FontSize = 26, FontAttributes = FontAttributes.Bold };
+        var logo = new Image { Source = ImageSource.FromFile("familyos_wordmark.png"), Aspect = Aspect.AspectFit, HeightRequest = 58, HorizontalOptions = LayoutOptions.Center };
+        var heading = new Label { Text = "A better rhythm for family life", FontSize = 25, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center };
+        var brandHero = new Border
+        {
+            Padding = new Thickness(22, 26),
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(26) },
+            Background = new LinearGradientBrush(new GradientStopCollection
+            {
+                new GradientStop(Color.FromArgb("#E5F6FF"), 0f),
+                new GradientStop(Color.FromArgb("#E8F8F1"), 0.58f),
+                new GradientStop(Color.FromArgb("#F1ECFF"), 1f)
+            }, new Point(0, 0), new Point(1, 1)),
+            Content = new VerticalStackLayout { Spacing = 12, Children = { logo, heading, new Label { Text = "Everything your household needs, all in one place.", FontSize = 14, HorizontalTextAlignment = TextAlignment.Center, TextColor = Color.FromArgb("#52617A") } } }
+        };
         heading.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
         var intro = new Label
         {
-            Text = "A couple of quick steps and you’ll be in FamilyOS.",
+            Text = "Sign in or create an account to get started.",
             FontSize = 14,
             LineBreakMode = LineBreakMode.WordWrap
         };
         intro.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
 
-        _signInCard = Card("Sign in to FamilyOS", new View[] { _username, _password, _oneTimeCode, _signIn, _showRegister });
+        _signInCard = Card("Welcome back", new View[] { InputField(_loginEmail), InputField(_password), InputField(_oneTimeCode), _signIn, _showRegister });
         _registerCard = Card("Create your FamilyOS account", new View[]
         {
-            _registerUsername, _registerEmail, _registerDisplayName, _registerPassword, _registerConfirmPassword,
+            InputField(_registerEmail), InputField(_registerDisplayName), InputField(_registerPassword), InputField(_registerConfirmPassword),
             new Label { Text = "Use at least 12 characters with an uppercase letter, a lowercase letter, and a number. We’ll email a verification link; verify your address before signing in.", FontSize = 12 },
             _register, _backToSignIn
         });
@@ -227,7 +242,7 @@ public sealed class OnboardingPage : ContentPage
             {
                 Padding = new Thickness(20, 24),
                 Spacing = 16,
-                Children = { heading, intro, _status, _signInCard, _registerCard, _choiceCard, _joinCard, _createCard, _subscriptionCard }
+                Children = { brandHero, intro, _status, _signInCard, _registerCard, _choiceCard, _joinCard, _createCard, _subscriptionCard }
             }
         };
         UpdatePlanSummary();
@@ -344,7 +359,7 @@ public sealed class OnboardingPage : ContentPage
     {
         _registerCard!.IsVisible = false;
         _signInCard!.IsVisible = true;
-        _status.Text = "Sign in with your username or email and password.";
+        _status.Text = "Sign in with your email address and password.";
         UpdateEnabledState();
     }
 
@@ -362,11 +377,10 @@ public sealed class OnboardingPage : ContentPage
         try
         {
             var result = await _api.RegisterAccountAsync(
-                _registerUsername.Text ?? string.Empty,
                 _registerEmail.Text ?? string.Empty,
                 _registerPassword.Text ?? string.Empty,
                 _registerDisplayName.Text);
-            _username.Text = _registerUsername.Text;
+            _loginEmail.Text = _registerEmail.Text;
             _password.Text = string.Empty;
             _oneTimeCode.Text = string.Empty;
             _registerPassword.Text = string.Empty;
@@ -401,7 +415,7 @@ public sealed class OnboardingPage : ContentPage
         SetBusy(true, "Signing in securely…", _signIn);
         try
         {
-            await _auth.SignInWithPasswordAsync(_username.Text ?? string.Empty, _password.Text ?? string.Empty, _oneTimeCode.Text);
+            await _auth.SignInWithPasswordAsync(_loginEmail.Text ?? string.Empty, _password.Text ?? string.Empty, _oneTimeCode.Text);
             _password.Text = string.Empty;
             _oneTimeCode.Text = string.Empty;
             _signedIn = true;
@@ -999,12 +1013,11 @@ public sealed class OnboardingPage : ContentPage
         _showRegister.IsEnabled = !_busy && !_signedIn;
         _register.IsEnabled = !_busy;
         _backToSignIn.IsEnabled = !_busy;
-        _registerUsername.IsEnabled = !_busy;
         _registerEmail.IsEnabled = !_busy;
         _registerDisplayName.IsEnabled = !_busy;
         _registerPassword.IsEnabled = !_busy;
         _registerConfirmPassword.IsEnabled = !_busy;
-        _username.IsEnabled = !_busy && !_signedIn;
+        _loginEmail.IsEnabled = !_busy && !_signedIn;
         _password.IsEnabled = !_busy && !_signedIn;
         _oneTimeCode.IsEnabled = !_busy && !_signedIn;
         _haveInvite.IsEnabled = !_busy && _signedIn;
@@ -1032,6 +1045,20 @@ public sealed class OnboardingPage : ContentPage
         _preview.IsEnabled = !_busy;
         _join.IsEnabled = !_busy && _signedIn && _currentInvite?.IsOpen == true;
         if (_signInCard is not null && _signedIn) _signInCard.IsVisible = false;
+    }
+
+    private static View InputField(Entry entry)
+    {
+        entry.BackgroundColor = Colors.Transparent;
+        return new Border
+        {
+            Padding = new Thickness(14, 3),
+            Stroke = Color.FromArgb("#DCE5F2"),
+            StrokeThickness = 1,
+            BackgroundColor = Colors.White,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(15) },
+            Content = entry
+        };
     }
 
     private static Border Card(string title, IEnumerable<View> children)
