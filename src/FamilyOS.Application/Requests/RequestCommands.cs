@@ -98,16 +98,6 @@ public class RequestCommandHandlers :
         _current = current;
     }
 
-    private static readonly IReadOnlyDictionary<string, string> ToddlerRequestPresets =
-        new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["help"] = "I need help",
-            ["drink"] = "Can I have a drink?",
-            ["snack"] = "Can I have a snack?",
-            ["comfort"] = "I need a cuddle",
-            ["bathroom"] = "I need the potty"
-        };
-
     public async Task<RequestDto> Handle(CreateRequestCommand cmd, CancellationToken ct)
     {
         await _current.EnsureLoadedAsync(ct);
@@ -803,15 +793,8 @@ public class RequestCommandHandlers :
         if (!string.Equals(AgeBasedExperiencePolicy.GetExperienceBand(dateOfBirth, localDate), "Toddler", StringComparison.Ordinal))
             return;
 
-        var presetCode = answers.TryGetValue("presetCode", out var value) ? value?.ToString() : null;
-        if (type != RequestTypeCode.General
-            || presetCode is null
-            || !ToddlerRequestPresets.TryGetValue(presetCode, out var expectedTitle)
-            || !string.Equals(title, expectedTitle, StringComparison.Ordinal)
-            || answers.Count != 1)
-        {
+        if (!ToddlerRequestPresetPolicy.IsAllowed(type, title, answers))
             throw new ForbiddenException("Little Explorer requests must use one of the picture choices.");
-        }
     }
 
     private void EnsureAuth()
