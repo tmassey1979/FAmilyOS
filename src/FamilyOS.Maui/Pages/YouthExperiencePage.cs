@@ -106,7 +106,7 @@ public sealed class YouthExperiencePage : ContentPage
         var balanceSummary = personalEnvelopes.Count == 0 ? "Set up your allowance" : balanceCurrencies.Count == 1
             ? FormatMoney(personalEnvelopes.Sum(envelope => envelope.BalanceMinor / 100m), balanceCurrencies[0]) + " saved"
             : $"{personalEnvelopes.Count} savings envelopes";
-        _content.Children.Add(ChildHeroCard("⭐", "YOUR DAY", choresUnavailable
+        _content.Children.Add(ChildHeroCard("YOUR DAY", choresUnavailable
             ? "Your chores couldn’t load just now."
             : taskCount == 0
                 ? "You’re all caught up!"
@@ -173,14 +173,14 @@ public sealed class YouthExperiencePage : ContentPage
             ColumnSpacing = 12,
             RowSpacing = 12
         };
-        AddYouthAction(actions, "📊", "Budget & savings", "My money and activity", string.Empty, 0, 0);
+        AddYouthAction(actions, "▤", "Budget & savings", "My money and activity", string.Empty, 0, 0);
         AddYouthAction(actions, "✓", "Responsibilities", "Tasks and commitments", nameof(TasksPage), 1, 0);
-        AddYouthAction(actions, "✉", "Requests", $"{pendingRequests} awaiting a decision or update", nameof(RequestsPage), 0, 1);
+        AddYouthAction(actions, "↗", "Requests", $"{pendingRequests} awaiting a decision or update", nameof(RequestsPage), 0, 1);
         AddYouthAction(actions, "▦", "Calendar", "Plan the week ahead", nameof(CalendarPage), 1, 1);
         _content.Children.Add(actions);
         _content.Children.Add(Section("MORE"));
-        AddYouthAction(_content, "🍽", "Meal planning", "Share ideas and take part in the plan", nameof(MealsPage));
-        AddYouthAction(_content, "🎯", "Goals & milestones", "Track progress toward what matters", nameof(OutcomesPage));
+        AddYouthAction(_content, "◷", "Meal planning", "Share ideas and take part in the plan", nameof(MealsPage));
+        AddYouthAction(_content, "◎", "Goals & milestones", "Track progress toward what matters", nameof(OutcomesPage));
 
         _content.Children.Add(Section("UP NEXT"));
         AddTaskPreview(results.Tasks, childFriendly: false, dataUnavailable: choresUnavailable);
@@ -483,7 +483,7 @@ public sealed class YouthExperiencePage : ContentPage
         return card;
     }
 
-    private View ChildHeroCard(string glyph, string eyebrow, string title, string subtitle)
+    private View ChildHeroCard(string eyebrow, string title, string subtitle)
     {
         var content = new HorizontalStackLayout
         {
