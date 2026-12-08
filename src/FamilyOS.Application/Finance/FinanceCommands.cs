@@ -282,7 +282,24 @@ public class FinanceCommandHandlers :
             backing, cmd.PhysicalAccountId);
 
         _db.BudgetEnvelopes.Add(env);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            var conflicts = ex.Entries.Select(entry =>
+            {
+                var key = entry.Metadata.FindPrimaryKey();
+                var values = key is null
+                    ? "unknown"
+                    : string.Join(",", key.Properties.Select(property =>
+                        $"{property.Name}={entry.Property(property.Name).CurrentValue}"));
+                return $"{entry.Metadata.ClrType.Name}[{values}] state={entry.State}";
+            });
+            throw new InvalidOperationException(
+                $"Expense persistence concurrency conflict: {string.Join("; ", conflicts)}", ex);
+        }
         return ToEnvelopeDto(env, await GetStarValueInUsdAsync(familyId, ct));
     }
 
