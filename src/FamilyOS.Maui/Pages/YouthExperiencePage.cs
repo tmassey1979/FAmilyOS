@@ -102,6 +102,9 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Body("Big pictures, little steps. Your grown-up helps choose what comes next."));
 
         var results = await LoadPersonalDataAsync();
+        PottyChartDto? pottyChart = null;
+        try { pottyChart = await _familyApi.GetPottyChartAsync(currentMemberId); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* Keep the rest of the toddler home usable. */ }
         var choresUnavailable = IsSectionUnavailable(results, "Chores");
         var openTasks = results.Tasks.Count(task => !IsFinished(task.Status));
         _content.Children.Add(ChildHeroCard("TODAY", choresUnavailable
@@ -109,6 +112,7 @@ public sealed class YouthExperiencePage : ContentPage
             : openTasks == 0 ? "All done for now!" : $"You have {openTasks} little steps.",
             "You can do one thing at a time."));
 
+        AddToddlerPottyChart(pottyChart, currentMemberId);
         _content.Children.Add(Section("MY ROUTINES"));
         var routines = results.Tasks
             .Where(task => task.IsRecurring && !IsFinished(task.Status))
@@ -149,6 +153,71 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Section("MY FAMILY"));
         AddYouthAction(_content, "⚙", "Grown-up settings", "Your grown-up can change your routines", nameof(SettingsPage));
         AddLoadWarnings(results);
+    }
+
+    private void AddToddlerPottyChart(PottyChartDto? chart, Guid memberId)
+    {
+        _content.Children.Add(Section("MY POTTY CHART"));
+        _content.Children.Add(Body("Every try counts. You never lose stars or points for learning."));
+        if (chart is null)
+        {
+            _content.Children.Add(EmptyCard("Your potty chart is ready when your grown-up can connect."));
+            return;
+        }
+
+        var summary = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 8
+        };
+        summary.Add(MetricCard("TRIES THIS WEEK", chart.TriesThisWeek.ToString(), "You gave it a try"), 0, 0);
+        summary.Add(MetricCard("POTTY WINS", chart.UsedPottyThisWeek.ToString(), "Celebrate each one"), 1, 0);
+        _content.Children.Add(summary);
+
+        var actions = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 8
+        };
+        var tried = new Button { Text = "⭐\nI tried!", HeightRequest = 72, FontSize = 16, CornerRadius = 16 };
+        tried.SetDynamicResource(Button.BackgroundColorProperty, "BgSurface");
+        tried.SetDynamicResource(Button.TextColorProperty, "TextPrimary");
+        SemanticProperties.SetDescription(tried, "Record a potty try. Every try counts.");
+        tried.Clicked += async (_, _) => await RecordToddlerPottyAttemptAsync(memberId, "Tried");
+        var used = new Button { Text = "🎉\nI used the potty!", HeightRequest = 72, FontSize = 15, CornerRadius = 16 };
+        used.SetDynamicResource(Button.BackgroundColorProperty, "BgSurface");
+        used.SetDynamicResource(Button.TextColorProperty, "TextPrimary");
+        SemanticProperties.SetDescription(used, "Celebrate using the potty.");
+        used.Clicked += async (_, _) => await RecordToddlerPottyAttemptAsync(memberId, "UsedPotty");
+        actions.Add(tried, 0, 0);
+        actions.Add(used, 1, 0);
+        _content.Children.Add(actions);
+
+        var recent = chart.Days.TakeLast(7).Where(day => day.Tries > 0 || day.UsedPotty > 0).ToList();
+        if (recent.Count > 0)
+        {
+            var rows = new VerticalStackLayout { Spacing = 4 };
+            foreach (var day in recent)
+                rows.Children.Add(Caption($"{day.Date:ddd}: {day.Tries} tries · {day.UsedPotty} potty wins"));
+            _content.Children.Add(new FoCard { Content = rows });
+        }
+    }
+
+    private async Task RecordToddlerPottyAttemptAsync(Guid memberId, string kind)
+    {
+        try
+        {
+            await _familyApi.RecordPottyAttemptAsync(kind, memberId);
+            await LoadAsync();
+        }
+        catch (FamilyApiException ex)
+        {
+            await DisplayAlert("Potty chart", ex.Message, "Okay");
+        }
+        catch (Exception)
+        {
+            await DisplayAlert("Potty chart", "That try could not be saved. Please ask your grown-up to help.", "Okay");
+        }
     }
 
     private void AddToddlerRoutineCard(FamilyTaskDto routine)
