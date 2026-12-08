@@ -9,12 +9,14 @@ FamilyOS is one coherent product with three intentionally different experiences.
 - Use warm, encouraging, concrete language and short sentences.
 - Lead with today's most useful information and a small number of obvious actions.
 - Prefer large, visual, recognizable cues and vertically stacked action cards over dense dashboards.
-- Keep primary choices focused on chores, personal money and requests; place secondary destinations such as meals, goals and calendar lower in the hierarchy.
+- Keep primary choices focused on chores and requests; show personal money as a read-only summary until a member-scoped money detail screen exists. Place secondary destinations such as meals, goals and calendar lower in the hierarchy.
+- Never style a read-only summary as an action or render a card that appears tappable without a working destination.
 - Use a consistent friendly mascot and simple vector illustrations for the main child actions; illustrations reinforce clear text labels and never replace them.
 - Keep decorative artwork out of teen and adult dashboards so each age experience has its own visual maturity.
 - Use readable body text (14sp minimum for normal supporting copy) and touch targets at least 52dp high.
 - Explain money in simple terms. Show only data the signed-in child is allowed to see; money views remain read-only unless a separately authorized workflow exists.
 - Never expose adult household administration, approval queues, bulk actions or private information belonging to another member.
+- Keep account settings personal: allow profile, appearance, notification preferences and sign-out; do not show technical member identifiers or adult-managed external integrations such as Google Calendar.
 
 ## Teen experience
 
@@ -22,6 +24,7 @@ FamilyOS is one coherent product with three intentionally different experiences.
 
 - Use direct, respectful language and a restrained visual style consistent with the FamilyOS brand.
 - Lead with a compact personal overview: budget/savings, responsibilities, requests and calendar.
+- Only show a dashboard shortcut when its destination is implemented and authorized; keep personal money as a summary until a member-scoped detail view is available.
 - Use structured cards, clear status, due dates and activity history; avoid childish rewards language or oversized decorative elements.
 - Put secondary destinations such as meals and goals behind a lower-priority section rather than giving every feature equal weight.
 - Make personal money, planning and responsibility information easy to inspect, while preserving server-enforced privacy and read-only boundaries where appropriate.

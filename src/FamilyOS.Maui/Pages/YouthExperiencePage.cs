@@ -102,10 +102,6 @@ public sealed class YouthExperiencePage : ContentPage
         var allowanceUnavailable = IsSectionUnavailable(results, "Allowance");
         var taskCount = results.Tasks.Count(task => !IsFinished(task.Status));
         var personalEnvelopes = results.Envelopes.Where(envelope => envelope.OwnerMemberId == currentMemberId).ToList();
-        var balanceCurrencies = personalEnvelopes.Select(envelope => envelope.Currency).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var balanceSummary = personalEnvelopes.Count == 0 ? "Set up your allowance" : balanceCurrencies.Count == 1
-            ? FormatMoney(personalEnvelopes.Sum(envelope => envelope.BalanceMinor / 100m), balanceCurrencies[0]) + " saved"
-            : $"{personalEnvelopes.Count} savings envelopes";
         _content.Children.Add(ChildHeroCard("YOUR DAY", choresUnavailable
             ? "Your chores couldn’t load just now."
             : taskCount == 0
@@ -114,7 +110,6 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Section("WHAT I CAN DO"));
 
         AddChildAction("chores", "My chores", "See what I need to do", nameof(TasksPage));
-        AddChildAction("money", "My money", balanceSummary, string.Empty);
         AddChildAction("requests", "My requests", "Ask for something", nameof(RequestsPage));
 
         _content.Children.Add(Section("MY CHORES"));
@@ -131,8 +126,8 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Section("MY REQUESTS"));
         AddRequestPreview(results.Requests, IsSectionUnavailable(results, "Requests"));
         _content.Children.Add(Section("MORE"));
-        AddYouthAction(_content, "🏆", "My goals", "See what I’m working toward", nameof(OutcomesPage));
         AddYouthAction(_content, "📅", "My week", "See what’s coming up", nameof(CalendarPage));
+        AddYouthAction(_content, "☰", "Settings", "Manage my preferences", nameof(SettingsPage));
         AddLoadWarnings(results);
     }
 
@@ -170,14 +165,13 @@ public sealed class YouthExperiencePage : ContentPage
             ColumnSpacing = 12,
             RowSpacing = 12
         };
-        AddYouthAction(actions, "▤", "Budget & savings", "My money and activity", string.Empty, 0, 0);
-        AddYouthAction(actions, "✓", "Responsibilities", "Tasks and commitments", nameof(TasksPage), 1, 0);
-        AddYouthAction(actions, "↗", "Requests", $"{pendingRequests} awaiting a decision or update", nameof(RequestsPage), 0, 1);
-        AddYouthAction(actions, "▦", "Calendar", "Plan the week ahead", nameof(CalendarPage), 1, 1);
+        AddYouthAction(actions, "✓", "Responsibilities", "Tasks and commitments", nameof(TasksPage), 0, 0);
+        AddYouthAction(actions, "↗", "Requests", $"{pendingRequests} awaiting a decision or update", nameof(RequestsPage), 1, 0);
+        AddYouthAction(actions, "▦", "Calendar", "Plan the week ahead", nameof(CalendarPage), 0, 1);
         _content.Children.Add(actions);
         _content.Children.Add(Section("MORE"));
         AddYouthAction(_content, "◷", "Meal planning", "Share ideas and take part in the plan", nameof(MealsPage));
-        AddYouthAction(_content, "◎", "Goals & milestones", "Track progress toward what matters", nameof(OutcomesPage));
+        AddYouthAction(_content, "☰", "Settings", "Manage my preferences", nameof(SettingsPage));
 
         _content.Children.Add(Section("UP NEXT"));
         AddTaskPreview(results.Tasks, currentMemberId, childFriendly: false, dataUnavailable: choresUnavailable);

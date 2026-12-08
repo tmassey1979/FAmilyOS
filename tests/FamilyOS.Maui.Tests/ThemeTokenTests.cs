@@ -200,7 +200,11 @@ public class ThemeTokenTests
         Assert.Contains("CreateChildMascot()", source, StringComparison.Ordinal);
         Assert.Contains("CreateChildCategoryIllustration(kind)", source, StringComparison.Ordinal);
         Assert.Contains("AddChildAction(\"chores\"", source, StringComparison.Ordinal);
-        Assert.Contains("AddChildAction(\"money\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("AddChildAction(\"money\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("nameof(OutcomesPage)", source, StringComparison.Ordinal);
+
+        var outcomesController = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/OutcomesController.cs"));
+        Assert.Contains("Authorize(Policy = FamilyAuthPolicies.AdultOrOwner)", outcomesController, StringComparison.Ordinal);
         Assert.Contains("AddChildAction(\"requests\"", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Color.FromArgb", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Colors.White", source, StringComparison.Ordinal);
@@ -415,6 +419,33 @@ public class ThemeTokenTests
         Assert.Contains("FamilyRole.Owner or FamilyRole.Adult", archiveHandler, StringComparison.Ordinal);
         Assert.Contains("is not (FamilyRole.Owner or FamilyRole.Adult)", archiveHandler, StringComparison.Ordinal);
         Assert.Contains("request.RequesterMemberId == _current.MemberId", archiveHandler, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Global_sign_out_is_available_at_the_bottom_of_settings_and_youth_navigation_uses_menu_icon()
+    {
+        var settings = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/SettingsPage.cs"));
+        var app = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/App.xaml.cs"));
+        var home = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/HomePage.cs"));
+        var youth = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+
+        Assert.Contains("Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, _googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }", settings, StringComparison.Ordinal);
+        Assert.Contains("await app.SignOutAsync()", settings, StringComparison.Ordinal);
+        Assert.Contains("public async Task SignOutAsync()", app, StringComparison.Ordinal);
+        Assert.Contains("_offlineStore.ClearScope()", app, StringComparison.Ordinal);
+        Assert.Contains("SetSignOutRequired(true)", app, StringComparison.Ordinal);
+        Assert.Contains("nameof(SettingsPage), \"☰\"", home, StringComparison.Ordinal);
+        Assert.Contains("\"☰\", \"Settings\"", youth, StringComparison.Ordinal);
+        Assert.Contains("var isChild = string.Equals(me.Role, \"Child\", StringComparison.OrdinalIgnoreCase);", settings, StringComparison.Ordinal);
+        Assert.Contains("_googleCard.IsVisible = !isChild;", settings, StringComparison.Ordinal);
+        Assert.Contains("if (!isChild)", settings, StringComparison.Ordinal);
+        Assert.Contains("google = await _me.GetGoogleCalendarStatusAsync();", settings, StringComparison.Ordinal);
+        Assert.Contains("Signed in as {_profile.DisplayName}", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("Member ID:", settings, StringComparison.Ordinal);
+
+        var youthPage = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+        Assert.DoesNotContain("AddChildAction(\"money\", \"My money\", balanceSummary, string.Empty)", youthPage, StringComparison.Ordinal);
+        Assert.DoesNotContain("Budget & savings\", \"My money and activity\", string.Empty", youthPage, StringComparison.Ordinal);
     }
 
     private static string FindRepoFile(string relative)

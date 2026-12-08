@@ -39,8 +39,10 @@ public sealed class SettingsPage : ContentPage
     private readonly TimePicker _start = new() { Time = new TimeSpan(22, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
     private readonly TimePicker _end = new() { Time = new TimeSpan(7, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
     private readonly Button _save = new() { Text = "Save quiet hours" };
+    private readonly Button _signOut = new() { Text = "Sign out", HeightRequest = 48 };
     private readonly Button _resetFamily = new() { Text = "Reset family data", TextColor = Colors.White, BackgroundColor = (Color)Application.Current!.Resources["AccentDanger"], IsVisible = false };
     private readonly Border _resetCard;
+    private readonly View _googleCard;
     private bool _busy;
 #if DEBUG
     private const bool IsDebugBuild = true;
@@ -57,6 +59,8 @@ public sealed class SettingsPage : ContentPage
         Title = "Settings";
         _save.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         _resetFamily.Clicked += async (_, _) => await ResetFamilyAsync();
+        _signOut.SetDynamicResource(VisualElement.StyleProperty, "FoDangerButtonStyle");
+        _signOut.Clicked += async (_, _) => await SignOutAsync();
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         _account.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
         _household.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
@@ -132,12 +136,13 @@ public sealed class SettingsPage : ContentPage
             toggleRow,
             timeRow,
             _save);
-        var googleCard = SettingsControlFactory.CreateCollapsibleSection(
+        _googleCard = SettingsControlFactory.CreateCollapsibleSection(
             "Google Calendar",
             "Connect your personal Google Calendar to sync events with the household calendar.",
             false,
             _googleStatus,
             new HorizontalStackLayout { Spacing = 8, Children = { _googleConnect, _googleSync, _googleDisconnect } });
+        _googleCard.IsVisible = false;
         var notificationCard = Card("Push notifications", new VerticalStackLayout
         {
             Spacing = 8,
@@ -187,7 +192,7 @@ public sealed class SettingsPage : ContentPage
                 {
                     Padding = new Thickness(18, 12),
                     Spacing = 14,
-                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, notificationCard, pendingChangesCard, resetCard }
+                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, _googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }
                 }
             },
             Command = new Command(async () => await LoadAsync())
@@ -198,6 +203,26 @@ public sealed class SettingsPage : ContentPage
     {
         base.OnAppearing();
         if (string.IsNullOrEmpty(_account.Text)) await LoadAsync();
+    }
+
+    private async Task SignOutAsync()
+    {
+        var confirmed = await DisplayAlert("Sign out?", "You’ll need to sign in again to use FamilyOS on this device.", "Sign out", "Cancel");
+        if (!confirmed) return;
+
+        _signOut.IsEnabled = false;
+        _status.Text = "Signing out…";
+        try
+        {
+            if (Application.Current is not App app)
+                throw new InvalidOperationException("The application session is unavailable.");
+            await app.SignOutAsync();
+        }
+        catch (Exception ex)
+        {
+            _status.Text = $"Could not sign out: {ex.Message}";
+            _signOut.IsEnabled = true;
+        }
     }
 
     private static Border Card(string title, View content)
@@ -220,7 +245,6 @@ public sealed class SettingsPage : ContentPage
             var profileTask = _me.GetProfileAsync();
             var familyTask = _family.GetFamilyAsync();
             var quietTask = _me.GetQuietHoursAsync();
-            var googleTask = _me.GetGoogleCalendarStatusAsync();
             await Task.WhenAll(meTask, profileTask, familyTask, quietTask);
             var me = await meTask;
             _profile = await profileTask;
@@ -239,15 +263,20 @@ public sealed class SettingsPage : ContentPage
             }
             var family = await familyTask;
             var quiet = await quietTask;
+            var isChild = string.Equals(me.Role, "Child", StringComparison.OrdinalIgnoreCase);
+            _googleCard.IsVisible = !isChild;
 
             GoogleCalendarStatusDto? google = null;
-            try
+            if (!isChild)
             {
-                google = await googleTask;
-            }
-            catch (FamilyApiException)
-            {
-                // An optional integration must never block core account settings.
+                try
+                {
+                    google = await _me.GetGoogleCalendarStatusAsync();
+                }
+                catch (FamilyApiException)
+                {
+                    // An optional integration must never block core account settings.
+                }
             }
 
             _googleStatus.Text = google is null
@@ -260,7 +289,7 @@ public sealed class SettingsPage : ContentPage
             _googleConnect.IsVisible = google?.Configured == true && google.Connected == false;
             _googleSync.IsVisible = google?.Configured == true && google.Connected;
             _googleDisconnect.IsVisible = google?.Configured == true && google.Connected;
-            _account.Text = $"Role: {me.Role ?? "Member"}\nMember ID: {me.MemberId?.ToString("D") ?? "Unavailable"}";
+            _account.Text = isChild ? $"Signed in as {_profile.DisplayName}" : $"Role: {me.Role ?? "Member"}";
             _household.Text = $"{family.Name}\n{family.Members.Count(x => x.IsActive)} active members";
             _resetFamily.IsVisible = SettingsAccessPolicy.CanResetFamilyData(
                 isDebugBuild: IsDebugBuild,
