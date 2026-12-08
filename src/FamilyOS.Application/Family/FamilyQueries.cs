@@ -91,7 +91,7 @@ public class FamilyQueryHandlers :
 
         return await _db.FamilyMembers.AsNoTracking()
             .Where(m => m.FamilyId == _current.FamilyId && m.IsActive)
-            .Select(m => new MemberDto(m.Id, m.UserId, m.DisplayName, m.Role, m.IsActive, m.AvatarUrl))
+            .Select(m => new MemberDto(m.Id, m.UserId, m.DisplayName, m.Role, m.IsActive, m.AvatarUrl, null))
             .ToListAsync(ct);
     }
 }
