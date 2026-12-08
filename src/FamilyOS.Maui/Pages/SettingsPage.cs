@@ -142,7 +142,6 @@ public sealed class SettingsPage : ContentPage
             false,
             _googleStatus,
             new HorizontalStackLayout { Spacing = 8, Children = { _googleConnect, _googleSync, _googleDisconnect } });
-        _googleCard.IsVisible = false;
         var notificationCard = Card("Push notifications", new VerticalStackLayout
         {
             Spacing = 8,
@@ -192,7 +191,7 @@ public sealed class SettingsPage : ContentPage
                 {
                     Padding = new Thickness(18, 12),
                     Spacing = 14,
-                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, _googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }
+                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, notificationCard, _googleCard, pendingChangesCard, resetCard, _signOut }
                 }
             },
             Command = new Command(async () => await LoadAsync())
@@ -245,6 +244,7 @@ public sealed class SettingsPage : ContentPage
             var profileTask = _me.GetProfileAsync();
             var familyTask = _family.GetFamilyAsync();
             var quietTask = _me.GetQuietHoursAsync();
+            var googleTask = _me.GetGoogleCalendarStatusAsync();
             await Task.WhenAll(meTask, profileTask, familyTask, quietTask);
             var me = await meTask;
             _profile = await profileTask;
@@ -263,20 +263,15 @@ public sealed class SettingsPage : ContentPage
             }
             var family = await familyTask;
             var quiet = await quietTask;
-            var isChild = string.Equals(me.Role, "Child", StringComparison.OrdinalIgnoreCase);
-            _googleCard.IsVisible = !isChild;
 
             GoogleCalendarStatusDto? google = null;
-            if (!isChild)
+            try
             {
-                try
-                {
-                    google = await _me.GetGoogleCalendarStatusAsync();
-                }
-                catch (FamilyApiException)
-                {
-                    // An optional integration must never block core account settings.
-                }
+                google = await googleTask;
+            }
+            catch (FamilyApiException)
+            {
+                // An optional integration must never block core account settings.
             }
 
             _googleStatus.Text = google is null
@@ -289,7 +284,7 @@ public sealed class SettingsPage : ContentPage
             _googleConnect.IsVisible = google?.Configured == true && google.Connected == false;
             _googleSync.IsVisible = google?.Configured == true && google.Connected;
             _googleDisconnect.IsVisible = google?.Configured == true && google.Connected;
-            _account.Text = isChild ? $"Signed in as {_profile.DisplayName}" : $"Role: {me.Role ?? "Member"}";
+            var isChild = string.Equals(me.Role, "Child", StringComparison.OrdinalIgnoreCase);\n            _account.Text = isChild ? $"Signed in as {_profile.DisplayName}" : $"Role: {me.Role ?? "Member"}";\n            _googleCard.IsVisible = !isChild;
             _household.Text = $"{family.Name}\n{family.Members.Count(x => x.IsActive)} active members";
             _resetFamily.IsVisible = SettingsAccessPolicy.CanResetFamilyData(
                 isDebugBuild: IsDebugBuild,
