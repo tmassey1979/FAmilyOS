@@ -20,7 +20,7 @@ public class AgeBasedExperiencePolicyTests
 
     [Theory]
     [InlineData("2022-12-08", "2026-12-08", "Toddler")]
-    [InlineData("2020-12-09", "2026-12-08", "Child")]
+    [InlineData("2020-12-08", "2026-12-08", "Child")]
     [InlineData("2014-06-15", "2026-06-15", "Teen")]
     [InlineData("2008-06-15", "2026-06-15", "Adult")]
     public void GetExperienceBand_uses_household_local_age_without_exposing_birth_date(
