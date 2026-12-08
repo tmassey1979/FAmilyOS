@@ -197,6 +197,11 @@ public class ThemeTokenTests
         Assert.Contains("MinimumHeightRequest = 52", source, StringComparison.Ordinal);
         Assert.Contains("SemanticProperties.SetDescription(card", source, StringComparison.Ordinal);
         Assert.Contains("FontSize = 14", source, StringComparison.Ordinal);
+        Assert.Contains("CreateChildMascot()", source, StringComparison.Ordinal);
+        Assert.Contains("CreateChildCategoryIllustration(kind)", source, StringComparison.Ordinal);
+        Assert.Contains("AddChildAction(\"chores\"", source, StringComparison.Ordinal);
+        Assert.Contains("AddChildAction(\"money\"", source, StringComparison.Ordinal);
+        Assert.Contains("AddChildAction(\"requests\"", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Color.FromArgb", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Colors.White", source, StringComparison.Ordinal);
     }
