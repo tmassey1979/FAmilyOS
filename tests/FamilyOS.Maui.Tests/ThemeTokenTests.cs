@@ -200,7 +200,7 @@ public class ThemeTokenTests
         Assert.Contains("CreateChildMascot()", source, StringComparison.Ordinal);
         Assert.Contains("CreateChildCategoryIllustration(kind)", source, StringComparison.Ordinal);
         Assert.Contains("AddChildAction(\"chores\"", source, StringComparison.Ordinal);
-        Assert.Contains("AddChildAction(\"money\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("AddChildAction(\"money\"", source, StringComparison.Ordinal);
         Assert.Contains("AddChildAction(\"requests\"", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Color.FromArgb", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Colors.White", source, StringComparison.Ordinal);
