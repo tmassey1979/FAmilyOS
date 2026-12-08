@@ -191,13 +191,14 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
 
         var layout = new VerticalStackLayout
         {
-            Padding = new Thickness(16, 12),
+            HorizontalOptions = LayoutOptions.Fill,
+            Padding = new Thickness(16, 12, 16, 24),
             Spacing = 14,
             Children = { header, _items, _routinesSection }
         };
         Content = new RefreshView
         {
-            Content = new ScrollView { Content = layout },
+            Content = new ScrollView { Content = layout, Orientation = ScrollOrientation.Vertical, HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill },
             Command = new Command(async () => await LoadAsync())
         };
     }
