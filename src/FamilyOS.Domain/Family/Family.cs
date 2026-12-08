@@ -70,6 +70,20 @@ public class Family : Entity
         MarkUpdated();
     }
 
+    public long ConvertUsdMinorToStars(long usdMinor)
+    {
+        if (usdMinor < 0)
+            throw new ArgumentOutOfRangeException(nameof(usdMinor));
+        return decimal.ToInt64(decimal.Round((usdMinor / 100m) / StarValueInUsd, 0, MidpointRounding.AwayFromZero));
+    }
+
+    public long ConvertStarsToUsdMinor(long stars)
+    {
+        if (stars < 0)
+            throw new ArgumentOutOfRangeException(nameof(stars));
+        return decimal.ToInt64(decimal.Round(stars * StarValueInUsd * 100m, 0, MidpointRounding.AwayFromZero));
+    }
+
     public void UpdateDetails(string name, string? timeZone, string? currency)
     {
         UpdateName(name);

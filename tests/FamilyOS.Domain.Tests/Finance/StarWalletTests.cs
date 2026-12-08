@@ -13,9 +13,13 @@ public sealed class StarWalletTests
 
         family.SetStarValueInUsd(0.025m);
         Assert.Equal(0.025m, family.StarValueInUsd);
+        Assert.Equal(40, family.ConvertUsdMinorToStars(100));
+        Assert.Equal(25, family.ConvertStarsToUsdMinor(10));
 
         Assert.Throws<ArgumentOutOfRangeException>((Action)(() => family.SetStarValueInUsd(0m)));
         Assert.Throws<ArgumentOutOfRangeException>((Action)(() => family.SetStarValueInUsd(1.01m)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => family.ConvertUsdMinorToStars(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => family.ConvertStarsToUsdMinor(-1));
     }
 
     [Fact]

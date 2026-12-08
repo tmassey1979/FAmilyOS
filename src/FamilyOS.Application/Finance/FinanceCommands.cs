@@ -451,6 +451,9 @@ public class FinanceCommandHandlers :
         var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
         EnsureAdultOrOwner(role);
 
+        var family = await _db.Families.AsNoTracking()
+            .FirstOrDefaultAsync(f => f.Id == familyId, ct)
+            ?? throw new NotFoundException("Family", familyId);
         var now = DateTime.UtcNow;
         var due = await _db.Allowances
             .Where(a => a.FamilyId == familyId && a.Status == AllowanceStatus.Active)
@@ -466,18 +469,28 @@ public class FinanceCommandHandlers :
 
             try
             {
+                var targetAmount = target.Currency == FinanceCurrency.Stars
+                    ? family.ConvertUsdMinorToStars(a.AmountMinor)
+                    : a.AmountMinor;
+
                 if (a.SourceEnvelopeId.HasValue)
                 {
                     var source = await LoadEnvelopeAsync(a.SourceEnvelopeId.Value, familyId, ct);
+                    var payoutUsdMinor = target.Currency == FinanceCurrency.Stars
+                        ? family.ConvertStarsToUsdMinor(targetAmount)
+                        : a.AmountMinor;
+                    var sourceAmount = source.Currency == FinanceCurrency.Stars
+                        ? family.ConvertUsdMinorToStars(payoutUsdMinor)
+                        : payoutUsdMinor;
                     var correlation = Guid.NewGuid();
-                    source.TransferOut(a.AmountMinor, target.Id, memberId, correlation,
+                    source.TransferOut(sourceAmount, target.Id, memberId, correlation,
                         $"Allowance: {a.Name}");
-                    target.TransferIn(a.AmountMinor, source.Id, memberId, correlation,
+                    target.TransferIn(targetAmount, source.Id, memberId, correlation,
                         $"Allowance: {a.Name}");
                 }
                 else
                 {
-                    target.ReceiveAllowancePayout(a.AmountMinor, memberId, a.Id, $"Allowance: {a.Name}");
+                    target.ReceiveAllowancePayout(targetAmount, memberId, a.Id, $"Allowance: {a.Name}");
                 }
 
                 a.RecordPayout(now);
