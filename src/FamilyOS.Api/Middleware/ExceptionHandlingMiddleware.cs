@@ -110,9 +110,9 @@ public sealed class ExceptionHandlingMiddleware
         {
             problem["exception"] = ex.GetType().Name;
             problem["debugDetail"] = ex.GetBaseException().Message;
-            if (ex is DbUpdateConcurrencyException concurrency)
+            if (ex is DbUpdateConcurrencyException debugConcurrency)
             {
-                problem["debugEntries"] = concurrency.Entries.Select(entry =>
+                problem["debugEntries"] = debugConcurrency.Entries.Select(entry =>
                 {
                     var key = entry.Metadata.FindPrimaryKey();
                     var keyValues = key is null
