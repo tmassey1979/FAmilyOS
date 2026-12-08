@@ -188,7 +188,7 @@ public sealed class OnboardingPage : ContentPage
             _retryPricing,
 #endif
             _featuresRoadmap,
-            new Label { Text = "Have an invitation or alpha-testing code? Apply it for promotional access without a payment.", FontSize = 13 },
+            new Label { Text = "Have an invitation or alpha-testing code? Apply it for promotional access without a payment. This does not cancel an existing Google Play subscription.", FontSize = 13 },
             new HorizontalStackLayout { Spacing = 8, Children = { _referralCode, _redeemReferralCode } },
             new Label { Text = "Your membership unlocks the full FamilyOS experience for your household. Google Play confirms the recurring amount and renewal details before purchase.", FontSize = 12 },
             new Label { Text = "Before you continue", FontSize = 16, FontAttributes = FontAttributes.Bold },
