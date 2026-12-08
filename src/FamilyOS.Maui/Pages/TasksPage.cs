@@ -63,7 +63,6 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         _create.CornerRadius = 18;
         _create.Clicked += async (_, _) => await CreateTaskAsync();
         _create.IsVisible = false;
-        _scope.IsVisible = false;
 
         _heading = new Label
         {
@@ -83,6 +82,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             VerticalOptions = LayoutOptions.Center
         };
         _scope.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+        _scope.IsVisible = false;
         _scope.Clicked += async (_, _) =>
         {
             _showFamilyTasks = !_showFamilyTasks;
@@ -188,13 +188,19 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         _status.Text = "Loading your tasks\u2026";
         try
         {
-            var family = await _family.GetMyFamilyAsync();
-            var currentRole = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
+            string? currentRole = null;
+            try
+            {
+                var family = await _family.GetMyFamilyAsync();
+                currentRole = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
+            }
+            catch { /* Task list remains useful when optional role context is unavailable. */ }
             _isYouthMember = string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase);
             _scope.IsVisible = !_isYouthMember && !string.IsNullOrWhiteSpace(currentRole);
             _create.IsVisible = !_isYouthMember && !string.IsNullOrWhiteSpace(currentRole);
             _routinesSection.IsVisible = !_isYouthMember && !string.IsNullOrWhiteSpace(currentRole);
+            if (_isYouthMember) _showFamilyTasks = false;
 
             // The core task list must not disappear just because the optional
             // recurring-routines endpoint is temporarily unavailable.
