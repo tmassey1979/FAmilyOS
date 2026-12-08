@@ -30,11 +30,13 @@ public sealed class CalendarPage : ContentPage
         _rangeLabel = new Label { FontSize = 16, HorizontalTextAlignment = TextAlignment.Center };
         _rangeLabel.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
 
-        _previous = new Button { Text = "‹ 14 days", FontSize = 12 };
+        _previous = new Button { Text = "‹", FontSize = 18, WidthRequest = 48, MinimumHeightRequest = 52, Padding = new Thickness(8, 0) };
         _previous.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        SemanticProperties.SetDescription(_previous, "Previous 14 days");
         _previous.Clicked += async (_, _) => { _rangeStart = _rangeStart.AddDays(-14); await LoadAsync(); };
-        _next = new Button { Text = "14 days ›", FontSize = 12 };
+        _next = new Button { Text = "›", FontSize = 18, WidthRequest = 48, MinimumHeightRequest = 52, Padding = new Thickness(8, 0) };
         _next.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        SemanticProperties.SetDescription(_next, "Next 14 days");
         _next.Clicked += async (_, _) => { _rangeStart = _rangeStart.AddDays(14); await LoadAsync(); };
         _today = new Button { Text = "Today", FontSize = 12 };
         _today.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
@@ -60,6 +62,7 @@ public sealed class CalendarPage : ContentPage
         _events = new VerticalStackLayout { Spacing = 12 };
         var content = new VerticalStackLayout
         {
+            HorizontalOptions = LayoutOptions.Fill,
             Padding = new Thickness(16, 12, 16, 28),
             Spacing = 14,
             Children =
@@ -70,7 +73,7 @@ public sealed class CalendarPage : ContentPage
         };
         Content = new RefreshView
         {
-            Content = new ScrollView { Content = content },
+            Content = new ScrollView { Content = content, Orientation = ScrollOrientation.Vertical, HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill },
             Command = new Command(async () => await LoadAsync())
         };
     }
