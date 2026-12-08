@@ -387,6 +387,8 @@ public sealed class OnboardingPage : ContentPage
             if (_householdCreated)
             {
                 ShowSubscriptionRequired();
+                if (_activePlan is null)
+                    await LoadPricingOptionsAsync();
             }
             else if (_pendingInviteLinks.PendingInviteCode is { } inviteCode)
             {
@@ -425,6 +427,11 @@ public sealed class OnboardingPage : ContentPage
     private async Task ActivateTestPlanAsync()
     {
         if (_busy || !_signedIn || !_householdCreated) return;
+        if (!_legalAcceptance.IsChecked)
+        {
+            _status.Text = "Read and accept the listed agreements before continuing.";
+            return;
+        }
         SetBusy(true, "Activating local test plan…", _activateTestPlan);
         try
         {
@@ -450,6 +457,11 @@ public sealed class OnboardingPage : ContentPage
     private async Task PurchaseSubscriptionAsync()
     {
         if (_busy || !_signedIn || !_householdCreated) return;
+        if (!_legalAcceptance.IsChecked || _pricingOptions is null)
+        {
+            _status.Text = "Read and accept the listed agreements, and wait for live Google Play pricing before purchasing.";
+            return;
+        }
         SetBusy(true, "Connecting to Google Play…", _create);
         try
         {
@@ -471,7 +483,7 @@ public sealed class OnboardingPage : ContentPage
                     _status.Text = result.Message ?? "Purchase cancelled. No new entitlement was granted.";
                     break;
                 case SubscriptionPurchaseOutcome.PartiallyCompleted:
-                    _status.Text = result.Message ?? "Core is active. Complete the selected module purchase or change your selection.";
+                    _status.Text = result.Message ?? "Your membership is partially confirmed. Restore purchases or contact support before continuing.";
                     break;
                 default:
                     _status.Text = result.Message ?? "FamilyOS could not verify the Google Play purchase.";
@@ -788,8 +800,10 @@ public sealed class OnboardingPage : ContentPage
         await DisplayAlertAsync("Your FamilyOS membership", details, "Sounds good");
     }
 
-    private static Task OpenLegalDocumentAsync(string fileName)
-        => Launcher.OpenAsync(new Uri("https://github.com/tmassey1979/FAmilyOS/blob/main/docs/legal/" + Uri.EscapeDataString(fileName)));
+    private static async Task OpenLegalDocumentAsync(string fileName)
+    {
+        await Launcher.OpenAsync(new Uri("https://github.com/tmassey1979/FAmilyOS/blob/main/docs/legal/" + Uri.EscapeDataString(fileName)));
+    }
 
     private static View ToggleRow(string title, Switch toggle)
     {
