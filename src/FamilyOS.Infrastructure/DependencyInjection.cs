@@ -36,7 +36,9 @@ public static class DependencyInjection
         services.AddScoped<IFamilyOsDbContext>(sp => sp.GetRequiredService<FamilyOsDbContext>());
         services.AddGooglePlayPurchaseTokenProtection(configuration);
         services.Configure<KrogerOptions>(configuration.GetSection(KrogerOptions.SectionName));
-        services.AddHttpClient<IKrogerApiClient, KrogerApiClient>();
+        services.AddSingleton<IKrogerApiClient>(sp => new KrogerApiClient(
+            new HttpClient(new SocketsHttpHandler()),
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<KrogerOptions>>()));
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddHttpContextAccessor();
         services.AddFamilyAuthorization();
