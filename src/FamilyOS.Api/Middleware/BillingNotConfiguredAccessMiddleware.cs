@@ -7,7 +7,7 @@ using Microsoft.Extensions.Hosting;
 namespace FamilyOS.Api.Middleware;
 
 /// <summary>
-/// Enforces the server-owned Core household entitlement in non-Development
+/// Enforces the server-owned full-access FamilyOS membership in non-Development
 /// environments. Identity bootstrap, household-shell creation and purchase
 /// verification remain available so a new owner can complete onboarding.
 /// </summary>
@@ -45,8 +45,13 @@ public sealed class BillingNotConfiguredAccessMiddleware
             && path.Equals("/api/family/reset", StringComparison.OrdinalIgnoreCase);
         var isPurchaseVerification = HttpMethods.IsPost(context.Request.Method)
             && path.Equals("/api/billing/google-play/verify", StringComparison.OrdinalIgnoreCase);
+        var isReferralRedemption = HttpMethods.IsPost(context.Request.Method)
+            && path.Equals("/api/billing/referrals/redeem", StringComparison.OrdinalIgnoreCase);
         var isBillingCatalogRead = HttpMethods.IsGet(context.Request.Method)
             && path.Equals("/api/billing/google-play/catalog", StringComparison.OrdinalIgnoreCase);
+        var isLegalAcceptance = (HttpMethods.IsPost(context.Request.Method)
+                || HttpMethods.IsGet(context.Request.Method))
+            && path.Equals("/api/legal/acceptance", StringComparison.OrdinalIgnoreCase);
         var isClientLogIngestion = HttpMethods.IsPost(context.Request.Method)
             && path.Equals("/api/client-logs", StringComparison.OrdinalIgnoreCase);
         var isGoogleCalendarOAuthCallback = HttpMethods.IsGet(context.Request.Method)
@@ -61,7 +66,7 @@ public sealed class BillingNotConfiguredAccessMiddleware
         var isInviteAcceptance = inviteAcceptanceCode is not null;
 
         // Invite acceptance happens before the invitee has household membership.
-        // Validate the target household's Core entitlement here rather than requiring
+        // Validate the target household's FamilyOS membership here rather than requiring
         // the invitee's current user context to already contain a FamilyId.
         if (isInviteAcceptance)
         {
@@ -93,7 +98,7 @@ public sealed class BillingNotConfiguredAccessMiddleware
                     await context.Response.WriteAsJsonAsync(new
                     {
                         code = "core_subscription_required",
-                        detail = "This household needs an active, server-verified Core subscription before new members can join."
+                        detail = "This household needs an active, server-verified FamilyOS membership before new members can join."
                     }, context.RequestAborted);
                     return;
                 }
@@ -106,7 +111,7 @@ public sealed class BillingNotConfiguredAccessMiddleware
         // These endpoints are required to create the household shell and complete
         // the purchase that unlocks it. Their own endpoint authorization remains active.
         if (isIdentityBootstrap || isHouseholdCreation || isOwnerConfirmedFamilyReset
-            || isPurchaseVerification || isBillingCatalogRead
+            || isPurchaseVerification || isBillingCatalogRead || isReferralRedemption || isLegalAcceptance
             || isClientLogIngestion || isGoogleCalendarOAuthCallback || isInvitePreview)
         {
             await _next(context);

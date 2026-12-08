@@ -1,5 +1,7 @@
+using Microsoft.Maui.ApplicationModel;
 using FamilyOS.Maui.Controls;
 using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Services.Api;
 
 namespace FamilyOS.Maui.Pages;
 
@@ -28,9 +30,19 @@ public sealed class OnboardingPage : ContentPage
     private readonly Label _status = new() { FontSize = 13 };
     private readonly Label _invitePreview = new() { FontSize = 14, IsVisible = false };
     private readonly Label _planSummary = new() { FontSize = 14 };
-    private readonly Switch _annualBilling = new();
-    private readonly Switch _locationModule = new();
-    private readonly Switch _financeModule = new();
+    private readonly Picker _billingCadence = new() { Title = "Billing period" };
+    private readonly FoButton _featuresRoadmap = new() { Title = "See everything included + roadmap", Variant = FoButtonVariant.Secondary };
+    private readonly FoButton _retryPricing = new() { Title = "Retry price lookup", Variant = FoButtonVariant.Secondary };
+    private readonly Entry _referralCode = new() { Placeholder = "Enter referral code" };
+    private readonly FoButton _redeemReferralCode = new() { Title = "Apply free access code", Variant = FoButtonVariant.Accent };
+    private readonly CheckBox _legalAcceptance = new();
+    private readonly FoButton _termsLink = new() { Title = "Terms of Service ↗", Variant = FoButtonVariant.Secondary };
+    private readonly FoButton _privacyLink = new() { Title = "Privacy Policy ↗", Variant = FoButtonVariant.Secondary };
+    private readonly FoButton _eulaLink = new() { Title = "End User License ↗", Variant = FoButtonVariant.Secondary };
+    private readonly FoButton _billingTermsLink = new() { Title = "Subscription Terms ↗", Variant = FoButtonVariant.Secondary };
+    private readonly FoButton _acceptableUseLink = new() { Title = "Acceptable Use ↗", Variant = FoButtonVariant.Secondary };
+    private readonly FoButton _locationConsentLink = new() { Title = "Read Location & Safety Consent ↗", Variant = FoButtonVariant.Secondary };
+    private SubscriptionPricingOptions? _pricingOptions;
     private readonly FoButton _signIn = new() { Title = "Sign in" };
     private readonly FoButton _showRegister = new() { Title = "Create a new account", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _register = new() { Title = "Create account" };
@@ -91,9 +103,21 @@ public sealed class OnboardingPage : ContentPage
 #endif
         _preview.Clicked += async (_, _) => await PreviewInviteAsync();
         _join.Clicked += async (_, _) => await JoinHouseholdAsync();
-        _annualBilling.Toggled += (_, _) => UpdatePlanSummary();
-        _locationModule.Toggled += (_, _) => UpdatePlanSummary();
-        _financeModule.Toggled += (_, _) => UpdatePlanSummary();
+        _billingCadence.Items.Add("Monthly");
+        _billingCadence.Items.Add("Annually");
+        _billingCadence.SelectedIndex = 0;
+        _billingCadence.SelectedIndexChanged += (_, _) => UpdatePlanSummary();
+        _legalAcceptance.CheckedChanged += (_, _) => UpdateEnabledState();
+        _featuresRoadmap.Clicked += async (_, _) => await ShowFeaturesAndRoadmapAsync();
+        _retryPricing.Clicked += async (_, _) => await LoadPricingOptionsAsync();
+        _referralCode.TextChanged += (_, _) => UpdateEnabledState();
+        _redeemReferralCode.Clicked += async (_, _) => await RedeemReferralCodeAsync();
+        _termsLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("TERMS_OF_SERVICE.md");
+        _privacyLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("PRIVACY_POLICY.md");
+        _eulaLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("END_USER_LICENSE_AGREEMENT.md");
+        _billingTermsLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("SUBSCRIPTION_BILLING_TERMS.md");
+        _acceptableUseLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("ACCEPTABLE_USE_POLICY.md");
+        _locationConsentLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("LOCATION_AND_SAFETY_CONSENT.md");
 
         var heading = new Label { Text = "Let’s get your family set up", FontSize = 26, FontAttributes = FontAttributes.Bold };
         heading.SetDynamicResource(VisualElement.StyleProperty, "TextDisplay");
@@ -121,23 +145,64 @@ public sealed class OnboardingPage : ContentPage
         });
         _choiceCard.IsVisible = false;
 
-        var annualRow = ToggleRow("Pay yearly (save on annual plans)", _annualBilling);
-        var locationRow = ToggleRow("Location & Safety  ·  optional", _locationModule);
-        var financeRow = ToggleRow("Family Finance  ·  optional", _financeModule);
-        _subscriptionCard = Card("Choose your FamilyOS plan", new View[]
+        var membershipHero = new Border
         {
-            new Label { Text = "Core is required for every household. Add either module, or choose both with the discounted bundle.", FontSize = 13 },
-            annualRow,
-            new BoxView { HeightRequest = 1, Opacity = 0.15 },
-            locationRow,
-            financeRow,
+            Padding = 22,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(20) },
+            Background = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb("#173B67"), 0f),
+                    new GradientStop(Color.FromArgb("#176B75"), 1f)
+                },
+                new Point(0, 0),
+                new Point(1, 1)),
+            Content = new VerticalStackLayout
+            {
+                Spacing = 8,
+                Children =
+                {
+                    new Label { Text = "ONE MEMBERSHIP. YOUR WHOLE FAMILY.", FontSize = 12, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, CharacterSpacing = 1.2 },
+                    new Label { Text = "Make family life work better.", FontSize = 26, FontAttributes = FontAttributes.Bold, TextColor = Colors.White },
+                    new Label { Text = "Every FamilyOS feature is included. One simple subscription, shared across your household.", FontSize = 14, TextColor = Colors.White }
+                }
+            }
+        };
+        var legalAgreementRow = new HorizontalStackLayout
+        {
+            Spacing = 10,
+            VerticalOptions = LayoutOptions.Center,
+            Children =
+            {
+                _legalAcceptance,
+                new Label { Text = "I have read and agree to all the legal agreements listed below.", FontSize = 13, VerticalOptions = LayoutOptions.Center }
+            }
+        };
+        _subscriptionCard = Card("FamilyOS Membership", new View[]
+        {
+            membershipHero,
+            new Label { Text = "Everything is included. No feature tiers, no add-ons, no surprises.", FontSize = 14 },
+            _billingCadence,
             _planSummary,
-            new Label { Text = "Eligible new Core subscriptions receive a 30-day free trial. Optional modules are billed when selected. Google Play displays the exact localized price and billing period before you confirm.", FontSize = 12 },
+#if !DEBUG
+            _retryPricing,
+#endif
+            _featuresRoadmap,
+            new Label { Text = "Have an invitation or alpha-testing code? Apply it for promotional access without a payment. This does not cancel an existing Google Play subscription.", FontSize = 13 },
+            new HorizontalStackLayout { Spacing = 8, Children = { _referralCode, _redeemReferralCode } },
+            new Label { Text = "Your membership unlocks the full FamilyOS experience for your household. Google Play confirms the recurring amount and renewal details before purchase.", FontSize = 12 },
+            new Label { Text = "An introductory trial may be available to eligible new subscribers. Google Play shows the exact trial, renewal price and date before you confirm.", FontSize = 12 },
+            new Label { Text = "Before you continue", FontSize = 16, FontAttributes = FontAttributes.Bold },
+            legalAgreementRow,
+            new VerticalStackLayout { Spacing = 6, Children = { _termsLink, _privacyLink, _eulaLink, _billingTermsLink, _acceptableUseLink } },
+            new Label { Text = "Location & Safety sharing has its own separate, optional and revocable consent. Agreeing to these documents does not turn on anyone’s location sharing.", FontSize = 12 },
+            _locationConsentLink,
 #if DEBUG
             new Label { Text = "TEST MODE · No payment is collected. This local simulator does not create a real subscription or server entitlement.", FontSize = 12, TextColor = (Color)Application.Current!.Resources["AccentWarning"] },
             _activateTestPlan,
 #else
-            new Label { Text = "Google Play shows your localized price and billing period before confirmation. FamilyOS unlocks access only after the server verifies the purchase.", FontSize = 12 },
+            new Label { Text = "Prices are loaded from Google Play for your region. Checkout stays disabled if the live catalog or either billing price is unavailable.", FontSize = 12 },
             _restorePurchases,
 #endif
             _create
@@ -174,14 +239,24 @@ public sealed class OnboardingPage : ContentPage
         try
         {
             _signedIn = !string.IsNullOrWhiteSpace(await _auth.GetAccessTokenAsync());
+            if (_signedIn)
+            {
+                try
+                {
+                    var acceptance = await _api.GetLegalAgreementAcceptanceStatusAsync();
+                    _legalAcceptance.IsChecked = acceptance.IsAccepted;
+                }
+                catch (Exception)
+                {
+                    _legalAcceptance.IsChecked = false;
+                }
+            }
             var account = _signedIn ? await _meApi.GetAsync() : null;
             _householdCreated = account?.HasHousehold == true;
             _activePlan = _householdCreated ? await _subscriptions.GetCurrentPlanAsync() : null;
             if (_activePlan is not null)
             {
-                _annualBilling.IsToggled = _activePlan.IsAnnual;
-                _locationModule.IsToggled = _activePlan.LocationEnabled;
-                _financeModule.IsToggled = _activePlan.FinanceEnabled;
+                _billingCadence.SelectedIndex = _activePlan.IsAnnual ? 1 : 0;
             }
             _diagnostics.RecordCheckpoint($"AUTH onboarding session check completed; signed_in={_signedIn}; demo_plan_active={_activePlan is not null}");
             _status.Text = _signedIn ? "You're signed in. Choose how you want to get started." : "Sign in to get started.";
@@ -208,6 +283,8 @@ public sealed class OnboardingPage : ContentPage
         }
         UpdatePlanSummary();
         UpdateEnabledState();
+        if (_householdCreated && _activePlan is null)
+            await LoadPricingOptionsAsync();
     }
 
     public void ShowSubscriptionRequired()
@@ -230,9 +307,9 @@ public sealed class OnboardingPage : ContentPage
         _signedIn = false;
         _householdCreated = false;
         _activePlan = null;
-        _annualBilling.IsToggled = false;
-        _locationModule.IsToggled = false;
-        _financeModule.IsToggled = false;
+        _billingCadence.SelectedIndex = 0;
+        _legalAcceptance.IsChecked = false;
+        _pricingOptions = null;
         _currentInvite = null;
         _signInCard!.IsVisible = true;
         _choiceCard!.IsVisible = false;
@@ -327,20 +404,29 @@ public sealed class OnboardingPage : ContentPage
             _oneTimeCode.Text = string.Empty;
             _signedIn = true;
             SessionAuthenticated?.Invoke(this, EventArgs.Empty);
+            try
+            {
+                var acceptance = await _api.GetLegalAgreementAcceptanceStatusAsync();
+                _legalAcceptance.IsChecked = acceptance.IsAccepted;
+            }
+            catch (Exception)
+            {
+                _legalAcceptance.IsChecked = false;
+            }
             var account = await _meApi.GetAsync();
             _householdCreated = account.HasHousehold;
             _activePlan = _householdCreated ? await _subscriptions.GetCurrentPlanAsync() : null;
             if (_activePlan is not null)
             {
-                _annualBilling.IsToggled = _activePlan.IsAnnual;
-                _locationModule.IsToggled = _activePlan.LocationEnabled;
-                _financeModule.IsToggled = _activePlan.FinanceEnabled;
+                _billingCadence.SelectedIndex = _activePlan.IsAnnual ? 1 : 0;
             }
             _diagnostics.RecordCheckpoint("AUTH onboarding sign-in succeeded; household state reconciled");
             _status.Text = "You're signed in. Choose how you want to get started.";
             if (_householdCreated)
             {
                 ShowSubscriptionRequired();
+                if (_activePlan is null)
+                    await LoadPricingOptionsAsync();
             }
             else if (_pendingInviteLinks.PendingInviteCode is { } inviteCode)
             {
@@ -379,6 +465,11 @@ public sealed class OnboardingPage : ContentPage
     private async Task ActivateTestPlanAsync()
     {
         if (_busy || !_signedIn || !_householdCreated) return;
+        if (!_legalAcceptance.IsChecked)
+        {
+            _status.Text = "Read and accept the listed agreements before continuing.";
+            return;
+        }
         SetBusy(true, "Activating local test plan…", _activateTestPlan);
         try
         {
@@ -401,12 +492,67 @@ public sealed class OnboardingPage : ContentPage
         }
     }
 
+    private async Task RedeemReferralCodeAsync()
+    {
+        if (_busy || !_signedIn || !_householdCreated) return;
+        if (!_legalAcceptance.IsChecked)
+        {
+            _status.Text = "Read and accept the listed agreements before applying a referral code.";
+            return;
+        }
+
+        var code = _referralCode.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            _status.Text = "Enter a referral code first.";
+            return;
+        }
+
+        SetBusy(true, "Applying your access code…", _redeemReferralCode);
+        try
+        {
+            await _api.RecordLegalAgreementAcceptanceAsync(AppInfo.VersionString);
+            var redemption = await _api.RedeemReferralCodeAsync(code);
+            var account = await _meApi.GetAsync();
+            if (!redemption.Redeemed || !account.HasCoreEntitlement || !account.HasLocationEntitlement || !account.HasFinanceEntitlement)
+            {
+                _status.Text = "The code was received, but FamilyOS has not confirmed full household access yet. Try again or contact support.";
+                return;
+            }
+
+            _activePlan = new SubscriptionPlan(false, true, true);
+#if DEBUG
+            await _subscriptions.ActivateTestPlanAsync(_activePlan);
+#endif
+            _status.Text = "AlphaTesting access is active. Your household has full FamilyOS access at no cost.";
+            await FinishAsync("Your free FamilyOS membership is active.");
+        }
+        catch (FamilyApiException)
+        {
+            _status.Text = "That referral code could not be applied. Check the code and try again.";
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.RecordCheckpoint($"BILLING referral redemption failed; exception={ex.GetType().Name}");
+            _status.Text = "FamilyOS could not apply the code right now. Check your connection and try again.";
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
     private async Task PurchaseSubscriptionAsync()
     {
         if (_busy || !_signedIn || !_householdCreated) return;
-        SetBusy(true, "Connecting to Google Play…", _create);
+        if (!_legalAcceptance.IsChecked || (_activePlan is null && _pricingOptions is null))
+        {
+            _status.Text = "Read and accept the listed agreements, and wait for live Google Play pricing before purchasing.";
+            return;
+        }
+        SetBusy(true, _activePlan is null ? "Connecting to Google Play…" : "Confirming your membership…", _create);
         try
         {
+            await _api.RecordLegalAgreementAcceptanceAsync(AppInfo.VersionString);
             var result = await _subscriptions.PurchaseAsync(CurrentSelection());
             if (result.ActivePlan is not null)
                 _activePlan = result.ActivePlan;
@@ -425,7 +571,7 @@ public sealed class OnboardingPage : ContentPage
                     _status.Text = result.Message ?? "Purchase cancelled. No new entitlement was granted.";
                     break;
                 case SubscriptionPurchaseOutcome.PartiallyCompleted:
-                    _status.Text = result.Message ?? "Core is active. Complete the selected module purchase or change your selection.";
+                    _status.Text = result.Message ?? "Your membership is partially confirmed. Restore purchases or contact support before continuing.";
                     break;
                 default:
                     _status.Text = result.Message ?? "FamilyOS could not verify the Google Play purchase.";
@@ -435,6 +581,10 @@ public sealed class OnboardingPage : ContentPage
         catch (OperationCanceledException)
         {
             _status.Text = "Purchase flow was cancelled.";
+        }
+        catch (FamilyApiException ex)
+        {
+            _status.Text = "FamilyOS could not record your agreement: " + ex.Message;
         }
         catch (Exception ex)
         {
@@ -457,9 +607,7 @@ public sealed class OnboardingPage : ContentPage
             if (result.Outcome == SubscriptionPurchaseOutcome.Completed && result.ActivePlan is not null)
             {
                 _activePlan = result.ActivePlan;
-                _annualBilling.IsToggled = result.ActivePlan.IsAnnual;
-                _locationModule.IsToggled = result.ActivePlan.LocationEnabled;
-                _financeModule.IsToggled = result.ActivePlan.FinanceEnabled;
+                _billingCadence.SelectedIndex = result.ActivePlan.IsAnnual ? 1 : 0;
                 _status.Text = "Your verified subscription was restored. Continue to FamilyOS when ready.";
                 UpdatePlanSummary();
             }
@@ -482,13 +630,27 @@ public sealed class OnboardingPage : ContentPage
     private async Task ContinueAfterSubscriptionAsync()
     {
         if (_busy || !_signedIn || !_householdCreated) return;
+        if (!_legalAcceptance.IsChecked)
+        {
+            _status.Text = "Read and accept the listed agreements before continuing.";
+            return;
+        }
         if (_activePlan is null || await _subscriptions.GetCurrentPlanAsync() is null)
         {
             _status.Text = "A verified subscription is required before continuing. The local test plan is not a real purchase.";
             return;
         }
 
-        await FinishAsync("Your household is ready.");
+        try
+        {
+            await _api.RecordLegalAgreementAcceptanceAsync(AppInfo.VersionString);
+            await FinishAsync("Your household is ready.");
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.RecordCheckpoint($"LEGAL acceptance recording failed; exception={ex.GetType().Name}");
+            _status.Text = "FamilyOS could not record your agreement. Check your connection and try again.";
+        }
     }
 
     private async Task CreateHouseholdAsync()
@@ -530,7 +692,8 @@ public sealed class OnboardingPage : ContentPage
             _create.IsVisible = false;
             _subscriptionCard!.IsVisible = true;
             _createCard!.IsVisible = false;
-            _status.Text = "Your household has been created. Now choose and activate its subscription to unlock FamilyOS features.";
+            _status.Text = "Your household has been created. Choose a billing period and activate your FamilyOS membership.";
+            await LoadPricingOptionsAsync();
             UpdateEnabledState();
         }
         catch (FamilyApiException ex)
@@ -585,6 +748,7 @@ public sealed class OnboardingPage : ContentPage
             _createCard!.IsVisible = false;
             _status.Text = "FamilyOS confirmed your household was created. Continue with subscription setup.";
             _diagnostics.RecordCheckpoint("AUTH household creation recovered from /api/me; duplicate create prevented");
+            await LoadPricingOptionsAsync();
             UpdateEnabledState();
             return true;
         }
@@ -688,17 +852,63 @@ public sealed class OnboardingPage : ContentPage
     }
 
     private SubscriptionPlan CurrentSelection()
-        => new(_annualBilling.IsToggled, _locationModule.IsToggled, _financeModule.IsToggled);
+        => new(_billingCadence.SelectedIndex == 1, true, true);
 
     private void UpdatePlanSummary()
     {
-        var plan = CurrentSelection();
 #if DEBUG
-        var amount = plan.TotalPrice.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
-        _planSummary.Text = $"{plan.ModulesLabel}\n{amount} / {plan.BillingLabel} · Core required";
+        _planSummary.Text = "Full FamilyOS membership · Debug test mode · No real payment";
 #else
-        _planSummary.Text = $"{plan.ModulesLabel}\nGoogle Play displays your local price and billing period before you confirm.";
+        if (_pricingOptions is null)
+        {
+            _planSummary.Text = "Live Google Play pricing is unavailable. Retry before purchasing.";
+            return;
+        }
+
+        _planSummary.Text = _billingCadence.SelectedIndex == 1
+            ? $"{_pricingOptions.AnnualPrice} / year\nSave {_pricingOptions.AnnualSavings} compared with 12 monthly payments."
+            : $"{_pricingOptions.MonthlyPrice} / month\nBilled monthly. Cancel through Google Play.";
 #endif
+    }
+
+    private async Task LoadPricingOptionsAsync()
+    {
+#if !DEBUG
+        try { _pricingOptions = await _subscriptions.GetPricingOptionsAsync(); }
+        catch (Exception ex)
+        {
+            _diagnostics.RecordCheckpoint($"BILLING localized price lookup failed; exception={ex.GetType().Name}");
+            _pricingOptions = null;
+        }
+#endif
+        UpdatePlanSummary();
+        UpdateEnabledState();
+    }
+
+    private async Task ShowFeaturesAndRoadmapAsync()
+    {
+        var details = string.Join(Environment.NewLine,
+            "INCLUDED WITH YOUR MEMBERSHIP",
+            "• Family dashboard, profiles and shared household settings",
+            "• Tasks, chores, routines, requests and approvals",
+            "• Shared calendar and family chat",
+            "• Location sharing, saved places and safety check-ins (with each member’s consent)",
+            "• Meal planning, recipes and family preferences",
+            "• Family finances: budgets, bills, accounts and allowances",
+            "• Shopping, procurement, notifications and household coordination",
+            "",
+            "ON THE ROADMAP",
+            "• Smarter AI-assisted family planning and suggestions",
+            "• More integrations and automated workflows",
+            "• Richer household insights and reporting",
+            "",
+            "Roadmap items are planned work, not current features or guaranteed delivery dates.");
+        await DisplayAlertAsync("Your FamilyOS membership", details, "Sounds good");
+    }
+
+    private static async Task OpenLegalDocumentAsync(string fileName)
+    {
+        await Launcher.OpenAsync(new Uri("https://github.com/tmassey1979/FAmilyOS/blob/main/docs/legal/" + Uri.EscapeDataString(fileName)));
     }
 
     private static View ToggleRow(string title, Switch toggle)
@@ -798,24 +1008,24 @@ public sealed class OnboardingPage : ContentPage
         _haveInvite.IsEnabled = !_busy && _signedIn;
         _createNew.IsEnabled = !_busy && _signedIn;
         _continueToSubscription.IsEnabled = !_busy && _signedIn;
-        _annualBilling.IsEnabled = !_busy && _signedIn;
-        _locationModule.IsEnabled = !_busy && _signedIn;
-        _financeModule.IsEnabled = !_busy && _signedIn;
-        _activateTestPlan.IsEnabled = !_busy && _signedIn;
+        _billingCadence.IsEnabled = !_busy && _signedIn;
+        _referralCode.IsEnabled = !_busy && _signedIn && _householdCreated;
+        _redeemReferralCode.IsEnabled = !_busy && _signedIn && _householdCreated
+            && _legalAcceptance.IsChecked && !string.IsNullOrWhiteSpace(_referralCode.Text);
+        _activateTestPlan.IsEnabled = !_busy && _signedIn && _legalAcceptance.IsChecked;
+        _retryPricing.IsEnabled = !_busy && _signedIn && _householdCreated;
+        _retryPricing.IsVisible = _householdCreated && _activePlan is null && _pricingOptions is null;
 #if DEBUG
-        _create.IsEnabled = !_busy && _signedIn && _householdCreated && _activePlan is not null;
+        _create.IsEnabled = !_busy && _signedIn && _householdCreated && _activePlan is not null && _legalAcceptance.IsChecked;
         _create.IsVisible = _householdCreated && _activePlan is not null;
 #else
-        _annualBilling.IsEnabled = !_busy && _signedIn && _activePlan is null;
-        _locationModule.IsEnabled = !_busy && _signedIn && _activePlan?.LocationEnabled != true;
-        _financeModule.IsEnabled = !_busy && _signedIn && _activePlan?.FinanceEnabled != true;
-        _create.Title = _activePlan is null
-            ? "Purchase with Google Play"
-            : "Purchase selected modules / Continue";
-        _create.IsEnabled = !_busy && _signedIn && _householdCreated;
+        _billingCadence.IsEnabled = !_busy && _signedIn && _activePlan is null;
+        _create.Title = _activePlan is null ? "Unlock FamilyOS" : "Continue to FamilyOS";
+        _create.IsEnabled = !_busy && _signedIn && _householdCreated
+            && _legalAcceptance.IsChecked && (_activePlan is not null || _pricingOptions is not null);
         _create.IsVisible = _householdCreated;
-        _restorePurchases.IsEnabled = !_busy && _signedIn && _householdCreated;
-        _restorePurchases.IsVisible = _householdCreated;
+        _restorePurchases.IsEnabled = !_busy && _signedIn && _householdCreated && _activePlan is null;
+        _restorePurchases.IsVisible = _householdCreated && _activePlan is null;
 #endif
         _preview.IsEnabled = !_busy;
         _join.IsEnabled = !_busy && _signedIn && _currentInvite?.IsOpen == true;

@@ -1,5 +1,6 @@
 using FamilyOS.Domain.Billing;
 using FamilyOS.Domain.Family;
+using FamilyOS.Domain.Legal;
 using FamilyOS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -26,6 +27,12 @@ public sealed class BillingModelConfigurationTests
 
         Assert.Contains(
             "20261207180000_AddGooglePlayBillingPersistence",
+            context.Database.GetMigrations());
+        Assert.Contains(
+            "20261208010000_AddLegalAgreementAcceptance",
+            context.Database.GetMigrations());
+        Assert.Contains(
+            "20261208020000_AddFamilyReferralRedemptions",
             context.Database.GetMigrations());
     }
 
@@ -115,6 +122,72 @@ public sealed class BillingModelConfigurationTests
         Assert.Equal(typeof(GooglePlayPurchaseRecord), purchaseForeignKey.PrincipalEntityType.ClrType);
     }
 
+    [Fact]
+    public void Legal_acceptance_is_append_only_per_user_and_document_version_set()
+    {
+        using var context = CreateContext();
+        var entity = context.Model.FindEntityType(typeof(LegalAgreementAcceptance));
+
+        Assert.NotNull(entity);
+        Assert.Equal("LegalAgreementAcceptances", entity!.GetTableName());
+        Assert.Equal("familyos", entity.GetSchema());
+        Assert.Contains(entity.GetIndexes(), index =>
+            index.IsUnique
+            && index.Properties.Select(property => property.Name).SequenceEqual([
+                nameof(LegalAgreementAcceptance.UserId),
+                nameof(LegalAgreementAcceptance.TermsVersion),
+                nameof(LegalAgreementAcceptance.PrivacyPolicyVersion),
+                nameof(LegalAgreementAcceptance.EndUserLicenseAgreementVersion),
+                nameof(LegalAgreementAcceptance.SubscriptionBillingTermsVersion),
+                nameof(LegalAgreementAcceptance.AcceptableUsePolicyVersion)]));
+        AssertForeignKey(entity, typeof(User), nameof(LegalAgreementAcceptance.UserId));
+        AssertForeignKey(entity, typeof(Family), nameof(LegalAgreementAcceptance.FamilyId));
+    }
+
+    [Fact]
+    public void Legal_acceptance_entity_is_included_in_the_model_snapshot()
+    {
+        using var context = CreateContext();
+        var snapshot = context.GetService<IMigrationsAssembly>().ModelSnapshot;
+        Assert.NotNull(snapshot);
+        var snapshotModel = context.GetService<IModelRuntimeInitializer>().Initialize(snapshot!.Model, designTime: true);
+        var acceptance = snapshotModel.FindEntityType("FamilyOS.Domain.Legal.LegalAgreementAcceptance");
+        Assert.NotNull(acceptance);
+        Assert.Equal("LegalAgreementAcceptances", acceptance!.GetTableName());
+        Assert.Equal("familyos", acceptance.GetSchema());
+        Assert.NotNull(acceptance.FindProperty(nameof(LegalAgreementAcceptance.TermsVersion)));
+    }
+    [Fact]
+    public void Referral_redemption_is_unique_per_household_and_code_hash()
+    {
+        using var context = CreateContext();
+        var entity = context.Model.FindEntityType(typeof(FamilyReferralRedemption));
+
+        Assert.NotNull(entity);
+        Assert.Equal("FamilyReferralRedemptions", entity!.GetTableName());
+        Assert.Equal("familyos", entity.GetSchema());
+        Assert.Contains(entity.GetIndexes(), index =>
+            index.IsUnique
+            && index.Properties.Select(property => property.Name).SequenceEqual([
+                nameof(FamilyReferralRedemption.FamilyId),
+                nameof(FamilyReferralRedemption.CodeHash)]));
+        AssertForeignKey(entity, typeof(User), nameof(FamilyReferralRedemption.UserId));
+        AssertForeignKey(entity, typeof(Family), nameof(FamilyReferralRedemption.FamilyId));
+    }
+
+    [Fact]
+    public void Referral_redemption_entity_is_included_in_the_model_snapshot()
+    {
+        using var context = CreateContext();
+        var snapshot = context.GetService<IMigrationsAssembly>().ModelSnapshot;
+        Assert.NotNull(snapshot);
+        var snapshotModel = context.GetService<IModelRuntimeInitializer>().Initialize(snapshot!.Model, designTime: true);
+        var redemption = snapshotModel.FindEntityType("FamilyOS.Domain.Billing.FamilyReferralRedemption");
+        Assert.NotNull(redemption);
+        Assert.Equal("FamilyReferralRedemptions", redemption!.GetTableName());
+        Assert.Equal("familyos", redemption.GetSchema());
+        Assert.NotNull(redemption.FindProperty(nameof(FamilyReferralRedemption.CodeHash)));
+    }
     private static void AssertForeignKey(
         IEntityType entity,
         Type principalType,

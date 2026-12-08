@@ -123,6 +123,22 @@ public sealed class OnboardingApiClient
             ct);
     }
 
+    public Task<ReferralRedemptionDto> RedeemReferralCodeAsync(string code, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(new { code }, JsonOptions);
+        return SendAsync<ReferralRedemptionDto>(HttpMethod.Post, "api/billing/referrals/redeem",
+            new StringContent(body, Encoding.UTF8, "application/json"), authenticated: true, ct);
+    }
+    public Task<LegalAgreementAcceptanceStatusDto> GetLegalAgreementAcceptanceStatusAsync(CancellationToken ct = default)
+        => SendAsync<LegalAgreementAcceptanceStatusDto>(HttpMethod.Get, "api/legal/acceptance",
+            null, authenticated: true, ct);
+
+    public Task<LegalAgreementAcceptanceDto> RecordLegalAgreementAcceptanceAsync(string appVersion, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(new { accepted = true, appVersion }, JsonOptions);
+        return SendAsync<LegalAgreementAcceptanceDto>(HttpMethod.Post, "api/legal/acceptance",
+            new StringContent(body, Encoding.UTF8, "application/json"), authenticated: true, ct);
+    }
     private async Task<T> SendAsync<T>(
         HttpMethod method, string path, HttpContent? content, bool authenticated, CancellationToken ct)
     {
@@ -238,3 +254,22 @@ public sealed record GooglePlayPurchaseVerificationDto(
     string ProductId,
     DateTimeOffset ExpiresAtUtc,
     string[] Entitlements);
+
+public sealed record LegalAgreementAcceptanceDto(
+    DateTime AcceptedAtUtc,
+    string TermsVersion,
+    string PrivacyPolicyVersion,
+    string EndUserLicenseAgreementVersion,
+    string SubscriptionBillingTermsVersion,
+    string AcceptableUsePolicyVersion);
+
+public sealed record LegalAgreementAcceptanceStatusDto(
+    bool IsAccepted,
+    DateTime? AcceptedAtUtc,
+    string TermsVersion,
+    string PrivacyPolicyVersion,
+    string EndUserLicenseAgreementVersion,
+    string SubscriptionBillingTermsVersion,
+    string AcceptableUsePolicyVersion);
+
+public sealed record ReferralRedemptionDto(bool Redeemed, string CodeName, bool LifetimeFullAccess, DateTime RedeemedAtUtc);

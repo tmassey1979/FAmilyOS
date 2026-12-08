@@ -7,6 +7,7 @@ using FamilyOS.Domain.Execution;
 using FamilyOS.Domain.Family;
 using FamilyOS.Domain.Finance;
 using FamilyOS.Domain.Meals;
+using FamilyOS.Domain.Legal;
 using FamilyOS.Domain.Notifications;
 using FamilyOS.Domain.Procurement;
 using FamilyOS.Domain.Requests;
@@ -21,6 +22,8 @@ public interface IFamilyOsDbContext
     DbSet<User> Users { get; }
     DbSet<GooglePlayPurchaseRecord> GooglePlayPurchaseRecords { get; }
     DbSet<FamilyEntitlement> FamilyEntitlements { get; }
+    DbSet<FamilyReferralRedemption> FamilyReferralRedemptions { get; }
+    DbSet<LegalAgreementAcceptance> LegalAgreementAcceptances { get; }
     DbSet<Domain.Family.Family> Families { get; }
     DbSet<FamilyMember> FamilyMembers { get; }
     DbSet<DeclineReason> DeclineReasons { get; }

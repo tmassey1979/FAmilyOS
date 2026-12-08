@@ -7,6 +7,7 @@ using FamilyOS.Domain.Conditions;
 using FamilyOS.Domain.Execution;
 using FamilyOS.Domain.Family;
 using FamilyOS.Domain.Location;
+using FamilyOS.Domain.Legal;
 using FamilyOS.Domain.Notifications;
 using FamilyOS.Domain.Procurement;
 using FamilyOS.Domain.Requests;
@@ -23,6 +24,8 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
     public DbSet<User> Users => Set<User>();
     public DbSet<GooglePlayPurchaseRecord> GooglePlayPurchaseRecords => Set<GooglePlayPurchaseRecord>();
     public DbSet<FamilyEntitlement> FamilyEntitlements => Set<FamilyEntitlement>();
+    public DbSet<FamilyReferralRedemption> FamilyReferralRedemptions => Set<FamilyReferralRedemption>();
+    public DbSet<LegalAgreementAcceptance> LegalAgreementAcceptances => Set<LegalAgreementAcceptance>();
     public DbSet<Domain.Family.Family> Families => Set<Domain.Family.Family>();
     public DbSet<FamilyMember> FamilyMembers => Set<FamilyMember>();
     public DbSet<MemberLocation> MemberLocations => Set<MemberLocation>();
@@ -89,6 +92,31 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.HasOne<GooglePlayPurchaseRecord>().WithMany().HasForeignKey(x => x.SourcePurchaseId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<FamilyReferralRedemption>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.FamilyId, x.CodeHash }).IsUnique().HasDatabaseName("UX_FamilyReferralRedemptions_Family_CodeHash");
+            e.HasIndex(x => new { x.UserId, x.RedeemedAtUtc });
+            e.Property(x => x.CodeHash).HasMaxLength(64).IsRequired();
+            e.Property(x => x.CodeName).HasMaxLength(50).IsRequired();
+            e.HasOne<Family>().WithMany().HasForeignKey(x => x.FamilyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<LegalAgreementAcceptance>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.UserId, x.TermsVersion, x.PrivacyPolicyVersion, x.EndUserLicenseAgreementVersion, x.SubscriptionBillingTermsVersion, x.AcceptableUsePolicyVersion }).IsUnique().HasDatabaseName("UX_LegalAcceptance_User_DocVersions");
+            e.HasIndex(x => new { x.FamilyId, x.AcceptedAtUtc });
+            e.Property(x => x.TermsVersion).HasMaxLength(64).IsRequired();
+            e.Property(x => x.PrivacyPolicyVersion).HasMaxLength(64).IsRequired();
+            e.Property(x => x.EndUserLicenseAgreementVersion).HasMaxLength(64).IsRequired();
+            e.Property(x => x.SubscriptionBillingTermsVersion).HasMaxLength(64).IsRequired();
+            e.Property(x => x.AcceptableUsePolicyVersion).HasMaxLength(64).IsRequired();
+            e.Property(x => x.AppVersion).HasMaxLength(40).IsRequired();
+            e.Property(x => x.AcceptanceMethod).HasMaxLength(40).IsRequired();
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Domain.Family.Family>().WithMany().HasForeignKey(x => x.FamilyId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<User>(e =>
         {
             e.HasKey(x => x.Id);

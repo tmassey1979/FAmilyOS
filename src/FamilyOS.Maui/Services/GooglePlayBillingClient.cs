@@ -33,7 +33,8 @@ public sealed record GooglePlayStoreOffer(
     string? OfferId,
     string OfferToken,
     string? LocalizedPrice,
-    string? CurrencyCode);
+    string? CurrencyCode,
+    decimal? RecurringPriceAmount);
 
 public enum GooglePlayStorePurchaseState
 {
@@ -90,7 +91,8 @@ public sealed class PluginGooglePlayBillingClient : IGooglePlayBillingClient
                         offer.OfferId,
                         offer.OfferToken,
                         recurringPrice?.FormattedPrice,
-                        recurringPrice?.PriceCurrencyCode);
+                        recurringPrice?.PriceCurrencyCode,
+                        recurringPrice is null ? null : recurringPrice.PriceAmountMicros / 1_000_000m);
                 })
                 .Where(offer => !string.IsNullOrWhiteSpace(offer.BasePlanId)
                     && !string.IsNullOrWhiteSpace(offer.OfferToken))

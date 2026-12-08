@@ -108,15 +108,15 @@ public sealed class GooglePlayBillingController : ControllerBase
                     trialOfferId);
             })
             .Where(x => !string.IsNullOrWhiteSpace(x.ProductId)
-                && x.Entitlements.Length > 0
+                && x.Entitlements.ToHashSet(StringComparer.Ordinal).SetEquals(["core", "location", "finance"])
                 && x.BasePlanIds.Length > 0
                 && x.Entitlements.All(IsSafeEntitlementKey))
             .OrderBy(x => x.ProductId, StringComparer.Ordinal)
             .ToArray();
 
-        if (products.Length == 0)
+        if (products.Length != 1)
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                new { code = "billing_catalog_not_configured" });
+                new { code = "single_membership_catalog_not_configured" });
 
         return Ok(new GooglePlayBillingCatalog(packageName, products));
     }
@@ -189,7 +189,7 @@ public sealed class GooglePlayBillingController : ControllerBase
             : null;
         if (!string.IsNullOrWhiteSpace(trialOfferId))
             allowedOffers = allowedOffers.Append(trialOfferId).Distinct(StringComparer.Ordinal).ToArray();
-        if (entitlementKeys.Length == 0
+        if (!entitlementKeys.ToHashSet(StringComparer.Ordinal).SetEquals(["core", "location", "finance"])
             || entitlementKeys.Any(x => x.Length > 100 || !IsSafeEntitlementKey(x))
             || string.IsNullOrWhiteSpace(lineItem.BasePlanId)
             || !allowedBasePlans.Contains(lineItem.BasePlanId, StringComparer.Ordinal)
@@ -296,28 +296,34 @@ public sealed class GooglePlayBillingController : ControllerBase
             }
         }
 
-        foreach (var entitlementKey in entitlementKeys)
+        var hasLifetimeReferral = await _db.FamilyReferralRedemptions
+            .AsNoTracking()
+            .AnyAsync(x => x.FamilyId == _current.FamilyId.Value, ct);
+
+        if (!hasLifetimeReferral)
         {
-            var entitlement = await _db.FamilyEntitlements
-                .SingleOrDefaultAsync(x => x.FamilyId == _current.FamilyId.Value
-                    && x.EntitlementKey == entitlementKey, ct);
-            if (entitlement is null)
+            foreach (var entitlementKey in entitlementKeys)
             {
-                entitlement = new FamilyEntitlement
+                var entitlement = await _db.FamilyEntitlements
+                    .SingleOrDefaultAsync(x => x.FamilyId == _current.FamilyId.Value
+                        && x.EntitlementKey == entitlementKey, ct);
+                if (entitlement is null)
                 {
-                    FamilyId = _current.FamilyId.Value,
-                    EntitlementKey = entitlementKey
-                };
-                _db.FamilyEntitlements.Add(entitlement);
+                    entitlement = new FamilyEntitlement
+                    {
+                        FamilyId = _current.FamilyId.Value,
+                        EntitlementKey = entitlementKey
+                    };
+                    _db.FamilyEntitlements.Add(entitlement);
+                }
+
+                entitlement.Status = "Active";
+                entitlement.ValidFromUtc = purchase.StartTimeUtc?.UtcDateTime;
+                entitlement.ValidUntilUtc = expiry.UtcDateTime;
+                entitlement.SourcePurchaseId = record.Id;
+                entitlement.UpdatedAtUtc = now;
             }
-
-            entitlement.Status = "Active";
-            entitlement.ValidFromUtc = purchase.StartTimeUtc?.UtcDateTime;
-            entitlement.ValidUntilUtc = expiry.UtcDateTime;
-            entitlement.SourcePurchaseId = record.Id;
-            entitlement.UpdatedAtUtc = now;
         }
-
         try
         {
             await _db.SaveChangesAsync(ct);

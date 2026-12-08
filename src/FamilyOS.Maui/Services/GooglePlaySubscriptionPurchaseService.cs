@@ -44,7 +44,7 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
             }
             catch (FamilyApiException)
             {
-                // A verified Core entitlement still permits onboarding to continue
+                // A verified membership entitlement still permits onboarding to continue
                 // if the non-secret display catalogue is temporarily unavailable.
             }
         }
@@ -52,20 +52,8 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         return new SubscriptionPlan(isAnnual, account.HasLocationEntitlement, account.HasFinanceEntitlement);
     }
 
-    public Task<SubscriptionPlan> ActivateTestPlanAsync(
-        SubscriptionPlan plan,
-        CancellationToken ct = default)
-        => throw new InvalidOperationException("Test plans are available only in Debug builds.");
-
-    public async Task<SubscriptionPurchaseResult> PurchaseAsync(
-        SubscriptionPlan plan,
-        CancellationToken ct = default)
+    public async Task<SubscriptionPricingOptions?> GetPricingOptionsAsync(CancellationToken ct = default)
     {
-        var account = await _me.GetAsync(ct);
-        if (!account.HasHousehold || !account.UserId.HasValue)
-            return Failed("Create or join a household before purchasing a subscription.");
-        var userId = account.UserId.Value;
-
         GooglePlayBillingCatalogDto catalog;
         try
         {
@@ -73,8 +61,62 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         }
         catch (FamilyApiException)
         {
-            return Failed("Google Play billing is not configured on the FamilyOS server yet.");
+            return null;
         }
+
+        var product = FindCoreProduct(catalog);
+        if (product is null || string.IsNullOrWhiteSpace(product.MonthlyBasePlanId) || string.IsNullOrWhiteSpace(product.AnnualBasePlanId))
+            return null;
+
+        try
+        {
+            if (!await _billing.ConnectAsync(ct)) return null;
+            var products = await _billing.GetProductInfoAsync([product.ProductId], ct);
+            var storeProduct = products.FirstOrDefault(x => string.Equals(x.ProductId, product.ProductId, StringComparison.Ordinal));
+            if (storeProduct is null) return null;
+            var monthly = FindDisplayOffer(storeProduct, product.MonthlyBasePlanId, product.PublicOfferIds);
+            var annual = FindDisplayOffer(storeProduct, product.AnnualBasePlanId, product.PublicOfferIds);
+            if (monthly?.LocalizedPrice is null || annual?.LocalizedPrice is null || monthly.RecurringPriceAmount is null || annual.RecurringPriceAmount is null || !string.Equals(monthly.CurrencyCode, annual.CurrencyCode, StringComparison.Ordinal)) return null;
+            var savings = monthly.RecurringPriceAmount.Value * 12m - annual.RecurringPriceAmount.Value;
+            if (savings <= 0m) return null;
+            if (string.Equals(monthly.CurrencyCode, "USD", StringComparison.OrdinalIgnoreCase)
+                && (Math.Abs(monthly.RecurringPriceAmount.Value - 9.99m) > 0.01m
+                    || Math.Abs(annual.RecurringPriceAmount.Value - 109.89m) > 0.01m
+                    || Math.Abs(savings - 9.99m) > 0.01m)) return null;
+            var savingsText = string.Equals(monthly.CurrencyCode, "USD", StringComparison.OrdinalIgnoreCase) ? savings.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US")) : savings.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " " + monthly.CurrencyCode;
+            return new SubscriptionPricingOptions(monthly.LocalizedPrice, annual.LocalizedPrice, savingsText, monthly.CurrencyCode ?? string.Empty);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception) { return null; }
+        finally { await _billing.DisconnectAsync(CancellationToken.None); }
+    }
+
+    private static GooglePlayStoreOffer? FindDisplayOffer(GooglePlayStoreProduct product, string basePlanId, IReadOnlyCollection<string> publicOfferIds)
+        => product.Offers.Where(offer => string.Equals(offer.BasePlanId, basePlanId, StringComparison.Ordinal) && (string.IsNullOrWhiteSpace(offer.OfferId) || publicOfferIds.Contains(offer.OfferId, StringComparer.Ordinal)))
+            .OrderBy(offer => string.IsNullOrWhiteSpace(offer.OfferId) ? 0 : 1)
+            .FirstOrDefault(offer => !string.IsNullOrWhiteSpace(offer.LocalizedPrice));
+    public Task<SubscriptionPlan> ActivateTestPlanAsync(
+        SubscriptionPlan plan,
+        CancellationToken ct = default)
+        => throw new InvalidOperationException("Test plans are available only in Debug builds.");
+
+    public async Task<SubscriptionPurchaseResult> PurchaseAsync(SubscriptionPlan plan, CancellationToken ct = default)
+    {
+        var account = await _me.GetAsync(ct);
+        if (!account.HasHousehold || !account.UserId.HasValue)
+            return Failed("Create or join a household before purchasing a subscription.");
+
+        if (account.HasCoreEntitlement)
+        {
+            var current = await GetCurrentPlanAsync(ct);
+            return current is { LocationEnabled: true, FinanceEnabled: true }
+                ? new SubscriptionPurchaseResult(SubscriptionPurchaseOutcome.Completed, current)
+                : Failed("The existing membership does not include all current FamilyOS features. Contact support before changing subscriptions.");
+        }
+
+        GooglePlayBillingCatalogDto catalog;
+        try { catalog = await _onboarding.GetGooglePlayBillingCatalogAsync(ct); }
+        catch (FamilyApiException) { return Failed("Google Play billing is not configured on the FamilyOS server yet."); }
 
         if (!string.Equals(catalog.PackageName, AppInfo.PackageName, StringComparison.Ordinal))
             return Failed("The Google Play package configuration does not match this FamilyOS app.");
@@ -84,107 +126,26 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
             if (!await _billing.ConnectAsync(ct))
                 return Failed("Google Play Billing is unavailable on this device.");
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            return Failed("Google Play Billing is unavailable on this device.");
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception) { return Failed("Google Play Billing is unavailable on this device."); }
 
         try
         {
-            var existingPlan = account.HasCoreEntitlement
-                ? await GetCurrentPlanAsync(ct)
-                : null;
-            var isAnnual = existingPlan?.IsAnnual ?? plan.IsAnnual;
-            var needsExistingModulePurchase = (plan.LocationEnabled && !account.HasLocationEntitlement)
-                || (plan.FinanceEnabled && !account.HasFinanceEntitlement);
-            if (account.HasCoreEntitlement && needsExistingModulePurchase)
-            {
-                var coreProduct = FindCoreProduct(catalog);
-                if (coreProduct is null
-                    || string.IsNullOrWhiteSpace(account.CoreBasePlanId)
-                    || (!string.Equals(account.CoreBasePlanId, coreProduct.MonthlyBasePlanId, StringComparison.Ordinal)
-                        && !string.Equals(account.CoreBasePlanId, coreProduct.AnnualBasePlanId, StringComparison.Ordinal)))
-                    return Failed("FamilyOS could not match the current Core billing period to the configured add-on plans.");
+            var membership = FindCoreProduct(catalog);
+            if (membership is null)
+                return Failed("The full-access FamilyOS membership is not configured in Google Play.");
 
-                isAnnual = string.Equals(
-                    account.CoreBasePlanId, coreProduct.AnnualBasePlanId, StringComparison.Ordinal);
-            }
-
-            if (!account.HasCoreEntitlement)
-            {
-                var coreProduct = FindCoreProduct(catalog);
-                if (coreProduct is null)
-                    return Failed("The Core subscription is not configured in Google Play.");
-
-                var coreResult = await PurchaseAndVerifyAsync(coreProduct, isAnnual, userId, ct);
-                if (coreResult.Outcome != SubscriptionPurchaseOutcome.Completed)
-                    return coreResult;
-
-                account = await _me.GetAsync(ct);
-            }
-
-            var needsLocation = plan.LocationEnabled && !account.HasLocationEntitlement;
-            var needsFinance = plan.FinanceEnabled && !account.HasFinanceEntitlement;
-
-            if (needsLocation && needsFinance)
-            {
-                var bundle = FindModuleProduct(catalog, "location", "finance");
-                if (bundle is not null)
-                {
-                    var bundleResult = await PurchaseAndVerifyAsync(bundle, isAnnual, userId, ct);
-                    if (bundleResult.Outcome != SubscriptionPurchaseOutcome.Completed)
-                        return await ReturnPartialIfCoreActiveAsync(bundleResult, ct);
-                    account = await _me.GetAsync(ct);
-                }
-                else
-                {
-                    var locationResult = await PurchaseSingleModuleAsync(catalog, "location", isAnnual, userId, ct);
-                    if (locationResult.Outcome != SubscriptionPurchaseOutcome.Completed)
-                        return await ReturnPartialIfCoreActiveAsync(locationResult, ct);
-                    account = await _me.GetAsync(ct);
-
-                    var financeResult = await PurchaseSingleModuleAsync(catalog, "finance", isAnnual, userId, ct);
-                    if (financeResult.Outcome != SubscriptionPurchaseOutcome.Completed)
-                        return await ReturnPartialIfCoreActiveAsync(financeResult, ct);
-                    account = await _me.GetAsync(ct);
-                }
-            }
-            else if (needsLocation)
-            {
-                var locationResult = await PurchaseSingleModuleAsync(catalog, "location", isAnnual, userId, ct);
-                if (locationResult.Outcome != SubscriptionPurchaseOutcome.Completed)
-                    return await ReturnPartialIfCoreActiveAsync(locationResult, ct);
-                account = await _me.GetAsync(ct);
-            }
-            else if (needsFinance)
-            {
-                var financeResult = await PurchaseSingleModuleAsync(catalog, "finance", isAnnual, userId, ct);
-                if (financeResult.Outcome != SubscriptionPurchaseOutcome.Completed)
-                    return await ReturnPartialIfCoreActiveAsync(financeResult, ct);
-                account = await _me.GetAsync(ct);
-            }
+            var purchase = await PurchaseAndVerifyAsync(membership, plan.IsAnnual, account.UserId.Value, ct);
+            if (purchase.Outcome != SubscriptionPurchaseOutcome.Completed)
+                return purchase;
 
             var activePlan = await GetCurrentPlanAsync(ct);
-            if (activePlan is null)
-                return Failed("Google Play completed checkout, but FamilyOS has not confirmed the Core entitlement yet.");
-
-            if ((plan.LocationEnabled && !activePlan.LocationEnabled)
-                || (plan.FinanceEnabled && !activePlan.FinanceEnabled))
-                return new SubscriptionPurchaseResult(
-                    SubscriptionPurchaseOutcome.PartiallyCompleted,
-                    activePlan,
-                    "Your Core subscription is active, but one or more selected modules still need to be purchased.");
+            if (activePlan is not { LocationEnabled: true, FinanceEnabled: true })
+                return Failed("Google Play completed checkout, but FamilyOS has not confirmed the full membership entitlement yet. Restore purchases or retry.");
 
             return new SubscriptionPurchaseResult(SubscriptionPurchaseOutcome.Completed, activePlan);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (InAppBillingPurchaseException exception)
         {
             return exception.PurchaseError == PurchaseError.UserCancelled
@@ -193,30 +154,17 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         }
         catch (FamilyApiException)
         {
-            var activePlan = await GetCurrentPlanAsync(ct);
-            return activePlan is null
-                ? Failed("FamilyOS could not verify the Google Play purchase. You can retry or restore purchases.")
-                : new SubscriptionPurchaseResult(
-                    SubscriptionPurchaseOutcome.PartiallyCompleted,
-                    activePlan,
-                    "Core is active, but FamilyOS could not verify one of the selected module purchases. Retry or restore purchases.");
+            return Failed("FamilyOS could not verify the Google Play purchase. You can retry or restore purchases.");
         }
         catch (Exception)
         {
-            var activePlan = await GetCurrentPlanAsync(ct);
-            return activePlan is null
-                ? Failed("Google Play is temporarily unavailable. Please try again.")
-                : new SubscriptionPurchaseResult(
-                    SubscriptionPurchaseOutcome.PartiallyCompleted,
-                    activePlan,
-                    "Core is active, but a selected module purchase could not be completed. Retry or restore purchases.");
+            return Failed("Google Play is temporarily unavailable. Please try again.");
         }
         finally
         {
             await _billing.DisconnectAsync(CancellationToken.None);
         }
     }
-
     public async Task<SubscriptionPurchaseResult> RestoreAsync(CancellationToken ct = default)
     {
         var account = await _me.GetAsync(ct);
@@ -300,38 +248,6 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
     public Task ClearTestPlanAsync(CancellationToken ct = default)
         => Task.CompletedTask;
 
-    private async Task<SubscriptionPurchaseResult> PurchaseSingleModuleAsync(
-        GooglePlayBillingCatalogDto catalog,
-        string entitlementKey,
-        bool isAnnual,
-        Guid userId,
-        CancellationToken ct)
-    {
-        var product = FindModuleProduct(catalog, entitlementKey);
-        return product is null
-            ? Failed($"The {entitlementKey} subscription is not configured in Google Play.")
-            : await PurchaseAndVerifyAsync(product, isAnnual, userId, ct);
-    }
-
-    private static GooglePlayCatalogProductDto? FindCoreProduct(GooglePlayBillingCatalogDto catalog)
-        => catalog.Products.FirstOrDefault(product =>
-            product.Entitlements.ToHashSet(StringComparer.Ordinal).SetEquals(["core"]));
-
-    private static GooglePlayCatalogProductDto? FindModuleProduct(
-        GooglePlayBillingCatalogDto catalog,
-        params string[] entitlementKeys)
-    {
-        var requested = entitlementKeys.ToHashSet(StringComparer.Ordinal);
-        return catalog.Products.FirstOrDefault(product =>
-        {
-            if (product.Entitlements.Contains("core", StringComparer.Ordinal))
-                return false;
-
-            var productEntitlements = product.Entitlements.ToHashSet(StringComparer.Ordinal);
-            return productEntitlements.SetEquals(requested);
-        });
-    }
-
     private async Task<SubscriptionPurchaseResult> PurchaseAndVerifyAsync(
         GooglePlayCatalogProductDto product,
         bool isAnnual,
@@ -410,20 +326,6 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         return new SubscriptionPurchaseResult(
             SubscriptionPurchaseOutcome.Completed,
             await GetCurrentPlanAsync(ct));
-    }
-
-    private async Task<SubscriptionPurchaseResult> ReturnPartialIfCoreActiveAsync(
-        SubscriptionPurchaseResult result,
-        CancellationToken ct)
-    {
-        var activePlan = await GetCurrentPlanAsync(ct);
-        if (activePlan is null)
-            return result;
-
-        return new SubscriptionPurchaseResult(
-            SubscriptionPurchaseOutcome.PartiallyCompleted,
-            activePlan,
-            result.Message ?? "Core is active. The selected optional module purchase was not completed.");
     }
 
     private static SubscriptionPurchaseResult Failed(string message)
