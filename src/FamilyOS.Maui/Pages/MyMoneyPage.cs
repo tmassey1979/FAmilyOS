@@ -88,6 +88,69 @@ public sealed class MyMoneyPage : ContentPage
                 }
             }));
 
+            var goals = await _financeApi.ListSavingsGoalsAsync();
+            _content.Children.Add(Heading("Savings goals"));
+            if (goals.Count == 0)
+                _content.Children.Add(Muted("Pick something you want to save for. Your progress follows the balance in your personal wallet."));
+            foreach (var goal in goals)
+            {
+                var progress = new ProgressBar
+                {
+                    Progress = Math.Clamp((double)(goal.ProgressPercent / 100m), 0d, 1d),
+                    HeightRequest = 10
+                };
+                var progressText = goal.Currency.Equals("Stars", StringComparison.OrdinalIgnoreCase)
+                    ? $"{goal.CurrentAmountMinor:N0} / {goal.TargetAmountMinor:N0} Stars"
+                    : $"{FormatBalance(goal.CurrentAmountMinor, goal.Currency)} / {FormatBalance(goal.TargetAmountMinor, goal.Currency)}";
+                _content.Children.Add(Card(new VerticalStackLayout
+                {
+                    Spacing = 8,
+                    Children =
+                    {
+                        new Label { Text = goal.Name, FontSize = 17, FontAttributes = FontAttributes.Bold },
+                        progress,
+                        Muted(goal.IsAchieved ? "Goal reached! 🎉" : $"{progressText} · {goal.ProgressPercent:N0}%")
+                    }
+                }));
+            }
+
+            var goalName = new Entry { Placeholder = "What are you saving for?" };
+            var goalTarget = new Entry
+            {
+                Placeholder = envelopes[0].Currency.Equals("Stars", StringComparison.OrdinalIgnoreCase)
+                    ? "Target in whole Stars"
+                    : "Target in cents (e.g. 2500 = $25.00)",
+                Keyboard = Keyboard.Numeric
+            };
+            var addGoal = new Button { Text = "Create savings goal" };
+            addGoal.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+            addGoal.Clicked += async (_, _) =>
+            {
+                if (string.IsNullOrWhiteSpace(goalName.Text)
+                    || !long.TryParse(goalTarget.Text, out var targetAmount)
+                    || targetAmount <= 0)
+                {
+                    await DisplayAlert("Check your goal", "Enter a name and a positive target amount.", "OK");
+                    return;
+                }
+
+                try
+                {
+                    await _financeApi.CreateSavingsGoalAsync(member.Id, envelopes[0].Id,
+                        goalName.Text.Trim(), targetAmount);
+                    await LoadAsync();
+                }
+                catch (FamilyApiException ex)
+                {
+                    await DisplayAlert("Could not create goal", ex.Message, "OK");
+                }
+            };
+            _content.Children.Add(Card(new VerticalStackLayout
+            {
+                Spacing = 8,
+                Children = { goalName, goalTarget, addGoal }
+            }));
+
             foreach (var envelope in envelopes)
             {
                 _content.Children.Add(Heading(envelope.Name));
