@@ -182,7 +182,7 @@ def patch_model_snapshot(name: str, raw: bytes) -> bytes:
         following = text[i + 1] if i + 1 < len(text) else ""
 
         if in_line_comment:
-            if current == "\\n":
+            if current == "\n":
                 in_line_comment = False
         elif in_block_comment:
             if current == "*" and following == "/":
@@ -191,7 +191,7 @@ def patch_model_snapshot(name: str, raw: bytes) -> bytes:
         elif in_string:
             if escape:
                 escape = False
-            elif current == "\\\\":
+            elif current == "\\":
                 escape = True
             elif current == '"':
                 in_string = False
@@ -224,7 +224,7 @@ def patch_model_snapshot(name: str, raw: bytes) -> bytes:
     if method_end < 0:
         raise ValueError("Could not find BuildModel closing brace.")
 
-    text = text[:method_end] + "\\n" + "\\n".join(additions) + text[method_end:]
+    text = text[:method_end] + "\n" + "\n".join(additions) + text[method_end:]
     return text.encode("utf-8")
 
 
