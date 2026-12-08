@@ -18,6 +18,18 @@ public class AgeBasedExperiencePolicyTests
             DateOnly.Parse(birthDate), DateOnly.Parse(localDate)).Should().Be(expected);
     }
 
+    [Theory]
+    [InlineData("2022-12-08", "2026-12-08", "Toddler")]
+    [InlineData("2020-12-09", "2026-12-08", "Child")]
+    [InlineData("2014-06-15", "2026-06-15", "Teen")]
+    [InlineData("2008-06-15", "2026-06-15", "Adult")]
+    public void GetExperienceBand_uses_household_local_age_without_exposing_birth_date(
+        string birthDate, string localDate, string expected)
+    {
+        AgeBasedExperiencePolicy.GetExperienceBand(
+            DateOnly.Parse(birthDate), DateOnly.Parse(localDate)).Should().Be(expected);
+    }
+
     [Fact]
     public void GetSuggestedRole_returns_null_when_birth_date_is_unknown()
     {
