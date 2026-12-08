@@ -79,6 +79,8 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
             if (monthly?.LocalizedPrice is null || annual?.LocalizedPrice is null || monthly.RecurringPriceAmount is null || annual.RecurringPriceAmount is null || !string.Equals(monthly.CurrencyCode, annual.CurrencyCode, StringComparison.Ordinal)) return null;
             var savings = monthly.RecurringPriceAmount.Value * 12m - annual.RecurringPriceAmount.Value;
             if (savings <= 0m) return null;
+            if (string.Equals(monthly.CurrencyCode, "USD", StringComparison.OrdinalIgnoreCase)
+                && Math.Abs(savings - 9.99m) > 0.01m) return null;
             var savingsText = string.Equals(monthly.CurrencyCode, "USD", StringComparison.OrdinalIgnoreCase) ? savings.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US")) : savings.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " " + monthly.CurrencyCode;
             return new SubscriptionPricingOptions(monthly.LocalizedPrice, annual.LocalizedPrice, savingsText, monthly.CurrencyCode ?? string.Empty);
         }
