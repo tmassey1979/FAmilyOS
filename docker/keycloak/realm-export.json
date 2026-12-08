@@ -157,5 +157,6 @@
         "description": "Standard Family OS user"
       }
     ]
-  }
+  },
+  "passwordPolicy": "length(12) and upperCase(1) and lowerCase(1) and digits(1)"
 }
