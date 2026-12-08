@@ -16,6 +16,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     private readonly PulseRefreshSignal _pulseRefresh;
     private readonly VerticalStackLayout _items;
     private readonly VerticalStackLayout _recurrences;
+    private readonly VerticalStackLayout _routinesSection = new() { Spacing = 8 };
+    private bool _isYouthMember;
     private readonly Label _status;
     private readonly Button _refresh;
     private readonly Button _create;
@@ -60,6 +62,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         _create.SetDynamicResource(Button.TextColorProperty, "TextOnAccent");
         _create.CornerRadius = 18;
         _create.Clicked += async (_, _) => await CreateTaskAsync();
+        _create.IsVisible = false;
+        _scope.IsVisible = false;
 
         _heading = new Label
         {
@@ -138,19 +142,17 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         };
         routinesHint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
 
+        _routinesSection.Children.Add(routinesTitle);
+        _routinesSection.Children.Add(routinesHint);
+        _routinesSection.Children.Add(CreateRecurrenceButton());
+        _routinesSection.Children.Add(_recurrences);
+        _routinesSection.IsVisible = false;
+
         var layout = new VerticalStackLayout
         {
             Padding = new Thickness(16, 12),
             Spacing = 14,
-            Children =
-            {
-                header,
-                _items,
-                routinesTitle,
-                routinesHint,
-                CreateRecurrenceButton(),
-                _recurrences
-            }
+            Children = { header, _items, _routinesSection }
         };
         Content = new RefreshView
         {
@@ -186,6 +188,14 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         _status.Text = "Loading your tasks\u2026";
         try
         {
+            var family = await _family.GetMyFamilyAsync();
+            var currentRole = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
+            _isYouthMember = string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase);
+            _scope.IsVisible = !_isYouthMember && !string.IsNullOrWhiteSpace(currentRole);
+            _create.IsVisible = !_isYouthMember && !string.IsNullOrWhiteSpace(currentRole);
+            _routinesSection.IsVisible = !_isYouthMember && !string.IsNullOrWhiteSpace(currentRole);
+
             // The core task list must not disappear just because the optional
             // recurring-routines endpoint is temporarily unavailable.
             var tasks = _showFamilyTasks
