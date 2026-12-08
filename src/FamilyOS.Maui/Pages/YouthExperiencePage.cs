@@ -99,7 +99,10 @@ public sealed class YouthExperiencePage : ContentPage
         var results = await LoadPersonalDataAsync();
         var taskCount = results.Tasks.Count(task => !IsFinished(task.Status));
         var personalEnvelopes = results.Envelopes.Where(envelope => envelope.OwnerMemberId == currentMemberId).ToList();
-        var balance = personalEnvelopes.Sum(envelope => envelope.BalanceMinor / 100m);
+        var balanceCurrencies = personalEnvelopes.Select(envelope => envelope.Currency).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var balanceSummary = personalEnvelopes.Count == 0 ? "Set up your allowance" : balanceCurrencies.Count == 1
+            ? FormatMoney(personalEnvelopes.Sum(envelope => envelope.BalanceMinor / 100m), balanceCurrencies[0]) + " saved"
+            : $"{personalEnvelopes.Count} savings envelopes";
         _content.Children.Add(ChildHeroCard("⭐", "YOUR DAY", taskCount == 0
             ? "You’re all caught up!"
             : $"You have {taskCount} chore{(taskCount == 1 ? "" : "s")} to work on.", "Let’s do one thing at a time."));
@@ -113,7 +116,7 @@ public sealed class YouthExperiencePage : ContentPage
             RowSpacing = 10
         };
         AddYouthAction(actions, "🧹", "My chores", "See what I need to do", nameof(TasksPage), 0, 0);
-        AddYouthAction(actions, "💰", "My money", $" ${balance:0.00} saved", nameof(BudgetPage), 1, 0);
+        AddYouthAction(actions, "💰", "My money", balanceSummary, nameof(BudgetPage), 1, 0);
         AddYouthAction(actions, "💡", "My requests", "Ask for something", nameof(RequestsPage), 0, 1);
         AddYouthAction(actions, "🍕", "Meals I want", "Suggest a family meal", nameof(MealsPage), 1, 1);
         AddYouthAction(actions, "🏆", "My goals", "See my progress", nameof(OutcomesPage), 0, 2);
@@ -148,14 +151,17 @@ public sealed class YouthExperiencePage : ContentPage
             || request.Status.Equals("Submitted", StringComparison.OrdinalIgnoreCase)
             || request.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase));
         var personalEnvelopes = results.Envelopes.Where(envelope => envelope.OwnerMemberId == currentMemberId).ToList();
-        var totalBalance = personalEnvelopes.Sum(envelope => envelope.BalanceMinor / 100m);
+        var balanceCurrencies = personalEnvelopes.Select(envelope => envelope.Currency).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var totalBalanceSummary = personalEnvelopes.Count == 0 ? "No personal envelopes" : balanceCurrencies.Count == 1
+            ? FormatMoney(personalEnvelopes.Sum(envelope => envelope.BalanceMinor / 100m), balanceCurrencies[0])
+            : $"{personalEnvelopes.Count} personal envelopes";
 
         var summary = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
             ColumnSpacing = 10
         };
-        summary.Add(MetricCard("AVAILABLE", FormatMoney(totalBalance, "USD"), "Across my envelopes"), 0, 0);
+        summary.Add(MetricCard("AVAILABLE", totalBalanceSummary, "Across my envelopes"), 0, 0);
         summary.Add(MetricCard("RESPONSIBILITIES", openTasks.ToString(), "Still to complete"), 1, 0);
         _content.Children.Add(summary);
         _content.Children.Add(Section("MY DASHBOARD"));
