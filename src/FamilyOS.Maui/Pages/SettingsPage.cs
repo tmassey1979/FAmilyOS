@@ -39,6 +39,7 @@ public sealed class SettingsPage : ContentPage
     private readonly TimePicker _start = new() { Time = new TimeSpan(22, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
     private readonly TimePicker _end = new() { Time = new TimeSpan(7, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
     private readonly Button _save = new() { Text = "Save quiet hours" };
+    private readonly Button _signOut = new() { Text = "Sign out", HeightRequest = 48 };
     private readonly Button _resetFamily = new() { Text = "Reset family data", TextColor = Colors.White, BackgroundColor = (Color)Application.Current!.Resources["AccentDanger"], IsVisible = false };
     private readonly Border _resetCard;
     private bool _busy;
@@ -57,6 +58,8 @@ public sealed class SettingsPage : ContentPage
         Title = "Settings";
         _save.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         _resetFamily.Clicked += async (_, _) => await ResetFamilyAsync();
+        _signOut.SetDynamicResource(VisualElement.StyleProperty, "FoDangerButtonStyle");
+        _signOut.Clicked += async (_, _) => await SignOutAsync();
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
         _account.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
         _household.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
@@ -187,7 +190,7 @@ public sealed class SettingsPage : ContentPage
                 {
                     Padding = new Thickness(18, 12),
                     Spacing = 14,
-                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, notificationCard, pendingChangesCard, resetCard }
+                    Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }
                 }
             },
             Command = new Command(async () => await LoadAsync())
@@ -198,6 +201,26 @@ public sealed class SettingsPage : ContentPage
     {
         base.OnAppearing();
         if (string.IsNullOrEmpty(_account.Text)) await LoadAsync();
+    }
+
+    private async Task SignOutAsync()
+    {
+        var confirmed = await DisplayAlert("Sign out?", "You’ll need to sign in again to use FamilyOS on this device.", "Sign out", "Cancel");
+        if (!confirmed) return;
+
+        _signOut.IsEnabled = false;
+        _status.Text = "Signing out…";
+        try
+        {
+            if (Application.Current is not App app)
+                throw new InvalidOperationException("The application session is unavailable.");
+            await app.SignOutAsync();
+        }
+        catch (Exception ex)
+        {
+            _status.Text = $"Could not sign out: {ex.Message}";
+            _signOut.IsEnabled = true;
+        }
     }
 
     private static Border Card(string title, View content)
