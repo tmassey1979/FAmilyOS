@@ -423,6 +423,18 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Calendar_hides_event_mutations_from_child_members()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/CalendarPage.cs"));
+
+        Assert.Contains("FamilyApiClient family", page, StringComparison.Ordinal);
+        Assert.Contains("_canManageEvents = !string.Equals(role, \"Child\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
+        Assert.Contains("if (_canManageEvents)", page, StringComparison.Ordinal);
+        Assert.Contains("Children cannot edit calendar events.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
+        Assert.Contains("Children cannot cancel calendar events.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Request_views_keep_terminal_items_in_history_and_separate_review_from_outgoing()
     {
         var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
