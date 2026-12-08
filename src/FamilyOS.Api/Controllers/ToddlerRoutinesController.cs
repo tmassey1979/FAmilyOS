@@ -32,7 +32,7 @@ public sealed class ToddlerRoutinesController : ControllerBase
         var (familyId, currentMemberId, currentRole) = await _current.RequireFamilyAsync(ct);
         var targetId = memberId ?? currentMemberId;
         var target = await GetToddlerMemberAsync(familyId, targetId, ct);
-        if (target is null || !CanAccessTarget(currentMemberId, currentRole, target))
+        if (target is null || !ToddlerChartAccessPolicy.CanAccess(currentRole, currentMemberId, target.Id))
             return NotFound();
 
         var timeZone = GetTimeZone(target.TimeZoneId);
@@ -115,10 +115,6 @@ public sealed class ToddlerRoutinesController : ControllerBase
             ? new ToddlerMemberContext(member.Id, member.DisplayName, timeZoneId)
             : null;
     }
-
-    private static bool CanAccessTarget(Guid currentMemberId, FamilyRole currentRole, ToddlerMemberContext target)
-        => currentRole is FamilyRole.Owner or FamilyRole.Adult
-            || currentRole == FamilyRole.Child && currentMemberId == target.Id;
 
     private static TimeZoneInfo GetTimeZone(string? timeZoneId)
     {
