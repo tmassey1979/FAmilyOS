@@ -52,6 +52,45 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
         return new SubscriptionPlan(isAnnual, account.HasLocationEntitlement, account.HasFinanceEntitlement);
     }
 
+    public async Task<SubscriptionPricingOptions?> GetPricingOptionsAsync(CancellationToken ct = default)
+    {
+        GooglePlayBillingCatalogDto catalog;
+        try
+        {
+            catalog = await _onboarding.GetGooglePlayBillingCatalogAsync(ct);
+        }
+        catch (FamilyApiException)
+        {
+            return null;
+        }
+
+        var product = FindCoreProduct(catalog);
+        if (product is null || string.IsNullOrWhiteSpace(product.MonthlyBasePlanId) || string.IsNullOrWhiteSpace(product.AnnualBasePlanId))
+            return null;
+
+        try
+        {
+            if (!await _billing.ConnectAsync(ct)) return null;
+            var products = await _billing.GetProductInfoAsync([product.ProductId], ct);
+            var storeProduct = products.FirstOrDefault(x => string.Equals(x.ProductId, product.ProductId, StringComparison.Ordinal));
+            if (storeProduct is null) return null;
+            var monthly = FindDisplayOffer(storeProduct, product.MonthlyBasePlanId, product.PublicOfferIds);
+            var annual = FindDisplayOffer(storeProduct, product.AnnualBasePlanId, product.PublicOfferIds);
+            if (monthly?.LocalizedPrice is null || annual?.LocalizedPrice is null || monthly.RecurringPriceAmount is null || annual.RecurringPriceAmount is null || !string.Equals(monthly.CurrencyCode, annual.CurrencyCode, StringComparison.Ordinal)) return null;
+            var savings = monthly.RecurringPriceAmount.Value * 12m - annual.RecurringPriceAmount.Value;
+            if (savings <= 0m) return null;
+            var savingsText = string.Equals(monthly.CurrencyCode, "USD", StringComparison.OrdinalIgnoreCase) ? savings.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US")) : savings.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " " + monthly.CurrencyCode;
+            return new SubscriptionPricingOptions(monthly.LocalizedPrice, annual.LocalizedPrice, savingsText, monthly.CurrencyCode ?? string.Empty);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception) { return null; }
+        finally { await _billing.DisconnectAsync(CancellationToken.None); }
+    }
+
+    private static GooglePlayStoreOffer? FindDisplayOffer(GooglePlayStoreProduct product, string basePlanId, IReadOnlyCollection<string> publicOfferIds)
+        => product.Offers.Where(offer => string.Equals(offer.BasePlanId, basePlanId, StringComparison.Ordinal) && (string.IsNullOrWhiteSpace(offer.OfferId) || publicOfferIds.Contains(offer.OfferId, StringComparer.Ordinal)))
+            .OrderBy(offer => string.IsNullOrWhiteSpace(offer.OfferId) ? 0 : 1)
+            .FirstOrDefault(offer => !string.IsNullOrWhiteSpace(offer.LocalizedPrice));
     public Task<SubscriptionPlan> ActivateTestPlanAsync(
         SubscriptionPlan plan,
         CancellationToken ct = default)
@@ -314,8 +353,8 @@ public sealed class GooglePlaySubscriptionPurchaseService : ISubscriptionPurchas
     }
 
     private static GooglePlayCatalogProductDto? FindCoreProduct(GooglePlayBillingCatalogDto catalog)
-        => catalog.Products.FirstOrDefault(product =>
-            product.Entitlements.ToHashSet(StringComparer.Ordinal).SetEquals(["core"]));
+        => catalog.Products.SingleOrDefault(product =>
+            product.Entitlements.ToHashSet(StringComparer.Ordinal).SetEquals(["core", "location", "finance"]));
 
     private static GooglePlayCatalogProductDto? FindModuleProduct(
         GooglePlayBillingCatalogDto catalog,
