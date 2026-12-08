@@ -246,6 +246,18 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Requests_hide_creation_until_a_known_member_role_is_loaded()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
+        Assert.Contains("_createButton.IsVisible = !_showHistory && IsKnownMemberRole;", source, StringComparison.Ordinal);
+        Assert.Contains("if (_loading || !IsKnownMemberRole) return;", source, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(_currentRole, \"Owner\", StringComparison.OrdinalIgnoreCase)", source, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(_currentRole, \"Adult\", StringComparison.OrdinalIgnoreCase)", source, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(_currentRole, \"Teen\", StringComparison.OrdinalIgnoreCase)", source, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(_currentRole, \"Child\", StringComparison.OrdinalIgnoreCase)", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Child_meal_experience_is_a_simple_read_only_plan_with_voting()
     {
         var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
