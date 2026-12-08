@@ -91,7 +91,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("RegisterAccountAsync", api_client)
         self.assertIn("Create a new account", onboarding)
         self.assertIn("RegisterAccountAsync(", onboarding)
-        self.assertIn("You must verify it before signing in", onboarding)
+        self.assertIn("verify your address before signing in", onboarding)
 
     def test_release_build_uses_server_verified_play_checkout_and_cannot_activate_demo(self):
         program = (ROOT / "src/FamilyOS.Maui/MauiProgram.cs").read_text(encoding="utf-8")
