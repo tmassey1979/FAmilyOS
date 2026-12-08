@@ -32,6 +32,8 @@ public sealed class OnboardingPage : ContentPage
     private readonly Picker _billingCadence = new() { Title = "Billing period" };
     private readonly FoButton _featuresRoadmap = new() { Title = "See everything included + roadmap", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _retryPricing = new() { Title = "Retry price lookup", Variant = FoButtonVariant.Secondary };
+    private readonly Entry _referralCode = new() { Placeholder = "Enter referral code" };
+    private readonly FoButton _redeemReferralCode = new() { Title = "Apply free access code", Variant = FoButtonVariant.Accent };
     private readonly CheckBox _legalAcceptance = new();
     private readonly FoButton _termsLink = new() { Title = "Terms of Service ↗", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _privacyLink = new() { Title = "Privacy Policy ↗", Variant = FoButtonVariant.Secondary };
@@ -107,6 +109,8 @@ public sealed class OnboardingPage : ContentPage
         _legalAcceptance.CheckedChanged += (_, _) => UpdateEnabledState();
         _featuresRoadmap.Clicked += async (_, _) => await ShowFeaturesAndRoadmapAsync();
         _retryPricing.Clicked += async (_, _) => await LoadPricingOptionsAsync();
+        _referralCode.TextChanged += (_, _) => UpdateEnabledState();
+        _redeemReferralCode.Clicked += async (_, _) => await RedeemReferralCodeAsync();
         _termsLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("TERMS_OF_SERVICE.md");
         _privacyLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("PRIVACY_POLICY.md");
         _eulaLink.Clicked += async (_, _) => await OpenLegalDocumentAsync("END_USER_LICENSE_AGREEMENT.md");
@@ -184,6 +188,8 @@ public sealed class OnboardingPage : ContentPage
             _retryPricing,
 #endif
             _featuresRoadmap,
+            new Label { Text = "Have an invitation or alpha-testing code? Apply it for promotional access without a payment.", FontSize = 13 },
+            new HorizontalStackLayout { Spacing = 8, Children = { _referralCode, _redeemReferralCode } },
             new Label { Text = "Your membership unlocks the full FamilyOS experience for your household. Google Play confirms the recurring amount and renewal details before purchase.", FontSize = 12 },
             new Label { Text = "Before you continue", FontSize = 16, FontAttributes = FontAttributes.Bold },
             legalAgreementRow,
@@ -484,6 +490,52 @@ public sealed class OnboardingPage : ContentPage
         }
     }
 
+    private async Task RedeemReferralCodeAsync()
+    {
+        if (_busy || !_signedIn || !_householdCreated) return;
+        if (!_legalAcceptance.IsChecked)
+        {
+            _status.Text = "Read and accept the listed agreements before applying a referral code.";
+            return;
+        }
+
+        var code = _referralCode.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            _status.Text = "Enter a referral code first.";
+            return;
+        }
+
+        SetBusy(true, "Applying your access code…", _redeemReferralCode);
+        try
+        {
+            await _api.RecordLegalAgreementAcceptanceAsync(AppInfo.VersionString);
+            var redemption = await _api.RedeemReferralCodeAsync(code);
+            var account = await _meApi.GetAsync();
+            if (!redemption.Redeemed || !account.HasCoreEntitlement || !account.HasLocationEntitlement || !account.HasFinanceEntitlement)
+            {
+                _status.Text = "The code was received, but FamilyOS has not confirmed full household access yet. Try again or contact support.";
+                return;
+            }
+
+            _activePlan = new SubscriptionPlan(false, true, true);
+            _status.Text = "AlphaTesting access is active. Your household has full FamilyOS access at no cost.";
+            await FinishAsync("Your free FamilyOS membership is active.");
+        }
+        catch (FamilyApiException)
+        {
+            _status.Text = "That referral code could not be applied. Check the code and try again.";
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.RecordCheckpoint($"BILLING referral redemption failed; exception={ex.GetType().Name}");
+            _status.Text = "FamilyOS could not apply the code right now. Check your connection and try again.";
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
     private async Task PurchaseSubscriptionAsync()
     {
         if (_busy || !_signedIn || !_householdCreated) return;
@@ -952,6 +1004,9 @@ public sealed class OnboardingPage : ContentPage
         _createNew.IsEnabled = !_busy && _signedIn;
         _continueToSubscription.IsEnabled = !_busy && _signedIn;
         _billingCadence.IsEnabled = !_busy && _signedIn;
+        _referralCode.IsEnabled = !_busy && _signedIn && _householdCreated;
+        _redeemReferralCode.IsEnabled = !_busy && _signedIn && _householdCreated
+            && _legalAcceptance.IsChecked && !string.IsNullOrWhiteSpace(_referralCode.Text);
         _activateTestPlan.IsEnabled = !_busy && _signedIn && _legalAcceptance.IsChecked;
         _retryPricing.IsEnabled = !_busy && _signedIn && _householdCreated;
         _retryPricing.IsVisible = _householdCreated && _activePlan is null && _pricingOptions is null;
