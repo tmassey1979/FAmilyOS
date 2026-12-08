@@ -1,5 +1,7 @@
 # FamilyOS Privacy Policy
 
+**Document version:** draft-2026-12-08.1
+
 **DRAFT — COUNSEL REVIEW AND DATA INVENTORY REQUIRED**  
 Version: 0.1-draft  
 Effective date: [EFFECTIVE DATE]
