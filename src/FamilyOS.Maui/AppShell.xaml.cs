@@ -6,10 +6,15 @@ namespace FamilyOS.Maui;
 
 public partial class AppShell : Shell
 {
+    private readonly FamilyApiClient _familyApi;
+    private readonly IAuthSessionService _authSession;
+    private readonly SemaphoreSlim _roleNavigationGate = new(1, 1);
     public AppShell(IServiceProvider services, StartupDiagnosticsService diagnostics)
     {
         diagnostics.RecordCheckpoint("AppShell constructor entered");
         InitializeComponent();
+        _familyApi = services.GetRequiredService<FamilyApiClient>();
+        _authSession = services.GetRequiredService<IAuthSessionService>();
         diagnostics.RecordCheckpoint("AppShell.InitializeComponent completed");
 
         // DI-backed pages (override XAML DataTemplate so ctor injection works).
@@ -47,6 +52,7 @@ public partial class AppShell : Shell
             try
             {
                 ApplyFamilyOsHeader();
+                _ = ApplyRoleNavigationAsync();
             }
             catch (Exception ex)
             {
@@ -58,9 +64,49 @@ public partial class AppShell : Shell
         };
         Loaded += (_, _) =>
         {
-            try { ApplyFamilyOsHeader(); }
+            try
+            {
+                ApplyFamilyOsHeader();
+                _ = ApplyRoleNavigationAsync();
+            }
             catch (Exception ex) { diagnostics.RecordException("AppShell.Loaded header failed", ex); }
         };
+    }
+
+    private async Task ApplyRoleNavigationAsync()
+    {
+        await _roleNavigationGate.WaitAsync();
+        try
+        {
+            var accessToken = await _authSession.GetAccessTokenAsync();
+            if (string.IsNullOrWhiteSpace(accessToken))
+            {
+                SetYouthNavigation(false);
+                return;
+            }
+
+            var family = await _familyApi.GetMyFamilyAsync();
+            var role = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
+            SetYouthNavigation(YouthRolePolicy.IsYouthRole(role));
+        }
+        catch
+        {
+            // Preserve the last server-confirmed navigation policy during transient
+            // API failures; never infer a new role from cached or local UI state.
+        }
+        finally
+        {
+            _roleNavigationGate.Release();
+        }
+    }
+
+    private void SetYouthNavigation(bool isYouthMember)
+    {
+        HomeTab.IsVisible = !isYouthMember;
+        FamilyTab.IsVisible = !isYouthMember;
+        FinanceTab.IsVisible = !isYouthMember;
+        MapTab.IsVisible = !isYouthMember;
+        YouthTab.IsVisible = true;
     }
 
     private void ApplyFamilyOsHeader()
