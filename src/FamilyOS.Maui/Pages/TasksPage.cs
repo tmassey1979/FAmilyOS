@@ -197,10 +197,11 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             catch { /* Task list remains useful when optional role context is unavailable. */ }
             _isYouthMember = string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase);
-            _scope.IsVisible = !_isYouthMember && !string.IsNullOrWhiteSpace(currentRole);
-            _create.IsVisible = !_isYouthMember && !string.IsNullOrWhiteSpace(currentRole);
-            _routinesSection.IsVisible = !_isYouthMember && !string.IsNullOrWhiteSpace(currentRole);
-            if (_isYouthMember) _showFamilyTasks = false;
+            var canManageHouseholdTasks = !_isYouthMember && !string.IsNullOrWhiteSpace(currentRole);
+            _scope.IsVisible = canManageHouseholdTasks;
+            _create.IsVisible = canManageHouseholdTasks;
+            _routinesSection.IsVisible = canManageHouseholdTasks;
+            if (!canManageHouseholdTasks) _showFamilyTasks = false;
 
             // The core task list must not disappear just because the optional
             // recurring-routines endpoint is temporarily unavailable.
@@ -212,7 +213,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             string? recurrenceLoadError = null;
             try
             {
-                recurrences = await _tasks.GetRecurrencesAsync();
+                if (canManageHouseholdTasks)
+                    recurrences = await _tasks.GetRecurrencesAsync();
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
