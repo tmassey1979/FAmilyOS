@@ -882,11 +882,35 @@ public sealed class OnboardingPage : ContentPage
             return;
         }
 
+        DateOnly? dateOfBirth = null;
+        if (string.Equals(_currentInvite.Role, "Child", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(_currentInvite.Role, "Teen", StringComparison.OrdinalIgnoreCase))
+        {
+            var birthDateText = await DisplayPromptAsync(
+                "Date of birth",
+                "This Child/Teen account needs a birth date. Enter it as YYYY-MM-DD.",
+                "Continue",
+                "Cancel",
+                placeholder: "YYYY-MM-DD");
+            if (birthDateText is null) return;
+            if (!DateOnly.TryParseExact(
+                    birthDateText.Trim(),
+                    "yyyy-MM-dd",
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None,
+                    out var parsedBirthDate))
+            {
+                _status.Text = "Enter the birth date as YYYY-MM-DD.";
+                return;
+            }
+            dateOfBirth = parsedBirthDate;
+        }
+
         _diagnostics.RecordCheckpoint("AUTH accept-invitation started; invite code omitted");
         SetBusy(true, "Joining household…", _join);
         try
         {
-            await _api.AcceptInviteAsync(_inviteCode.Text, _joinName.Text);
+            await _api.AcceptInviteAsync(_inviteCode.Text, _joinName.Text, dateOfBirth);
             _pendingInviteLinks.Clear();
             _diagnostics.RecordCheckpoint("AUTH accept-invitation API succeeded");
             await FinishAsync($"You've joined {_currentInvite.FamilyName}.", "//family");

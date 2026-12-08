@@ -34,7 +34,7 @@ public record CreateInviteCommand(
 public record ListInvitesQuery() : IRequest<List<InviteDto>>;
 public record RevokeInviteCommand(Guid InviteId) : IRequest;
 public record GetInvitePreviewQuery(string Code) : IRequest<InvitePreviewDto>;
-public record AcceptInviteCommand(string Code, string? DisplayName = null) : IRequest<MemberDto>;
+public record AcceptInviteCommand(string Code, string? DisplayName = null, DateOnly? DateOfBirth = null) : IRequest<MemberDto>;
 
 public class InviteCommandHandlers :
     IRequestHandler<CreateInviteCommand, InviteDto>,
@@ -224,6 +224,18 @@ public class InviteCommandHandlers :
                 "This account is already an active member of this family. Return to the family instead of accepting the invite again.");
         }
 
+        if (invite.Role is FamilyRole.Child or FamilyRole.Teen)
+        {
+            if (cmd.DateOfBirth is null)
+                throw new ValidationException("DateOfBirth", "A date of birth is required for Child and Teen accounts.");
+        }
+
+        if (cmd.DateOfBirth is DateOnly birthDate)
+        {
+            var localDate = GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow);
+            AgeBasedExperiencePolicy.CalculateAge(birthDate, localDate);
+        }
+
         if (member is null)
         {
             member = FamilyMember.Create(family.Id, user.Id, invite.Role, display);
@@ -236,11 +248,34 @@ public class InviteCommandHandlers :
             member.Reactivate(invite.Role, display);
         }
 
+        if (cmd.DateOfBirth is DateOnly dateOfBirth)
+            member.SetDateOfBirth(dateOfBirth);
+
         user.AssignToFamily(family.Id, member.Id);
         invite.Accept(member.Id);
 
         await _db.SaveChangesAsync(ct);
         return new MemberDto(member.Id, user.Id, member.DisplayName, member.Role, member.IsActive);
+    }
+
+    private static DateOnly GetFamilyLocalDate(string? timeZoneId, DateTimeOffset utcNow)
+    {
+        if (string.IsNullOrWhiteSpace(timeZoneId))
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+
+        try
+        {
+            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utcNow, timeZone).DateTime);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+        }
+        catch (InvalidTimeZoneException)
+        {
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+        }
     }
 
     private static string NormalizeCode(string code)

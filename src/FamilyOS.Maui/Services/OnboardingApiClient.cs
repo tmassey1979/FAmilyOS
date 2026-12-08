@@ -63,7 +63,8 @@ public sealed class OnboardingApiClient
         {
             email = email.Trim(),
             password,
-            displayName = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim()
+            displayName = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim(),
+            dateOfBirth
         }, JsonOptions);
         return SendAsync<RegisterAccountResponse>(HttpMethod.Post, "api/auth/register",
             new StringContent(body, Encoding.UTF8, "application/json"), authenticated: false, ct);
@@ -89,7 +90,7 @@ public sealed class OnboardingApiClient
             $"api/invites/{Uri.EscapeDataString(NormalizeCode(code))}", null, authenticated: false, ct);
 
     public async Task<FamilyMemberDto> AcceptInviteAsync(
-        string code, string? displayName, CancellationToken ct = default)
+        string code, string? displayName, DateOnly? dateOfBirth = null, CancellationToken ct = default)
     {
         var body = JsonSerializer.Serialize(new
         {

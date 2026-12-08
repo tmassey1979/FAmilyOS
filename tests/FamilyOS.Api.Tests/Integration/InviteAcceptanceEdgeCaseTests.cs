@@ -77,7 +77,7 @@ public sealed partial class TenantIsolationIntegrationTests
 
         var firstAccept = await invitee.PostAsJsonAsync(
             $"/api/invites/{Uri.EscapeDataString(firstCode)}/accept",
-            new { displayName = "Invitee" });
+            new { displayName = "Invitee", dateOfBirth = "2010-04-12" });
         Assert.Equal(HttpStatusCode.OK, firstAccept.StatusCode);
 
         var repeatedAccept = await invitee.PostAsJsonAsync(
@@ -100,6 +100,47 @@ public sealed partial class TenantIsolationIntegrationTests
         Assert.Equal(HttpStatusCode.OK, members.StatusCode);
         var membersJson = await members.Content.ReadAsStringAsync();
         Assert.Equal(1, CountOccurrences(membersJson, "Invitee"));
+    }
+
+
+    [Fact]
+    public async Task Child_invite_requires_date_of_birth_and_persists_it_without_exposing_it_in_member_response()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("child-dob-owner");
+        using var invitee = _factory.CreateAuthenticatedClient("child-dob-user");
+
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Child DOB Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        var createInvite = await owner.PostAsJsonAsync("/api/invites", new { role = "Child" });
+        Assert.Equal(HttpStatusCode.OK, createInvite.StatusCode);
+        using var inviteJson = JsonDocument.Parse(await createInvite.Content.ReadAsStringAsync());
+        var code = inviteJson.RootElement.GetProperty("code").GetString()
+            ?? throw new InvalidOperationException("Invite code was missing.");
+
+        var missingDate = await invitee.PostAsJsonAsync(
+            $"/api/invites/{Uri.EscapeDataString(code)}/accept",
+            new { displayName = "Child" });
+        Assert.Equal(HttpStatusCode.BadRequest, missingDate.StatusCode);
+
+        var accepted = await invitee.PostAsJsonAsync(
+            $"/api/invites/{Uri.EscapeDataString(code)}/accept",
+            new { displayName = "Child", dateOfBirth = "2015-05-10" });
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        var responseBody = await accepted.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("dateOfBirth", responseBody, StringComparison.OrdinalIgnoreCase);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+        var member = await db.FamilyMembers.SingleAsync(m => m.DisplayName == "Child");
+        Assert.Equal(new DateOnly(2015, 5, 10), member.DateOfBirth);
+        Assert.Equal(FamilyOS.Domain.Common.FamilyRole.Child, member.Role);
     }
 
     private static int CountOccurrences(string value, string search)
