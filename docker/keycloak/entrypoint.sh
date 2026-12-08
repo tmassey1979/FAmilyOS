@@ -142,6 +142,45 @@ apply_auth_security_defaults() {
   return 1
 }
 
+apply_registration_service_account() {
+  local registration_secret="${KEYCLOAK_REGISTRATION_CLIENT_SECRET:-}"
+  if [ -z "$registration_secret" ]; then
+    echo "entrypoint: KEYCLOAK_REGISTRATION_CLIENT_SECRET is unset; native account registration remains disabled"
+    return 0
+  fi
+
+  local attempt clients registration_client_id management_clients management_client_id
+  for attempt in $(seq 1 "$SMTP_ATTEMPTS"); do
+    if clients=$("${KC_HOME}/bin/kcadm.sh" get clients -q "clientId=familyos-registration" 2>/dev/null); then
+      registration_client_id=$(printf '%s' "$clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
+      if [ -n "$registration_client_id" ] \
+        && "${KC_HOME}/bin/kcadm.sh" update "clients/${registration_client_id}" \
+          -s "secret=$registration_secret" \
+          -s "serviceAccountsEnabled=true" \
+          -s "enabled=true" >/dev/null 2>&1 \
+        && management_clients=$("${KC_HOME}/bin/kcadm.sh" get clients -q "clientId=realm-management" 2>/dev/null); then
+        management_client_id=$(printf '%s' "$management_clients" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
+        if [ -n "$management_client_id" ] \
+          && "${KC_HOME}/bin/kcadm.sh" add-roles \
+            --uusername "service-account-familyos-registration" \
+            --cclientid "$management_client_id" \
+            --rolename "manage-users" >/dev/null 2>&1; then
+          echo "entrypoint: least-privilege manage-users role assigned to FamilyOS registration service account"
+          return 0
+        fi
+      fi
+    fi
+
+    echo "entrypoint: registration service account setup is not ready (attempt ${attempt}/${SMTP_ATTEMPTS}); will retry"
+    if [ "$attempt" -lt "$SMTP_ATTEMPTS" ]; then
+      sleep "$SMTP_RETRY_SECONDS"
+    fi
+  done
+
+  echo "entrypoint: ERROR: unable to configure FamilyOS registration service account"
+  return 1
+}
+
 if [ "$#" -eq 0 ]; then
   set -- start --import-realm --hostname-strict=false
 fi
@@ -164,6 +203,10 @@ if ! apply_auth_security_defaults; then
   kill -TERM "$KC_PID" 2>/dev/null || true
   wait "$KC_PID" || true
   exit 1
+fi
+
+if ! apply_registration_service_account; then
+  echo "entrypoint: WARNING: native account registration is unavailable until the registration service account is configured"
 fi
 
 wait "$KC_PID"
