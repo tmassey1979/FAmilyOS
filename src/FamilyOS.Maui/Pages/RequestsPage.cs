@@ -78,6 +78,7 @@ public sealed class RequestsPage : ContentPage
             _showQueue ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
         _historyButton.SetDynamicResource(VisualElement.StyleProperty,
             _showHistory ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
+        _createButton.IsVisible = !_showHistory;
     }
 
     protected override async void OnAppearing()
@@ -124,7 +125,8 @@ public sealed class RequestsPage : ContentPage
             rows = rows
                 .Where(request => _showHistory
                     ? IsHistoryStatus(request.Status)
-                    : !IsHistoryStatus(request.Status))
+                    : !IsHistoryStatus(request.Status)
+                        && (!_showQueue || request.RequesterMemberId != _currentMemberId))
                 .GroupBy(x => x.Id)
                 .Select(group => group.OrderByDescending(x => x.CreatedAtUtc).First())
                 .ToList();
