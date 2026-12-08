@@ -26,6 +26,32 @@ public sealed class LegalAgreementsController : ControllerBase
         _current = current;
     }
 
+    [HttpGet("acceptance")]
+    [Authorize]
+    public async Task<IActionResult> GetAcceptanceStatus(CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        if (!_current.IsAuthenticated || !_current.UserId.HasValue)
+            return Unauthorized();
+
+        var existing = await _db.LegalAgreementAcceptances
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x => x.UserId == _current.UserId.Value
+                && x.TermsVersion == TermsVersion
+                && x.PrivacyPolicyVersion == PrivacyPolicyVersion
+                && x.EndUserLicenseAgreementVersion == EndUserLicenseAgreementVersion
+                && x.SubscriptionBillingTermsVersion == SubscriptionBillingTermsVersion
+                && x.AcceptableUsePolicyVersion == AcceptableUsePolicyVersion, ct);
+
+        return Ok(new LegalAgreementAcceptanceStatus(
+            existing is not null,
+            existing?.AcceptedAtUtc,
+            TermsVersion,
+            PrivacyPolicyVersion,
+            EndUserLicenseAgreementVersion,
+            SubscriptionBillingTermsVersion,
+            AcceptableUsePolicyVersion));
+    }
     [HttpPost("acceptance")]
     [Authorize]
     public async Task<IActionResult> RecordAcceptance(
@@ -104,6 +130,15 @@ public sealed class LegalAgreementsController : ControllerBase
 public sealed record LegalAgreementAcceptanceRequest(bool Accepted, string? AppVersion);
 public sealed record LegalAgreementAcceptanceResponse(
     DateTime AcceptedAtUtc,
+    string TermsVersion,
+    string PrivacyPolicyVersion,
+    string EndUserLicenseAgreementVersion,
+    string SubscriptionBillingTermsVersion,
+    string AcceptableUsePolicyVersion);
+
+public sealed record LegalAgreementAcceptanceStatus(
+    bool IsAccepted,
+    DateTime? AcceptedAtUtc,
     string TermsVersion,
     string PrivacyPolicyVersion,
     string EndUserLicenseAgreementVersion,
