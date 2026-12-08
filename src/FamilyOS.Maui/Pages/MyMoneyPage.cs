@@ -173,6 +173,10 @@ public sealed class MyMoneyPage : ContentPage
     {
         if (string.Equals(currency, "Stars", StringComparison.OrdinalIgnoreCase))
             return $"⭐ {amount:N0} Stars";
+        // Currency codes such as "USD" are not .NET culture names. Use the
+        // supported USD display culture instead of falling back to "USD 12.50".
+        if (string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase))
+            return (amount / 100m).ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
         try { return (amount / 100m).ToString("C", System.Globalization.CultureInfo.GetCultureInfo(currency)); }
         catch { return $"{currency} {amount / 100m:0.00}"; }
     }
