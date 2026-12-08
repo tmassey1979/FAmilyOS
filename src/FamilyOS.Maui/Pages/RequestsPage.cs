@@ -146,6 +146,8 @@ public sealed class RequestsPage : ContentPage
                 .Select(group => group.OrderByDescending(x => x.CreatedAtUtc).First())
                 .ToList();
             _items.Children.Clear();
+            if (_isToddlerMember && !_showHistory && !_showQueue)
+                AddToddlerPresetChoices();
             if (rows.Count == 0)
             {
                 AddCard(_showHistory ? (isChildMember ? "No past asks yet" : "No request history yet")
@@ -206,6 +208,84 @@ public sealed class RequestsPage : ContentPage
             _createButton.IsEnabled = true;
             _mineButton.IsEnabled = true;
             _queueButton.IsEnabled = true;
+        }
+    }
+
+    private void AddToddlerPresetChoices()
+    {
+        var heading = new Label
+        {
+            Text = "WHAT DO YOU NEED?",
+            FontSize = 14,
+            FontAttributes = FontAttributes.Bold
+        };
+        heading.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+        _items.Children.Add(heading);
+
+        var choices = new (string Code, string Title, string Picture, string Label)[]
+        {
+            ("help", "I need help", "🙋", "Help me"),
+            ("drink", "Can I have a drink?", "🥤", "A drink"),
+            ("snack", "Can I have a snack?", "🍎", "A snack"),
+            ("comfort", "I need a cuddle", "🧸", "A cuddle"),
+            ("bathroom", "I need the potty", "🚽", "Potty")
+        };
+
+        var grid = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+            RowSpacing = 10,
+            ColumnSpacing = 10
+        };
+        for (var index = 0; index < choices.Length; index++)
+        {
+            var choice = choices[index];
+            var button = new Button
+            {
+                Text = $"{choice.Picture}\n{choice.Label}",
+                FontSize = 18,
+                FontAttributes = FontAttributes.Bold,
+                HeightRequest = 88,
+                CornerRadius = 18,
+                Padding = new Thickness(8)
+            };
+            button.SetDynamicResource(Button.BackgroundColorProperty, "BgSurface");
+            button.SetDynamicResource(Button.TextColorProperty, "TextPrimary");
+            SemanticProperties.SetDescription(button, $"Ask your grown-up: {choice.Title}");
+            button.Clicked += async (_, _) => await SubmitToddlerPresetAsync(choice.Code, choice.Title);
+            grid.Add(button, index % 2, index / 2);
+        }
+        _items.Children.Add(grid);
+    }
+
+    private async Task SubmitToddlerPresetAsync(string presetCode, string title)
+    {
+        if (_loading || !_isToddlerMember)
+            return;
+
+        _status.Text = "Sending your picture choice…";
+        _createButton.IsEnabled = false;
+        try
+        {
+            var request = await _api.CreateAsync(
+                "General",
+                title,
+                new Dictionary<string, object?> { ["presetCode"] = presetCode });
+            await _api.RunActionAsync(request.Id, "submit");
+            _status.Text = "Your grown-up has been asked!";
+            await LoadAsync();
+        }
+        catch (FamilyApiException ex)
+        {
+            _status.Text = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _status.Text = $"Could not send that yet: {ex.Message}";
+        }
+        finally
+        {
+            _createButton.IsEnabled = true;
         }
     }
 
