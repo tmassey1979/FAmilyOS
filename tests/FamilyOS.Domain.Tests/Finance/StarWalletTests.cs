@@ -1,4 +1,4 @@
-using FamilyOS.Domain.Family;
+using FamilyEntity = FamilyOS.Domain.Family.Family;
 using FamilyOS.Domain.Finance;
 
 namespace FamilyOS.Domain.Tests.Finance;
@@ -8,14 +8,14 @@ public sealed class StarWalletTests
     [Fact]
     public void Family_defaults_to_one_cent_per_star_and_validates_rate()
     {
-        var family = Family.Create("Massey");
+        var family = FamilyEntity.Create("Massey");
         Assert.Equal(0.01m, family.StarValueInUsd);
 
         family.SetStarValueInUsd(0.025m);
         Assert.Equal(0.025m, family.StarValueInUsd);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => family.SetStarValueInUsd(0m));
-        Assert.Throws<ArgumentOutOfRangeException>(() => family.SetStarValueInUsd(1.01m));
+        Assert.Throws<ArgumentOutOfRangeException>((Action)(() => family.SetStarValueInUsd(0m)));
+        Assert.Throws<ArgumentOutOfRangeException>((Action)(() => family.SetStarValueInUsd(1.01m)));
     }
 
     [Fact]
