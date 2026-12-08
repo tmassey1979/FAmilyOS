@@ -369,8 +369,7 @@ public sealed class HomePage : ContentPage
             if (!_hasRoutedYouthMember && _family is not null)
             {
                 var currentMember = _family.Members.FirstOrDefault(member => member.Id == _family.CurrentMemberId);
-                var isYouthMember = currentMember?.Role.Equals("Child", StringComparison.OrdinalIgnoreCase) == true
-                    || currentMember?.Role.Equals("Teen", StringComparison.OrdinalIgnoreCase) == true;
+                var isYouthMember = YouthRolePolicy.IsYouthRole(currentMember?.Role);
                 if (isYouthMember)
                 {
                     _hasRoutedYouthMember = true;
