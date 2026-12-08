@@ -243,6 +243,17 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Child_meal_experience_is_a_simple_read_only_plan_with_voting()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
+        Assert.Contains("_recipeMarketSection.IsVisible = !_isChildMember;", source, StringComparison.Ordinal);
+        Assert.Contains("_shopping.IsVisible = _canReviewMeals;", source, StringComparison.Ordinal);
+        Assert.Contains("if (_canReviewMeals)", source, StringComparison.Ordinal);
+        Assert.Contains("Suggest a meal", source, StringComparison.Ordinal);
+        Assert.Contains("Everyone can suggest and vote. Adults make the final plan.", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Button_styles_are_declared()
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Styles.xaml");
