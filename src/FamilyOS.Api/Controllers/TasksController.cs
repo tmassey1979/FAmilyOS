@@ -117,6 +117,10 @@ public class TasksController : ControllerBase
     public async Task<ActionResult<TaskDto>> Complete(Guid id, CancellationToken ct)
         => Ok(await _mediator.Send(new CompleteTaskCommand(id), ct));
 
+    [HttpPut("{id:guid}/reward")]
+    public async Task<ActionResult<TaskDto>> SetReward(Guid id, [FromBody] RewardBody body, CancellationToken ct)
+        => Ok(await _mediator.Send(new SetTaskRewardCommand(id, body.RewardStars), ct));
+
     [HttpPost("{id:guid}/submit-for-approval")]
     public async Task<ActionResult<TaskDto>> SubmitForApproval(Guid id, CancellationToken ct)
         => Ok(await _mediator.Send(new SubmitTaskForApprovalCommand(id), ct));
@@ -166,6 +170,7 @@ public class TasksController : ControllerBase
             id, body.PlannedStartTime, body.PlannedEndTime, body.EstimatedDurationMinutes), ct));
 
     public record AssignBody(Guid AssignToMemberId);
+    public record RewardBody(long RewardStars);
     public record UpdateTaskDetailsBody(
         string? Title,
         string? Description,
