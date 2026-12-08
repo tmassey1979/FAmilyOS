@@ -270,11 +270,11 @@ public sealed class YouthExperiencePage : ContentPage
                     }
                     catch (FamilyApiException ex)
                     {
-                        await DisplayAlert("Could not update chore", ex.Message, "OK");
+                        await DisplayAlertAsync("Could not update chore", ex.Message, "OK");
                     }
                     catch
                     {
-                        await DisplayAlert("Could not update chore", "Try again in a moment.", "OK");
+                        await DisplayAlertAsync("Could not update chore", "Try again in a moment.", "OK");
                     }
                     finally
                     {
@@ -344,7 +344,7 @@ public sealed class YouthExperiencePage : ContentPage
         name.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         var note = new Label { Text = subtitle, FontSize = 11, LineBreakMode = LineBreakMode.WordWrap };
         note.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        var layout = vertical
+        View layout = vertical
             ? new VerticalStackLayout { Spacing = 5, Children = { icon, name, note } }
             : new HorizontalStackLayout { Spacing = 12, Children = { icon, new VerticalStackLayout { Spacing = 2, Children = { name, note } } } };
         var card = new Border
@@ -511,8 +511,7 @@ public sealed class YouthExperiencePage : ContentPage
 
     private static string FormatMoney(decimal amount, string currency)
     {
-        try { return amount.ToString("C", System.Globalization.CultureInfo.GetCultureInfo(currency == "USD" ? "en-US" : "en-US")); }
-        catch { return $" {amount:0.00} {currency}"; }
+        return $"{amount:N2} {currency}";
     }
 
     private static DateTime CurrentWeekStartUtc()
