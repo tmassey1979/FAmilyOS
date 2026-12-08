@@ -22,6 +22,8 @@ Do not ship or collect legal acceptance while placeholders remain.
 
 ## Document set
 
+The five required onboarding agreements are versioned as `draft-2026-12-08.1` in the current implementation. The version identifiers are deliberately marked draft and must be replaced when counsel-approved documents are published. The onboarding checkbox covers documents 1–5; document 6 is never included in that checkbox.
+
 1. [Terms of Service](TERMS_OF_SERVICE.md) — account, household, user responsibilities, service limitations, dispute terms.
 2. [Privacy Policy](PRIVACY_POLICY.md) — data collected, purposes, sharing, security, retention, rights and contact.
 3. [End User License Agreement](END_USER_LICENSE_AGREEMENT.md) — app license, restrictions, ownership and third-party components.
@@ -31,8 +33,8 @@ Do not ship or collect legal acceptance while placeholders remain.
 
 ## Acceptance design requirements
 
-- Present the Terms of Service, Privacy Policy, EULA, and Acceptable Use Policy with direct readable links and version numbers.
-- Require an affirmative, unchecked-by-default acceptance before account creation or first use, and record the exact document versions, UTC timestamp, authenticated user/account identifier, and acceptance method on the server.
+- Present the Terms of Service, Privacy Policy, EULA, Subscription and Billing Terms, and Acceptable Use Policy with direct readable links and version numbers.
+- Require one affirmative, unchecked-by-default checkbox before subscription checkout/first paid access. The checkbox covers the five required agreements (documents 1–5), with an individual readable link beside each. Record the exact server-owned document versions, UTC timestamp, authenticated user/account identifier, household when present, app version, and acceptance method in an append-only server record. Repeated submissions for the same user/version set must be idempotent.
 - Do not infer agreement from continued use, pre-check boxes, or treat opening a document as acceptance.
 - Subscription disclosures must be shown before purchase; use the exact localized Google Play price and cadence. The Play purchase confirmation is not a substitute for clear in-app disclosure.
 - Location sharing, notifications, contacts, camera, microphone, and other sensitive permissions must be separately explained and requested only when the feature is enabled. Location sharing must remain independently revocable by each member.
@@ -44,4 +46,4 @@ Do not ship or collect legal acceptance while placeholders remain.
 
 Confirm governing law, venue/arbitration strategy, consumer cancellation rules, automatic-renewal disclosures, tax handling, refund process, child/family account model, age requirements, data controller/processor roles, international transfers, analytics/telemetry, precise location retention, emergency-feature disclaimers, and how legal requests are handled.
 
-This repository draft set is not a substitute for an attorney-approved policy or a complete privacy compliance assessment.
+The current onboarding implementation records the five `draft-2026-12-08.1` versions for internal integration testing only. This repository draft set is not a substitute for an attorney-approved policy or a complete privacy compliance assessment. Do not ship or collect binding user acceptance while any placeholder remains.
