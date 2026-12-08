@@ -364,15 +364,19 @@ public partial class TaskCommandHandlers :
 
     private async Task<TaskDto> ToDto(TaskItem t, CancellationToken ct)
     {
-        var memberIds = new[] { t.AssigneeMemberId, (Guid?)t.CreatedByMemberId }
-            .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
-        var memberNames = await _db.FamilyMembers.AsNoTracking()
-            .Where(m => m.FamilyId == t.FamilyId && memberIds.Contains(m.Id))
-            .ToDictionaryAsync(m => m.Id, m => m.DisplayName, ct);
-        var assigneeName = t.AssigneeMemberId is Guid assigneeId
-            ? memberNames.GetValueOrDefault(assigneeId)
-            : null;
-        var creatorName = memberNames.GetValueOrDefault(t.CreatedByMemberId);
+        string? assigneeName = null;
+        if (t.AssigneeMemberId is Guid assigneeId)
+        {
+            assigneeName = await _db.FamilyMembers.AsNoTracking()
+                .Where(member => member.FamilyId == t.FamilyId && member.Id == assigneeId)
+                .Select(member => member.DisplayName)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        var creatorName = await _db.FamilyMembers.AsNoTracking()
+            .Where(member => member.FamilyId == t.FamilyId && member.Id == t.CreatedByMemberId)
+            .Select(member => member.DisplayName)
+            .FirstOrDefaultAsync(ct);
 
         string? freq = null;
         bool isRecurring = t.RecurrenceDefinitionId.HasValue;
