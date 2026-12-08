@@ -119,7 +119,9 @@ public sealed class RequestsPage : ContentPage
 
             var rows = _showQueue
                 ? await _api.GetApprovalQueueAsync()
-                : await _api.GetMineAsync();
+                : _showHistory
+                    ? await _api.GetHistoryListAsync()
+                    : await _api.GetMineAsync();
             // Protect the list from repeated API rows (including duplicate IDs
             // returned across joined workflow records) without hiding distinct requests.
             rows = rows
