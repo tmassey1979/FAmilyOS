@@ -76,6 +76,17 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("KEYCLOAK_REGISTRATION_CLIENT_SECRET", entrypoint)
         self.assertIn("Keycloak__RegistrationClientSecret", compose)
         self.assertIn("familyos-registration", compose)
+        for realm_path in (
+            ROOT / "docker/keycloak/realm-export.json",
+            ROOT / "deploy/familyos/keycloak/realm-export.json",
+        ):
+            realm = json.loads(realm_path.read_text(encoding="utf-8"))
+            registration_client = next(client for client in realm["clients"] if client["clientId"] == "familyos-registration")
+            self.assertTrue(registration_client["serviceAccountsEnabled"])
+            self.assertFalse(registration_client["publicClient"])
+            self.assertNotIn("secret", registration_client)
+            self.assertIn("upperCase(1)", realm["passwordPolicy"])
+            self.assertTrue(realm["bruteForceProtected"])
         self.assertIn("RegisterAccountAsync", api_client)
         self.assertIn("Create a new account", onboarding)
         self.assertIn("RegisterAccountAsync(", onboarding)
