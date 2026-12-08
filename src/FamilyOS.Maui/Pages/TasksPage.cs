@@ -19,6 +19,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     private readonly VerticalStackLayout _routinesSection = new() { Spacing = 8 };
     private bool _canManageHouseholdTasks;
     private string? _currentRole;
+    private bool _isToddlerMember;
     private Guid? _currentMemberId;
     private readonly Label _status;
     private readonly Button _refresh;
@@ -235,7 +236,9 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             {
                 var family = await _family.GetMyFamilyAsync();
                 _currentMemberId = family.CurrentMemberId;
-                currentRole = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
+                var currentMember = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId);
+                currentRole = currentMember?.Role;
+                _isToddlerMember = string.Equals(currentMember?.ExperienceBand, "Toddler", StringComparison.OrdinalIgnoreCase);
             }
             catch
             {
@@ -249,7 +252,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             _scope.IsVisible = canManageHouseholdTasks;
             _createdByMe.IsVisible = canManageHouseholdTasks;
             _history.IsVisible = true;
-            _create.IsVisible = canManageHouseholdTasks;
+            _create.IsVisible = canManageHouseholdTasks && !_isToddlerMember;
             _routinesSection.IsVisible = canManageHouseholdTasks;
             if (!canManageHouseholdTasks)
             {
@@ -279,6 +282,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
                 : _showHistory && string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "Past chores"
                 : _showHistory && string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "Past responsibilities"
                 : _showHistory ? "Task history"
+                : _isToddlerMember ? "My picture chores"
                 : string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "My chores"
                 : string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "My responsibilities"
                 : "Assigned to me";
