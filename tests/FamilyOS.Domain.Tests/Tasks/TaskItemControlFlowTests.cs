@@ -29,8 +29,9 @@ public class TaskItemControlFlowTests
     [Fact]
     public void Rewarded_chore_requires_submission_and_adult_approval()
     {
-        var task = AcceptedTask();
+        var task = AssignedTask();
         task.SetRewardStars(25);
+        task.Accept(Assignee);
         task.Start(Assignee);
 
         var directComplete = () => task.Complete(Assignee);
@@ -50,8 +51,9 @@ public class TaskItemControlFlowTests
     [Fact]
     public void Only_assignee_can_submit_rewarded_chore()
     {
-        var task = AcceptedTask();
+        var task = AssignedTask();
         task.SetRewardStars(10);
+        task.Accept(Assignee);
 
         var act = () => task.SubmitForApproval(Creator);
 
@@ -62,8 +64,9 @@ public class TaskItemControlFlowTests
     [Fact]
     public void Rewarded_chore_cannot_be_approved_before_submission_or_twice()
     {
-        var task = AcceptedTask();
+        var task = AssignedTask();
         task.SetRewardStars(10);
+        task.Accept(Assignee);
 
         var beforeSubmission = () => task.ApproveReward(Creator);
         beforeSubmission.Should().Throw<InvalidOperationException>();
