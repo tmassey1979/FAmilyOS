@@ -11,6 +11,20 @@ namespace FamilyOS.Api.Tests.Security;
 public sealed class AuthControllerTests
 {
     [Fact]
+    public async Task Register_RejectsInvalidEmailBeforeCallingKeycloak()
+    {
+        var handler = new RecordingHandler((_, _) => throw new InvalidOperationException("Keycloak must not be called."));
+        var controller = CreateController(handler, "registration-secret");
+
+        var result = await controller.Register(
+            new RegisterAccountRequest("not-an-email", "SecurePassword123"),
+            CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
     public async Task Register_RejectsWeakPasswordBeforeCallingKeycloak()
     {
         var handler = new RecordingHandler((_, _) => throw new InvalidOperationException("Keycloak must not be called."));
