@@ -11,7 +11,7 @@ FamilyOS is one coherent product with three intentionally different experiences.
 - Prefer large, visual, recognizable cues and vertically stacked action cards over dense dashboards.
 - Keep primary choices focused on chores and requests; show personal money as a read-only summary until a member-scoped money detail screen exists. Place secondary destinations such as meals, goals and calendar lower in the hierarchy.
 - Never style a read-only summary as an action or render a card that appears tappable without a working destination.
-- Use a consistent friendly mascot and simple vector illustrations for the main child actions; illustrations reinforce clear text labels and never replace them.
+- Use the friendly FamilyOS dragon as the consistent Child-space mascot and simple vector illustrations for the main child actions; the dragon reinforces clear text labels and never replaces them. Keep all mascot artwork out of Teen and Adult dashboards.
 - Keep decorative artwork out of teen and adult dashboards so each age experience has its own visual maturity.
 - Use readable body text (14sp minimum for normal supporting copy) and touch targets at least 52dp high.
 - Explain money in simple terms. Show only data the signed-in child is allowed to see; money views remain read-only unless a separately authorized workflow exists.
