@@ -31,6 +31,12 @@ public class AgeBasedExperiencePolicyTests
     }
 
     [Fact]
+    public void GetExperienceBand_returns_null_when_birth_date_is_unknown()
+    {
+        AgeBasedExperiencePolicy.GetExperienceBand(null, new DateOnly(2026, 12, 8)).Should().BeNull();
+    }
+
+    [Fact]
     public void GetSuggestedRole_returns_null_when_birth_date_is_unknown()
     {
         AgeBasedExperiencePolicy.GetSuggestedRole(null, new DateOnly(2026, 12, 8))
