@@ -309,8 +309,11 @@ public class FinanceCommandHandlers :
     public async Task<BudgetEnvelopeDto> Handle(RecordExpenseCommand cmd, CancellationToken ct)
     {
         var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
+        if (role == FamilyRole.Child)
+            throw new ForbiddenException("Child members cannot record spending. Ask a parent or guardian for help.");
+
         var env = await LoadEnvelopeAsync(cmd.EnvelopeId, familyId, ct);
-        if (role is FamilyRole.Child or FamilyRole.Teen)
+        if (role == FamilyRole.Teen)
         {
             if (env.OwnerMemberId != memberId)
                 throw new ForbiddenException("You can only spend from your own envelope.");
