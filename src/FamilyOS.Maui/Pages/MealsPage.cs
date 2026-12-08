@@ -324,10 +324,10 @@ public sealed class MealsPage : ContentPage
                 stack.Children.Add(note);
             }
             var status = nomination.Status == "Open"
-                ? $"{nomination.VoteCount} vote{(nomination.VoteCount == 1 ? "" : "s")} · voting open"
+                ? _isChildMember ? "You can vote for this meal" : $"{nomination.VoteCount} vote{(nomination.VoteCount == 1 ? "" : "s")} · voting open"
                 : nomination.Status == "Selected"
-                    ? $"✓ Added to plan{(nomination.PlannedDayUtc is DateTime day ? $" · {day:ddd}" : "")}"
-                    : "Not selected this week";
+                    ? _isChildMember ? "This meal is on the plan" : $"✓ Added to plan{(nomination.PlannedDayUtc is DateTime day ? $" · {day:ddd}" : "")}"
+                    : _isChildMember ? "Maybe another week" : "Not selected this week";
             var meta = new Label { Text = status, FontSize = 11 };
             meta.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
             stack.Children.Add(meta);
@@ -335,7 +335,13 @@ public sealed class MealsPage : ContentPage
             if (nomination.Status == "Open")
             {
                 var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
-                var vote = new Button { Text = nomination.HasVoted ? "♥ Voted" : "♡ Vote", FontSize = 12 };
+                var vote = new Button
+                {
+                    Text = _isChildMember
+                        ? nomination.HasVoted ? "♥ I like this" : "♡ I like this!"
+                        : nomination.HasVoted ? "♥ Voted" : "♡ Vote",
+                    FontSize = 12
+                };
                 vote.SetDynamicResource(VisualElement.StyleProperty, nomination.HasVoted ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
                 vote.Clicked += async (_, _) =>
                 {
