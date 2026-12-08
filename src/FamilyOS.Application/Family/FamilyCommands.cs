@@ -156,8 +156,10 @@ public class FamilyCommandHandlers :
 
         if (cmd.DateOfBirth is DateOnly birthDate)
         {
-            var suggestedRole = AgeBasedExperiencePolicy.GetSuggestedRole(
-                birthDate, GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow));
+            var localDate = GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow);
+            if (birthDate > localDate)
+                throw new ValidationException("DateOfBirth", "Birth date cannot be in the future.");
+            var suggestedRole = AgeBasedExperiencePolicy.GetSuggestedRole(birthDate, localDate);
             if (cmd.Role != FamilyRole.Owner && suggestedRole != cmd.Role)
                 throw new ValidationException("DateOfBirth", $"This birth date suggests the {suggestedRole} experience. Select the matching member role.");
         }

@@ -111,8 +111,9 @@ public class ProfileCommandHandlers :
         var family = await _db.Families.AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == familyId, ct)
             ?? throw new NotFoundException("Family", familyId);
-        var suggestedRole = member.DateOfBirth is DateOnly birthDate
-            ? AgeBasedExperiencePolicy.GetSuggestedRole(birthDate, GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow))
+        var localDate = GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow);
+        var suggestedRole = member.DateOfBirth is DateOnly birthDate && birthDate <= localDate
+            ? AgeBasedExperiencePolicy.GetSuggestedRole(birthDate, localDate)
             : null;
         return new MemberDateOfBirthDto(member.DateOfBirth, member.ShareBirthday, suggestedRole);
     }
@@ -154,6 +155,8 @@ public class ProfileCommandHandlers :
                 .FirstOrDefaultAsync(f => f.Id == familyId, ct)
                 ?? throw new NotFoundException("Family", familyId);
             var localDate = GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow);
+            if (dateOfBirth > localDate)
+                throw new ValidationException("DateOfBirth", "Birth date cannot be in the future.");
             _ = AgeBasedExperiencePolicy.GetSuggestedRole(dateOfBirth, localDate);
         }
 

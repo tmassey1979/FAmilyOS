@@ -61,11 +61,11 @@ public class PulseQueryHandler : IRequestHandler<GetPulseQuery, PulseDto>
         var family = await _db.Families.AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == familyId, ct);
         var localDate = GetFamilyLocalDate(family?.TimeZone, DateTimeOffset.UtcNow);
-        var suggestedRole = member?.DateOfBirth is DateOnly memberDateOfBirth
+        var suggestedRole = member?.DateOfBirth is DateOnly memberDateOfBirth && memberDateOfBirth <= localDate
             ? AgeBasedExperiencePolicy.GetSuggestedRole(memberDateOfBirth, localDate)
             : null;
         string? birthdayGreeting = null;
-        if (member?.DateOfBirth is DateOnly dateOfBirth
+        if (member?.DateOfBirth is DateOnly dateOfBirth && dateOfBirth <= localDate
             && BirthdayDatePolicy.IsBirthday(dateOfBirth, localDate))
         {
             birthdayGreeting = role switch

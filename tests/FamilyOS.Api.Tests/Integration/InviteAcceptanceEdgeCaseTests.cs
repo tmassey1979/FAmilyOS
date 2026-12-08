@@ -135,6 +135,11 @@ public sealed partial class TenantIsolationIntegrationTests
             new { displayName = "Child", dateOfBirth = "2010-04-12" });
         Assert.Equal(HttpStatusCode.BadRequest, mismatchedDate.StatusCode);
 
+        var futureDate = await invitee.PostAsJsonAsync(
+            $"/api/invites/{Uri.EscapeDataString(code)}/accept",
+            new { displayName = "Child", dateOfBirth = "2027-01-01" });
+        Assert.Equal(HttpStatusCode.BadRequest, futureDate.StatusCode);
+
         var accepted = await invitee.PostAsJsonAsync(
             $"/api/invites/{Uri.EscapeDataString(code)}/accept",
             new { displayName = "Child", dateOfBirth = "2015-05-10" });
@@ -155,6 +160,11 @@ public sealed partial class TenantIsolationIntegrationTests
 
         var childBirthDate = await invitee.GetAsync($"/api/family/members/{member.Id:D}/date-of-birth");
         Assert.Equal(HttpStatusCode.Forbidden, childBirthDate.StatusCode);
+
+        var futureCorrection = await owner.PutAsJsonAsync(
+            $"/api/family/members/{member.Id:D}/date-of-birth",
+            new { dateOfBirth = "2027-01-01" });
+        Assert.Equal(HttpStatusCode.BadRequest, futureCorrection.StatusCode);
 
         var corrected = await owner.PutAsJsonAsync(
             $"/api/family/members/{member.Id:D}/date-of-birth",
@@ -206,6 +216,20 @@ public sealed partial class TenantIsolationIntegrationTests
                 dateOfBirth = "2010-04-12"
             });
         Assert.Equal(HttpStatusCode.BadRequest, mismatchedDate.StatusCode);
+
+        var futureDate = await owner.PostAsJsonAsync(
+            "/api/family/members",
+            new
+            {
+                memberBody.email,
+                memberBody.displayName,
+                memberBody.role,
+                memberBody.externalIdentityId,
+                memberBody.firstName,
+                memberBody.lastName,
+                dateOfBirth = "2027-01-01"
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, futureDate.StatusCode);
 
         var withDate = await owner.PostAsJsonAsync("/api/family/members",
             new
