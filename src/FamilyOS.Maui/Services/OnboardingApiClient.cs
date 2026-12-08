@@ -123,6 +123,12 @@ public sealed class OnboardingApiClient
             ct);
     }
 
+    public Task<ReferralRedemptionDto> RedeemReferralCodeAsync(string code, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(new { code }, JsonOptions);
+        return SendAsync<ReferralRedemptionDto>(HttpMethod.Post, "api/billing/referrals/redeem",
+            new StringContent(body, Encoding.UTF8, "application/json"), authenticated: true, ct);
+    }
     public Task<LegalAgreementAcceptanceStatusDto> GetLegalAgreementAcceptanceStatusAsync(CancellationToken ct = default)
         => SendAsync<LegalAgreementAcceptanceStatusDto>(HttpMethod.Get, "api/legal/acceptance",
             null, authenticated: true, ct);
@@ -265,3 +271,5 @@ public sealed record LegalAgreementAcceptanceStatusDto(
     string EndUserLicenseAgreementVersion,
     string SubscriptionBillingTermsVersion,
     string AcceptableUsePolicyVersion);
+
+public sealed record ReferralRedemptionDto(bool Redeemed, string CodeName, bool LifetimeFullAccess, DateTime RedeemedAtUtc);
