@@ -147,10 +147,7 @@ public sealed class YouthExperiencePage : ContentPage
         var choresUnavailable = IsSectionUnavailable(results, "Chores");
         var allowanceUnavailable = IsSectionUnavailable(results, "Allowance");
         var openTasks = results.Tasks.Count(task => !IsFinished(task.Status));
-        var pendingRequests = results.Requests.Count(request =>
-            request.Status.Equals("Draft", StringComparison.OrdinalIgnoreCase)
-            || request.Status.Equals("Submitted", StringComparison.OrdinalIgnoreCase)
-            || request.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase));
+        var pendingRequests = results.Requests.Count(request => !IsFinishedRequest(request.Status));
         var personalEnvelopes = results.Envelopes.Where(envelope => envelope.OwnerMemberId == currentMemberId).ToList();
         var balanceCurrencies = personalEnvelopes.Select(envelope => envelope.Currency).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var totalBalanceSummary = personalEnvelopes.Count == 0 ? "No personal envelopes" : balanceCurrencies.Count == 1
@@ -427,10 +424,14 @@ public sealed class YouthExperiencePage : ContentPage
             return;
         }
 
-        var latest = requests.OrderByDescending(request => request.CreatedAtUtc).Take(3).ToList();
+        var latest = requests
+            .Where(request => !IsFinishedRequest(request.Status))
+            .OrderByDescending(request => request.CreatedAtUtc)
+            .Take(3)
+            .ToList();
         if (latest.Count == 0)
         {
-            _content.Children.Add(EmptyCard("When you ask your family for something, you’ll be able to follow it here."));
+            _content.Children.Add(EmptyCard("No active requests. When you ask your family for something, you can follow it here."));
             return;
         }
 
@@ -772,7 +773,13 @@ public sealed class YouthExperiencePage : ContentPage
     private static bool IsFinished(string status) =>
         status.Equals("Completed", StringComparison.OrdinalIgnoreCase)
         || status.Equals("Cancelled", StringComparison.OrdinalIgnoreCase)
-        || status.Equals("Skipped", StringComparison.OrdinalIgnoreCase);
+        || status.Equals("Skipped", StringComparison.OrdinalIgnoreCase)
+        || status.Equals("Declined", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsFinishedRequest(string status) =>
+        status.Equals("Completed", StringComparison.OrdinalIgnoreCase)
+        || status.Equals("Cancelled", StringComparison.OrdinalIgnoreCase)
+        || status.Equals("Denied", StringComparison.OrdinalIgnoreCase);
 
     private static string FirstName(string name) => name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? name;
 
