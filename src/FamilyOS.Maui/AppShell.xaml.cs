@@ -16,6 +16,7 @@ public partial class AppShell : Shell
         HomeShellContent.ContentTemplate = new DataTemplate(() => services.GetRequiredService<HomePage>());
         FamilyShellContent.ContentTemplate = new DataTemplate(() => services.GetRequiredService<FamilyPage>());
         FinanceShellContent.ContentTemplate = new DataTemplate(() => services.GetRequiredService<BudgetPage>());
+        YouthShellContent.ContentTemplate = new DataTemplate(() => services.GetRequiredService<YouthExperiencePage>());
         MapShellContent.ContentTemplate = new DataTemplate(() => services.GetRequiredService<FamilyMapPage>());
 
         // Modules opened from the Home grid (not bottom tabs).
