@@ -57,11 +57,10 @@ public sealed class OnboardingApiClient
     }
 
     public Task<RegisterAccountResponse> RegisterAccountAsync(
-        string username, string email, string password, string? displayName, CancellationToken ct = default)
+        string email, string password, string? displayName, CancellationToken ct = default)
     {
         var body = JsonSerializer.Serialize(new
         {
-            username = username.Trim(),
             email = email.Trim(),
             password,
             displayName = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim()

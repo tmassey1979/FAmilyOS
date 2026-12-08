@@ -23,6 +23,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
                 )
 
                 self.assertTrue(realm["verifyEmail"])
+                self.assertTrue(realm["loginWithEmailAllowed"])
                 self.assertTrue(mobile["publicClient"])
                 self.assertTrue(mobile["standardFlowEnabled"])
                 self.assertTrue(mobile["directAccessGrantsEnabled"])
@@ -52,7 +53,10 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("SignInWithPasswordAsync", interface)
         self.assertIn('directAccessGrantsEnabled=true', entrypoint)
         self.assertNotIn('directAccessGrantsEnabled=false', entrypoint)
-        self.assertIn('Placeholder = "Username or email"', onboarding)
+        self.assertIn('Placeholder = "Email address"', onboarding)
+        self.assertNotIn('Placeholder = "Username or email"', onboarding)
+        self.assertIn('_auth.SignInWithPasswordAsync(_loginEmail.Text', onboarding)
+        self.assertIn('InputField(_loginEmail)', onboarding)
         self.assertIn('Placeholder = "Password", IsPassword = true', onboarding)
         self.assertIn('Placeholder = "Authenticator code (if enabled)"', onboarding)
         self.assertIn("await _auth.SignInWithPasswordAsync", onboarding)
@@ -91,6 +95,10 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("RegisterAccountAsync", api_client)
         self.assertIn("Create a new account", onboarding)
         self.assertIn("RegisterAccountAsync(", onboarding)
+        self.assertNotIn("_registerUsername", onboarding)
+        self.assertIn("InputField(_registerEmail)", onboarding)
+        self.assertIn("public sealed record RegisterAccountRequest(string Email, string Password", controller)
+        self.assertIn("username = email;", controller)
         self.assertIn("verify your address before signing in", onboarding)
 
     def test_release_build_uses_server_verified_play_checkout_and_cannot_activate_demo(self):

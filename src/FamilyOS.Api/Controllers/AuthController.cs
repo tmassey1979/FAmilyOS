@@ -14,7 +14,6 @@ namespace FamilyOS.Api.Controllers;
 [Route("api/auth")]
 public sealed class AuthController : ControllerBase
 {
-    private static readonly Regex UsernamePattern = new("^[a-zA-Z0-9._-]{3,32}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthController> _logger;
@@ -32,11 +31,9 @@ public sealed class AuthController : ControllerBase
     [RequestSizeLimit(16_384)]
     public async Task<IActionResult> Register([FromBody] RegisterAccountRequest request, CancellationToken ct)
     {
-        var username = request.Username?.Trim();
         var email = request.Email?.Trim();
+        var username = email;
 
-        if (string.IsNullOrWhiteSpace(username) || !UsernamePattern.IsMatch(username))
-            return BadRequest(new { error = "Username must be 3–32 characters and contain only letters, numbers, periods, underscores, or hyphens." });
         if (string.IsNullOrWhiteSpace(email) || email.Length > 254
             || !MailAddress.TryCreate(email, out var parsedEmail)
             || !string.Equals(parsedEmail.Address, email, StringComparison.OrdinalIgnoreCase))
@@ -154,4 +151,4 @@ public sealed class AuthController : ControllerBase
     }
 }
 
-public sealed record RegisterAccountRequest(string Username, string Email, string Password, string? DisplayName = null);
+public sealed record RegisterAccountRequest(string Email, string Password, string? DisplayName = null);

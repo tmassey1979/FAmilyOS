@@ -11,13 +11,27 @@ namespace FamilyOS.Api.Tests.Security;
 public sealed class AuthControllerTests
 {
     [Fact]
+    public async Task Register_RejectsInvalidEmailBeforeCallingKeycloak()
+    {
+        var handler = new RecordingHandler((_, _) => throw new InvalidOperationException("Keycloak must not be called."));
+        var controller = CreateController(handler, "registration-secret");
+
+        var result = await controller.Register(
+            new RegisterAccountRequest("not-an-email", "SecurePassword123"),
+            CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
     public async Task Register_RejectsWeakPasswordBeforeCallingKeycloak()
     {
         var handler = new RecordingHandler((_, _) => throw new InvalidOperationException("Keycloak must not be called."));
         var controller = CreateController(handler, "registration-secret");
 
         var result = await controller.Register(
-            new RegisterAccountRequest("terry.user", "terry@example.com", "short"),
+            new RegisterAccountRequest("terry@example.com", "short"),
             CancellationToken.None);
 
         Assert.IsType<BadRequestObjectResult>(result);
@@ -31,7 +45,7 @@ public sealed class AuthControllerTests
         var controller = CreateController(handler, null);
 
         var result = await controller.Register(
-            new RegisterAccountRequest("terry.user", "terry@example.com", "SecurePassword123"),
+            new RegisterAccountRequest("terry@example.com", "SecurePassword123"),
             CancellationToken.None);
 
         var response = Assert.IsType<ObjectResult>(result);
@@ -61,6 +75,8 @@ public sealed class AuthControllerTests
                 Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
                 Assert.Equal("server-access-token", request.Headers.Authorization?.Parameter);
                 var body = await request.Content!.ReadAsStringAsync(ct);
+                Assert.Contains("\"username\":\"terry@example.com\"", body);
+                Assert.Contains("\"email\":\"terry@example.com\"", body);
                 Assert.Contains("\"emailVerified\":false", body);
                 Assert.Contains("\"VERIFY_EMAIL\"", body);
                 Assert.Contains("\"value\":\"SecurePassword123\"", body);
@@ -83,7 +99,7 @@ public sealed class AuthControllerTests
         var controller = CreateController(handler, "registration-secret");
 
         var result = await controller.Register(
-            new RegisterAccountRequest("terry.user", "terry@example.com", "SecurePassword123", "Terry"),
+            new RegisterAccountRequest("terry@example.com", "SecurePassword123", "Terry"),
             CancellationToken.None);
 
         Assert.IsType<AcceptedResult>(result);
