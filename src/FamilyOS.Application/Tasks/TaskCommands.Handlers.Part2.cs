@@ -29,6 +29,7 @@ public partial class TaskCommandHandlers :
     IRequestHandler<ReassignTaskCommand, TaskDto>,
     IRequestHandler<GetTaskQuery, TaskDto>,
     IRequestHandler<GetMyTasksQuery, List<TaskDto>>,
+    IRequestHandler<GetCreatedByMeTasksQuery, List<TaskDto>>,
     IRequestHandler<GetFamilyTasksQuery, List<TaskDto>>,
     IRequestHandler<GetTaskHistoryQuery, List<TaskHistoryDto>>,
     IRequestHandler<UpdateTaskDetailsCommand, TaskDto>,
@@ -196,6 +197,19 @@ public partial class TaskCommandHandlers :
         return result;
     }
 
+    public async Task<List<TaskDto>> Handle(GetCreatedByMeTasksQuery query, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        EnsureAuthenticated();
+        var q = _db.Tasks.AsNoTracking()
+            .Where(t => t.FamilyId == _current.FamilyId && t.CreatedByMemberId == _current.MemberId);
+        if (query.Status.HasValue) q = q.Where(t => t.Status == query.Status);
+        var list = await q.OrderByDescending(t => t.CreatedAtUtc).ToListAsync(ct);
+        var result = new List<TaskDto>();
+        foreach (var task in list) result.Add(await ToDto(task, ct));
+        return result;
+    }
+
     public async Task<List<TaskDto>> Handle(GetFamilyTasksQuery query, CancellationToken ct)
     {
         await _current.EnsureLoadedAsync(ct);
@@ -336,14 +350,15 @@ public partial class TaskCommandHandlers :
 
     private async Task<TaskDto> ToDto(TaskItem t, CancellationToken ct)
     {
-        string? name = null;
-        if (t.AssigneeMemberId is Guid aid)
-        {
-            name = await _db.FamilyMembers.AsNoTracking()
-                .Where(m => m.Id == aid)
-                .Select(m => m.DisplayName)
-                .FirstOrDefaultAsync(ct);
-        }
+        var memberIds = new[] { t.AssigneeMemberId, (Guid?)t.CreatedByMemberId }
+            .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
+        var memberNames = await _db.FamilyMembers.AsNoTracking()
+            .Where(m => m.FamilyId == t.FamilyId && memberIds.Contains(m.Id))
+            .ToDictionaryAsync(m => m.Id, m => m.DisplayName, ct);
+        var assigneeName = t.AssigneeMemberId is Guid assigneeId
+            ? memberNames.GetValueOrDefault(assigneeId)
+            : null;
+        var creatorName = memberNames.GetValueOrDefault(t.CreatedByMemberId);
 
         string? freq = null;
         bool isRecurring = t.RecurrenceDefinitionId.HasValue;
@@ -366,10 +381,10 @@ public partial class TaskCommandHandlers :
 
         return new TaskDto(
             t.Id, t.Title, t.Description, t.Status, t.Priority,
-            t.AssigneeMemberId, name, t.DueDate,
+            t.AssigneeMemberId, assigneeName, t.DueDate,
             t.EstimatedMinutes, actualOrNull, t.Category,
             t.CalendarBacked, t.CreatedAtUtc, t.IsOverdue(),
             plannedStart, plannedEnd, variance,
-            t.RecurrenceDefinitionId, isRecurring, freq);
+            t.RecurrenceDefinitionId, isRecurring, freq, t.CreatedByMemberId, creatorName);
     }
 }
