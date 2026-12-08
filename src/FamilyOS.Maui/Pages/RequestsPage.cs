@@ -80,7 +80,7 @@ public sealed class RequestsPage : ContentPage
             _showQueue ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
         _historyButton.SetDynamicResource(VisualElement.StyleProperty,
             _showHistory ? "FoPrimaryButtonStyle" : "FoSecondaryButtonStyle");
-        _createButton.IsVisible = !_showHistory && IsKnownMemberRole;
+        _createButton.IsVisible = !_showHistory && IsKnownMemberRole && !_isToddlerMember;
     }
 
     protected override async void OnAppearing()
