@@ -305,26 +305,25 @@ public sealed class GooglePlayBillingController : ControllerBase
             foreach (var entitlementKey in entitlementKeys)
             {
                 var entitlement = await _db.FamilyEntitlements
-                .SingleOrDefaultAsync(x => x.FamilyId == _current.FamilyId.Value
-                    && x.EntitlementKey == entitlementKey, ct);
-            if (entitlement is null)
-            {
-                entitlement = new FamilyEntitlement
+                    .SingleOrDefaultAsync(x => x.FamilyId == _current.FamilyId.Value
+                        && x.EntitlementKey == entitlementKey, ct);
+                if (entitlement is null)
                 {
-                    FamilyId = _current.FamilyId.Value,
-                    EntitlementKey = entitlementKey
-                };
-                _db.FamilyEntitlements.Add(entitlement);
-            }
+                    entitlement = new FamilyEntitlement
+                    {
+                        FamilyId = _current.FamilyId.Value,
+                        EntitlementKey = entitlementKey
+                    };
+                    _db.FamilyEntitlements.Add(entitlement);
+                }
 
-            entitlement.Status = "Active";
-            entitlement.ValidFromUtc = purchase.StartTimeUtc?.UtcDateTime;
-            entitlement.ValidUntilUtc = expiry.UtcDateTime;
-            entitlement.SourcePurchaseId = record.Id;
+                entitlement.Status = "Active";
+                entitlement.ValidFromUtc = purchase.StartTimeUtc?.UtcDateTime;
+                entitlement.ValidUntilUtc = expiry.UtcDateTime;
+                entitlement.SourcePurchaseId = record.Id;
                 entitlement.UpdatedAtUtc = now;
             }
         }
-
         try
         {
             await _db.SaveChangesAsync(ct);
