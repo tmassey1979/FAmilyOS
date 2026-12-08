@@ -109,7 +109,9 @@ public sealed class RequestsPage : ContentPage
                 _memberNames.Clear();
                 foreach (var member in family.Members)
                     _memberNames[member.Id] = member.DisplayName;
-                _currentRole = family.Members.FirstOrDefault(m => m.Id == family.CurrentMemberId)?.Role;
+                var currentMember = family.Members.FirstOrDefault(m => m.Id == family.CurrentMemberId);
+                _currentRole = currentMember?.Role;
+                _isToddlerMember = string.Equals(currentMember?.ExperienceBand, "Toddler", StringComparison.OrdinalIgnoreCase);
                 var canReviewFamilyRequests =
                     string.Equals(_currentRole, "Owner", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(_currentRole, "Adult", StringComparison.OrdinalIgnoreCase);
