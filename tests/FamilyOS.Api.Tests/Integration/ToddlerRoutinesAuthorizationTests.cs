@@ -109,4 +109,52 @@ public sealed class ToddlerRoutinesAuthorizationTests : IClassFixture<FamilyOsAp
         });
         Assert.Equal(HttpStatusCode.BadRequest, invalidNegativeEvent.StatusCode);
     }
+
+    [Fact]
+    public async Task Toddler_request_endpoint_accepts_only_the_fixed_picture_choices()
+    {
+        const string ownerIdentity = "toddler-request-owner";
+        const string toddlerIdentity = "toddler-request-child";
+        using var owner = _factory.CreateAuthenticatedClient(ownerIdentity);
+        using var toddler = _factory.CreateAuthenticatedClient(toddlerIdentity);
+
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Toddler Request Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Caregiver"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(
+            DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/Chicago")).DateTime);
+        await _factory.CreateFamilyMemberAsync(
+            ownerIdentity,
+            toddlerIdentity,
+            "toddler-request-child@integration.test",
+            "Toddler Requester",
+            FamilyRole.Child,
+            localDate.AddYears(-2));
+
+        var arbitraryRequest = await toddler.PostAsJsonAsync("/api/requests", new
+        {
+            type = "General",
+            title = "Can I have a new toy?",
+            answers = new Dictionary<string, object?> { ["details"] = "A free-form request" },
+            amount = (decimal?)null,
+            neededBy = (DateTime?)null
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, arbitraryRequest.StatusCode);
+
+        var presetRequest = await toddler.PostAsJsonAsync("/api/requests", new
+        {
+            type = "General",
+            title = "I need help",
+            answers = new Dictionary<string, object?> { ["presetCode"] = "help" },
+            amount = (decimal?)null,
+            neededBy = (DateTime?)null
+        });
+        Assert.Equal(HttpStatusCode.OK, presetRequest.StatusCode);
+    }
 }
