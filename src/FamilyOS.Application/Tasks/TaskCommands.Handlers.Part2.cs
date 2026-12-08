@@ -193,6 +193,15 @@ public partial class TaskCommandHandlers :
         // completion and the reward credit are persisted in the same SaveChanges
         // transaction, so a failed/duplicate credit cannot complete the chore.
         wallet.ReceiveTaskReward(task.RewardStars, _current.MemberId!.Value, task.Id);
+        var actualMinutes = task.TimeSegments
+            .Where(segment => segment.EndedAtUtc.HasValue)
+            .Sum(segment => segment.DurationMinutes);
+        if (actualMinutes > 0)
+        {
+            _db.TaskTimingRecords.Add(TaskTimingRecord.Create(
+                task.FamilyId, task.Category ?? "General", actualMinutes,
+                childMemberId, task.Title.ToLowerInvariant(), task.Id));
+        }
         await TrySpawnNextOccurrenceAsync(task, ct);
         await _db.SaveChangesAsync(ct);
         return await ToDto(task, ct);
