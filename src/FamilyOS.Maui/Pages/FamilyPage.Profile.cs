@@ -144,7 +144,16 @@ public sealed partial class FamilyPage
             }
 
             await _family.UpdateMemberDateOfBirthAsync(member.Id, dateOfBirth, shareBirthday);
+            var updated = await _family.GetMemberDateOfBirthAsync(member.Id);
             await DisplayAlert("Birth date saved", "The private birth date was updated.", "OK");
+            if (updated.SuggestedRole is not null
+                && !string.Equals(updated.SuggestedRole, member.Role, StringComparison.OrdinalIgnoreCase))
+            {
+                await DisplayAlert(
+                    "Experience suggestion",
+                    $"This birth date suggests the {updated.SuggestedRole} experience. The current {member.Role} role remains in effect until an Owner changes it.",
+                    "OK");
+            }
         }
         catch (Exception ex)
         {

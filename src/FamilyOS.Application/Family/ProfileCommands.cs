@@ -25,7 +25,7 @@ public record ClearMyAvatarCommand() : IRequest<ProfileDto>;
 
 public record UpdateMemberDateOfBirthCommand(Guid MemberId, DateOnly? DateOfBirth, bool? ShareBirthday = null) : IRequest<bool>;
 
-public record MemberDateOfBirthDto(DateOnly? DateOfBirth, bool ShareBirthday);
+public record MemberDateOfBirthDto(DateOnly? DateOfBirth, bool ShareBirthday, FamilyRole? SuggestedRole);
 
 public record GetMemberDateOfBirthQuery(Guid MemberId) : IRequest<MemberDateOfBirthDto>;
 
@@ -108,7 +108,13 @@ public class ProfileCommandHandlers :
         if (actorRole == FamilyRole.Adult && member.Id != actorMemberId
             && member.Role is not (FamilyRole.Child or FamilyRole.Teen))
             throw new ForbiddenException("Adults can view their own birth date and dependent Child/Teen birth dates only.");
-        return new MemberDateOfBirthDto(member.DateOfBirth, member.ShareBirthday);
+        var family = await _db.Families.AsNoTracking()
+            .FirstOrDefaultAsync(f => f.Id == familyId, ct)
+            ?? throw new NotFoundException("Family", familyId);
+        var suggestedRole = member.DateOfBirth is DateOnly birthDate
+            ? AgeBasedExperiencePolicy.GetSuggestedRole(birthDate, GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow))
+            : null;
+        return new MemberDateOfBirthDto(member.DateOfBirth, member.ShareBirthday, suggestedRole);
     }
 
     public async Task<bool> Handle(UpdateMemberDateOfBirthCommand cmd, CancellationToken ct)
@@ -148,7 +154,7 @@ public class ProfileCommandHandlers :
                 .FirstOrDefaultAsync(f => f.Id == familyId, ct)
                 ?? throw new NotFoundException("Family", familyId);
             var localDate = GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow);
-            AgeBasedExperiencePolicy.CalculateAge(dateOfBirth, localDate);
+            _ = AgeBasedExperiencePolicy.GetSuggestedRole(dateOfBirth, localDate);
         }
 
         // A DOB only suggests the age-appropriate experience. It never changes

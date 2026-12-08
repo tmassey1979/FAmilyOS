@@ -233,7 +233,9 @@ public class InviteCommandHandlers :
         if (cmd.DateOfBirth is DateOnly birthDate)
         {
             var localDate = GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow);
-            AgeBasedExperiencePolicy.CalculateAge(birthDate, localDate);
+            var suggestedRole = AgeBasedExperiencePolicy.GetSuggestedRole(birthDate, localDate);
+            if (suggestedRole != invite.Role)
+                throw new ValidationException("DateOfBirth", $"This birth date suggests the {suggestedRole} experience. Ask the family administrator for a matching invitation.");
         }
 
         if (member is null)

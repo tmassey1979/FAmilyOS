@@ -267,4 +267,4 @@ public sealed record LocationHistoryPointDto(double Latitude, double Longitude, 
 public sealed record LocationTripDto(DateTime StartedAtUtc, DateTime EndedAtUtc, double StartLatitude, double StartLongitude, double EndLatitude, double EndLongitude, double DistanceMeters, double DurationMinutes);
 public sealed record CheckInDto(Guid Id, Guid RequesterMemberId, string RequesterName, Guid TargetMemberId, string TargetName, DateTime CreatedAtUtc, DateTime DueAtUtc, string Status, DateTime? RespondedAtUtc, string? ResponseMessage, bool CanRespond);
 
-public sealed record DateOfBirthResponse(DateOnly? DateOfBirth, bool ShareBirthday);
+public sealed record DateOfBirthResponse(DateOnly? DateOfBirth, bool ShareBirthday, string? SuggestedRole);

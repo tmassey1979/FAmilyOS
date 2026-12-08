@@ -130,6 +130,11 @@ public sealed partial class TenantIsolationIntegrationTests
             new { displayName = "Child" });
         Assert.Equal(HttpStatusCode.BadRequest, missingDate.StatusCode);
 
+        var mismatchedDate = await invitee.PostAsJsonAsync(
+            $"/api/invites/{Uri.EscapeDataString(code)}/accept",
+            new { displayName = "Child", dateOfBirth = "2010-04-12" });
+        Assert.Equal(HttpStatusCode.BadRequest, mismatchedDate.StatusCode);
+
         var accepted = await invitee.PostAsJsonAsync(
             $"/api/invites/{Uri.EscapeDataString(code)}/accept",
             new { displayName = "Child", dateOfBirth = "2015-05-10" });
@@ -187,6 +192,20 @@ public sealed partial class TenantIsolationIntegrationTests
         };
         var missingDate = await owner.PostAsJsonAsync("/api/family/members", memberBody);
         Assert.Equal(HttpStatusCode.BadRequest, missingDate.StatusCode);
+
+        var mismatchedDate = await owner.PostAsJsonAsync(
+            "/api/family/members",
+            new
+            {
+                memberBody.email,
+                memberBody.displayName,
+                memberBody.role,
+                memberBody.externalIdentityId,
+                memberBody.firstName,
+                memberBody.lastName,
+                dateOfBirth = "2010-04-12"
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, mismatchedDate.StatusCode);
 
         var withDate = await owner.PostAsJsonAsync("/api/family/members",
             new
