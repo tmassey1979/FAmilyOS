@@ -133,6 +133,7 @@ public sealed class KeycloakAuthService : IAuthSessionService
         {
             ["grant_type"] = "password",
             ["client_id"] = ClientId,
+            ["scope"] = "openid profile email offline_access",
             ["username"] = username.Trim(),
             ["password"] = password
         };
