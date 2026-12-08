@@ -254,6 +254,8 @@ public sealed class OnboardingPage : ContentPage
         }
         UpdatePlanSummary();
         UpdateEnabledState();
+        if (_householdCreated && _activePlan is null)
+            await LoadPricingOptionsAsync();
     }
 
     public void ShowSubscriptionRequired()
@@ -572,7 +574,8 @@ public sealed class OnboardingPage : ContentPage
             _create.IsVisible = false;
             _subscriptionCard!.IsVisible = true;
             _createCard!.IsVisible = false;
-            _status.Text = "Your household has been created. Now choose and activate its subscription to unlock FamilyOS features.";
+            _status.Text = "Your household has been created. Choose a billing period and activate your FamilyOS membership.";
+            await LoadPricingOptionsAsync();
             UpdateEnabledState();
         }
         catch (FamilyApiException ex)
@@ -627,6 +630,7 @@ public sealed class OnboardingPage : ContentPage
             _createCard!.IsVisible = false;
             _status.Text = "FamilyOS confirmed your household was created. Continue with subscription setup.";
             _diagnostics.RecordCheckpoint("AUTH household creation recovered from /api/me; duplicate create prevented");
+            await LoadPricingOptionsAsync();
             UpdateEnabledState();
             return true;
         }
@@ -884,21 +888,16 @@ public sealed class OnboardingPage : ContentPage
         _haveInvite.IsEnabled = !_busy && _signedIn;
         _createNew.IsEnabled = !_busy && _signedIn;
         _continueToSubscription.IsEnabled = !_busy && _signedIn;
-        _annualBilling.IsEnabled = !_busy && _signedIn;
-        _locationModule.IsEnabled = !_busy && _signedIn;
-        _financeModule.IsEnabled = !_busy && _signedIn;
-        _activateTestPlan.IsEnabled = !_busy && _signedIn;
+        _billingCadence.IsEnabled = !_busy && _signedIn;
+        _activateTestPlan.IsEnabled = !_busy && _signedIn && _legalAcceptance.IsChecked;
 #if DEBUG
-        _create.IsEnabled = !_busy && _signedIn && _householdCreated && _activePlan is not null;
+        _create.IsEnabled = !_busy && _signedIn && _householdCreated && _activePlan is not null && _legalAcceptance.IsChecked;
         _create.IsVisible = _householdCreated && _activePlan is not null;
 #else
-        _annualBilling.IsEnabled = !_busy && _signedIn && _activePlan is null;
-        _locationModule.IsEnabled = !_busy && _signedIn && _activePlan?.LocationEnabled != true;
-        _financeModule.IsEnabled = !_busy && _signedIn && _activePlan?.FinanceEnabled != true;
-        _create.Title = _activePlan is null
-            ? "Purchase with Google Play"
-            : "Purchase selected modules / Continue";
-        _create.IsEnabled = !_busy && _signedIn && _householdCreated;
+        _billingCadence.IsEnabled = !_busy && _signedIn && _activePlan is null;
+        _create.Title = _activePlan is null ? "Unlock FamilyOS" : "Continue to FamilyOS";
+        _create.IsEnabled = !_busy && _signedIn && _householdCreated
+            && _legalAcceptance.IsChecked && _pricingOptions is not null;
         _create.IsVisible = _householdCreated;
         _restorePurchases.IsEnabled = !_busy && _signedIn && _householdCreated;
         _restorePurchases.IsVisible = _householdCreated;
