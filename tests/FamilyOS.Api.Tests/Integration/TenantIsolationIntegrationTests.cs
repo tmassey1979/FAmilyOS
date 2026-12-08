@@ -215,7 +215,8 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
             "privacy-owner",
             "privacy-child",
             "privacy-child@integration.test",
-            "Privacy Child");
+            "Privacy Child",
+            FamilyOS.Domain.Common.FamilyRole.Child);
 
         var createOwnerEnvelope = await owner.PostAsJsonAsync("/api/finance/envelopes", new
         {
