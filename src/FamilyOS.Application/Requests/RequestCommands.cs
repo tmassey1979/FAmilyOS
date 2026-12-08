@@ -760,15 +760,14 @@ public class RequestCommandHandlers :
         Dictionary<string, object?> answers,
         CancellationToken ct)
     {
-        if (_current.Role != FamilyRole.Child)
+        var member = await _db.FamilyMembers.AsNoTracking()
+            .Where(item => item.Id == _current.MemberId && item.FamilyId == _current.FamilyId)
+            .Select(item => new { item.Role, item.DateOfBirth })
+            .SingleOrDefaultAsync(ct);
+        if (member is null || member.Role != FamilyRole.Child || member.DateOfBirth is null)
             return;
 
-        var dateOfBirth = await _db.FamilyMembers.AsNoTracking()
-            .Where(member => member.Id == _current.MemberId && member.FamilyId == _current.FamilyId)
-            .Select(member => member.DateOfBirth)
-            .SingleOrDefaultAsync(ct);
-        if (dateOfBirth is null)
-            return;
+        var dateOfBirth = member.DateOfBirth;
 
         var timeZoneId = await _db.Families.AsNoTracking()
             .Where(family => family.Id == _current.FamilyId)
