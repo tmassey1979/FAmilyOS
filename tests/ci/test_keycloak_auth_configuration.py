@@ -73,6 +73,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn('new[] { "VERIFY_EMAIL" }', controller)
         self.assertIn("Keycloak:RegistrationClientSecret", controller)
         self.assertIn("manage-users", entrypoint)
+        self.assertIn("passwordPolicy=length(12) and upperCase(1) and lowerCase(1) and digits(1)", entrypoint)
         self.assertIn("KEYCLOAK_REGISTRATION_CLIENT_SECRET", entrypoint)
         self.assertIn("Keycloak__RegistrationClientSecret", compose)
         self.assertIn("familyos-registration", compose)
