@@ -116,7 +116,7 @@ public sealed class YouthExperiencePage : ContentPage
             RowSpacing = 10
         };
         AddYouthAction(actions, "🧹", "My chores", "See what I need to do", nameof(TasksPage), 0, 0);
-        AddYouthAction(actions, "💰", "My money", balanceSummary, nameof(BudgetPage), 1, 0);
+        AddYouthAction(actions, "💰", "My money", balanceSummary + " · activity below", string.Empty, 1, 0);
         AddYouthAction(actions, "💡", "My requests", "Ask for something", nameof(RequestsPage), 0, 1);
         AddYouthAction(actions, "🍕", "Meals I want", "Suggest a family meal", nameof(MealsPage), 1, 1);
         AddYouthAction(actions, "🏆", "My goals", "See my progress", nameof(OutcomesPage), 0, 2);
@@ -165,7 +165,7 @@ public sealed class YouthExperiencePage : ContentPage
         summary.Add(MetricCard("RESPONSIBILITIES", openTasks.ToString(), "Still to complete"), 1, 0);
         _content.Children.Add(summary);
         _content.Children.Add(Section("MY DASHBOARD"));
-        AddYouthAction(_content, "📊", "Budget & savings", "Manage envelopes and track spending", nameof(BudgetPage));
+        AddYouthAction(_content, "📊", "Budget & savings", "Your personal envelopes and activity are below", string.Empty);
         AddYouthAction(_content, "✓", "Responsibilities", "Assigned and recurring tasks", nameof(TasksPage));
         AddYouthAction(_content, "✉", "Requests", $"{pendingRequests} awaiting a decision or update", nameof(RequestsPage));
         AddYouthAction(_content, "🍽", "Meal planning", "Share ideas and take part in the plan", nameof(MealsPage));
@@ -412,18 +412,24 @@ public sealed class YouthExperiencePage : ContentPage
     private void AddYouthAction(VerticalStackLayout host, string glyph, string title, string subtitle, string route)
     {
         var row = ActionCard(glyph, title, subtitle);
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += async (_, _) => await Shell.Current.GoToAsync(route);
-        row.GestureRecognizers.Add(tap);
+        if (!string.IsNullOrWhiteSpace(route))
+        {
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += async (_, _) => await Shell.Current.GoToAsync(route);
+            row.GestureRecognizers.Add(tap);
+        }
         host.Children.Add(row);
     }
 
     private void AddYouthAction(Grid host, string glyph, string title, string subtitle, string route, int column, int rowIndex)
     {
         var card = ActionCard(glyph, title, subtitle, vertical: true);
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += async (_, _) => await Shell.Current.GoToAsync(route);
-        card.GestureRecognizers.Add(tap);
+        if (!string.IsNullOrWhiteSpace(route))
+        {
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += async (_, _) => await Shell.Current.GoToAsync(route);
+            card.GestureRecognizers.Add(tap);
+        }
         host.Add(card, column, rowIndex);
     }
 
