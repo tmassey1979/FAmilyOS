@@ -20,7 +20,7 @@ public sealed class FamilyApiClientContractTests
         var family = await fixture.Client.GetFamilyAsync();
 
         Assert.Equal("Toddler", family.Members.Single().ExperienceBand);
-        Assert.DoesNotContain("dateOfBirth", fixture.Handler.Body ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(typeof(FamilyMemberDto).GetProperty("DateOfBirth"));
     }
 
     [Fact]
