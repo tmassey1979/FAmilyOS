@@ -542,12 +542,12 @@ public sealed class OnboardingPage : ContentPage
     private async Task PurchaseSubscriptionAsync()
     {
         if (_busy || !_signedIn || !_householdCreated) return;
-        if (!_legalAcceptance.IsChecked || _pricingOptions is null)
+        if (!_legalAcceptance.IsChecked || (_activePlan is null && _pricingOptions is null))
         {
             _status.Text = "Read and accept the listed agreements, and wait for live Google Play pricing before purchasing.";
             return;
         }
-        SetBusy(true, "Connecting to Google Play…", _create);
+        SetBusy(true, _activePlan is null ? "Connecting to Google Play…" : "Confirming your membership…", _create);
         try
         {
             await _api.RecordLegalAgreementAcceptanceAsync(AppInfo.VersionString);
