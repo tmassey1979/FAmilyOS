@@ -80,6 +80,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("passwordPolicy=length(12) and upperCase(1) and lowerCase(1) and digits(1)", entrypoint)
         self.assertIn("KEYCLOAK_REGISTRATION_CLIENT_SECRET", entrypoint)
         self.assertIn("Keycloak__RegistrationClientSecret", compose)
+        self.assertIn("KEYCLOAK_SMTP_PASSWORD: ${KEYCLOAK_SMTP_PASSWORD:-}", compose)
         self.assertIn("familyos-registration", compose)
         for realm_path in (
             ROOT / "docker/keycloak/realm-export.json",
@@ -335,4 +336,3 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
-        self.assertIn("KEYCLOAK_SMTP_PASSWORD: ${KEYCLOAK_SMTP_PASSWORD:-}", compose)
