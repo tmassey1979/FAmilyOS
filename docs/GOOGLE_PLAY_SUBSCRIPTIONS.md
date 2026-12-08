@@ -21,11 +21,11 @@ Google Play Billing is the only in-app purchase provider in this Android impleme
 The mobile client may launch a Play purchase flow and submit the resulting purchase token, but it must never grant entitlements itself. The API must verify purchase tokens with the Google Play Developer API using server-held credentials, persist the verified purchase and derive the household's effective entitlements from verified state.
 
 Android Release checkout and restore are now wired:
-- The owner reads the non-secret configured catalog from `GET /api/billing/google-play/catalog`; the app then queries Google Play for localized product pricing and eligible offer tokens.
+- The owner reads the non-secret configured single-membership catalog from `GET /api/billing/google-play/catalog`; the app queries Google Play for both localized recurring prices and eligible offer tokens. The server returns exactly one product only when it grants `core`, `location`, and `finance` together.
 - The app starts Play checkout with the selected base-plan/offer token and the shared obfuscated FamilyOS account binding. It sends the resulting purchase token to `POST /api/billing/google-play/verify`; the server verifies, acknowledges and persists the purchase before access is granted.
 - Pending transactions do not grant access. The Restore purchases action queries current Play-owned subscriptions and re-submits matching tokens for server verification. Repeated verification is safe because the server enforces unique token hashes and account/household ownership.
 - The single membership is purchased once and grants all three compatibility entitlement keys in the same verified transaction.
-- The Debug-only demo displays a $0.01 placeholder amount and never calls Play or grants a server entitlement. Android Release ignores that amount and uses Google Play's localized price. Non-Android Release remains fail-closed until a platform store provider is implemented.
+- The Debug-only demo never calls Play or grants a server entitlement. It displays no simulated price. Android Release uses the localized recurring prices returned by Google Play. Non-Android Release remains fail-closed until a platform store provider is implemented.
 
 Live Play checkout is not yet testable: the Play Console developer account, subscription products/base plans/offers, service-account access and deployment secrets have not been configured. The one-time $25 developer registration is an external prerequisite.
 
@@ -37,7 +37,7 @@ Configure these deployment values before enabling verification:
 
 - `Billing__GooglePlay__PackageName`: the exact Android application ID registered in Play Console.
 - `Billing__GooglePlay__ServiceAccountJson`: the complete service-account JSON as a deployment secret. Enable the Android Publisher API and grant this account the minimum Play Console permissions needed to view and acknowledge subscriptions.
-- `Billing__GooglePlay__Products__<exact-product-id>__Entitlements`: comma-separated entitlement keys granted by the product (for example, `core` or `location,finance`).
+- `Billing__GooglePlay__Products__<membership-product-id>__Entitlements`: exactly `core,location,finance`; the single product must grant all feature compatibility keys together.
 - `Billing__GooglePlay__Products__<exact-product-id>__BasePlans`: comma-separated exact base-plan IDs allowed for that product. At least one must be configured and the verified purchase must match it.
 - `Billing__GooglePlay__Products__<exact-product-id>__MonthlyBasePlanId` and `...__AnnualBasePlanId`: exact configured base-plan IDs for the corresponding cadence; these are returned to the mobile checkout client.
 - `Billing__GooglePlay__Products__<exact-product-id>__Offers`: server-side allowlist of every offer ID that may be verified, including hidden referral offers. Never return this full list from the public catalog.
@@ -49,14 +49,14 @@ Add only exact product, base-plan and offer IDs created in Play Console; do not 
 
 The Android Release client uses Plugin.InAppBilling 11.0.1 and sets `obfuscatedAccountId` to the lowercase hexadecimal SHA-256 hash of the signed-in FamilyOS user's GUID formatted with `N` (32-character, no-hyphen form). The API and Android client share `GooglePlayAccountBinding`, and the server independently compares the value with Google's `externalAccountIdentifiers.obfuscatedExternalAccountId`. Do not use email addresses, names or other personal data for this binding.
 
-The endpoint is restricted to the authenticated household owner. It accepts only a single configured subscription line item with a recognized acknowledgement state and an unexpired Google subscription in ACTIVE, IN_GRACE_PERIOD or CANCELED state (cancellation retains access only through the verified paid expiry). Pending acknowledgement is completed server-side before entitlement persistence. A purchase token already claimed by another user or household is rejected. Only the encrypted token and its one-way hash are persisted; raw tokens are not returned or logged.
+The endpoint is restricted to the authenticated household owner. It accepts only the configured single-membership product with exactly one configured subscription line item, all three membership compatibility entitlements, a recognized acknowledgement state and an unexpired Google subscription in ACTIVE, IN_GRACE_PERIOD or CANCELED state (cancellation retains access only through the verified paid expiry). Pending acknowledgement is completed server-side before entitlement persistence. A purchase token already claimed by another user or household is rejected. Only the encrypted token and its one-way hash are persisted; raw tokens are not returned or logged.
 
 This endpoint is the verification foundation, not the complete billing lifecycle. The release middleware now enforces an active, current Core entitlement for protected household API, realtime and private-media access in non-Development environments. It additionally requires the Finance entitlement for `/api/finance/*` and the Location entitlement for `/api/location/*` and `/api/checkins*`. These mappings were reviewed against the current API controllers: FinanceController is under `/api/finance`, LocationController is under `/api/location`, and CheckInsController is under `/api/checkins`; no additional Finance or Location controller routes were found. The chat hub and avatar media remain Core household surfaces. New module endpoints must update this mapping before release. Lifecycle reconciliation and revocation after refund, revocation, hold or expiry remain outstanding. Android Release now uses the real Play purchase provider; the local MAUI demo provider is Debug-only and must never be treated as a real Play purchase.
 
 ## Entitlement model
 
 - Core is mandatory for an active paid household.
-- Location and Finance are independent optional entitlements.
+- Location and Finance are included features; their route-level keys are compatibility checks only, not separately purchased entitlements.
 - The Location + Finance bundle grants both optional entitlements and replaces separate add-on purchases.
 - Entitlements belong to the household subscription owner and are shared with active household members according to household membership/authorization rules.
 - Feature availability, role authorization and member consent are separate checks. A paid Location entitlement must never enable location sharing without each member's explicit, revocable consent.
@@ -84,7 +84,7 @@ The owner-only `GET /api/billing/google-play/catalog` endpoint is available befo
 
 The authenticated onboarding exceptions remain narrow: `GET /api/me` identity/bootstrap, `POST /api/family` household-shell creation, owner-confirmed `POST /api/family/reset` data deletion, owner-authorized `POST /api/billing/google-play/verify` purchase verification, and `POST /api/invites/{code}/accept`. Family reset remains available even after subscription expiry so owners can delete household data. Invite acceptance happens before the invitee has a household membership, so the gate resolves the invite and verifies that its target household has an active Core entitlement before allowing the handler to run; unknown or closed invites continue to the handler for its normal not-found/closed response. The explicit anonymous endpoints for invite preview, pre-login client-log ingestion and the signed Google Calendar OAuth callback remain available; the OAuth callback still validates its signed, time-limited state. Health/metrics endpoints remain outside the household billing gate.
 
-This is the household and initial module access gate, not the complete subscription lifecycle. Core is required for protected household routes; Finance routes additionally require `finance`, and Location/check-in routes additionally require `location`. The Location + Finance bundle grants both module keys. Current controller route coverage was audited; new module endpoints must update the route mapping. Renewal, cancellation, grace-period transitions, billing retry/account hold, refund/revocation, expiry and RTDN/reconciliation processing remain outstanding. Android Release checkout is wired but fails closed without the required Play configuration. Do not treat it as production-ready until lifecycle controls and end-to-end Play sandbox acceptance are complete.
+This is the household and initial module access gate, not the complete subscription lifecycle. The full-access membership grants all three route compatibility keys; Finance and Location routes continue to check their respective keys as an additional consistency guard. Current controller route coverage was audited; new module endpoints must update the route mapping. Renewal, cancellation, grace-period transitions, billing retry/account hold, refund/revocation, expiry and RTDN/reconciliation processing remain outstanding. Android Release checkout is wired but fails closed without the required Play configuration. Do not treat it as production-ready until lifecycle controls and end-to-end Play sandbox acceptance are complete.
  
 ## Settings and family reset
 
@@ -110,7 +110,7 @@ The API intentionally fails startup if protection is enabled but the key-ring mo
 
 ## Required configuration before live purchases
 
-- Google Play Console subscription product IDs, base-plan IDs and offer IDs for monthly/annual Core, Location, Finance and bundle products.
+- Google Play Console subscription product IDs, base-plan IDs and offer IDs for monthly and annual base plans for the single membership product.
 - Core trial offer configuration (30 days) and eligibility rules.
 - Google Play Developer API service-account credentials stored as server secrets with least privilege.
 - Play package name and service-account access to the app's subscriptions.
@@ -130,7 +130,7 @@ Never commit service-account JSON, private keys, purchase tokens or other billin
 
 Promotional eligibility is a layer over the existing subscription catalogue and verified entitlement system; it is not a second subscription system.
 
-- A **product/plan** defines the subscription and modules being purchased (Core, Location, Finance or the existing bundle).
+- A **product/base plan** defines the single full-access FamilyOS membership and its monthly or annual billing cadence.
 - An **offer** defines visibility and eligible commercial terms for that product: introductory pricing, discount, duration, eligibility and its Google Play offer mapping.
 - A **referral code** grants access to a specific offer/campaign after server-side validation. Campaign-wide codes and unique partner/referrer codes are supported by the planned design.
 - **Attribution** records the marketing source and referral touchpoints so verified subscription conversions and later billing lifecycle events can be measured by campaign/partner.
