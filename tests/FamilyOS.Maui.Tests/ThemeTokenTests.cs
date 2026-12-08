@@ -432,6 +432,10 @@ public class ThemeTokenTests
         Assert.Contains("SetSignOutRequired(true)", app, StringComparison.Ordinal);
         Assert.Contains("nameof(SettingsPage), \"☰\"", home, StringComparison.Ordinal);
         Assert.Contains("\"☰\", \"Settings\"", youth, StringComparison.Ordinal);
+        Assert.Contains("var isChild = string.Equals(me.Role, \"Child\", StringComparison.OrdinalIgnoreCase);", settings, StringComparison.Ordinal);
+        Assert.Contains("_googleCard.IsVisible = !isChild;", settings, StringComparison.Ordinal);
+        Assert.Contains("Signed in as {_profile.DisplayName}", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("Member ID:", settings, StringComparison.Ordinal);
     }
 
     private static string FindRepoFile(string relative)
