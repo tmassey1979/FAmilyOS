@@ -8,7 +8,7 @@ namespace FamilyOS.Api.Controllers;
 
 [ApiController]
 [Route("api/outcomes")]
-[Authorize(Policy = FamilyAuthPolicies.FamilyMember)]
+[Authorize(Policy = FamilyAuthPolicies.AdultOrOwner)]
 public class OutcomesController : ControllerBase
 {
     private readonly IMediator _mediator;
