@@ -389,6 +389,9 @@ public class ThemeTokenTests
         Assert.Contains("Created by you", page, StringComparison.Ordinal);
         Assert.Contains("Requested by {request.RequesterName}", page, StringComparison.Ordinal);
         Assert.Contains("Family review", page, StringComparison.Ordinal);
+        Assert.Contains("canReviewFamilyRequests", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(_currentRole, \"Owner\"", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(_currentRole, \"Adult\"", page, StringComparison.Ordinal);
         Assert.Contains("request.RequesterMemberId != _currentMemberId", page, StringComparison.Ordinal);
         Assert.Contains("direct recipient support", guidelines, StringComparison.Ordinal);
         Assert.Contains("Screen-by-screen role intent", guidelines, StringComparison.Ordinal);
