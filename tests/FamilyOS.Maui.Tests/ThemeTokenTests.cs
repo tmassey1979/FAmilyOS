@@ -401,7 +401,8 @@ public class ThemeTokenTests
         Assert.Contains("api/requests/history", apiClient, StringComparison.Ordinal);
         Assert.Contains("[HttpGet(\"history\")]", apiController, StringComparison.Ordinal);
         Assert.Contains("GetRequestArchiveQuery", archiveHandler, StringComparison.Ordinal);
-        Assert.Contains("FamilyRole.Child or FamilyRole.Teen", archiveHandler, StringComparison.Ordinal);
+        Assert.Contains("FamilyRole.Owner or FamilyRole.Adult", archiveHandler, StringComparison.Ordinal);
+        Assert.Contains("is not (FamilyRole.Owner or FamilyRole.Adult)", archiveHandler, StringComparison.Ordinal);
         Assert.Contains("request.RequesterMemberId == _current.MemberId", archiveHandler, StringComparison.Ordinal);
     }
 
