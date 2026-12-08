@@ -40,7 +40,7 @@ public sealed class PendingInviteLinkServiceTests
     public void Invalid_link_does_not_overwrite_a_previously_captured_invite()
     {
         var service = new PendingInviteLinkService();
-        Assert.True(service.Capture(new Uri("familyos://invite/ABCDEFGH")));
+        Assert.True(service.Capture(new Uri("familyos://invite/ABCDEFGHJKLMNPQR")));
 
         Assert.False(service.Capture(new Uri("familyos://auth")));
 
@@ -51,7 +51,7 @@ public sealed class PendingInviteLinkServiceTests
     public void Clear_removes_pending_invite_after_successful_acceptance()
     {
         var service = new PendingInviteLinkService();
-        Assert.True(service.Capture(new Uri("familyos://invite/ABCDEFGH")));
+        Assert.True(service.Capture(new Uri("familyos://invite/ABCDEFGHJKLMNPQR")));
 
         service.Clear();
 
