@@ -23,10 +23,10 @@ public static class AgeBasedExperiencePolicy
         };
     }
 
-    public static string GetExperienceBand(DateOnly? dateOfBirth, DateOnly localDate)
+    public static string? GetExperienceBand(DateOnly? dateOfBirth, DateOnly localDate)
     {
         if (dateOfBirth is null)
-            return "Child";
+            return null;
 
         var age = CalculateAge(dateOfBirth.Value, localDate);
         return age switch
