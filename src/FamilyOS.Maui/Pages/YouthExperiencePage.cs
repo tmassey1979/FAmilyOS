@@ -564,7 +564,7 @@ public sealed class YouthExperiencePage : ContentPage
         return dragon;
     }
 
-        private static View CreateChildCategoryIllustration(string kind)
+    private static View CreateChildCategoryIllustration(string kind)
     {
         var art = new Grid { WidthRequest = 68, HeightRequest = 68 };
         var tile = new Border
