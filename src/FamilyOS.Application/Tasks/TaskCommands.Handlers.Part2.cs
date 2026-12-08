@@ -159,7 +159,24 @@ public partial class TaskCommandHandlers :
         task.SubmitForApproval(_current.MemberId!.Value);
         foreach (var entry in task.History.Skip(historyBefore))
             TrackNewTaskHistory(entry);
+
+        var adultMemberIds = await _db.FamilyMembers.AsNoTracking()
+            .Where(member => member.FamilyId == task.FamilyId && member.IsActive &&
+                (member.Role == FamilyRole.Owner || member.Role == FamilyRole.Adult))
+            .Select(member => member.Id)
+            .ToListAsync(ct);
+        foreach (var adultId in adultMemberIds)
+        {
+            _db.Notifications.Add(Notification.Create(
+                task.FamilyId, adultId, NotificationType.Info,
+                $"Chore needs approval: {task.Title}",
+                $"A child submitted this chore for its {task.RewardStars}-Star reward.",
+                task.Id, "Task"));
+        }
         await _db.SaveChangesAsync(ct);
+        foreach (var adultId in adultMemberIds)
+            await TryPushAsync(adultId, $"Chore needs approval: {task.Title}",
+                $"A child submitted this chore for its {task.RewardStars}-Star reward.", task.Id, "Task", ct);
         return await ToDto(task, ct);
     }
 
@@ -203,7 +220,13 @@ public partial class TaskCommandHandlers :
                 childMemberId, task.Title.ToLowerInvariant(), task.Id));
         }
         await TrySpawnNextOccurrenceAsync(task, ct);
+        _db.Notifications.Add(Notification.Create(
+            task.FamilyId, childMemberId, NotificationType.Info,
+            $"Chore approved: {task.Title}",
+            $"You earned {task.RewardStars} Stars!", task.Id, "Task"));
         await _db.SaveChangesAsync(ct);
+        await TryPushAsync(childMemberId, $"Chore approved: {task.Title}",
+            $"You earned {task.RewardStars} Stars!", task.Id, "Task", ct);
         return await ToDto(task, ct);
     }
 
