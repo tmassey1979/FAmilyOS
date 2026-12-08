@@ -266,8 +266,8 @@ public sealed class YouthExperiencePage : ContentPage
             var cardContent = new VerticalStackLayout { Spacing = 9, Children = { details } };
             (string Label, string Action)? action = task.Status.ToLowerInvariant() switch
             {
-                "created" or "assigned" => ("Accept", "accept"),
-                "accepted" => ("Start", "start"),
+                "created" or "assigned" or "reassigned" => ("Accept", "accept"),
+                "accepted" or "deferred" => ("Start", "start"),
                 "inprogress" => (childFriendly ? "I finished!" : "Complete", "complete"),
                 "paused" => ("Resume", "resume"),
                 _ => null
