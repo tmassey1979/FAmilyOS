@@ -1,0 +1,69 @@
+# Age-appropriate experience guidelines
+
+FamilyOS is one coherent product with three intentionally different experiences. Age-appropriate design is expressed through information hierarchy, language, autonomy, visual tone and permissions—not by changing the brand or treating a younger member as a smaller adult.
+
+## Child experience
+
+**Design goal:** Help a child understand what they can do next and feel capable doing it.
+
+- Use warm, encouraging, concrete language and short sentences.
+- Lead with today's most useful information and a small number of obvious actions.
+- Prefer large, visual, recognizable cues and vertically stacked action cards over dense dashboards.
+- Keep primary choices focused on chores, personal money and requests; place secondary destinations such as meals, goals and calendar lower in the hierarchy.
+- Use friendly illustrations/emoji as supporting cues, never as the only label.
+- Use readable body text (14sp minimum for normal supporting copy) and touch targets at least 52dp high.
+- Explain money in simple terms. Show only data the signed-in child is allowed to see; money views remain read-only unless a separately authorized workflow exists.
+- Never expose adult household administration, approval queues, bulk actions or private information belonging to another member.
+
+## Teen experience
+
+**Design goal:** Support growing independence, planning and accountability without making the interface feel childish.
+
+- Use direct, respectful language and a restrained visual style consistent with the FamilyOS brand.
+- Lead with a compact personal overview: budget/savings, responsibilities, requests and calendar.
+- Use structured cards, clear status, due dates and activity history; avoid childish rewards language or oversized decorative elements.
+- Put secondary destinations such as meals and goals behind a lower-priority section rather than giving every feature equal weight.
+- Make personal money, planning and responsibility information easy to inspect, while preserving server-enforced privacy and read-only boundaries where appropriate.
+- Use readable body text (14sp minimum for normal supporting copy) and touch targets at least 52dp high.
+- Do not expose adult household administration, family approval queues or another member's private data.
+
+## Adult and guardian experience
+
+**Design goal:** Give adults complete household oversight without confusing management responsibilities with a youth member's private space.
+
+- Preserve the full adult FamilyOS navigation and management capabilities permitted by the account's server-authorized role and entitlements.
+- Keep household-level status, planning, finance, member management and approvals in adult destinations.
+- Provide clear guardian entry points for managing youth responsibilities, permissions and family settings.
+- Show youth member summaries only to authorized adults; do not silently impersonate a child or teen or present their private dashboard as the guardian's own view.
+- Keep adult screens consistent with the shared FamilyOS design system: semantic theme tokens, shared components, clear hierarchy, accessible controls and light/dark theme support.
+
+## Shared requirements
+
+- Use the shared `Fo*` controls and semantic theme resources. Do not introduce hard-coded colors in page code.
+- Respect the Brightside design tokens, rounded typography, spacing, card and button styles.
+- All interactive controls must have an accessible name and hint where the action or state is not self-evident.
+- Keep important copy readable and controls comfortably tappable; do not rely on color or emoji alone to communicate meaning.
+- Preserve WCAG AA contrast, dynamic type and reduced-motion behavior.
+- Empty, loading, offline and failed states must remain distinct. A failed request must never look like an empty or completed state.
+- Server authorization is the security boundary. Role-aware navigation and hidden controls are presentation only.
+
+## Role and age transitions
+
+- Use the server-authoritative family role to select the current experience.
+- Do not infer or silently change a member's role from local device state or an unverified date of birth.
+- DOB collection, guardian-approved age transitions and any resulting role change belong to the dedicated age-transition workflow in issue #180.
+- Until that workflow exists, the UI must not imply that age-based role transitions or compensation settings are already available.
+
+## Review checklist
+
+Before an age-specific screen is accepted, verify:
+
+- [ ] The screen's hierarchy and language match Child, Teen or Adult/Guardian intent.
+- [ ] Primary actions are limited and secondary features are progressively disclosed.
+- [ ] Normal supporting copy is at least 14sp and interactive targets are at least 52dp.
+- [ ] Shared controls and semantic theme resources are used; no page-level hard-coded colors.
+- [ ] Every interactive surface is accessible to TalkBack and has a useful semantic description.
+- [ ] Light and dark themes remain legible.
+- [ ] Failed data loads do not masquerade as empty or successful states.
+- [ ] Role and data visibility remain enforced by the API, not just by the UI.
+- [ ] A rendered-device review has been completed for the relevant role.
