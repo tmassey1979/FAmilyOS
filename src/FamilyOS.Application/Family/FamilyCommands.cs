@@ -186,7 +186,6 @@ public class FamilyCommandHandlers :
                 cmd.FirstName ?? cmd.DisplayName.Split(' ').FirstOrDefault() ?? "Member",
                 cmd.LastName ?? "");
             _db.Users.Add(user);
-            await _db.SaveChangesAsync(ct);
         }
 
         if (family.Members.Any(m => m.UserId == user.Id && m.IsActive))
