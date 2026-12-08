@@ -1,4 +1,5 @@
 using FamilyOS.Domain.CheckIns;
+using FamilyOS.Domain.Common;
 
 namespace FamilyOS.Domain.Tests.CheckIns;
 
@@ -24,6 +25,19 @@ public sealed class PottyAttemptTests
             Guid.Empty, Guid.NewGuid(), PottyAttemptKind.Tried, DateTime.UtcNow));
         Assert.Throws<ArgumentException>(() => PottyAttempt.Create(
             Guid.NewGuid(), Guid.Empty, PottyAttemptKind.Tried, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Toddler_chart_is_visible_to_caregivers_and_only_the_child_themselves()
+    {
+        var childId = Guid.NewGuid();
+        var anotherChildId = Guid.NewGuid();
+
+        Assert.True(ToddlerChartAccessPolicy.CanAccess(FamilyRole.Child, childId, childId));
+        Assert.False(ToddlerChartAccessPolicy.CanAccess(FamilyRole.Child, childId, anotherChildId));
+        Assert.True(ToddlerChartAccessPolicy.CanAccess(FamilyRole.Adult, Guid.NewGuid(), childId));
+        Assert.True(ToddlerChartAccessPolicy.CanAccess(FamilyRole.Owner, Guid.NewGuid(), childId));
+        Assert.False(ToddlerChartAccessPolicy.CanAccess(FamilyRole.Teen, Guid.NewGuid(), childId));
     }
 
     [Fact]
