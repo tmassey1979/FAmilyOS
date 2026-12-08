@@ -210,7 +210,7 @@ public sealed class YouthExperiencePage : ContentPage
 
         _content.Children.Add(Section("PARENT CONTROLS"));
         _content.Children.Add(InfoCard("🧹", "Chores & responsibilities", "Set expectations", "Assign tasks and approve completion."));
-        _content.Children.Add(InfoCard("💰", "Allowance & compensation", "Set up money rules", "Choose per-chore pay or a fixed allowance for all required chores in the existing finance tools."));
+        _content.Children.Add(InfoCard("💰", "Allowance & compensation", "Coming next", "Per-chore pay and fixed allowance rules are planned; compensation settings are not available yet."));
         _content.Children.Add(InfoCard("🛡", "Permissions & privacy", "Keep the right boundaries", "Manage roles, consent and access from Family and Settings."));
         AddPrimaryButton("Manage family members", async () => await Shell.Current.GoToAsync("//family"));
         AddSecondaryButton("Open chores", async () => await Shell.Current.GoToAsync(nameof(TasksPage)));
