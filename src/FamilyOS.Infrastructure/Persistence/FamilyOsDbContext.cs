@@ -24,6 +24,7 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
     public DbSet<User> Users => Set<User>();
     public DbSet<GooglePlayPurchaseRecord> GooglePlayPurchaseRecords => Set<GooglePlayPurchaseRecord>();
     public DbSet<FamilyEntitlement> FamilyEntitlements => Set<FamilyEntitlement>();
+    public DbSet<FamilyReferralRedemption> FamilyReferralRedemptions => Set<FamilyReferralRedemption>();
     public DbSet<LegalAgreementAcceptance> LegalAgreementAcceptances => Set<LegalAgreementAcceptance>();
     public DbSet<Domain.Family.Family> Families => Set<Domain.Family.Family>();
     public DbSet<FamilyMember> FamilyMembers => Set<FamilyMember>();
@@ -91,6 +92,16 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.HasOne<GooglePlayPurchaseRecord>().WithMany().HasForeignKey(x => x.SourcePurchaseId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<FamilyReferralRedemption>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.FamilyId, x.CodeHash }).IsUnique().HasDatabaseName("UX_FamilyReferralRedemptions_Family_CodeHash");
+            e.HasIndex(x => new { x.UserId, x.RedeemedAtUtc });
+            e.Property(x => x.CodeHash).HasMaxLength(64).IsRequired();
+            e.Property(x => x.CodeName).HasMaxLength(50).IsRequired();
+            e.HasOne<Family>().WithMany().HasForeignKey(x => x.FamilyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<LegalAgreementAcceptance>(e =>
         {
             e.HasKey(x => x.Id);
