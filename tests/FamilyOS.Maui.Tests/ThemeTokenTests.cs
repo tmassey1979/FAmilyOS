@@ -269,6 +269,17 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Child_meal_votes_use_simple_encouraging_language()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
+        Assert.Contains("_isChildMember ? \"You can vote for this meal\"", source, StringComparison.Ordinal);
+        Assert.Contains("_isChildMember ? \"This meal is on the plan\"", source, StringComparison.Ordinal);
+        Assert.Contains("_isChildMember ? \"Maybe another week\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"♡ I like this!\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"♥ I like this\"", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Youth_calendar_uses_personal_task_links_and_role_specific_copy()
     {
         var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/CalendarPage.cs"));
