@@ -55,7 +55,7 @@ public sealed class AddLegalAgreementAcceptance : Migration
             columns: new[] { "FamilyId", "AcceptedAtUtc" });
 
         migrationBuilder.CreateIndex(
-            name: "IX_LegalAgreementAcceptances_UserId_TermsVersion_PrivacyPolicyVersion_EndUserLicenseAgreementVersion_SubscriptionBillingTermsVersion_AcceptableUsePolicyVersion",
+            name: "UX_LegalAcceptance_User_DocVersions",
             schema: "familyos",
             table: "LegalAgreementAcceptances",
             columns: new[] { "UserId", "TermsVersion", "PrivacyPolicyVersion", "EndUserLicenseAgreementVersion", "SubscriptionBillingTermsVersion", "AcceptableUsePolicyVersion" },
