@@ -16,7 +16,7 @@ public sealed class OnboardingPage : ContentPage
     private readonly StartupDiagnosticsService _diagnostics;
     private readonly ISubscriptionPurchaseService _subscriptions;
     private readonly PendingInviteLinkService _pendingInviteLinks;
-    private readonly Entry _loginEmail = new() { Placeholder = "Email address", Keyboard = Keyboard.Email, ReturnType = ReturnType.Next };
+    private readonly Entry _loginEmail = new() { Placeholder = "Email address", Keyboard = Keyboard.Email, ReturnType = ReturnType.Next, MaxLength = 254 };
     private readonly Entry _password = new() { Placeholder = "Password", IsPassword = true, ReturnType = ReturnType.Next };
     private readonly Entry _oneTimeCode = new() { Placeholder = "Authenticator code (if enabled)", Keyboard = Keyboard.Numeric, MaxLength = 6 };
     private readonly Entry _registerEmail = new() { Placeholder = "Email address", Keyboard = Keyboard.Email, MaxLength = 254, ReturnType = ReturnType.Next };
