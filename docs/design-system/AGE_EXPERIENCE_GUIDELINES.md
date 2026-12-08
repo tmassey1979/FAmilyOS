@@ -38,6 +38,25 @@ FamilyOS is one coherent product with three intentionally different experiences.
 - Show youth member summaries only to authorized adults; do not silently impersonate a child or teen or present their private dashboard as the guardian's own view.
 - Keep adult screens consistent with the shared FamilyOS design system: semantic theme tokens, shared components, clear hierarchy, accessible controls and light/dark theme support.
 
+## Screen-by-screen role intent
+
+A shared route or data source does not mean every role should receive the same screen. Each destination should use the member's role to decide its purpose, information hierarchy, actions and language.
+
+| Screen | Child | Teen | Adult / Guardian |
+|---|---|---|---|
+| Home / My Space | Today's chores, simple wins, allowance snapshot and ask-for-help entry | Responsibilities, personal plans, budget/savings and requests needing attention | Household pulse, member overview, planning and management shortcuts |
+| Tasks | Chores assigned to the child; accept/start/complete only their own work; no assign/manage controls | Responsibilities assigned to them plus tasks they created; clear ownership and due dates | Assigned to me, created by me and household tasks; assign/reassign and manage |
+| Requests | My outgoing requests and their status; incoming requests only when explicitly addressed to the child | Outgoing and explicitly addressed incoming requests; own responses and status | My outgoing, incoming to me and family review as distinct workflows |
+| Money | Simple personal allowance/balance and permitted activity; read-only | Personal budget, savings goals and permitted transactions; no household account administration | Household finance, allowances and authorized member-level management |
+| Calendar | Child-visible events and simple upcoming schedule | Personal commitments plus family events they are allowed to see | Household calendar, event creation and member scheduling |
+| Meals | See meals, nominate ideas and participate in age-appropriate choices | Contribute ideas, view plans and help coordinate | Full meal planning, recipe and household coordination |
+| Family | A friendly view of their own family and approved contacts; no member administration | Family roster and permitted contact details; no role or access management | Member lifecycle, invitations, permissions and household settings |
+| Map / Places | Only location information shared with them and permitted by guardian policy | Shared places and location features according to consent | Authorized household location and place management |
+| Chat | Safe family conversations and age-appropriate contact list | Family communication with clear privacy expectations | Household communication and moderation controls |
+| Settings | Basic profile, theme and age-appropriate preferences | Profile, privacy explanations and personal preferences | Account, household, module, subscription and administrative settings |
+
+If a destination is not appropriate for a role, hide it from navigation and deep links must still be rejected by the server where the operation is unauthorized. Do not show a disabled adult screen as a substitute for a useful youth experience.
+
 ## Ownership and workflow semantics
 
 Tasks and requests must communicate ownership explicitly rather than relying on one ambiguous "Assigned" label.
