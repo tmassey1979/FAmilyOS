@@ -511,35 +511,6 @@ public sealed class SettingsPage : ContentPage
             _status.Text = "Enter a Star value greater than $0 and no more than $1 (for example, 0.01).";
             return;
         }
-
-        _busy = true;
-        _saveStarValue.IsEnabled = false;
-        try
-        {
-            var family = await _family.GetFamilyAsync();
-            await _family.UpdateHouseholdAsync(family.Name, family.TimeZone, family.Currency, value);
-            _starValue.Text = value.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
-            _status.Text = $"Star value saved: 1 Star = {value:C}.";
-        }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
-        catch { _status.Text = "Could not save the Star conversion rate. Try again."; }
-        finally { _busy = false; _saveStarValue.IsEnabled = true; }
-    }
-
-        _busy = true;
-        _saveStarValue.IsEnabled = false;
-        try
-        {
-            var family = await _family.GetFamilyAsync();
-            await _family.UpdateHouseholdAsync(family.Name, family.TimeZone, family.Currency, value);
-            _starValue.Text = value.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
-            _status.Text = $"Star value saved: 1 Star = {value:C}.";
-        }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
-        catch { _status.Text = "Could not save the Star conversion rate. Try again."; }
-        finally { _busy = false; _saveStarValue.IsEnabled = true; }
-    }
-
     private async Task SaveAsync()
     {
         if (_busy) return;
