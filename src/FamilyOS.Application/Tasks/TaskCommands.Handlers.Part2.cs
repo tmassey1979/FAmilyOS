@@ -130,6 +130,27 @@ public partial class TaskCommandHandlers :
         return await ToDto(task, ct);
     }
 
+    public async Task<TaskDto> Handle(SetTaskRewardCommand cmd, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        if (_current.Role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Only an adult can configure chore rewards.");
+        if (cmd.RewardStars < 0 || cmd.RewardStars > 1_000_000)
+            throw new ValidationException("RewardStars", "Reward must be between 0 and 1,000,000 Stars.");
+        var task = await GetTaskForFamily(cmd.TaskId, ct);
+        if (task.AssigneeMemberId is not Guid assigneeId)
+            throw new BusinessRuleException("Assign the chore before configuring its reward.");
+        var assigneeRole = await _db.FamilyMembers.AsNoTracking()
+            .Where(member => member.FamilyId == task.FamilyId && member.Id == assigneeId)
+            .Select(member => (FamilyRole?)member.Role)
+            .FirstOrDefaultAsync(ct);
+        if (assigneeRole is not (FamilyRole.Child or FamilyRole.Teen))
+            throw new BusinessRuleException("Star rewards can only be assigned to a child or teen.");
+        task.SetRewardStars(cmd.RewardStars);
+        await _db.SaveChangesAsync(ct);
+        return await ToDto(task, ct);
+    }
+
     public async Task<TaskDto> Handle(SubmitTaskForApprovalCommand cmd, CancellationToken ct)
     {
         await _current.EnsureLoadedAsync(ct);
