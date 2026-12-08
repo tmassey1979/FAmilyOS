@@ -339,6 +339,48 @@ public class ThemeTokenTests
             (string?)element.Attribute(XName.Get("fillColor", "http://schemas.android.com/apk/res/android")) == "#FFFFFFFF");
     }
 
+    [Fact]
+    public void Task_views_separate_assigned_created_and_historical_work()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/TasksPage.cs"));
+        var apiClient = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Services/TasksApiClient.cs"));
+        var apiController = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/TasksController.cs"));
+        var queryHandlers = File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Tasks/TaskCommands.Handlers.Part2.cs"));
+        var commands = File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Tasks/TaskCommands.cs"));
+
+        Assert.Contains("GetCreatedByMeTasksAsync", apiClient, StringComparison.Ordinal);
+        Assert.Contains("api/tasks/created-by-me", apiClient, StringComparison.Ordinal);
+        Assert.Contains("[HttpGet(\"created-by-me\")]", apiController, StringComparison.Ordinal);
+        Assert.Contains("GetCreatedByMeTasksQuery", commands, StringComparison.Ordinal);
+        Assert.Contains("t.CreatedByMemberId == _current.MemberId", queryHandlers, StringComparison.Ordinal);
+        Assert.Contains("CreatedByName", commands, StringComparison.Ordinal);
+        Assert.Contains("CreatedByName", apiClient, StringComparison.Ordinal);
+        Assert.Contains("GetHistoryTasksAsync", page, StringComparison.Ordinal);
+        Assert.Contains("IsHistoryStatus", page, StringComparison.Ordinal);
+        Assert.Contains("Created by {task.CreatedByName}", page, StringComparison.Ordinal);
+        Assert.Contains("Assigned to {task.AssignedToName}", page, StringComparison.Ordinal);
+        Assert.Contains("_canManageHouseholdTasks", page, StringComparison.Ordinal);
+        Assert.Contains("task.AssignedToMemberId == _currentMemberId", page, StringComparison.Ordinal);
+        Assert.Contains("new[] { \"History\" }", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Request_views_keep_terminal_items_in_history_and_separate_review_from_outgoing()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
+        var guidelines = File.ReadAllText(FindRepoFile("docs/design-system/AGE_EXPERIENCE_GUIDELINES.md"));
+
+        Assert.Contains("IsHistoryStatus(request.Status)", page, StringComparison.Ordinal);
+        Assert.Contains("Created by you", page, StringComparison.Ordinal);
+        Assert.Contains("Requested by {request.RequesterName}", page, StringComparison.Ordinal);
+        Assert.Contains("Family review", page, StringComparison.Ordinal);
+        Assert.Contains("request.RequesterMemberId != _currentMemberId", page, StringComparison.Ordinal);
+        Assert.Contains("direct recipient support", guidelines, StringComparison.Ordinal);
+        Assert.Contains("Screen-by-screen role intent", guidelines, StringComparison.Ordinal);
+        Assert.Contains("| Tasks |", guidelines, StringComparison.Ordinal);
+        Assert.Contains("| Requests |", guidelines, StringComparison.Ordinal);
+    }
+
     private static string FindRepoFile(string relative)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
