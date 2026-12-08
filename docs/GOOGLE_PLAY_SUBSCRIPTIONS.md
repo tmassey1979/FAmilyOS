@@ -14,6 +14,11 @@ The annual target is $9.99 less than twelve monthly payments ($119.88). These ar
 Every membership grants the `core`, `location`, and `finance` entitlement keys together so existing API route gates continue to protect the relevant feature areas under the single membership. Role authorization, member privacy and location consent remain independent of paid membership.
 
 Do not expose separate module products in the public catalog. The server catalog must return exactly one configured product whose entitlement set is `core,location,finance`; purchase verification rejects product mappings that do not grant that complete set.
+## Promotional full-access referral
+
+The configured `AlphaTesting` referral code is `alphatesting` (case-insensitive). It is redeemed by the authenticated household owner through `POST /api/billing/referrals/redeem` after household creation. The API validates the code server-side, stores only a SHA-256 code hash in an append-only household redemption record, and grants `core`, `location`, and `finance` as active, non-expiring entitlements. No Google Play purchase record or payment is created.
+
+Redemption is idempotent per household and code. The same household can retry safely; the same code can be used by other eligible households. The app requires legal agreement acceptance before applying the code. The referral redemption endpoint remains available before the household has a paid membership, but it requires an authenticated household owner.
 ## Android purchase provider
 
 Google Play Billing is the only in-app purchase provider in this Android implementation. Stripe is out of scope. Do not enable checkout until the corresponding subscriptions and base plans have been created in Play Console and their exact product/base-plan/offer identifiers are supplied through deployment configuration.
@@ -42,7 +47,7 @@ Configure these deployment values before enabling verification:
 - `Billing__GooglePlay__Products__<exact-product-id>__MonthlyBasePlanId` and `...__AnnualBasePlanId`: exact configured base-plan IDs for the corresponding cadence; these are returned to the mobile checkout client.
 - `Billing__GooglePlay__Products__<exact-product-id>__Offers`: server-side allowlist of every offer ID that may be verified, including hidden referral offers. Never return this full list from the public catalog.
 - `Billing__GooglePlay__Products__<exact-product-id>__PublicOffers`: optional allowlist of offer IDs safe to expose in the authenticated public product catalog.
-- `Billing__GooglePlay__Products__<exact-product-id>__TrialOfferId`: optional Core trial offer ID; include it in the server-side `Offers` allowlist. The catalog may return this one explicitly configured public trial offer.
+- `Billing__GooglePlay__Products__<exact-product-id>__TrialOfferId`: optional membership trial offer ID; include it in the server-side `Offers` allowlist. The catalog may return this one explicitly configured public trial offer.
 
 Add only exact product, base-plan and offer IDs created in Play Console; do not infer or invent IDs. Every product mapping must explicitly define its entitlement and base-plan allowlists.
 - `Billing__DataProtection__Enabled=true` plus the persistent key-ring and certificate settings in the section above. Verification refuses to persist a purchase if token protection is unavailable.
