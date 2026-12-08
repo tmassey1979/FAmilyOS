@@ -64,6 +64,7 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
     [InlineData("POST", "/api/family/reset")]
     [InlineData("POST", "/api/billing/google-play/verify")]
     [InlineData("GET", "/api/billing/google-play/catalog")]
+    [InlineData("POST", "/api/legal/acceptance")]
     public async Task Explicit_nonpaid_household_lifecycle_endpoints_remain_available(
         string method,
         string path)
