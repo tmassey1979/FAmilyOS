@@ -1,3 +1,4 @@
+using FamilyOS.Domain.Common;
 using FamilyOS.Api.Controllers;
 using FamilyOS.Application.Interfaces;
 using FamilyOS.Domain.Billing;
