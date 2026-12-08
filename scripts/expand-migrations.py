@@ -116,6 +116,53 @@ def patch_billing_snapshot(name: str, raw: bytes) -> bytes:
     text = text[:insert_at] + billing_model + text[insert_at:]
     return text.encode("utf-8")
 
+def patch_legal_acceptance_snapshot(name: str, raw: bytes) -> bytes:
+    if name != "FamilyOsDbContextModelSnapshot.cs":
+        return raw
+    text = raw.decode("utf-8")
+    if "FamilyOS.Domain.Legal.LegalAgreementAcceptance" in text:
+        return raw
+    marker = "\\n    }\\n}"
+    insert_at = text.rfind(marker)
+    if insert_at < 0:
+        raise ValueError("Could not locate the end of BuildModel in the EF snapshot.")
+    legal_model = r"""
+        modelBuilder.Entity("FamilyOS.Domain.Legal.LegalAgreementAcceptance", b =>
+        {
+            b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+            b.Property<DateTime>("AcceptedAtUtc").HasColumnType("timestamp with time zone");
+            b.Property<string>("AcceptableUsePolicyVersion").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            b.Property<string>("AcceptanceMethod").IsRequired().HasMaxLength(40).HasColumnType("character varying(40)");
+            b.Property<string>("AppVersion").IsRequired().HasMaxLength(40).HasColumnType("character varying(40)");
+            b.Property<string>("EndUserLicenseAgreementVersion").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            b.Property<Guid?>("FamilyId").HasColumnType("uuid");
+            b.Property<string>("PrivacyPolicyVersion").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            b.Property<string>("SubscriptionBillingTermsVersion").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            b.Property<string>("TermsVersion").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            b.Property<Guid>("UserId").HasColumnType("uuid");
+            b.HasKey("Id");
+            b.HasIndex("FamilyId", "AcceptedAtUtc");
+            b.HasIndex("UserId", "TermsVersion", "PrivacyPolicyVersion", "EndUserLicenseAgreementVersion", "SubscriptionBillingTermsVersion", "AcceptableUsePolicyVersion").IsUnique();
+            b.ToTable("LegalAgreementAcceptances", "familyos");
+        });
+
+        modelBuilder.Entity("FamilyOS.Domain.Legal.LegalAgreementAcceptance", b =>
+        {
+            b.HasOne("FamilyOS.Domain.Family.Family", null)
+                .WithMany()
+                .HasForeignKey("FamilyId")
+                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict);
+
+            b.HasOne("FamilyOS.Domain.Family.User", null)
+                .WithMany()
+                .HasForeignKey("UserId")
+                .OnDelete(Microsoft.EntityFrameworkCore.DeleteBehavior.Restrict)
+                .IsRequired();
+        });
+"""
+    text = text[:insert_at] + legal_model + text[insert_at:]
+    return text.encode("utf-8")
+
 def main() -> int:
     DEST.mkdir(parents=True, exist_ok=True)
     for name in NAMES:
@@ -125,6 +172,7 @@ def main() -> int:
             return 1
         raw = gzip.decompress(base64.b64decode(b64))
         raw = patch_billing_snapshot(name, raw)
+        raw = patch_legal_acceptance_snapshot(name, raw)
         path = DEST / name
         path.write_bytes(raw)
         print(f"Wrote {path.relative_to(ROOT)} ({len(raw)} bytes)")
