@@ -36,6 +36,7 @@ public partial class FamilyOsDbContext
             e.HasIndex(x => x.EnvelopeId);
             e.HasIndex(x => x.FamilyId);
             e.HasIndex(x => x.CorrelationId);
+            e.HasIndex(x => x.ExternalRef).IsUnique().HasFilter("\"ExternalRef\" LIKE 'task-reward:%'").HasDatabaseName("UX_EnvelopeLedgerEntries_TaskReward_ExternalRef");
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
             e.Property(x => x.Memo).HasMaxLength(500);
             e.Property(x => x.ExternalRef).HasMaxLength(200);
