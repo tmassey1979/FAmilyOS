@@ -27,7 +27,7 @@ public sealed class CalendarPage : ContentPage
 
         _status = new Label { FontSize = 13 };
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
-        _rangeLabel = new Label { FontSize = 16, HorizontalTextAlignment = TextAlignment.Center };
+        _rangeLabel = new Label { FontSize = 14, HorizontalTextAlignment = TextAlignment.Center, HorizontalOptions = LayoutOptions.Fill, LineBreakMode = LineBreakMode.WordWrap };
         _rangeLabel.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
 
         _previous = new Button { Text = "‹", FontSize = 18, WidthRequest = 48, MinimumHeightRequest = 52, Padding = new Thickness(8, 0) };
