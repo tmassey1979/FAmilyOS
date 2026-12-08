@@ -290,7 +290,8 @@ public sealed partial class TenantIsolationIntegrationTests : IClassFixture<Fami
         var teenCanRecordOwnSpending = await teen.PostAsJsonAsync(
             $"/api/finance/envelopes/{teenEnvelopeId:D}/expense",
             new { amountMinor = 100, memo = "Teen purchase" });
-        Assert.Equal(HttpStatusCode.OK, teenCanRecordOwnSpending.StatusCode);
+        Assert.True(teenCanRecordOwnSpending.StatusCode == HttpStatusCode.OK,
+            $"Teen should be able to spend from their own funded envelope. Status: {teenCanRecordOwnSpending.StatusCode}; body: {await teenCanRecordOwnSpending.Content.ReadAsStringAsync()}");
 
         var teenCannotSpendFromChildWallet = await teen.PostAsJsonAsync(
             $"/api/finance/envelopes/{childEnvelopeId:D}/expense",
