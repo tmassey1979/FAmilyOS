@@ -159,16 +159,72 @@ def patch_model_snapshot(name: str, raw: bytes) -> bytes:
     if not additions:
         return raw
 
-    # Match the closing brace of BuildModel, not an arbitrary nested entity block.
-    marker = "\n    }\n}"
-    insert_at = text.rfind(marker)
-    if insert_at < 0:
-        raise ValueError("Could not locate the final BuildModel/class boundary in the EF snapshot.")
-    build_model_start = text.rfind("protected override void BuildModel")
-    if build_model_start < 0 or insert_at < build_model_start:
-        raise ValueError("EF snapshot BuildModel boundary is invalid.")
+    # Locate BuildModel's matching closing brace with a small lexical scan.
+    # A textual closing-brace pattern is unsafe when generated snapshots change shape.
+    signature = "protected override void BuildModel"
+    method_start = text.find(signature)
+    if method_start < 0:
+        raise ValueError("Could not locate BuildModel in the EF snapshot.")
+    opening = text.find("{", method_start + len(signature))
+    if opening < 0:
+        raise ValueError("Could not locate BuildModel opening brace.")
 
-    text = text[:insert_at] + "\n" + "\n".join(additions) + text[insert_at:]
+    depth = 0
+    in_string = False
+    in_char = False
+    escape = False
+    in_line_comment = False
+    in_block_comment = False
+    method_end = -1
+    i = opening
+    while i < len(text):
+        current = text[i]
+        following = text[i + 1] if i + 1 < len(text) else ""
+
+        if in_line_comment:
+            if current == "\\n":
+                in_line_comment = False
+        elif in_block_comment:
+            if current == "*" and following == "/":
+                in_block_comment = False
+                i += 1
+        elif in_string:
+            if escape:
+                escape = False
+            elif current == "\\\\":
+                escape = True
+            elif current == '"':
+                in_string = False
+        elif in_char:
+            if escape:
+                escape = False
+            elif current == "\\\\":
+                escape = True
+            elif current == "'":
+                in_char = False
+        elif current == "/" and following == "/":
+            in_line_comment = True
+            i += 1
+        elif current == "/" and following == "*":
+            in_block_comment = True
+            i += 1
+        elif current == '"':
+            in_string = True
+        elif current == "'":
+            in_char = True
+        elif current == "{":
+            depth += 1
+        elif current == "}":
+            depth -= 1
+            if depth == 0:
+                method_end = i
+                break
+        i += 1
+
+    if method_end < 0:
+        raise ValueError("Could not find BuildModel closing brace.")
+
+    text = text[:method_end] + "\\n" + "\\n".join(additions) + text[method_end:]
     return text.encode("utf-8")
 
 
