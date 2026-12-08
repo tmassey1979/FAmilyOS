@@ -80,7 +80,7 @@ public sealed class ToddlerRoutinesController : ControllerBase
         var (familyId, currentMemberId, currentRole) = await _current.RequireFamilyAsync(ct);
         var targetId = body.MemberId ?? currentMemberId;
         var target = await GetToddlerMemberAsync(familyId, targetId, ct);
-        if (target is null || !CanAccessTarget(currentMemberId, currentRole, target))
+        if (target is null || !ToddlerChartAccessPolicy.CanAccess(currentRole, currentMemberId, target.Id))
             return NotFound();
 
         if (!Enum.TryParse<PottyAttemptKind>(body.Kind, true, out var kind) || !Enum.IsDefined(kind))
