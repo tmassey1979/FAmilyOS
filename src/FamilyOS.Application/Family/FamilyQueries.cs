@@ -41,11 +41,33 @@ public class FamilyQueryHandlers :
             .FirstOrDefaultAsync(f => f.Id == _current.FamilyId, ct)
             ?? throw new NotFoundException("Family", _current.FamilyId);
 
+        var localDate = GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow);
         return new FamilyDto(
             family.Id, family.Name, family.TimeZone, family.Currency,
             family.Members.Where(m => m.IsActive).Select(m =>
-                new MemberDto(m.Id, m.UserId, m.DisplayName, m.Role, m.IsActive, m.AvatarUrl)).ToList(),
+                new MemberDto(m.Id, m.UserId, m.DisplayName, m.Role, m.IsActive, m.AvatarUrl,
+                    AgeBasedExperiencePolicy.GetExperienceBand(m.DateOfBirth, localDate))).ToList(),
             _current.MemberId.Value, family.StarValueInUsd);
+    }
+
+    private static DateOnly GetFamilyLocalDate(string? timeZoneId, DateTimeOffset utcNow)
+    {
+        if (string.IsNullOrWhiteSpace(timeZoneId))
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+
+        try
+        {
+            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utcNow, timeZone).DateTime);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+        }
+        catch (InvalidTimeZoneException)
+        {
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+        }
     }
 
     public async Task<List<DeclineReasonDto>> Handle(GetDeclineReasonsQuery query, CancellationToken ct)
