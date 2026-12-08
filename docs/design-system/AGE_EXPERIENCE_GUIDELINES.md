@@ -2,6 +2,18 @@
 
 FamilyOS is one coherent product with three intentionally different experiences. Age-appropriate design is expressed through information hierarchy, language, autonomy, visual tone and permissions—not by changing the brand or treating a younger member as a smaller adult.
 
+## Toddler experience (ages 1–5)
+
+**Design goal:** Help a very young child follow familiar routines with pictures, repetition and caregiver support.
+
+- Keep the existing server-authoritative `Child` role and permissions; the toddler band changes presentation only.
+- Use large picture-led routine cards for bedtime, brushing teeth, potty tries and other caregiver-configured activities.
+- Offer preset choices only. Do not expose free-form task or request title/description entry to toddler members.
+- Keep each screen short, vertically scrollable and usable with large touch targets; avoid dense dashboards, small tabs and long instructions.
+- Use positive, neutral encouragement. Potty learning is never scored negatively, and missed attempts do not remove rewards or progress.
+- Let a parent or guardian configure routines, timing, pictures and rewards. Do not imply a local-only checklist is saved or shared.
+- Keep the baby-dragon helper, but let the routine pictures—not the mascot—carry the meaning.
+
 ## Child experience
 
 **Design goal:** Help a child understand what they can do next and feel capable doing it.
