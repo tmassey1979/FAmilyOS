@@ -48,6 +48,7 @@ public record DenyRequestCommand(Guid RequestId, string Reason) : IRequest<Reque
 public record CancelRequestCommand(Guid RequestId, string? Reason = null) : IRequest<RequestDto>;
 public record GetRequestQuery(Guid RequestId) : IRequest<RequestDto>;
 public record GetMyRequestsQuery() : IRequest<List<RequestDto>>;
+public record GetRequestArchiveQuery() : IRequest<List<RequestDto>>;
 public record GetApprovalQueueQuery() : IRequest<List<RequestDto>>;
 public record GetRequestHistoryQuery(Guid RequestId) : IRequest<List<RequestHistoryDto>>;
 public record GetRequestTypesQuery() : IRequest<List<RequestTypeDto>>;
@@ -77,6 +78,7 @@ public class RequestCommandHandlers :
     IRequestHandler<CancelRequestCommand, RequestDto>,
     IRequestHandler<GetRequestQuery, RequestDto>,
     IRequestHandler<GetMyRequestsQuery, List<RequestDto>>,
+    IRequestHandler<GetRequestArchiveQuery, List<RequestDto>>,
     IRequestHandler<GetApprovalQueueQuery, List<RequestDto>>,
     IRequestHandler<GetRequestHistoryQuery, List<RequestHistoryDto>>,
     IRequestHandler<GetRequestTypesQuery, List<RequestTypeDto>>,
@@ -285,6 +287,28 @@ public class RequestCommandHandlers :
             .ToListAsync(ct);
         var result = new List<RequestDto>();
         foreach (var r in list) result.Add(await ToDto(r, ct));
+        return result;
+    }
+
+    public async Task<List<RequestDto>> Handle(GetRequestArchiveQuery query, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        EnsureAuth();
+        var requests = _db.Requests.AsNoTracking()
+            .Include(request => request.PendingQuestions)
+            .Where(request => request.FamilyId == _current.FamilyId
+                && (request.Status == RequestStatus.Completed
+                    || request.Status == RequestStatus.Cancelled
+                    || request.Status == RequestStatus.Denied));
+
+        // Youth history is strictly personal. Adults and Owners can review the
+        // household archive, while each record still retains its requester.
+        if (_current.Role is FamilyRole.Child or FamilyRole.Teen)
+            requests = requests.Where(request => request.RequesterMemberId == _current.MemberId);
+
+        var list = await requests.OrderByDescending(request => request.CreatedAtUtc).ToListAsync(ct);
+        var result = new List<RequestDto>();
+        foreach (var request in list) result.Add(await ToDto(request, ct));
         return result;
     }
 
