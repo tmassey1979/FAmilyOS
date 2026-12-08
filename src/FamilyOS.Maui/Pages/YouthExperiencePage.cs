@@ -571,8 +571,7 @@ public sealed class YouthExperiencePage : ContentPage
             HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.Center
         };
-        head.SetDynamicResource(Border.BackgroundProperty, "AccentSkySoft");
-        head.SetDynamicResource(Border.StrokeProperty, "AccentSecondary");
+        head.SetDynamicResource(VisualElement.BackgroundColorProperty, "AccentSkySoft");
 
         var scene = new Grid
         {
@@ -589,24 +588,32 @@ public sealed class YouthExperiencePage : ContentPage
         return scene;
     }
 
-    private static Ellipse MascotEye()
+    private static Border MascotEye()
     {
-        var eye = new Ellipse { WidthRequest = 8, HeightRequest = 8 };
-        eye.SetDynamicResource(Shape.FillProperty, "TextPrimary");
+        var eye = new Border
+        {
+            WidthRequest = 8,
+            HeightRequest = 8,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(4) }
+        };
+        eye.SetDynamicResource(VisualElement.BackgroundColorProperty, "TextPrimary");
         return eye;
     }
 
-    private static Ellipse MascotDecoration(double x, double y, double size)
+    private static Border MascotDecoration(double x, double y, double size)
     {
-        var dot = new Ellipse
+        var dot = new Border
         {
             WidthRequest = size,
             HeightRequest = size,
             HorizontalOptions = LayoutOptions.Start,
             VerticalOptions = LayoutOptions.Start,
-            Margin = new Thickness(x, y, 0, 0)
+            Margin = new Thickness(x, y, 0, 0),
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(size / 2) }
         };
-        dot.SetDynamicResource(Shape.FillProperty, "AccentSunshineSoft");
+        dot.SetDynamicResource(VisualElement.BackgroundColorProperty, "AccentSunshineSoft");
         return dot;
     }
 
@@ -619,7 +626,7 @@ public sealed class YouthExperiencePage : ContentPage
             StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(20) },
             Content = art
         };
-        tile.SetDynamicResource(Border.BackgroundProperty, kind switch
+        tile.SetDynamicResource(VisualElement.BackgroundColorProperty, kind switch
         {
             "chores" => "AccentPrimarySoft",
             "money" => "AccentSunshineSoft",
@@ -637,9 +644,16 @@ public sealed class YouthExperiencePage : ContentPage
                 art.Children.Add(brush);
                 break;
             case "money":
-                var coinBack = new Ellipse { WidthRequest = 38, HeightRequest = 38, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, StrokeThickness = 3 };
-                coinBack.SetDynamicResource(Shape.StrokeProperty, "AccentSecondary");
-                coinBack.SetDynamicResource(Shape.FillProperty, "AccentSunshineSoft");
+                var coinBack = new Border
+                {
+                    WidthRequest = 42,
+                    HeightRequest = 42,
+                    HorizontalOptions = LayoutOptions.Center,
+                    VerticalOptions = LayoutOptions.Center,
+                    StrokeThickness = 0,
+                    StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(21) }
+                };
+                coinBack.SetDynamicResource(VisualElement.BackgroundColorProperty, "AccentSunshineSoft");
                 var coinMark = new Label { Text = "$", FontSize = 22, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
                 coinMark.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
                 art.Children.Add(coinBack);
@@ -656,8 +670,7 @@ public sealed class YouthExperiencePage : ContentPage
                     VerticalOptions = LayoutOptions.Center,
                     Content = new Label { Text = "?", FontSize = 24, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center }
                 };
-                bubble.SetDynamicResource(Border.BackgroundProperty, "BgSurface");
-                bubble.SetDynamicResource(Border.StrokeProperty, "AccentPrimary");
+                bubble.SetDynamicResource(VisualElement.BackgroundColorProperty, "BgSurface");
                 ((Label)bubble.Content).SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
                 art.Children.Add(bubble);
                 break;
