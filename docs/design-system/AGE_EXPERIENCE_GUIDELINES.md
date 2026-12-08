@@ -10,7 +10,8 @@ FamilyOS is one coherent product with three intentionally different experiences.
 - Lead with today's most useful information and a small number of obvious actions.
 - Prefer large, visual, recognizable cues and vertically stacked action cards over dense dashboards.
 - Keep primary choices focused on chores, personal money and requests; place secondary destinations such as meals, goals and calendar lower in the hierarchy.
-- Use friendly illustrations/emoji as supporting cues, never as the only label.
+- Use a consistent friendly mascot and simple vector illustrations for the main child actions; illustrations reinforce clear text labels and never replace them.
+- Keep decorative artwork out of teen and adult dashboards so each age experience has its own visual maturity.
 - Use readable body text (14sp minimum for normal supporting copy) and touch targets at least 52dp high.
 - Explain money in simple terms. Show only data the signed-in child is allowed to see; money views remain read-only unless a separately authorized workflow exists.
 - Never expose adult household administration, approval queues, bulk actions or private information belonging to another member.
