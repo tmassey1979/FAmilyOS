@@ -302,7 +302,7 @@ public class ThemeTokenTests
 
         var api = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/ToddlerRoutinesController.cs"));
         Assert.Contains("AgeBasedExperiencePolicy.GetExperienceBand", api, StringComparison.Ordinal);
-        Assert.Contains("currentRole == FamilyRole.Child && currentMemberId == target.Id", api, StringComparison.Ordinal);
+        Assert.Contains("ToddlerChartAccessPolicy.CanAccess(currentRole, currentMemberId, target.Id)", api, StringComparison.Ordinal);
     }
 
     [Fact]
