@@ -391,6 +391,15 @@ public class ThemeTokenTests
         Assert.Contains("Screen-by-screen role intent", guidelines, StringComparison.Ordinal);
         Assert.Contains("| Tasks |", guidelines, StringComparison.Ordinal);
         Assert.Contains("| Requests |", guidelines, StringComparison.Ordinal);
+        var apiClient = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Services/RequestsApiClient.cs"));
+        var apiController = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/RequestsController.cs"));
+        var archiveHandler = File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Requests/RequestCommands.cs"));
+        Assert.Contains("GetHistoryListAsync", apiClient, StringComparison.Ordinal);
+        Assert.Contains("api/requests/history", apiClient, StringComparison.Ordinal);
+        Assert.Contains("[HttpGet(\\"history\\")]", apiController, StringComparison.Ordinal);
+        Assert.Contains("GetRequestArchiveQuery", archiveHandler, StringComparison.Ordinal);
+        Assert.Contains("FamilyRole.Child or FamilyRole.Teen", archiveHandler, StringComparison.Ordinal);
+        Assert.Contains("request.RequesterMemberId == _current.MemberId", archiveHandler, StringComparison.Ordinal);
     }
 
     private static string FindRepoFile(string relative)
