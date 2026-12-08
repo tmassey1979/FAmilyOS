@@ -331,7 +331,7 @@ public partial class TaskCommandHandlers :
 
     private void EnsureCanViewTask(TaskItem task)
     {
-        if (_current.Role is FamilyRole.Child or FamilyRole.Teen
+        if ((_current.Role is FamilyRole.Child or FamilyRole.Teen)
             && task.AssigneeMemberId != _current.MemberId
             && task.CreatedByMemberId != _current.MemberId)
         {
