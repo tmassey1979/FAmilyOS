@@ -108,9 +108,11 @@ public sealed class RequestsPage : ContentPage
                 foreach (var member in family.Members)
                     _memberNames[member.Id] = member.DisplayName;
                 _currentRole = family.Members.FirstOrDefault(m => m.Id == family.CurrentMemberId)?.Role;
-                var isYouth = YouthRolePolicy.IsYouthRole(_currentRole);
-                _queueButton.IsVisible = !isYouth && !string.IsNullOrWhiteSpace(_currentRole);
-                if (isYouth) _showQueue = false;
+                var canReviewFamilyRequests =
+                    string.Equals(_currentRole, "Owner", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(_currentRole, "Adult", StringComparison.OrdinalIgnoreCase);
+                _queueButton.IsVisible = canReviewFamilyRequests;
+                if (!canReviewFamilyRequests) _showQueue = false;
             }
             catch { _currentRole = null; _currentMemberId = null; _memberNames.Clear(); _queueButton.IsVisible = false; _showQueue = false; }
 
