@@ -359,6 +359,9 @@ public class ThemeTokenTests
         Assert.Contains("IsHistoryStatus", page, StringComparison.Ordinal);
         Assert.Contains("Created by {task.CreatedByName}", page, StringComparison.Ordinal);
         Assert.Contains("Assigned to {task.AssignedToName}", page, StringComparison.Ordinal);
+        Assert.Contains("_canManageHouseholdTasks", page, StringComparison.Ordinal);
+        Assert.Contains("task.AssignedToMemberId == _currentMemberId", page, StringComparison.Ordinal);
+        Assert.Contains("new[] { \"History\" }", page, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -371,7 +374,11 @@ public class ThemeTokenTests
         Assert.Contains("Created by you", page, StringComparison.Ordinal);
         Assert.Contains("Requested by {request.RequesterName}", page, StringComparison.Ordinal);
         Assert.Contains("Family review", page, StringComparison.Ordinal);
+        Assert.Contains("request.RequesterMemberId != _currentMemberId", page, StringComparison.Ordinal);
         Assert.Contains("direct recipient support", guidelines, StringComparison.Ordinal);
+        Assert.Contains("Screen-by-screen role intent", guidelines, StringComparison.Ordinal);
+        Assert.Contains("| Tasks |", guidelines, StringComparison.Ordinal);
+        Assert.Contains("| Requests |", guidelines, StringComparison.Ordinal);
     }
 
     private static string FindRepoFile(string relative)
