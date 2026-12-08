@@ -6,6 +6,7 @@ using FamilyOS.Infrastructure.Google;
 using FamilyOS.Infrastructure.Identity;
 using FamilyOS.Infrastructure.Messaging;
 using FamilyOS.Infrastructure.Location;
+using FamilyOS.Infrastructure.Kroger;
 using FamilyOS.Infrastructure.Persistence;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +35,8 @@ public static class DependencyInjection
 
         services.AddScoped<IFamilyOsDbContext>(sp => sp.GetRequiredService<FamilyOsDbContext>());
         services.AddGooglePlayPurchaseTokenProtection(configuration);
+        services.Configure<KrogerOptions>(configuration.GetSection(KrogerOptions.SectionName));
+        services.AddHttpClient<IKrogerApiClient, KrogerApiClient>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddHttpContextAccessor();
         services.AddFamilyAuthorization();
