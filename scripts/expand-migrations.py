@@ -198,7 +198,7 @@ def patch_model_snapshot(name: str, raw: bytes) -> bytes:
         elif in_char:
             if escape:
                 escape = False
-            elif current == "\\\\":
+            elif current == "\\":
                 escape = True
             elif current == "'":
                 in_char = False
