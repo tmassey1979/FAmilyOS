@@ -31,6 +31,9 @@ public sealed class BillingModelConfigurationTests
         Assert.Contains(
             "20261208010000_AddLegalAgreementAcceptance",
             context.Database.GetMigrations());
+        Assert.Contains(
+            "20261208020000_AddFamilyReferralRedemptions",
+            context.Database.GetMigrations());
     }
 
     [Fact]
@@ -153,6 +156,37 @@ public sealed class BillingModelConfigurationTests
         Assert.Equal("LegalAgreementAcceptances", acceptance!.GetTableName());
         Assert.Equal("familyos", acceptance.GetSchema());
         Assert.NotNull(acceptance.FindProperty(nameof(LegalAgreementAcceptance.TermsVersion)));
+    }
+    [Fact]
+    public void Referral_redemption_is_unique_per_household_and_code_hash()
+    {
+        using var context = CreateContext();
+        var entity = context.Model.FindEntityType(typeof(FamilyReferralRedemption));
+
+        Assert.NotNull(entity);
+        Assert.Equal("FamilyReferralRedemptions", entity!.GetTableName());
+        Assert.Equal("familyos", entity.GetSchema());
+        Assert.Contains(entity.GetIndexes(), index =>
+            index.IsUnique
+            && index.Properties.Select(property => property.Name).SequenceEqual([
+                nameof(FamilyReferralRedemption.FamilyId),
+                nameof(FamilyReferralRedemption.CodeHash)]));
+        AssertForeignKey(entity, typeof(User), nameof(FamilyReferralRedemption.UserId));
+        AssertForeignKey(entity, typeof(Family), nameof(FamilyReferralRedemption.FamilyId));
+    }
+
+    [Fact]
+    public void Referral_redemption_entity_is_included_in_the_model_snapshot()
+    {
+        using var context = CreateContext();
+        var snapshot = context.GetService<IMigrationsAssembly>().ModelSnapshot;
+        Assert.NotNull(snapshot);
+        var snapshotModel = context.GetService<IModelRuntimeInitializer>().Initialize(snapshot!.Model, designTime: true);
+        var redemption = snapshotModel.FindEntityType("FamilyOS.Domain.Billing.FamilyReferralRedemption");
+        Assert.NotNull(redemption);
+        Assert.Equal("FamilyReferralRedemptions", redemption!.GetTableName());
+        Assert.Equal("familyos", redemption.GetSchema());
+        Assert.NotNull(redemption.FindProperty(nameof(FamilyReferralRedemption.CodeHash)));
     }
     private static void AssertForeignKey(
         IEntityType entity,
