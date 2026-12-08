@@ -450,6 +450,18 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Task_metadata_chips_wrap_instead_of_overflowing_the_phone_width()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/TasksPage.cs"));
+
+        Assert.Contains("var tags = new FlexLayout", page, StringComparison.Ordinal);
+        Assert.Contains("Wrap = FlexWrap.Wrap", page, StringComparison.Ordinal);
+        Assert.Contains("var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap", page, StringComparison.Ordinal);
+        Assert.Contains("Created by {task.CreatedByName}", page, StringComparison.Ordinal);
+        Assert.Contains("Assigned to {task.AssignedToName}", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Request_views_keep_terminal_items_in_history_and_separate_review_from_outgoing()
     {
         var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
