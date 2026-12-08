@@ -362,6 +362,9 @@ public class ThemeTokenTests
         Assert.Contains("_canManageHouseholdTasks", page, StringComparison.Ordinal);
         Assert.Contains("task.AssignedToMemberId == _currentMemberId", page, StringComparison.Ordinal);
         Assert.Contains("new[] { \"History\" }", page, StringComparison.Ordinal);
+        Assert.Contains("Only Adults/Owners can view household-wide tasks.", queryHandlers, StringComparison.Ordinal);
+        Assert.Contains("EnsureCanViewTask(task)", queryHandlers, StringComparison.Ordinal);
+        Assert.Contains("task.CreatedByMemberId != _current.MemberId", queryHandlers, StringComparison.Ordinal);
     }
 
     [Fact]
