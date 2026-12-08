@@ -18,7 +18,10 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     private readonly VerticalStackLayout _recurrences;
     private readonly VerticalStackLayout _routinesSection = new() { Spacing = 8 };
     private bool _isYouthMember;
+    private bool _canManageHouseholdTasks;
     private string? _currentRole;
+    private Guid? _currentMemberId;
+    private string? _currentMemberName;
     private readonly Label _status;
     private readonly Button _refresh;
     private readonly Button _create;
@@ -232,12 +235,20 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             try
             {
                 var family = await _family.GetMyFamilyAsync();
+                _currentMemberId = family.CurrentMemberId;
+                _currentMemberName = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.DisplayName;
                 currentRole = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
             }
-            catch { /* Task list remains useful when optional role context is unavailable. */ }
+            catch
+            {
+                _currentMemberId = null;
+                _currentMemberName = null;
+                /* Task list remains useful when optional role context is unavailable. */
+            }
             _currentRole = currentRole;
             _isYouthMember = YouthRolePolicy.IsYouthRole(currentRole);
-            var canManageHouseholdTasks = YouthRolePolicy.CanManageHouseholdTasks(currentRole);
+            _canManageHouseholdTasks = YouthRolePolicy.CanManageHouseholdTasks(currentRole);
+            var canManageHouseholdTasks = _canManageHouseholdTasks;
             _mine.IsVisible = true;
             _scope.IsVisible = canManageHouseholdTasks;
             _createdByMe.IsVisible = true;
@@ -459,9 +470,13 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
 
         var ownershipParts = new List<string>();
         if (!string.IsNullOrWhiteSpace(task.CreatedByName))
-            ownershipParts.Add($"Created by {task.CreatedByName}");
+            ownershipParts.Add(task.CreatedByMemberId == _currentMemberId
+                ? "Created by you"
+                : $"Created by {task.CreatedByName}");
         if (!string.IsNullOrWhiteSpace(task.AssignedToName))
-            ownershipParts.Add($"Assigned to {task.AssignedToName}");
+            ownershipParts.Add(task.AssignedToMemberId == _currentMemberId
+                ? "Assigned to you"
+                : $"Assigned to {task.AssignedToName}");
         if (ownershipParts.Count > 0)
         {
             var ownership = new Label { Text = string.Join(" · ", ownershipParts), FontSize = 12 };
@@ -481,7 +496,12 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         }
 
         var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
-        foreach (var (action, label, primary) in ActionsFor(task.Status).Take(2))
+        var availableActions = ActionsFor(task.Status)
+            .Where(action => action.action == "assign"
+                ? _canManageHouseholdTasks
+                : task.AssignedToMemberId == _currentMemberId)
+            .Take(2);
+        foreach (var (action, label, primary) in availableActions)
             actions.Children.Add(MakeActionButton(task, action, label, primary));
         if (_showHistory)
         {
@@ -599,10 +619,13 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         button.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         button.Clicked += async (_, _) =>
         {
-            var pick = await DisplayActionSheet("Task actions", "Close", "Delete task", "History", "Cancel task");
+            var options = _canManageHouseholdTasks
+                ? new[] { "History", "Cancel task", "Delete task" }
+                : new[] { "History" };
+            var pick = await DisplayActionSheet("Task activity", "Close", null, options);
             if (pick == "History") await ShowHistoryAsync(task.Id, task.Title);
-            else if (pick == "Cancel task") await ExecuteAsync(task, "cancel");
-            else if (pick == "Delete task") await DeleteTaskAsync(task);
+            else if (pick == "Cancel task" && _canManageHouseholdTasks) await ExecuteAsync(task, "cancel");
+            else if (pick == "Delete task" && _canManageHouseholdTasks) await DeleteTaskAsync(task);
         };
         return button;
     }
