@@ -110,9 +110,16 @@ public sealed class YouthExperiencePage : ContentPage
             "You can do one thing at a time."));
 
         _content.Children.Add(Section("MY ROUTINES"));
-        AddToddlerRoutineCard("🪥", "Brush teeth", "Morning and bedtime", "1. Get your toothbrush", "2. Brush, brush, brush", "3. Rinse with help");
-        AddToddlerRoutineCard("🌙", "Bedtime", "A cozy end to the day", "1. Put on pajamas", "2. Brush your teeth", "3. Story, cuddle, sleep");
-        AddToddlerRoutineCard("🚽", "Potty time", "Every try is a good try", "1. Sit and try", "2. Wash your hands", "3. Tell your grown-up");
+        var routines = results.Tasks
+            .Where(task => task.IsRecurring && !IsFinished(task.Status))
+            .OrderBy(task => task.DueDate ?? DateTime.MaxValue)
+            .Take(6)
+            .ToList();
+        if (routines.Count == 0)
+            _content.Children.Add(EmptyCard("Your grown-up can add picture routines like brushing teeth, bedtime, or potty time."));
+        else
+            foreach (var routine in routines)
+                AddToddlerRoutineCard(routine);
 
         _content.Children.Add(Section("MY CHORES"));
         AddTaskPreview(results.Tasks, currentMemberId, childFriendly: true, dataUnavailable: choresUnavailable);
@@ -144,33 +151,54 @@ public sealed class YouthExperiencePage : ContentPage
         AddLoadWarnings(results);
     }
 
-    private void AddToddlerRoutineCard(string picture, string title, string subtitle, string stepOne, string stepTwo, string stepThree)
+    private void AddToddlerRoutineCard(FamilyTaskDto routine)
     {
-        var steps = new VerticalStackLayout
+        var title = routine.Title;
+        var picture = GetToddlerRoutinePicture(routine.Category, title);
+        var status = routine.Status switch
         {
-            Spacing = 5,
-            Children =
+            "InProgress" or "Started" => "You’re doing it!",
+            "AwaitingApproval" => "Your grown-up will check",
+            "Completed" => "All done!",
+            _ => "Ready when you are"
+        };
+        var subtitle = string.IsNullOrWhiteSpace(routine.RecurrenceFrequency)
+            ? status
+            : $"{routine.RecurrenceFrequency} · {status}";
+        var card = new FoCard
+        {
+            MinimumHeightRequest = 88,
+            Content = new Grid
             {
-                Body(stepOne),
-                Body(stepTwo),
-                Body(stepThree)
+                ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+                ColumnSpacing = 12,
+                HorizontalOptions = LayoutOptions.Fill,
+                Children =
+                {
+                    new Label { Text = picture, FontSize = 38, VerticalTextAlignment = TextAlignment.Center },
+                    new VerticalStackLayout
+                    {
+                        Spacing = 5,
+                        VerticalOptions = LayoutOptions.Center,
+                        Children = { HeadingSmall(title), Caption(subtitle) }
+                    }
+                }
             }
         };
-        var content = new Grid
-        {
-            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
-            ColumnSpacing = 12,
-            HorizontalOptions = LayoutOptions.Fill
-        };
-        content.Add(new Label { Text = picture, FontSize = 34, VerticalTextAlignment = TextAlignment.Center }, 0, 0);
-        content.Add(new VerticalStackLayout
-        {
-            Spacing = 5,
-            Children = { HeadingSmall(title), Caption(subtitle), steps }
-        }, 1, 0);
-        var card = new FoCard { Content = content };
-        SemanticProperties.SetDescription(card, $"{title}. {subtitle}. {stepOne}. {stepTwo}. {stepThree}.");
+        SemanticProperties.SetDescription(card, $"{title}. {subtitle}. Ask your grown-up if you need help.");
         _content.Children.Add(card);
+    }
+
+    private static string GetToddlerRoutinePicture(string? category, string title)
+    {
+        var value = $"{category} {title}".ToLowerInvariant();
+        if (value.Contains("tooth") || value.Contains("brush")) return "🪥";
+        if (value.Contains("bed") || value.Contains("sleep") || value.Contains("night")) return "🌙";
+        if (value.Contains("potty") || value.Contains("toilet") || value.Contains("bathroom")) return "🚽";
+        if (value.Contains("wash") || value.Contains("bath")) return "🫧";
+        if (value.Contains("dress") || value.Contains("clothes")) return "👕";
+        if (value.Contains("meal") || value.Contains("eat") || value.Contains("food")) return "🍎";
+        return "⭐";
     }
 
     private async Task BuildChildExperienceAsync(string displayName, Guid currentMemberId)
