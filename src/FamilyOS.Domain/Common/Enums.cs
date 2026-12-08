@@ -20,7 +20,8 @@ public enum FamilyTaskStatus
     Reassigned = 7,
     Cancelled = 8,
     Skipped = 9,
-    Paused = 10
+    Paused = 10,
+    AwaitingApproval = 11
 }
 
 public enum TaskPriority
