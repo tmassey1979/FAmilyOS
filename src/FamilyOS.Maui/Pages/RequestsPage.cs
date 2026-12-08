@@ -95,8 +95,7 @@ public sealed class RequestsPage : ContentPage
             {
                 var family = await _familyApi.GetMyFamilyAsync();
                 _currentRole = family.Members.FirstOrDefault(m => m.Id == family.CurrentMemberId)?.Role;
-                var isYouth = string.Equals(_currentRole, "Child", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(_currentRole, "Teen", StringComparison.OrdinalIgnoreCase);
+                var isYouth = YouthRolePolicy.IsYouthRole(_currentRole);
                 _queueButton.IsVisible = !isYouth && !string.IsNullOrWhiteSpace(_currentRole);
                 if (isYouth) _showQueue = false;
             }
