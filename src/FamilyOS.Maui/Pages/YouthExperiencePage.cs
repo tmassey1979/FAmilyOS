@@ -224,9 +224,8 @@ public sealed class YouthExperiencePage : ContentPage
         var requestsTask = LoadSectionAsync(() => _requestsApi.GetMineAsync(), "Requests");
         var mealsTask = LoadSectionAsync(() => _mealsApi.GetNominationsAsync(CurrentWeekStartUtc()), "Meal ideas");
         await Task.WhenAll(tasksTask, envelopesTask, requestsTask, mealsTask);
-        var sections = new[] { tasksTask.Result, envelopesTask.Result, requestsTask.Result, mealsTask.Result };
-        var warnings = sections.Where(section => !string.IsNullOrWhiteSpace(section.Error))
-            .Select(section => section.Error!).ToList();
+        var warnings = new[] { tasksTask.Result.Error, envelopesTask.Result.Error, requestsTask.Result.Error, mealsTask.Result.Error }
+            .Where(error => !string.IsNullOrWhiteSpace(error)).Select(error => error!).ToList();
         return new PersonalData(tasksTask.Result.Items, envelopesTask.Result.Items,
             requestsTask.Result.Items, mealsTask.Result.Items, warnings);
     }
