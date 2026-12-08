@@ -123,6 +123,10 @@ public sealed class OnboardingApiClient
             ct);
     }
 
+    public Task<LegalAgreementAcceptanceStatusDto> GetLegalAgreementAcceptanceStatusAsync(CancellationToken ct = default)
+        => SendAsync<LegalAgreementAcceptanceStatusDto>(HttpMethod.Get, "api/legal/acceptance",
+            null, authenticated: true, ct);
+
     public Task<LegalAgreementAcceptanceDto> RecordLegalAgreementAcceptanceAsync(string appVersion, CancellationToken ct = default)
     {
         var body = JsonSerializer.Serialize(new { accepted = true, appVersion }, JsonOptions);
@@ -247,6 +251,15 @@ public sealed record GooglePlayPurchaseVerificationDto(
 
 public sealed record LegalAgreementAcceptanceDto(
     DateTime AcceptedAtUtc,
+    string TermsVersion,
+    string PrivacyPolicyVersion,
+    string EndUserLicenseAgreementVersion,
+    string SubscriptionBillingTermsVersion,
+    string AcceptableUsePolicyVersion);
+
+public sealed record LegalAgreementAcceptanceStatusDto(
+    bool IsAccepted,
+    DateTime? AcceptedAtUtc,
     string TermsVersion,
     string PrivacyPolicyVersion,
     string EndUserLicenseAgreementVersion,
