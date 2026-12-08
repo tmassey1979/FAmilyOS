@@ -4,6 +4,7 @@ using FamilyOS.Application.Interfaces;
 using FamilyOS.Domain.Common;
 using FamilyOS.Domain.Conditions;
 using FamilyOS.Domain.Notifications;
+using FamilyOS.Domain.Finance;
 using FamilyOS.Domain.Tasks;
 using FamilyOS.Domain.TimeIntelligence;
 using MediatR;
@@ -126,6 +127,53 @@ public partial class TaskCommandHandlers :
             }
             throw;
         }
+        return await ToDto(task, ct);
+    }
+
+    public async Task<TaskDto> Handle(SubmitTaskForApprovalCommand cmd, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        var task = await GetTaskForFamily(cmd.TaskId, ct);
+        var historyBefore = task.History.Count;
+        task.SubmitForApproval(_current.MemberId!.Value);
+        foreach (var entry in task.History.Skip(historyBefore))
+            TrackNewTaskHistory(entry);
+        await _db.SaveChangesAsync(ct);
+        return await ToDto(task, ct);
+    }
+
+    public async Task<TaskDto> Handle(ApproveTaskRewardCommand cmd, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        if (_current.Role is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Only an adult can approve a chore reward.");
+
+        var task = await GetTaskForFamily(cmd.TaskId, ct);
+        if (task.AssigneeMemberId is not Guid childMemberId || task.RewardStars <= 0)
+            throw new BusinessRuleException("This task has no assigned Star reward.");
+        if (task.Status != FamilyTaskStatus.AwaitingApproval)
+            throw new BusinessRuleException("This chore is not awaiting approval.");
+
+        var wallet = await _db.BudgetEnvelopes
+            .Include(envelope => envelope.Ledger)
+            .FirstOrDefaultAsync(envelope =>
+                envelope.FamilyId == _current.FamilyId &&
+                envelope.OwnerMemberId == childMemberId &&
+                envelope.Status == EnvelopeStatus.Active, ct);
+        if (wallet is null || wallet.Currency != FinanceCurrency.Stars)
+            throw new BusinessRuleException("The child's Star wallet is not available.");
+
+        var historyBefore = task.History.Count;
+        task.ApproveReward(_current.MemberId!.Value);
+        foreach (var entry in task.History.Skip(historyBefore))
+            TrackNewTaskHistory(entry);
+
+        // The unique ledger ExternalRef is the final idempotency guard. Task
+        // completion and the reward credit are persisted in the same SaveChanges
+        // transaction, so a failed/duplicate credit cannot complete the chore.
+        wallet.ReceiveTaskReward(task.RewardStars, _current.MemberId!.Value, task.Id);
+        await TrySpawnNextOccurrenceAsync(task, ct);
+        await _db.SaveChangesAsync(ct);
         return await ToDto(task, ct);
     }
 
@@ -405,6 +453,6 @@ public partial class TaskCommandHandlers :
             t.EstimatedMinutes, actualOrNull, t.Category,
             t.CalendarBacked, t.CreatedAtUtc, t.IsOverdue(),
             plannedStart, plannedEnd, variance,
-            t.RecurrenceDefinitionId, isRecurring, freq, t.CreatedByMemberId, creatorName);
+            t.RecurrenceDefinitionId, isRecurring, freq, t.CreatedByMemberId, creatorName, t.RewardStars);
     }
 }
