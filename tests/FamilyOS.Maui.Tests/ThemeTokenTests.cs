@@ -395,7 +395,7 @@ public class ThemeTokenTests
     {
         var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
 
-        Assert.Contains('Text = "🐉"', page, StringComparison.Ordinal);
+        Assert.Contains("Text = \"🐉\"", page, StringComparison.Ordinal);
         Assert.Contains("friendly green dragon", page, StringComparison.Ordinal);
         Assert.Contains("new Thickness(16, 16, 16, 24)", page, StringComparison.Ordinal);
         Assert.Contains("Orientation = ScrollOrientation.Vertical", page, StringComparison.Ordinal);
