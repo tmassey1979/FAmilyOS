@@ -296,9 +296,15 @@ public sealed class GooglePlayBillingController : ControllerBase
             }
         }
 
-        foreach (var entitlementKey in entitlementKeys)
+        var hasLifetimeReferral = await _db.FamilyReferralRedemptions
+            .AsNoTracking()
+            .AnyAsync(x => x.FamilyId == _current.FamilyId.Value, ct);
+
+        if (!hasLifetimeReferral)
         {
-            var entitlement = await _db.FamilyEntitlements
+            foreach (var entitlementKey in entitlementKeys)
+            {
+                var entitlement = await _db.FamilyEntitlements
                 .SingleOrDefaultAsync(x => x.FamilyId == _current.FamilyId.Value
                     && x.EntitlementKey == entitlementKey, ct);
             if (entitlement is null)
@@ -315,7 +321,8 @@ public sealed class GooglePlayBillingController : ControllerBase
             entitlement.ValidFromUtc = purchase.StartTimeUtc?.UtcDateTime;
             entitlement.ValidUntilUtc = expiry.UtcDateTime;
             entitlement.SourcePurchaseId = record.Id;
-            entitlement.UpdatedAtUtc = now;
+                entitlement.UpdatedAtUtc = now;
+            }
         }
 
         try
