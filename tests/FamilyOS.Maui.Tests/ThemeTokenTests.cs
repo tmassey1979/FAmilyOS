@@ -435,6 +435,19 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Meal_nomination_review_is_only_shown_to_household_adults()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
+        var controller = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/MealNominationsController.cs"));
+
+        Assert.Contains("FamilyApiClient family", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(role, \"Owner\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(role, \"Adult\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
+        Assert.Contains("if (_canReviewMeals)", page, StringComparison.Ordinal);
+        Assert.Contains("role is not (FamilyRole.Owner or FamilyRole.Adult)", controller, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Request_views_keep_terminal_items_in_history_and_separate_review_from_outgoing()
     {
         var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
