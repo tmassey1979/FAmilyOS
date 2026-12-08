@@ -102,10 +102,6 @@ public sealed class YouthExperiencePage : ContentPage
         var allowanceUnavailable = IsSectionUnavailable(results, "Allowance");
         var taskCount = results.Tasks.Count(task => !IsFinished(task.Status));
         var personalEnvelopes = results.Envelopes.Where(envelope => envelope.OwnerMemberId == currentMemberId).ToList();
-        var balanceCurrencies = personalEnvelopes.Select(envelope => envelope.Currency).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var balanceSummary = personalEnvelopes.Count == 0 ? "Set up your allowance" : balanceCurrencies.Count == 1
-            ? FormatMoney(personalEnvelopes.Sum(envelope => envelope.BalanceMinor / 100m), balanceCurrencies[0]) + " saved"
-            : $"{personalEnvelopes.Count} savings envelopes";
         _content.Children.Add(ChildHeroCard("YOUR DAY", choresUnavailable
             ? "Your chores couldn’t load just now."
             : taskCount == 0
