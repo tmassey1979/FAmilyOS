@@ -63,10 +63,10 @@ public sealed class YouthExperiencePage : ContentPage
             switch (current.Role.Trim().ToLowerInvariant())
             {
                 case "child":
-                    await BuildChildExperienceAsync(current.DisplayName);
+                    await BuildChildExperienceAsync(current.DisplayName, current.Id);
                     break;
                 case "teen":
-                    await BuildTeenExperienceAsync(current.DisplayName);
+                    await BuildTeenExperienceAsync(current.DisplayName, current.Id);
                     break;
                 default:
                     BuildGuardianExperience(family.Members.Where(member =>
@@ -89,7 +89,7 @@ public sealed class YouthExperiencePage : ContentPage
         }
     }
 
-    private async Task BuildChildExperienceAsync(string displayName)
+    private async Task BuildChildExperienceAsync(string displayName, Guid currentMemberId)
     {
         _content.Children.Clear();
         _content.Children.Add(Caption("MY SPACE · CHILD"));
@@ -98,7 +98,8 @@ public sealed class YouthExperiencePage : ContentPage
 
         var results = await LoadPersonalDataAsync();
         var taskCount = results.Tasks.Count(task => !IsFinished(task.Status));
-        var balance = results.Envelopes.Sum(envelope => envelope.BalanceUsd);
+        var personalEnvelopes = results.Envelopes.Where(envelope => envelope.OwnerMemberId == currentMemberId).ToList();
+        var balance = personalEnvelopes.Sum(envelope => envelope.BalanceMinor / 100m);
         _content.Children.Add(ChildHeroCard("⭐", "YOUR DAY", taskCount == 0
             ? "You’re all caught up!"
             : $"You have {taskCount} chore{(taskCount == 1 ? "" : "s")} to work on.", "Let’s do one thing at a time."));
@@ -122,16 +123,18 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Section("MY CHORES"));
         AddTaskPreview(results.Tasks, childFriendly: true);
         _content.Children.Add(Section("MY MONEY"));
-        if (results.Envelopes.Count == 0)
-            _content.Children.Add(EmptyCard("Your money space is ready for your family to set up."));
+        if (personalEnvelopes.Count == 0)
+            _content.Children.Add(EmptyCard("Your personal money space is ready for your family to set up."));
         else
-            foreach (var envelope in results.Envelopes.Take(3))
-                _content.Children.Add(InfoCard("🪙", envelope.Name, FormatMoney(envelope.BalanceUsd, envelope.Currency), "Your family keeps your balance safe."));
+            foreach (var envelope in personalEnvelopes.Take(3))
+                _content.Children.Add(InfoCard("🪙", envelope.Name, FormatMoney(envelope.BalanceMinor / 100m, envelope.Currency), "Your family keeps your balance safe."));
+        _content.Children.Add(Section("MEALS I WANT"));
+        AddMealPreview(results.Meals);
         _content.Children.Add(Section("MY REQUESTS"));
         AddRequestPreview(results.Requests);
     }
 
-    private async Task BuildTeenExperienceAsync(string displayName)
+    private async Task BuildTeenExperienceAsync(string displayName, Guid currentMemberId)
     {
         _content.Children.Clear();
         _content.Children.Add(Caption("MY SPACE · TEEN"));
@@ -144,14 +147,15 @@ public sealed class YouthExperiencePage : ContentPage
             request.Status.Equals("Draft", StringComparison.OrdinalIgnoreCase)
             || request.Status.Equals("Submitted", StringComparison.OrdinalIgnoreCase)
             || request.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase));
-        var totalBalance = results.Envelopes.Sum(envelope => envelope.BalanceUsd);
+        var personalEnvelopes = results.Envelopes.Where(envelope => envelope.OwnerMemberId == currentMemberId).ToList();
+        var totalBalance = personalEnvelopes.Sum(envelope => envelope.BalanceMinor / 100m);
 
         var summary = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
             ColumnSpacing = 10
         };
-        summary.Add(MetricCard("AVAILABLE", $" ${totalBalance:0.00}", "Across my envelopes"), 0, 0);
+        summary.Add(MetricCard("AVAILABLE", FormatMoney(totalBalance, "USD"), "Across my envelopes"), 0, 0);
         summary.Add(MetricCard("RESPONSIBILITIES", openTasks.ToString(), "Still to complete"), 1, 0);
         _content.Children.Add(summary);
         _content.Children.Add(Section("MY DASHBOARD"));
@@ -165,11 +169,13 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Section("UP NEXT"));
         AddTaskPreview(results.Tasks, childFriendly: false);
         _content.Children.Add(Section("MY ENVELOPES"));
-        if (results.Envelopes.Count == 0)
-            _content.Children.Add(EmptyCard("No envelopes are available yet. Ask a family adult to help set up your budget."));
+        if (personalEnvelopes.Count == 0)
+            _content.Children.Add(EmptyCard("No personal envelopes are available yet. Ask a family adult to help set up your budget."));
         else
-            foreach (var envelope in results.Envelopes.Take(5))
-                _content.Children.Add(InfoCard("▣", envelope.Name, FormatMoney(envelope.BalanceUsd, envelope.Currency), envelope.Category ?? "Personal envelope"));
+            foreach (var envelope in personalEnvelopes.Take(5))
+                _content.Children.Add(InfoCard("▣", envelope.Name, FormatMoney(envelope.BalanceMinor / 100m, envelope.Currency), envelope.Category ?? "Personal envelope"));
+        _content.Children.Add(Section("MEAL PLANNING"));
+        AddMealPreview(results.Meals);
         _content.Children.Add(Section("REQUEST ACTIVITY"));
         AddRequestPreview(results.Requests);
     }
@@ -303,6 +309,28 @@ public sealed class YouthExperiencePage : ContentPage
             _content.Children.Add(card);
         }
         AddSecondaryButton("See all responsibilities", async () => await Shell.Current.GoToAsync(nameof(TasksPage)));
+    }
+
+    private void AddMealPreview(IReadOnlyList<MealNominationDto> nominations)
+    {
+        var visible = nominations.OrderByDescending(item => item.VoteCount).Take(3).ToList();
+        if (visible.Count == 0)
+        {
+            _content.Children.Add(EmptyCard("No family meal ideas yet. Open Meals to suggest something for the week."));
+            return;
+        }
+
+        foreach (var nomination in visible)
+        {
+            var status = nomination.Status.Equals("Open", StringComparison.OrdinalIgnoreCase)
+                ? $"{nomination.VoteCount} vote{(nomination.VoteCount == 1 ? "" : "s")} · voting open"
+                : nomination.Status.Equals("Selected", StringComparison.OrdinalIgnoreCase)
+                    ? "Added to this week's plan"
+                    : "Not selected this week";
+            _content.Children.Add(InfoCard("🍽", nomination.Title, status, nomination.Note ?? "Family meal idea"));
+        }
+
+        AddSecondaryButton("Open meal planning", async () => await Shell.Current.GoToAsync(nameof(MealsPage)));
     }
 
     private void AddRequestPreview(IReadOnlyList<FamilyRequestDto> requests)
@@ -511,7 +539,7 @@ public sealed class YouthExperiencePage : ContentPage
 
     private static string FormatMoney(decimal amount, string currency)
     {
-        return $"{amount:N2} {currency}";
+        return $"{amount:N2} {currency.ToUpperInvariant()}";
     }
 
     private static DateTime CurrentWeekStartUtc()
