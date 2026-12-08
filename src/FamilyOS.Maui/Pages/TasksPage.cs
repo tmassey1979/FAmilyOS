@@ -251,7 +251,11 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             _history.IsVisible = true;
             _create.IsVisible = canManageHouseholdTasks;
             _routinesSection.IsVisible = canManageHouseholdTasks;
-            if (!canManageHouseholdTasks) _showFamilyTasks = false;
+            if (!canManageHouseholdTasks)
+            {
+                _showFamilyTasks = false;
+                _showCreatedByMe = false;
+            }
             UpdateTaskViews();
 
             // Each view has a precise ownership meaning: assigned to me,

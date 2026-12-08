@@ -215,6 +215,8 @@ public class ThemeTokenTests
     {
         var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
         Assert.Contains("A rounded, layered baby-dragon illustration", source, StringComparison.Ordinal);
+        var guidelines = File.ReadAllText(FindRepoFile("docs/design-system/AGE_EXPERIENCE_GUIDELINES.md"));
+        Assert.Contains("dark tribal or tattoo-like styling", guidelines, StringComparison.Ordinal);
         Assert.Contains("big friendly eyes", source, StringComparison.Ordinal);
         Assert.Contains("AccentSecondary", source, StringComparison.Ordinal);
         Assert.Contains("AccentSunshineSoft", source, StringComparison.Ordinal);
@@ -230,6 +232,7 @@ public class ThemeTokenTests
         Assert.Contains("Past responsibilities", source, StringComparison.Ordinal);
         Assert.Contains("Added by", source, StringComparison.Ordinal);
         Assert.Contains("For you", source, StringComparison.Ordinal);
+        Assert.Contains("_showCreatedByMe = false;", source, StringComparison.Ordinal);
     }
 
     [Fact]
