@@ -64,6 +64,7 @@ public sealed class ReferralRedemptionsController : ControllerBase
         if (existing is not null)
         {
             await EnsureFullMembershipEntitlementsAsync(familyId, ct);
+            await _db.SaveChangesAsync(ct);
             return Ok(ToResponse(existing));
         }
 
