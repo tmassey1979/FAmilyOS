@@ -272,7 +272,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             _heading.Text = _showFamilyTasks ? "Household tasks"
                 : _showCreatedByMe ? "Created by me"
                 : _showHistory ? "Task history"
-                : _isYouthMember ? (string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "My chores" : "My responsibilities")
+                : string.Equals(currentRole, "Child", StringComparison.OrdinalIgnoreCase) ? "My chores"
+                : string.Equals(currentRole, "Teen", StringComparison.OrdinalIgnoreCase) ? "My responsibilities"
                 : "Assigned to me";
 
             List<RecurrenceDto> recurrences = new();
