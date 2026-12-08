@@ -36,6 +36,19 @@ public class AgeBasedExperiencePolicyTests
             DateOnly.Parse(birthDate), DateOnly.Parse(localDate)).Should().Be(expectedAge);
     }
 
+    [Theory]
+    [InlineData("2008-02-29", "2026-02-27", false)]
+    [InlineData("2008-02-29", "2026-02-28", true)]
+    [InlineData("2008-02-29", "2024-02-29", true)]
+    [InlineData("2014-06-15", "2026-06-15", true)]
+    [InlineData("2014-06-15", "2026-06-14", false)]
+    public void BirthdayDatePolicy_uses_household_calendar_date(
+        string birthDate, string localDate, bool expected)
+    {
+        BirthdayDatePolicy.IsBirthday(DateOnly.Parse(birthDate), DateOnly.Parse(localDate))
+            .Should().Be(expected);
+    }
+
     [Fact]
     public void CalculateAge_rejects_future_birth_date()
     {

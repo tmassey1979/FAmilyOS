@@ -49,6 +49,7 @@ public sealed class HomePage : ContentPage
         RowSpacing = 10
     };
     private readonly HorizontalStackLayout _members = new() { Spacing = 12 };
+    private readonly VerticalStackLayout _birthdaySpotlightHost = new() { Spacing = 0 };
     private readonly VerticalStackLayout _youthSpotlightHost = new() { Spacing = 0 };
     private bool _hasRoutedYouthMember;
     private readonly Button _editToggle = new()
@@ -191,6 +192,7 @@ public sealed class HomePage : ContentPage
             {
                 scan,
                 BuildWelcomePanel(),
+                _birthdaySpotlightHost,
                 _youthSpotlightHost,
                 SectionLabel("YOUR PEOPLE"),
                 membersScroll,
@@ -382,6 +384,7 @@ public sealed class HomePage : ContentPage
             var pulse = await _pulseApi.GetPulseAsync();
             _greeting.Text = LocalGreeting(pulse.Greeting);
             _roleHint.Text = pulse.RoleHint ?? "Your household at a glance.";
+            BindBirthdayGreeting(pulse.BirthdayGreeting, pulse.Role);
             BindNextUp(pulse);
             BindStats(pulse);
             BindModules();
@@ -405,6 +408,7 @@ public sealed class HomePage : ContentPage
         _statsGrid.Children.Clear();
         _moduleGrid.Children.Clear();
         _members.Children.Clear();
+        _birthdaySpotlightHost.Children.Clear();
         _youthSpotlightHost.Children.Clear();
         _hasRoutedYouthMember = false;
         _family = null;
@@ -416,6 +420,53 @@ public sealed class HomePage : ContentPage
         _welcomeFamilyName.Text = HomeDashboardPresentation.FormatFamilyWelcome(family?.Name);
         var activeMemberCount = family?.Members.Count(member => member.IsActive) ?? 0;
         _welcomePeople.Text = HomeDashboardPresentation.FormatPeopleSummary(activeMemberCount);
+    }
+
+    private void BindBirthdayGreeting(string? greeting, string role)
+    {
+        _birthdaySpotlightHost.Children.Clear();
+        if (string.IsNullOrWhiteSpace(greeting))
+            return;
+
+        var isChild = string.Equals(role, "Child", StringComparison.OrdinalIgnoreCase);
+        var title = isChild ? "It's your birthday!" : "A day to celebrate";
+        var icon = new Label
+        {
+            Text = "🎂",
+            FontSize = 32,
+            VerticalTextAlignment = TextAlignment.Center
+        };
+        var titleLabel = new Label
+        {
+            Text = title,
+            FontSize = 18,
+            FontAttributes = FontAttributes.Bold
+        };
+        titleLabel.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        var message = new Label
+        {
+            Text = greeting,
+            FontSize = 14,
+            LineBreakMode = LineBreakMode.WordWrap
+        };
+        message.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+        var copy = new VerticalStackLayout { Spacing = 4, Children = { titleLabel, message } };
+        var content = new HorizontalStackLayout
+        {
+            Spacing = 14,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { icon, copy }
+        };
+        var card = new Border
+        {
+            Padding = new Thickness(16),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = 18 },
+            Content = content
+        };
+        card.SetDynamicResource(Border.BackgroundColorProperty, "HeroSurface");
+        card.SetDynamicResource(Border.StrokeProperty, "AccentSecondary");
+        _birthdaySpotlightHost.Children.Add(card);
     }
 
     private void BindYouthSpotlight(FamilyDto? family)
