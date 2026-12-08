@@ -61,6 +61,9 @@ public class PulseQueryHandler : IRequestHandler<GetPulseQuery, PulseDto>
         var family = await _db.Families.AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == familyId, ct);
         var localDate = GetFamilyLocalDate(family?.TimeZone, DateTimeOffset.UtcNow);
+        var suggestedRole = member?.DateOfBirth is DateOnly memberDateOfBirth
+            ? AgeBasedExperiencePolicy.GetSuggestedRole(memberDateOfBirth, localDate)
+            : null;
         string? birthdayGreeting = null;
         if (member?.DateOfBirth is DateOnly dateOfBirth
             && BirthdayDatePolicy.IsBirthday(dateOfBirth, localDate))
@@ -85,6 +88,11 @@ public class PulseQueryHandler : IRequestHandler<GetPulseQuery, PulseDto>
             FamilyRole.Teen => "Your assigned tasks and any answers needed from you.",
             _ => "Your tasks and requests — keep it moving."
         };
+
+        if (role != FamilyRole.Owner && suggestedRole.HasValue && suggestedRole.Value != role)
+        {
+            roleHint = $"Your age now suggests the {suggestedRole.Value} experience. Your current access stays the same until an Owner reviews your role.";
+        }
 
         NextActionDto? nextAction = null;
 
