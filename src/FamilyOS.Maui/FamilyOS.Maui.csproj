@@ -68,6 +68,8 @@
 
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
     <PackageReference Include="Plugin.InAppBilling" Version="11.0.1" />
+    <!-- Keep Fragment and Fragment.Ktx on the same AndroidX release to avoid duplicate FragmentKt classes. -->
+    <PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.9.0" />
     <GoogleServicesJson Include="..\..\google-services.json" />
   </ItemGroup>
 
