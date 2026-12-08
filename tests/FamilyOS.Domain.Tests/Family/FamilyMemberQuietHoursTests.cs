@@ -45,4 +45,26 @@ public class FamilyMemberQuietHoursTests
         m.QuietHoursEnabled.Should().BeFalse();
         m.IsInQuietHours(TimeSpan.FromHours(23)).Should().BeFalse();
     }
+
+    [Fact]
+    public void SetDateOfBirth_preserves_calendar_date_without_time_conversion()
+    {
+        var member = Member();
+        var dateOfBirth = new DateOnly(2014, 2, 28);
+
+        member.SetDateOfBirth(dateOfBirth);
+
+        member.DateOfBirth.Should().Be(dateOfBirth);
+    }
+
+    [Fact]
+    public void SetDateOfBirth_can_clear_an_optional_adult_birth_date()
+    {
+        var member = Member(FamilyRole.Adult);
+        member.SetDateOfBirth(new DateOnly(1980, 4, 12));
+
+        member.SetDateOfBirth(null);
+
+        member.DateOfBirth.Should().BeNull();
+    }
 }
