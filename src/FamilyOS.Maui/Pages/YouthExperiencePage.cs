@@ -133,6 +133,7 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Section("MORE"));
         AddYouthAction(_content, "🏆", "My goals", "See what I’m working toward", nameof(OutcomesPage));
         AddYouthAction(_content, "📅", "My week", "See what’s coming up", nameof(CalendarPage));
+        AddYouthAction(_content, "☰", "Settings", "Manage my preferences", nameof(SettingsPage));
         AddLoadWarnings(results);
     }
 
@@ -178,6 +179,7 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Section("MORE"));
         AddYouthAction(_content, "◷", "Meal planning", "Share ideas and take part in the plan", nameof(MealsPage));
         AddYouthAction(_content, "◎", "Goals & milestones", "Track progress toward what matters", nameof(OutcomesPage));
+        AddYouthAction(_content, "☰", "Settings", "Manage my preferences", nameof(SettingsPage));
 
         _content.Children.Add(Section("UP NEXT"));
         AddTaskPreview(results.Tasks, currentMemberId, childFriendly: false, dataUnavailable: choresUnavailable);
