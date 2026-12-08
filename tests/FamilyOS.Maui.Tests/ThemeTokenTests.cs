@@ -364,6 +364,8 @@ public class ThemeTokenTests
         Assert.Contains("new[] { \"History\" }", page, StringComparison.Ordinal);
         Assert.DoesNotContain("_isYouthMember", page, StringComparison.Ordinal);
         Assert.Contains("Only Adults/Owners can view household-wide tasks.", queryHandlers, StringComparison.Ordinal);
+        var recurrenceHandlers = File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Tasks/TaskCommands.Handlers.Part1.cs"));
+        Assert.Contains("Only Adults/Owners can view household recurring routines.", recurrenceHandlers, StringComparison.Ordinal);
         Assert.Contains("EnsureCanViewTask(task)", queryHandlers, StringComparison.Ordinal);
         Assert.Contains("task.CreatedByMemberId != _current.MemberId", queryHandlers, StringComparison.Ordinal);
     }
