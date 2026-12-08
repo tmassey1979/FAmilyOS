@@ -402,7 +402,7 @@ public class ThemeTokenTests
         Assert.Contains("new ColumnDefinition(GridLength.Star)", page, StringComparison.Ordinal);
         Assert.Contains("HorizontalOptions = LayoutOptions.Fill", page, StringComparison.Ordinal);
         Assert.DoesNotContain("A friendly little FamilyOS helper character", page, StringComparison.Ordinal);
-        Assert.DoesNotContain("CreateChildMascot", page.Substring(page.IndexOf("private static Border MascotEye", StringComparison.Ordinal) is var oldStart && oldStart >= 0 ? oldStart : page.Length), StringComparison.Ordinal);
+        Assert.DoesNotContain("MascotEye()", page, StringComparison.Ordinal);
     }
 
     [Fact]
