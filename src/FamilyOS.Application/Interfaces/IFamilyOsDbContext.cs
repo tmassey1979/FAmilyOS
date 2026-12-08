@@ -22,6 +22,7 @@ public interface IFamilyOsDbContext
     DbSet<User> Users { get; }
     DbSet<GooglePlayPurchaseRecord> GooglePlayPurchaseRecords { get; }
     DbSet<FamilyEntitlement> FamilyEntitlements { get; }
+    DbSet<FamilyReferralRedemption> FamilyReferralRedemptions { get; }
     DbSet<LegalAgreementAcceptance> LegalAgreementAcceptances { get; }
     DbSet<Domain.Family.Family> Families { get; }
     DbSet<FamilyMember> FamilyMembers { get; }
