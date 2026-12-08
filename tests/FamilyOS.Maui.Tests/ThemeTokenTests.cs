@@ -200,7 +200,14 @@ public class ThemeTokenTests
         Assert.Contains("CreateChildMascot()", source, StringComparison.Ordinal);
         Assert.Contains("CreateChildCategoryIllustration(kind)", source, StringComparison.Ordinal);
         Assert.Contains("AddChildAction(\"chores\"", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("AddChildAction(\"money\"", source, StringComparison.Ordinal);
+        Assert.Contains("AddChildAction(\"money\"", source, StringComparison.Ordinal);
+        Assert.Contains("nameof(MyMoneyPage)", source, StringComparison.Ordinal);
+
+        var moneyPage = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MyMoneyPage.cs"));
+        Assert.Contains("OwnerMemberId == member.Id", moneyPage, StringComparison.Ordinal);
+        Assert.Contains("GetLedgerAsync", moneyPage, StringComparison.Ordinal);
+        Assert.DoesNotContain("FundAsync", moneyPage, StringComparison.Ordinal);
+        Assert.DoesNotContain("ExpenseAsync", moneyPage, StringComparison.Ordinal);
         Assert.DoesNotContain("nameof(OutcomesPage)", source, StringComparison.Ordinal);
 
         var outcomesController = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/OutcomesController.cs"));
