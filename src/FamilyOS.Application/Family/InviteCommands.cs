@@ -5,6 +5,7 @@ using FamilyOS.Domain.Common;
 using FamilyOS.Domain.Family;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace FamilyOS.Application.Family;
 
