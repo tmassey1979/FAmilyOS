@@ -2,19 +2,18 @@
 
 ## Product catalogue
 
-FamilyOS requires the Core subscription. The household owner can add either optional module or both:
+FamilyOS sells exactly one membership product. It grants the complete FamilyOS feature set to the household; there are no separately priced Core, Location, Finance, or bundle products.
 
-| Product | Monthly | Annual |
-| --- | ---: | ---: |
-| Core | $9.99 | $89.00 |
-| Location | $4.99 | $39.00 |
-| Finance software | $5.99 | $49.00 |
-| Location + Finance bundle | $8.99 | $79.00 |
+| Billing choice | Target U.S. price |
+| --- | ---: |
+| Monthly | $9.99/month |
+| Annual | $109.89/year |
 
-The bundle replaces the two individual add-ons; it is not stacked on top of them. Core plus both modules is therefore $18.98/month or $168/year. Core plus Location is $14.98/month or $128/year. Core plus Finance is $15.98/month or $138/year.
+The annual target is $9.99 less than twelve monthly payments ($119.88). These are the current U.S. commercial targets, not values to hard-code in the app. Create one Google Play subscription product with monthly and annual base plans, configure the annual price accordingly, and query Google Play on-device for the purchaser’s exact localized recurring price. The app displays both localized prices and the actual calculated annual savings. Checkout remains disabled unless both base plans and both localized prices are available.
 
-There is no free-forever tier. The currently documented 30-day trial applies to Core. Optional modules are not part of the trial unless a separate Play offer explicitly includes them.
+Every membership grants the `core`, `location`, and `finance` entitlement keys together so existing API route gates continue to protect the relevant feature areas under the single membership. Role authorization, member privacy and location consent remain independent of paid membership.
 
+Do not expose separate module products in the public catalog. The server catalog must return exactly one configured product whose entitlement set is `core,location,finance`; purchase verification rejects product mappings that do not grant that complete set.
 ## Android purchase provider
 
 Google Play Billing is the only in-app purchase provider in this Android implementation. Stripe is out of scope. Do not enable checkout until the corresponding subscriptions and base plans have been created in Play Console and their exact product/base-plan/offer identifiers are supplied through deployment configuration.
@@ -25,7 +24,7 @@ Android Release checkout and restore are now wired:
 - The owner reads the non-secret configured catalog from `GET /api/billing/google-play/catalog`; the app then queries Google Play for localized product pricing and eligible offer tokens.
 - The app starts Play checkout with the selected base-plan/offer token and the shared obfuscated FamilyOS account binding. It sends the resulting purchase token to `POST /api/billing/google-play/verify`; the server verifies, acknowledges and persists the purchase before access is granted.
 - Pending transactions do not grant access. The Restore purchases action queries current Play-owned subscriptions and re-submits matching tokens for server verification. Repeated verification is safe because the server enforces unique token hashes and account/household ownership.
-- Core is purchased first. Selected add-ons may require separate Play confirmations; the app keeps partial Core access if an optional module purchase is cancelled or fails and lets the owner retry.
+- The single membership is purchased once and grants all three compatibility entitlement keys in the same verified transaction.
 - The Debug-only demo displays a $0.01 placeholder amount and never calls Play or grants a server entitlement. Android Release ignores that amount and uses Google Play's localized price. Non-Android Release remains fail-closed until a platform store provider is implemented.
 
 Live Play checkout is not yet testable: the Play Console developer account, subscription products/base plans/offers, service-account access and deployment secrets have not been configured. The one-time $25 developer registration is an external prerequisite.
@@ -68,9 +67,9 @@ This endpoint is the verification foundation, not the complete billing lifecycle
 
 1. Authenticate the user.
 2. The owner creates the household shell. Household creation does not require a subscription or purchase token.
-3. Immediately after successful creation, show Core plan and monthly/annual billing choices, with the 30-day Core trial terms clearly visible when eligible.
-4. Allow the owner to select Location, Finance, or the combined add-on bundle.
-5. Display the full recurring price, trial scope, renewal date/terms and selected modules before opening Google Play Billing.
+3. Immediately after successful creation, show one FamilyOS membership with monthly or annual billing choices. Display exact localized recurring prices, calculated annual savings, trial/introductory terms if configured, and renewal terms.
+4. Show one feature overview with separate sections for included-now features and roadmap items.
+5. Require the user to review the linked legal agreements and explicitly accept them before checkout. Location and Safety consent remains separate, optional and revocable.
 6. Complete and verify the purchase with the API. Pending/failed verification does not grant paid access.
 7. Unlock household features only after the API confirms the household's Core entitlement; keep the subscription/billing recovery screen available until then.
 8. Existing subscribers can restore/refresh purchases and continue without purchasing again.
