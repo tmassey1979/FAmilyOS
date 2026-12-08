@@ -69,6 +69,9 @@ public static class EnsureFinanceSchema
                     ON familyos."EnvelopeLedgerEntries" ("FamilyId");
                 CREATE INDEX IF NOT EXISTS "IX_EnvelopeLedgerEntries_CorrelationId"
                     ON familyos."EnvelopeLedgerEntries" ("CorrelationId");
+                CREATE UNIQUE INDEX IF NOT EXISTS "UX_EnvelopeLedgerEntries_TaskReward_ExternalRef"
+                    ON familyos."EnvelopeLedgerEntries" ("ExternalRef")
+                    WHERE "ExternalRef" LIKE 'task-reward:%';
 
                 CREATE TABLE IF NOT EXISTS familyos."Allowances" (
                     "Id" uuid NOT NULL PRIMARY KEY,
