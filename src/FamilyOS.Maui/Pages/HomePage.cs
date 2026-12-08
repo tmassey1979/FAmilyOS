@@ -357,17 +357,14 @@ public sealed class HomePage : ContentPage
                 return;
             }
 
-            var pulse = await _pulseApi.GetPulseAsync();
+            // Resolve the authenticated household role before loading the optional
+            // Pulse dashboard. Youth members must still reach My Space when Pulse
+            // is unavailable or temporarily returning an error.
             try { _family = await _familyApi.GetMyFamilyAsync(); }
             catch { _family = null; }
 
             BindMembers(_family);
             BindYouthSpotlight(_family);
-            _greeting.Text = LocalGreeting(pulse.Greeting);
-            _roleHint.Text = pulse.RoleHint ?? "Your household at a glance.";
-            BindNextUp(pulse);
-            BindStats(pulse);
-            BindModules();
 
             if (!_hasRoutedYouthMember && _family is not null)
             {
@@ -378,8 +375,16 @@ public sealed class HomePage : ContentPage
                 {
                     _hasRoutedYouthMember = true;
                     await Shell.Current.GoToAsync("//youth");
+                    return;
                 }
             }
+
+            var pulse = await _pulseApi.GetPulseAsync();
+            _greeting.Text = LocalGreeting(pulse.Greeting);
+            _roleHint.Text = pulse.RoleHint ?? "Your household at a glance.";
+            BindNextUp(pulse);
+            BindStats(pulse);
+            BindModules();
         }
         catch (Exception ex)
         {
@@ -401,6 +406,8 @@ public sealed class HomePage : ContentPage
         _moduleGrid.Children.Clear();
         _members.Children.Clear();
         _youthSpotlightHost.Children.Clear();
+        _hasRoutedYouthMember = false;
+        _family = null;
         BindWelcomeSummary(null);
     }
 
