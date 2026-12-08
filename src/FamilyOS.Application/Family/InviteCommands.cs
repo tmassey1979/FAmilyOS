@@ -69,6 +69,13 @@ public class InviteCommandHandlers :
         if (cmd.Role == FamilyRole.Owner)
             throw new ValidationException("Role", "Cannot invite as Owner.");
 
+        if (!string.IsNullOrWhiteSpace(cmd.EmailHint)
+            && (!System.Net.Mail.MailAddress.TryCreate(cmd.EmailHint.Trim(), out var recipient)
+                || !string.Equals(recipient.Address, cmd.EmailHint.Trim(), StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new ValidationException("EmailHint", "Enter a valid recipient email address.");
+        }
+
         var invite = FamilyInvite.Create(familyId, memberId, cmd.Role, cmd.EmailHint, cmd.ValidDays);
         _db.FamilyInvites.Add(invite);
         await _db.SaveChangesAsync(ct);
