@@ -241,7 +241,7 @@ public sealed class YouthExperiencePage : ContentPage
     private void AddLoadWarnings(PersonalData data)
     {
         if (data.Warnings.Count == 0) return;
-        _content.Children.Add(EmptyCard("Some information is unavailable right now:\\n" + string.Join("\\n", data.Warnings)));
+        _content.Children.Add(EmptyCard("Some information is unavailable right now:\n" + string.Join("\n", data.Warnings)));
     }
 
     private void AddTaskPreview(IReadOnlyList<FamilyTaskDto> tasks, bool childFriendly)
