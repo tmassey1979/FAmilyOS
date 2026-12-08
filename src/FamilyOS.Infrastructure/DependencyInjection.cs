@@ -1,4 +1,7 @@
 using FamilyOS.Application.Interfaces;
+using FirebaseAdmin;
+using FirebaseAdmin.Messaging;
+using Google.Apis.Auth.OAuth2;
 using FamilyOS.Infrastructure.Billing;
 using FamilyOS.Infrastructure.Chat;
 using FamilyOS.Infrastructure.Notifications;
@@ -41,8 +44,26 @@ public static class DependencyInjection
         // Default no-op; API host replaces with SignalRFamilyChatNotifier after AddSignalR.
         services.AddSingleton<IFamilyChatNotifier, NullFamilyChatNotifier>();
 
-        services.AddHttpClient("ExpoPush");
-        services.AddScoped<IPushNotificationSender, ExpoPushNotificationSender>();
+        // Native MAUI clients register FCM tokens. The old Expo transport only
+        // understands ExpoPushToken values and silently drops native FCM tokens.
+        // Select Firebase when a valid server-side service account is configured;
+        // otherwise fail visibly through the no-op sender and the test endpoint.
+        var firebasePushOptions = FirebasePushOptions.FromConfiguration(configuration);
+        if (firebasePushOptions is null)
+        {
+            services.AddScoped<IPushNotificationSender, NullPushNotificationSender>();
+        }
+        else
+        {
+            services.AddSingleton(_ => FirebaseApp.Create(new AppOptions
+            {
+                Credential = GoogleCredential.FromJson(firebasePushOptions.ServiceAccountJson),
+                ProjectId = firebasePushOptions.ProjectId
+            }, "familyos-api"));
+            services.AddSingleton(sp =>
+                FirebaseMessaging.GetMessaging(sp.GetRequiredService<FirebaseApp>()));
+            services.AddScoped<IPushNotificationSender, FirebasePushNotificationSender>();
+        }
 
         // Transactional email: Provider = Resend | Ses | Null
         services.Configure<Email.EmailOptions>(configuration.GetSection(Email.EmailOptions.SectionName));
