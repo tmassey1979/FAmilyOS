@@ -1,7 +1,9 @@
 using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.Controls.Shapes;
 using FamilyOS.Maui.Controls;
 using FamilyOS.Maui.Services;
 using FamilyOS.Maui.Services.Api;
+using FamilyApiException = FamilyOS.Maui.Services.FamilyApiException;
 
 namespace FamilyOS.Maui.Pages;
 
