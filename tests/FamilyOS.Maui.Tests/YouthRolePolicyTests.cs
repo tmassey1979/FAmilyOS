@@ -1,4 +1,5 @@
 using FamilyOS.Maui.Services;
+using Xunit;
 
 namespace FamilyOS.Maui.Tests;
 
