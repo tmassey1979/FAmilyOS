@@ -21,7 +21,7 @@ public record UpdateMyDisplayNameCommand(string DisplayName) : IRequest<ProfileD
 
 public record SetMyAvatarCommand(string AvatarUrl) : IRequest<ProfileDto>;
 
-public record ClearMyAvatarCommand() : IRequest<ProfileDto>;
+public record ClearMyAvatarCommand() : IRequest<ProfileDto>;\n\npublic record UpdateMemberDateOfBirthCommand(Guid MemberId, DateOnly? DateOfBirth) : IRequest<bool>;
 
 /// <summary>Owner (or self) can update another member's display name.</summary>
 public record UpdateMemberDisplayNameCommand(Guid MemberId, string DisplayName) : IRequest<MemberDto>;
@@ -86,6 +86,55 @@ public class ProfileCommandHandlers :
         member.UpdateDisplayName(cmd.DisplayName);
         await _db.SaveChangesAsync(ct);
         return new MemberDto(member.Id, member.UserId, member.DisplayName, member.Role, member.IsActive, member.AvatarUrl);
+    }
+
+    public async Task<bool> Handle(UpdateMemberDateOfBirthCommand cmd, CancellationToken ct)
+    {
+        var (familyId, _, actorRole) = await _current.RequireFamilyAsync(ct);
+        if (actorRole is not (FamilyRole.Owner or FamilyRole.Adult))
+            throw new ForbiddenException("Only an Owner or Adult can manage family birth dates.");
+
+        var member = await _db.FamilyMembers
+            .FirstOrDefaultAsync(m => m.Id == cmd.MemberId && m.FamilyId == familyId && m.IsActive, ct)
+            ?? throw new NotFoundException("Member", cmd.MemberId);
+
+        if (cmd.DateOfBirth is null && member.Role is FamilyRole.Child or FamilyRole.Teen)
+            throw new DomainException("A Child or Teen must have a date of birth.");
+
+        if (cmd.DateOfBirth is DateOnly dateOfBirth)
+        {
+            var family = await _db.Families.AsNoTracking()
+                .FirstOrDefaultAsync(f => f.Id == familyId, ct)
+                ?? throw new NotFoundException("Family", familyId);
+            var localDate = GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow);
+            AgeBasedExperiencePolicy.CalculateAge(dateOfBirth, localDate);
+        }
+
+        // A DOB only suggests the age-appropriate experience. It never changes
+        // the authoritative role or grants permissions.
+        member.SetDateOfBirth(cmd.DateOfBirth);
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private static DateOnly GetFamilyLocalDate(string? timeZoneId, DateTimeOffset utcNow)
+    {
+        if (string.IsNullOrWhiteSpace(timeZoneId))
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+
+        try
+        {
+            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utcNow, timeZone).DateTime);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+        }
+        catch (InvalidTimeZoneException)
+        {
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+        }
     }
 
     private async Task<FamilyMember> LoadSelfAsync(CancellationToken ct)
