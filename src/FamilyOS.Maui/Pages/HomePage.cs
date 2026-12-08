@@ -55,8 +55,9 @@ public sealed class HomePage : ContentPage
     {
         Text = "All features",
         FontSize = 14,
-        Padding = new Thickness(14, 6),
-        HeightRequest = 36,
+        Padding = new Thickness(16, 8),
+        HeightRequest = 48,
+        MinimumHeightRequest = 48,
         VerticalOptions = LayoutOptions.Center,
         HorizontalOptions = LayoutOptions.End,
         BackgroundColor = Colors.Transparent,
@@ -146,7 +147,7 @@ public sealed class HomePage : ContentPage
             var header = new Grid
             {
                 Padding = new Thickness(8, 0, 8, 0),
-                HeightRequest = 52,
+                HeightRequest = 60,
                 ColumnDefinitions =
                 {
                     new ColumnDefinition(GridLength.Star),
@@ -437,15 +438,16 @@ public sealed class HomePage : ContentPage
                 ? "Create a Child or Teen invite to give younger family members their own experience."
                 : $"{youthCount} young family member{(youthCount == 1 ? "" : "s")} with age-appropriate spaces for growing independence.";
 
-        var heading = new Label { Text = title, FontSize = 17, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap };
+        var heading = new Label { Text = title, FontSize = 19, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap };
         heading.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-        var description = new Label { Text = subtitle, FontSize = 12, LineBreakMode = LineBreakMode.WordWrap };
+        var description = new Label { Text = subtitle, FontSize = 14, LineBreakMode = LineBreakMode.WordWrap };
         description.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
         var cta = new Button
         {
             Text = isYouth ? "Open My Space" : "Explore My Space",
-            FontSize = 13,
-            HeightRequest = 38,
+            FontSize = 15,
+            HeightRequest = 52,
+            MinimumHeightRequest = 52,
             HorizontalOptions = LayoutOptions.Start,
             Padding = new Thickness(16, 0)
         };
@@ -465,13 +467,9 @@ public sealed class HomePage : ContentPage
         };
         var card = new Border
         {
-            Padding = new Thickness(16),
-            StrokeThickness = 1,
-            StrokeShape = new RoundRectangle { CornerRadius = 20 },
             Content = content
         };
-        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
-        card.SetDynamicResource(Border.StrokeProperty, "AccentSecondary");
+        card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
         _youthSpotlightHost.Children.Add(card);
     }
 
