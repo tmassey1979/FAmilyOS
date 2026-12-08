@@ -113,6 +113,7 @@ public class ThemeTokenTests
         Assert.Contains("[\"BgSurface\"] = Color.FromArgb(\"#FFFFFF\")", source, StringComparison.Ordinal);
     }
 
+    [Fact]
     public void Palette_resource_keys_are_unique()
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Colors.xaml");
