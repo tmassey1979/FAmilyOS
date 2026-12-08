@@ -23,6 +23,21 @@ public static class AgeBasedExperiencePolicy
         };
     }
 
+    public static string GetExperienceBand(DateOnly? dateOfBirth, DateOnly localDate)
+    {
+        if (dateOfBirth is null)
+            return "Child";
+
+        var age = CalculateAge(dateOfBirth.Value, localDate);
+        return age switch
+        {
+            >= 1 and <= 5 => "Toddler",
+            < 12 => "Child",
+            < 18 => "Teen",
+            _ => "Adult"
+        };
+    }
+
     public static int CalculateAge(DateOnly dateOfBirth, DateOnly localDate)
     {
         if (dateOfBirth > localDate)
