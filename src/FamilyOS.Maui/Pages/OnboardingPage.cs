@@ -1020,7 +1020,7 @@ public sealed class OnboardingPage : ContentPage
         _billingCadence.IsEnabled = !_busy && _signedIn && _activePlan is null;
         _create.Title = _activePlan is null ? "Unlock FamilyOS" : "Continue to FamilyOS";
         _create.IsEnabled = !_busy && _signedIn && _householdCreated
-            && _legalAcceptance.IsChecked && _pricingOptions is not null;
+            && _legalAcceptance.IsChecked && (_activePlan is not null || _pricingOptions is not null);
         _create.IsVisible = _householdCreated;
         _restorePurchases.IsEnabled = !_busy && _signedIn && _householdCreated;
         _restorePurchases.IsVisible = _householdCreated;
