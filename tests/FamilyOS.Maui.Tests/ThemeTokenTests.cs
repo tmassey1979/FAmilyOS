@@ -417,6 +417,23 @@ public class ThemeTokenTests
         Assert.Contains("request.RequesterMemberId == _current.MemberId", archiveHandler, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Global_sign_out_is_available_at_the_bottom_of_settings_and_youth_navigation_uses_menu_icon()
+    {
+        var settings = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/SettingsPage.cs"));
+        var app = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/App.xaml.cs"));
+        var home = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/HomePage.cs"));
+        var youth = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+
+        Assert.Contains("Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }", settings, StringComparison.Ordinal);
+        Assert.Contains("await app.SignOutAsync()", settings, StringComparison.Ordinal);
+        Assert.Contains("public async Task SignOutAsync()", app, StringComparison.Ordinal);
+        Assert.Contains("_offlineStore.ClearScope()", app, StringComparison.Ordinal);
+        Assert.Contains("SetSignOutRequired(true)", app, StringComparison.Ordinal);
+        Assert.Contains("nameof(SettingsPage), \"☰\"", home, StringComparison.Ordinal);
+        Assert.Contains("\"☰\", \"Settings\"", youth, StringComparison.Ordinal);
+    }
+
     private static string FindRepoFile(string relative)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
