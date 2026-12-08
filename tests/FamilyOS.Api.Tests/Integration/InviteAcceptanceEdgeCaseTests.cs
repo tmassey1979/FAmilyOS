@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FamilyOS.Application.Calendar;
 using FamilyOS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -206,6 +207,58 @@ public sealed partial class TenantIsolationIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
         var member = await db.FamilyMembers.SingleAsync(m => m.DisplayName == "Direct Child");
         Assert.Equal(new DateOnly(2016, 8, 22), member.DateOfBirth);
+    }
+
+    [Fact]
+    public async Task Birthday_event_sync_is_idempotent_and_tracks_member_changes()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("birthday-sync-owner");
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Birthday Sync Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        var uniqueId = Guid.NewGuid().ToString("N");
+        var createMember = await owner.PostAsJsonAsync("/api/family/members", new
+        {
+            email = $"birthday-{uniqueId}@example.test",
+            displayName = "Birthday Kid",
+            role = "Child",
+            externalIdentityId = $"birthday-{uniqueId}",
+            firstName = "Birthday",
+            lastName = "Kid",
+            dateOfBirth = "2016-08-22"
+        });
+        Assert.Equal(HttpStatusCode.OK, createMember.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+        var member = await db.FamilyMembers.SingleAsync(m => m.DisplayName == "Birthday Kid");
+        var now = new DateTimeOffset(2026, 12, 8, 18, 0, 0, TimeSpan.Zero);
+
+        await BirthdayCalendarEventSynchronizer.SyncAsync(db, utcNow: now);
+        var first = await db.CalendarEvents.SingleAsync(e => e.RelatedMemberId == member.Id);
+        Assert.True(first.IsSystemGenerated);
+        Assert.True(first.AllDay);
+        Assert.Equal("Birthday Kid's birthday", first.Title);
+        var firstEventId = first.Id;
+
+        await BirthdayCalendarEventSynchronizer.SyncAsync(db, utcNow: now);
+        Assert.Equal(1, await db.CalendarEvents.CountAsync(e => e.RelatedMemberId == member.Id));
+
+        member.UpdateDisplayName("Updated Birthday Kid");
+        member.SetDateOfBirth(new DateOnly(2016, 8, 23));
+        await db.SaveChangesAsync();
+        await BirthdayCalendarEventSynchronizer.SyncAsync(db, utcNow: now);
+
+        var updated = await db.CalendarEvents.SingleAsync(e => e.RelatedMemberId == member.Id);
+        Assert.Equal(firstEventId, updated.Id);
+        Assert.Equal("Updated Birthday Kid's birthday", updated.Title);
+        Assert.Equal(new DateTime(2027, 8, 23, 5, 0, 0, DateTimeKind.Utc), updated.StartUtc);
     }
 
     private static int CountOccurrences(string value, string search)

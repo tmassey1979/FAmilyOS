@@ -58,6 +58,15 @@ public sealed class GoogleCalendarSyncWorker : BackgroundService
         var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
         var google = scope.ServiceProvider.GetRequiredService<IGoogleCalendarClient>();
 
+        try
+        {
+            await BirthdayCalendarEventSynchronizer.SyncAsync(db, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Birthday calendar event synchronization failed");
+        }
+
         // A connection is eligible only while its member and the user's
         // denormalized membership association still agree with the same family.
         // This prevents background sync from outliving deactivation or reassignment.

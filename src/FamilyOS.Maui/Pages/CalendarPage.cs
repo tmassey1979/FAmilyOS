@@ -193,6 +193,12 @@ public sealed class CalendarPage : ContentPage
         var title = new Label { Text = item.Title, FontSize = 17, FontAttributes = FontAttributes.Bold };
         title.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
         stack.Children.Add(title);
+        if (item.IsSystemGenerated)
+        {
+            var generatedLabel = new Label { Text = "FamilyOS birthday", FontSize = 12 };
+            generatedLabel.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+            stack.Children.Add(generatedLabel);
+        }
 
         var start = item.StartUtc.ToLocalTime();
         var when = item.AllDay ? "All day" : start.ToString("h:mm tt");
@@ -221,7 +227,7 @@ public sealed class CalendarPage : ContentPage
             stack.Children.Add(linkLabel);
         }
 
-        if (_canManageEvents)
+        if (_canManageEvents && !item.IsSystemGenerated)
         {
             var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap };
             var edit = new Button { Text = "Edit", FontSize = 12, MinimumHeightRequest = 52 };

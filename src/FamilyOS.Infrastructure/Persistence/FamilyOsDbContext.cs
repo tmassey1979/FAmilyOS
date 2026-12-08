@@ -247,10 +247,12 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.FamilyId, x.StartUtc });
             e.HasIndex(x => new { x.FamilyId, x.ExternalProvider, x.ExternalEventId });
+            e.HasIndex(x => new { x.FamilyId, x.GeneratedEventKey }).IsUnique();
             e.Property(x => x.Title).HasMaxLength(300).IsRequired();
             e.Property(x => x.ExternalProvider).HasMaxLength(40);
             e.Property(x => x.ExternalEventId).HasMaxLength(256);
             e.Property(x => x.ExternalCalendarId).HasMaxLength(256);
+            e.Property(x => x.GeneratedEventKey).HasMaxLength(180);
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 

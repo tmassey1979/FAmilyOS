@@ -40,6 +40,26 @@ public class CalendarEventTests
     }
 
     [Fact]
+    public void Generated_birthday_event_is_marked_and_updates_without_becoming_cancellable()
+    {
+        var memberId = Guid.NewGuid();
+        var start = new DateTime(2027, 5, 10, 5, 0, 0, DateTimeKind.Utc);
+        var ev = CalendarEvent.CreateGeneratedBirthday(
+            FamilyId, memberId, $"birthday:{memberId:N}", "Kid's birthday", start, start.AddDays(1));
+
+        ev.IsSystemGenerated.Should().BeTrue();
+        ev.RelatedMemberId.Should().Be(memberId);
+        ev.AllDay.Should().BeTrue();
+
+        ev.Cancel();
+        ev.ApplyGeneratedBirthdayUpdate("Kid Massey's birthday", start.AddYears(1), start.AddYears(1).AddDays(1));
+
+        ev.IsCancelled.Should().BeFalse();
+        ev.Title.Should().Be("Kid Massey's birthday");
+        ev.StartUtc.Should().Be(start.AddYears(1));
+    }
+
+    [Fact]
     public void CreateFromExternal_and_LinkExternal()
     {
         var start = DateTime.UtcNow;

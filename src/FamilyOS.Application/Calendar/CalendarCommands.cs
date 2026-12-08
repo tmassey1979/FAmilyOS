@@ -91,6 +91,8 @@ public class CalendarCommandHandlers :
             .FirstOrDefaultAsync(e => e.Id == cmd.EventId && e.FamilyId == familyId, ct)
             ?? throw new NotFoundException("CalendarEvent", cmd.EventId);
 
+        if (ev.IsSystemGenerated)
+            throw new ForbiddenException("FamilyOS-generated birthday events cannot be edited.");
         if (ev.IsCancelled)
             throw new DomainException("Event is cancelled.");
 
@@ -132,6 +134,9 @@ public class CalendarCommandHandlers :
             .FirstOrDefaultAsync(e => e.Id == cmd.EventId && e.FamilyId == familyId, ct)
             ?? throw new NotFoundException("CalendarEvent", cmd.EventId);
 
+        if (ev.IsSystemGenerated)
+            throw new ForbiddenException("FamilyOS-generated birthday events cannot be cancelled.");
+
         ev.Cancel();
         await _db.SaveChangesAsync(ct);
 
@@ -158,5 +163,5 @@ public class CalendarCommandHandlers :
 
     private static CalendarEventDto ToDto(CalendarEvent e) =>
         new(e.Id, e.Title, e.Description, e.StartUtc, e.EndUtc, e.AllDay, e.Location,
-            e.LinkedTaskId, e.LinkedRequestId);
+            e.LinkedTaskId, e.LinkedRequestId, e.IsSystemGenerated);
 }
