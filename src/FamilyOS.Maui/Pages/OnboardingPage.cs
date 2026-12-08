@@ -31,7 +31,10 @@ public sealed class OnboardingPage : ContentPage
     private readonly Switch _annualBilling = new();
     private readonly Switch _locationModule = new();
     private readonly Switch _financeModule = new();
-    private readonly FoButton _signIn = new() { Title = "Sign in" };\n    private readonly FoButton _showRegister = new() { Title = "Create a new account", Variant = FoButtonVariant.Secondary };\n    private readonly FoButton _register = new() { Title = "Create account" };\n    private readonly FoButton _backToSignIn = new() { Title = "Back to sign in", Variant = FoButtonVariant.Secondary };
+    private readonly FoButton _signIn = new() { Title = "Sign in" };
+    private readonly FoButton _showRegister = new() { Title = "Create a new account", Variant = FoButtonVariant.Secondary };
+    private readonly FoButton _register = new() { Title = "Create account" };
+    private readonly FoButton _backToSignIn = new() { Title = "Back to sign in", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _haveInvite = new() { Title = "I have an invite code" };
     private readonly FoButton _createNew = new() { Title = "Create a new family", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _continueToSubscription = new() { Title = "Create household" };
@@ -40,7 +43,8 @@ public sealed class OnboardingPage : ContentPage
     private readonly FoButton _restorePurchases = new() { Title = "Restore purchases", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _preview = new() { Title = "Check invite", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _join = new() { Title = "Join household" };
-    private Border? _signInCard;\n    private Border? _registerCard;
+    private Border? _signInCard;
+    private Border? _registerCard;
     private Border? _choiceCard;
     private Border? _joinCard;
     private Border? _subscriptionCard;
@@ -71,7 +75,10 @@ public sealed class OnboardingPage : ContentPage
         _pendingInviteLinks = pendingInviteLinks;
         Title = "Get started";
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
-        _signIn.Clicked += async (_, _) => await SignInAsync();\n        _showRegister.Clicked += (_, _) => ShowRegistrationStep();\n        _register.Clicked += async (_, _) => await RegisterAccountAsync();\n        _backToSignIn.Clicked += (_, _) => ShowSignInStep();
+        _signIn.Clicked += async (_, _) => await SignInAsync();
+        _showRegister.Clicked += (_, _) => ShowRegistrationStep();
+        _register.Clicked += async (_, _) => await RegisterAccountAsync();
+        _backToSignIn.Clicked += (_, _) => ShowSignInStep();
         _haveInvite.Clicked += (_, _) => ShowInviteStep();
         _createNew.Clicked += (_, _) => ShowCreateStep();
         _continueToSubscription.Clicked += async (_, _) => await CreateHouseholdAsync();
@@ -98,7 +105,14 @@ public sealed class OnboardingPage : ContentPage
         };
         intro.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
 
-        _signInCard = Card("Sign in to FamilyOS", new View[] { _username, _password, _oneTimeCode, _signIn, _showRegister });\n        _registerCard = Card("Create your FamilyOS account", new View[]\n        {\n            _registerUsername, _registerEmail, _registerDisplayName, _registerPassword, _registerConfirmPassword,\n            new Label { Text = "We’ll send a verification link to your email. You must verify it before signing in.", FontSize = 12 },\n            _register, _backToSignIn\n        });\n        _registerCard.IsVisible = false;
+        _signInCard = Card("Sign in to FamilyOS", new View[] { _username, _password, _oneTimeCode, _signIn, _showRegister });
+        _registerCard = Card("Create your FamilyOS account", new View[]
+        {
+            _registerUsername, _registerEmail, _registerDisplayName, _registerPassword, _registerConfirmPassword,
+            new Label { Text = "We’ll send a verification link to your email. You must verify it before signing in.", FontSize = 12 },
+            _register, _backToSignIn
+        });
+        _registerCard.IsVisible = false;
         _choiceCard = Card("Are you joining an existing family?", new View[]
         {
             new Label { Text = "If someone invited you, use their code. Otherwise, set up a new family.", FontSize = 13 },
@@ -769,7 +783,18 @@ public sealed class OnboardingPage : ContentPage
 
     private void UpdateEnabledState()
     {
-        _signIn.IsEnabled = !_busy && !_signedIn;\n        _showRegister.IsEnabled = !_busy && !_signedIn;\n        _register.IsEnabled = !_busy;\n        _backToSignIn.IsEnabled = !_busy;\n        _registerUsername.IsEnabled = !_busy;\n        _registerEmail.IsEnabled = !_busy;\n        _registerDisplayName.IsEnabled = !_busy;\n        _registerPassword.IsEnabled = !_busy;\n        _registerConfirmPassword.IsEnabled = !_busy;\n        _username.IsEnabled = !_busy && !_signedIn;\n        _password.IsEnabled = !_busy && !_signedIn;\n        _oneTimeCode.IsEnabled = !_busy && !_signedIn;
+        _signIn.IsEnabled = !_busy && !_signedIn;
+        _showRegister.IsEnabled = !_busy && !_signedIn;
+        _register.IsEnabled = !_busy;
+        _backToSignIn.IsEnabled = !_busy;
+        _registerUsername.IsEnabled = !_busy;
+        _registerEmail.IsEnabled = !_busy;
+        _registerDisplayName.IsEnabled = !_busy;
+        _registerPassword.IsEnabled = !_busy;
+        _registerConfirmPassword.IsEnabled = !_busy;
+        _username.IsEnabled = !_busy && !_signedIn;
+        _password.IsEnabled = !_busy && !_signedIn;
+        _oneTimeCode.IsEnabled = !_busy && !_signedIn;
         _haveInvite.IsEnabled = !_busy && _signedIn;
         _createNew.IsEnabled = !_busy && _signedIn;
         _continueToSubscription.IsEnabled = !_busy && _signedIn;
