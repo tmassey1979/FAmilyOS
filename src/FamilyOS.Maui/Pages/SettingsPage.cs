@@ -526,15 +526,6 @@ public sealed class SettingsPage : ContentPage
         finally { _busy = false; _saveStarValue.IsEnabled = true; }
     }
 
-    private async Task SaveStarValueAsync()
-    {
-        if (_busy) return;
-        if (!decimal.TryParse(_starValue.Text, System.Globalization.NumberStyles.Number,
-            System.Globalization.CultureInfo.InvariantCulture, out var value) || value <= 0m || value > 1m)
-        {
-            _status.Text = "Enter a Star value greater than $0 and no more than $1 (for example, 0.01).";
-            return;
-        }
         _busy = true;
         _saveStarValue.IsEnabled = false;
         try
