@@ -27,6 +27,7 @@ public partial class TaskCommandHandlers :
     IRequestHandler<CompleteTaskCommand, TaskDto>,
     IRequestHandler<SubmitTaskForApprovalCommand, TaskDto>,
     IRequestHandler<ApproveTaskRewardCommand, TaskDto>,
+    IRequestHandler<SetTaskRewardCommand, TaskDto>,
     IRequestHandler<DeferTaskCommand, TaskDto>,
     IRequestHandler<CancelTaskCommand, TaskDto>,
     IRequestHandler<SkipTaskCommand, TaskDto>,
@@ -102,6 +103,12 @@ public partial class TaskCommandHandlers :
         if (cmd.RewardStars > 0)
         {
             EnsureCanAssign();
+            if (!cmd.AssignToMemberId.HasValue)
+                throw new ValidationException("AssignToMemberId", "A rewarded chore must be assigned to a child or teen.");
+            var youthAssignee = await _db.FamilyMembers.AsNoTracking().FirstOrDefaultAsync(
+                member => member.Id == cmd.AssignToMemberId.Value && member.FamilyId == _current.FamilyId, ct);
+            if (youthAssignee?.Role is not (FamilyRole.Child or FamilyRole.Teen))
+                throw new ValidationException("AssignToMemberId", "Star rewards can only be assigned to a child or teen.");
             task.SetRewardStars(cmd.RewardStars);
         }
 
