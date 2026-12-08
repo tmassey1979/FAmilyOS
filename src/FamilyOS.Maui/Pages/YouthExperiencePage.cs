@@ -118,7 +118,7 @@ public sealed class YouthExperiencePage : ContentPage
         AddChildAction("requests", "My requests", "Ask for something", nameof(RequestsPage));
 
         _content.Children.Add(Section("MY CHORES"));
-        AddTaskPreview(results.Tasks, childFriendly: true, dataUnavailable: choresUnavailable);
+        AddTaskPreview(results.Tasks, currentMemberId, childFriendly: true, dataUnavailable: choresUnavailable);
         _content.Children.Add(Section("MY MONEY"));
         if (allowanceUnavailable)
             _content.Children.Add(EmptyCard("Your money information couldn’t be loaded. Pull down to retry."));
@@ -180,7 +180,7 @@ public sealed class YouthExperiencePage : ContentPage
         AddYouthAction(_content, "◎", "Goals & milestones", "Track progress toward what matters", nameof(OutcomesPage));
 
         _content.Children.Add(Section("UP NEXT"));
-        AddTaskPreview(results.Tasks, childFriendly: false, dataUnavailable: choresUnavailable);
+        AddTaskPreview(results.Tasks, currentMemberId, childFriendly: false, dataUnavailable: choresUnavailable);
         _content.Children.Add(Section("MY ENVELOPES"));
         if (allowanceUnavailable)
             _content.Children.Add(EmptyCard("Your money information couldn’t be loaded. Pull down to retry."));
@@ -256,7 +256,7 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(EmptyCard("Some information is unavailable right now:\n" + string.Join("\n", data.Warnings)));
     }
 
-    private void AddTaskPreview(IReadOnlyList<FamilyTaskDto> tasks, bool childFriendly, bool dataUnavailable = false)
+    private void AddTaskPreview(IReadOnlyList<FamilyTaskDto> tasks, Guid currentMemberId, bool childFriendly, bool dataUnavailable = false)
     {
         if (dataUnavailable)
         {
@@ -279,8 +279,16 @@ public sealed class YouthExperiencePage : ContentPage
             var details = new VerticalStackLayout
             {
                 Spacing = 3,
-                Children = { HeadingSmall(task.Title), Body(status), Caption(due) }
+                Children = { HeadingSmall(task.Title), Body(status) }
             };
+            var ownership = new List<string>();
+            if (!string.IsNullOrWhiteSpace(task.CreatedByName))
+                ownership.Add(task.CreatedByMemberId == currentMemberId ? "Created by you" : $"Created by {task.CreatedByName}");
+            if (!string.IsNullOrWhiteSpace(task.AssignedToName))
+                ownership.Add(task.AssignedToMemberId == currentMemberId ? "Assigned to you" : $"Assigned to {task.AssignedToName}");
+            if (ownership.Count > 0)
+                details.Children.Add(Caption(string.Join(" · ", ownership)));
+            details.Children.Add(Caption(due));
             var cardContent = new VerticalStackLayout { Spacing = 9, Children = { details } };
             (string Label, string Action)? action = task.Status.ToLowerInvariant() switch
             {
@@ -436,7 +444,7 @@ public sealed class YouthExperiencePage : ContentPage
         }
 
         foreach (var request in latest)
-            _content.Children.Add(InfoCard("💡", request.Title, request.Status, request.Type));
+            _content.Children.Add(InfoCard("💡", request.Title, request.Status, $"{request.Type} · Created by you"));
     }
 
     private void AddYouthAction(VerticalStackLayout host, string glyph, string title, string subtitle, string route)
