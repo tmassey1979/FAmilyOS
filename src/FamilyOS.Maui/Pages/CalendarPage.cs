@@ -8,6 +8,8 @@ public sealed class CalendarPage : ContentPage
 {
     private readonly CalendarApiClient _calendar;
     private readonly TasksApiClient _tasks;
+    private readonly FamilyApiClient _family;
+    private bool _canManageEvents;
     private readonly Dictionary<Guid, string> _taskTitles = new();
     private readonly VerticalStackLayout _events;
     private readonly Label _rangeLabel;
@@ -19,10 +21,11 @@ public sealed class CalendarPage : ContentPage
     private DateTime _rangeStart = DateTime.Today;
     private bool _loading;
 
-    public CalendarPage(CalendarApiClient calendar, TasksApiClient tasks)
+    public CalendarPage(CalendarApiClient calendar, TasksApiClient tasks, FamilyApiClient family)
     {
         _calendar = calendar;
         _tasks = tasks;
+        _family = family;
         Title = "Calendar";
 
         _status = new Label { FontSize = 13 };
@@ -95,6 +98,19 @@ public sealed class CalendarPage : ContentPage
         _status.Text = "Loading family events…";
         try
         {
+            // Children may add family events, but the API does not allow them to edit or cancel events.
+            // Fail closed if the current member role cannot be loaded.
+            try
+            {
+                var family = await _family.GetMyFamilyAsync();
+                var role = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
+                _canManageEvents = !string.Equals(role, "Child", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                _canManageEvents = false;
+            }
+
             var events = await _calendar.GetRangeAsync(_rangeStart, end);
             _taskTitles.Clear();
             try
@@ -182,16 +198,19 @@ public sealed class CalendarPage : ContentPage
             stack.Children.Add(linkLabel);
         }
 
-        var actions = new HorizontalStackLayout { Spacing = 8 };
-        var edit = new Button { Text = "Edit", FontSize = 12 };
-        edit.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
-        edit.Clicked += async (_, _) => await EditEventAsync(item);
-        var cancel = new Button { Text = "Cancel event", FontSize = 12 };
-        cancel.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
-        cancel.Clicked += async (_, _) => await CancelEventAsync(item);
-        actions.Children.Add(edit);
-        actions.Children.Add(cancel);
-        stack.Children.Add(actions);
+        if (_canManageEvents)
+        {
+            var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap };
+            var edit = new Button { Text = "Edit", FontSize = 12, MinimumHeightRequest = 52 };
+            edit.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+            edit.Clicked += async (_, _) => await EditEventAsync(item);
+            var cancel = new Button { Text = "Cancel event", FontSize = 12, MinimumHeightRequest = 52 };
+            cancel.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+            cancel.Clicked += async (_, _) => await CancelEventAsync(item);
+            actions.Children.Add(edit);
+            actions.Children.Add(cancel);
+            stack.Children.Add(actions);
+        }
 
         _events.Children.Add(Ui.ListCard(stack, "info"));
     }
