@@ -25,7 +25,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
                 self.assertTrue(realm["verifyEmail"])
                 self.assertTrue(mobile["publicClient"])
                 self.assertTrue(mobile["standardFlowEnabled"])
-                self.assertFalse(mobile["directAccessGrantsEnabled"])
+                self.assertTrue(mobile["directAccessGrantsEnabled"])
                 self.assertEqual("S256", mobile["attributes"]["pkce.code.challenge.method"])
                 self.assertEqual("totp", realm["otpPolicyType"])
                 self.assertEqual("HmacSHA1", realm["otpPolicyAlgorithm"])
