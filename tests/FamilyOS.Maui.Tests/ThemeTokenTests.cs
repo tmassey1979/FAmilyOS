@@ -286,6 +286,7 @@ public class ThemeTokenTests
 
         var application = File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Requests/RequestCommands.cs"));
         Assert.Contains("ToddlerRequestPresetPolicy.IsAllowed(type, title, answers)", application, StringComparison.Ordinal);
+        Assert.Contains("EnsureToddlerRequestIsPresetAsync(request.Type, request.Title, request.GetAnswers(), ct)", application, StringComparison.Ordinal);
     }
 
     [Fact]
