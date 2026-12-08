@@ -301,7 +301,8 @@ public class FinanceCommandHandlers :
         var (familyId, memberId, role) = await _current.RequireFamilyAsync(ct);
         EnsureAdultOrOwner(role);
         var env = await LoadEnvelopeAsync(cmd.EnvelopeId, familyId, ct);
-        env.Fund(cmd.AmountMinor, memberId, cmd.Memo);
+        var ledgerEntry = env.Fund(cmd.AmountMinor, memberId, cmd.Memo);
+        _db.EnvelopeLedgerEntries.Add(ledgerEntry);
         await _db.SaveChangesAsync(ct);
         return ToEnvelopeDto(env, await GetStarValueInUsdAsync(familyId, ct));
     }
@@ -325,7 +326,8 @@ public class FinanceCommandHandlers :
 
         try
         {
-            env.RecordExpense(cmd.AmountMinor, memberId, cmd.Memo, cmd.ExternalRef);
+            var ledgerEntry = env.RecordExpense(cmd.AmountMinor, memberId, cmd.Memo, cmd.ExternalRef);
+            _db.EnvelopeLedgerEntries.Add(ledgerEntry);
         }
         catch (InvalidOperationException ex)
         {
@@ -359,8 +361,9 @@ public class FinanceCommandHandlers :
 
         try
         {
-            source.TransferOut(cmd.AmountMinor, target.Id, memberId, correlation, cmd.Memo);
-            target.TransferIn(cmd.AmountMinor, source.Id, memberId, correlation, cmd.Memo);
+            var debit = source.TransferOut(cmd.AmountMinor, target.Id, memberId, correlation, cmd.Memo);
+            var credit = target.TransferIn(cmd.AmountMinor, source.Id, memberId, correlation, cmd.Memo);
+            _db.EnvelopeLedgerEntries.AddRange(debit, credit);
         }
         catch (InvalidOperationException ex)
         {
@@ -594,14 +597,16 @@ public class FinanceCommandHandlers :
                         ? family.ConvertUsdMinorToStars(payoutUsdMinor)
                         : payoutUsdMinor;
                     var correlation = Guid.NewGuid();
-                    source.TransferOut(sourceAmount, target.Id, memberId, correlation,
+                    var debit = source.TransferOut(sourceAmount, target.Id, memberId, correlation,
                         $"Allowance: {a.Name}");
-                    target.TransferIn(targetAmount, source.Id, memberId, correlation,
+                    var credit = target.TransferIn(targetAmount, source.Id, memberId, correlation,
                         $"Allowance: {a.Name}");
+                    _db.EnvelopeLedgerEntries.AddRange(debit, credit);
                 }
                 else
                 {
-                    target.ReceiveAllowancePayout(targetAmount, memberId, a.Id, $"Allowance: {a.Name}");
+                    var payout = target.ReceiveAllowancePayout(targetAmount, memberId, a.Id, $"Allowance: {a.Name}");
+                    _db.EnvelopeLedgerEntries.Add(payout);
                 }
 
                 a.RecordPayout(now);
