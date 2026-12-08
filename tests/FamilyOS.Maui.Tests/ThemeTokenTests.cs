@@ -391,6 +391,77 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Child_dashboard_uses_a_dragon_and_youth_cards_constrain_content_to_phone_width()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+
+        Assert.Contains("Text = \"🐉\"", page, StringComparison.Ordinal);
+        Assert.Contains("friendly green dragon", page, StringComparison.Ordinal);
+        Assert.Contains("new Thickness(16, 16, 16, 24)", page, StringComparison.Ordinal);
+        Assert.Contains("Orientation = ScrollOrientation.Vertical", page, StringComparison.Ordinal);
+        Assert.Contains("new ColumnDefinition(GridLength.Star)", page, StringComparison.Ordinal);
+        Assert.Contains("HorizontalOptions = LayoutOptions.Fill", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("A friendly little FamilyOS helper character", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("MascotEye()", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Calendar_and_meal_planner_controls_fit_narrow_phone_screens()
+    {
+        var calendar = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/CalendarPage.cs"));
+        var meals = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
+
+        Assert.Contains("WidthRequest = 48", calendar, StringComparison.Ordinal);
+        Assert.Contains("Previous 14 days", calendar, StringComparison.Ordinal);
+        Assert.Contains("Orientation = ScrollOrientation.Vertical", calendar, StringComparison.Ordinal);
+        Assert.Contains("LineBreakMode = LineBreakMode.WordWrap", calendar, StringComparison.Ordinal);
+
+        Assert.Contains("WidthRequest = 48", meals, StringComparison.Ordinal);
+        Assert.Contains("Previous week", meals, StringComparison.Ordinal);
+        Assert.Contains("Orientation = ScrollOrientation.Vertical", meals, StringComparison.Ordinal);
+        Assert.Contains("HorizontalOptions = LayoutOptions.Fill", meals, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Calendar_hides_event_mutations_from_child_members()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/CalendarPage.cs"));
+
+        Assert.Contains("FamilyApiClient family", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(role, \"Owner\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(role, \"Adult\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(role, \"Teen\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
+        Assert.Contains("if (_canManageEvents)", page, StringComparison.Ordinal);
+        Assert.Contains("Children cannot edit calendar events.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
+        Assert.Contains("Children cannot cancel calendar events.", File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Calendar/CalendarCommands.cs")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Meal_nomination_review_is_only_shown_to_household_adults()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
+        var controller = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/MealNominationsController.cs"));
+
+        Assert.Contains("FamilyApiClient family", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(role, \"Owner\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
+        Assert.Contains("string.Equals(role, \"Adult\", StringComparison.OrdinalIgnoreCase)", page, StringComparison.Ordinal);
+        Assert.Contains("if (_canReviewMeals)", page, StringComparison.Ordinal);
+        Assert.Contains("role is not (FamilyRole.Owner or FamilyRole.Adult)", controller, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Task_metadata_chips_wrap_instead_of_overflowing_the_phone_width()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/TasksPage.cs"));
+
+        Assert.Contains("var tags = new FlexLayout", page, StringComparison.Ordinal);
+        Assert.Contains("Wrap = FlexWrap.Wrap", page, StringComparison.Ordinal);
+        Assert.Contains("var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap", page, StringComparison.Ordinal);
+        Assert.Contains("Created by {task.CreatedByName}", page, StringComparison.Ordinal);
+        Assert.Contains("Assigned to {task.AssignedToName}", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Request_views_keep_terminal_items_in_history_and_separate_review_from_outgoing()
     {
         var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));

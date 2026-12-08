@@ -191,13 +191,14 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
 
         var layout = new VerticalStackLayout
         {
-            Padding = new Thickness(16, 12),
+            HorizontalOptions = LayoutOptions.Fill,
+            Padding = new Thickness(16, 12, 16, 24),
             Spacing = 14,
             Children = { header, _items, _routinesSection }
         };
         Content = new RefreshView
         {
-            Content = new ScrollView { Content = layout },
+            Content = new ScrollView { Content = layout, Orientation = ScrollOrientation.Vertical, HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill },
             Command = new Command(async () => await LoadAsync())
         };
     }
@@ -447,7 +448,12 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         header.Add(status, 1, 0);
         content.Children.Add(header);
 
-        var tags = new HorizontalStackLayout { Spacing = 6 };
+        var tags = new FlexLayout
+        {
+            Direction = FlexDirection.Row,
+            Wrap = FlexWrap.Wrap,
+            AlignItems = FlexAlignItems.Center
+        };
         tags.Children.Add(CreateTaskChip(task.Priority, "BgSurfaceAlt", "TextPrimary"));
         if (!string.IsNullOrWhiteSpace(task.Category))
             tags.Children.Add(CreateTaskChip(task.Category!, "BgSurfaceAlt", "TextPrimary"));

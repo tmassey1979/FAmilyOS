@@ -1,3 +1,4 @@
+using Microsoft.Maui.Layouts;
 using FamilyOS.Maui.Services;
 using FamilyOS.Maui.Controls;
 
@@ -8,6 +9,8 @@ public sealed class CalendarPage : ContentPage
 {
     private readonly CalendarApiClient _calendar;
     private readonly TasksApiClient _tasks;
+    private readonly FamilyApiClient _family;
+    private bool _canManageEvents;
     private readonly Dictionary<Guid, string> _taskTitles = new();
     private readonly VerticalStackLayout _events;
     private readonly Label _rangeLabel;
@@ -19,22 +22,25 @@ public sealed class CalendarPage : ContentPage
     private DateTime _rangeStart = DateTime.Today;
     private bool _loading;
 
-    public CalendarPage(CalendarApiClient calendar, TasksApiClient tasks)
+    public CalendarPage(CalendarApiClient calendar, TasksApiClient tasks, FamilyApiClient family)
     {
         _calendar = calendar;
         _tasks = tasks;
+        _family = family;
         Title = "Calendar";
 
         _status = new Label { FontSize = 13 };
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
-        _rangeLabel = new Label { FontSize = 16, HorizontalTextAlignment = TextAlignment.Center };
+        _rangeLabel = new Label { FontSize = 14, HorizontalTextAlignment = TextAlignment.Center, HorizontalOptions = LayoutOptions.Fill, LineBreakMode = LineBreakMode.WordWrap };
         _rangeLabel.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
 
-        _previous = new Button { Text = "‹ 14 days", FontSize = 12 };
+        _previous = new Button { Text = "‹", FontSize = 18, WidthRequest = 48, MinimumHeightRequest = 52, Padding = new Thickness(8, 0) };
         _previous.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        SemanticProperties.SetDescription(_previous, "Previous 14 days");
         _previous.Clicked += async (_, _) => { _rangeStart = _rangeStart.AddDays(-14); await LoadAsync(); };
-        _next = new Button { Text = "14 days ›", FontSize = 12 };
+        _next = new Button { Text = "›", FontSize = 18, WidthRequest = 48, MinimumHeightRequest = 52, Padding = new Thickness(8, 0) };
         _next.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        SemanticProperties.SetDescription(_next, "Next 14 days");
         _next.Clicked += async (_, _) => { _rangeStart = _rangeStart.AddDays(14); await LoadAsync(); };
         _today = new Button { Text = "Today", FontSize = 12 };
         _today.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
@@ -60,6 +66,7 @@ public sealed class CalendarPage : ContentPage
         _events = new VerticalStackLayout { Spacing = 12 };
         var content = new VerticalStackLayout
         {
+            HorizontalOptions = LayoutOptions.Fill,
             Padding = new Thickness(16, 12, 16, 28),
             Spacing = 14,
             Children =
@@ -70,7 +77,7 @@ public sealed class CalendarPage : ContentPage
         };
         Content = new RefreshView
         {
-            Content = new ScrollView { Content = content },
+            Content = new ScrollView { Content = content, Orientation = ScrollOrientation.Vertical, HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill },
             Command = new Command(async () => await LoadAsync())
         };
     }
@@ -92,6 +99,21 @@ public sealed class CalendarPage : ContentPage
         _status.Text = "Loading family events…";
         try
         {
+            // Children may add family events, but the API does not allow them to edit or cancel events.
+            // Fail closed if the current member role cannot be loaded.
+            try
+            {
+                var family = await _family.GetMyFamilyAsync();
+                var role = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
+                _canManageEvents = string.Equals(role, "Owner", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(role, "Adult", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(role, "Teen", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                _canManageEvents = false;
+            }
+
             var events = await _calendar.GetRangeAsync(_rangeStart, end);
             _taskTitles.Clear();
             try
@@ -179,16 +201,19 @@ public sealed class CalendarPage : ContentPage
             stack.Children.Add(linkLabel);
         }
 
-        var actions = new HorizontalStackLayout { Spacing = 8 };
-        var edit = new Button { Text = "Edit", FontSize = 12 };
-        edit.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
-        edit.Clicked += async (_, _) => await EditEventAsync(item);
-        var cancel = new Button { Text = "Cancel event", FontSize = 12 };
-        cancel.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
-        cancel.Clicked += async (_, _) => await CancelEventAsync(item);
-        actions.Children.Add(edit);
-        actions.Children.Add(cancel);
-        stack.Children.Add(actions);
+        if (_canManageEvents)
+        {
+            var actions = new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap };
+            var edit = new Button { Text = "Edit", FontSize = 12, MinimumHeightRequest = 52 };
+            edit.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+            edit.Clicked += async (_, _) => await EditEventAsync(item);
+            var cancel = new Button { Text = "Cancel event", FontSize = 12, MinimumHeightRequest = 52 };
+            cancel.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+            cancel.Clicked += async (_, _) => await CancelEventAsync(item);
+            actions.Children.Add(edit);
+            actions.Children.Add(cancel);
+            stack.Children.Add(actions);
+        }
 
         _events.Children.Add(Ui.ListCard(stack, "info"));
     }
