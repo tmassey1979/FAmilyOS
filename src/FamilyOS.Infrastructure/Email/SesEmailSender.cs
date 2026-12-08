@@ -34,10 +34,9 @@ public sealed class SesEmailSender : IEmailSender
             || string.IsNullOrWhiteSpace(ses.SmtpPassword))
         {
             _logger.LogWarning(
-                "SES: SMTP settings incomplete — email not sent (to={To}). " +
-                "Set Email:Ses:SmtpHost/Username/Password or switch Provider to Resend.",
-                string.Join(",", message.To));
-            return;
+                "SES SMTP settings are incomplete; email delivery is unavailable. " +
+                "Set Email:Ses:SmtpHost/Username/Password or switch Provider to Resend.");
+            throw new InvalidOperationException("SES email delivery is not configured.");
         }
 
         using var mail = new MailMessage
