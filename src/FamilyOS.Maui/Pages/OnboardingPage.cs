@@ -12,6 +12,9 @@ public sealed class OnboardingPage : ContentPage
     private readonly StartupDiagnosticsService _diagnostics;
     private readonly ISubscriptionPurchaseService _subscriptions;
     private readonly PendingInviteLinkService _pendingInviteLinks;
+    private readonly Entry _username = new() { Placeholder = "Username or email", Keyboard = Keyboard.Email, ReturnType = ReturnType.Next };
+    private readonly Entry _password = new() { Placeholder = "Password", IsPassword = true, ReturnType = ReturnType.Next };
+    private readonly Entry _oneTimeCode = new() { Placeholder = "Authenticator code (if enabled)", Keyboard = Keyboard.Numeric, MaxLength = 6 };
     private readonly Entry _familyName = new() { Placeholder = "Family name" };
     private readonly Entry _displayName = new() { Placeholder = "Your display name (optional)" };
     private readonly Entry _email = new() { Placeholder = "Email (optional)", Keyboard = Keyboard.Email };
@@ -23,7 +26,7 @@ public sealed class OnboardingPage : ContentPage
     private readonly Switch _annualBilling = new();
     private readonly Switch _locationModule = new();
     private readonly Switch _financeModule = new();
-    private readonly FoButton _signIn = new() { Title = "Sign in with FamilyOS" };
+    private readonly FoButton _signIn = new() { Title = "Sign in" };
     private readonly FoButton _haveInvite = new() { Title = "I have an invite code" };
     private readonly FoButton _createNew = new() { Title = "Create a new family", Variant = FoButtonVariant.Secondary };
     private readonly FoButton _continueToSubscription = new() { Title = "Create household" };
@@ -90,7 +93,7 @@ public sealed class OnboardingPage : ContentPage
         };
         intro.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
 
-        _signInCard = Card("Your account", new View[] { _signIn });
+        _signInCard = Card("Sign in to FamilyOS", new View[] { _username, _password, _oneTimeCode, _signIn });
         _choiceCard = Card("Are you joining an existing family?", new View[]
         {
             new Label { Text = "If someone invited you, use their code. Otherwise, set up a new family.", FontSize = 13 },
@@ -231,10 +234,10 @@ public sealed class OnboardingPage : ContentPage
     {
         if (_busy) return;
         _diagnostics.RecordCheckpoint("AUTH onboarding sign-in button tapped");
-        SetBusy(true, "Opening secure sign-in…", _signIn);
+        SetBusy(true, "Signing in securely…", _signIn);
         try
         {
-            await _auth.SignInAsync();
+            await _auth.SignInWithPasswordAsync(_username.Text ?? string.Empty, _password.Text ?? string.Empty, _oneTimeCode.Text);
             _signedIn = true;
             SessionAuthenticated?.Invoke(this, EventArgs.Empty);
             var account = await _meApi.GetAsync();
@@ -693,7 +696,7 @@ public sealed class OnboardingPage : ContentPage
 
     private void UpdateEnabledState()
     {
-        _signIn.IsEnabled = !_busy && !_signedIn;
+        _signIn.IsEnabled = !_busy && !_signedIn;\n        _username.IsEnabled = !_busy && !_signedIn;\n        _password.IsEnabled = !_busy && !_signedIn;\n        _oneTimeCode.IsEnabled = !_busy && !_signedIn;
         _haveInvite.IsEnabled = !_busy && _signedIn;
         _createNew.IsEnabled = !_busy && _signedIn;
         _continueToSubscription.IsEnabled = !_busy && _signedIn;
