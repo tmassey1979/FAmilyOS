@@ -109,7 +109,7 @@ public sealed class OnboardingPage : ContentPage
         _registerCard = Card("Create your FamilyOS account", new View[]
         {
             _registerUsername, _registerEmail, _registerDisplayName, _registerPassword, _registerConfirmPassword,
-            new Label { Text = "We’ll send a verification link to your email. You must verify it before signing in.", FontSize = 12 },
+            new Label { Text = "Use at least 12 characters with an uppercase letter, a lowercase letter, and a number. We’ll email a verification link; verify your address before signing in.", FontSize = 12 },
             _register, _backToSignIn
         });
         _registerCard.IsVisible = false;
