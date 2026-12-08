@@ -1,3 +1,4 @@
+using Microsoft.Maui.ApplicationModel;
 using FamilyOS.Maui.Controls;
 using FamilyOS.Maui.Services;
 
@@ -465,6 +466,7 @@ public sealed class OnboardingPage : ContentPage
         SetBusy(true, "Connecting to Google Play…", _create);
         try
         {
+            await _api.RecordLegalAgreementAcceptanceAsync(AppInfo.VersionString);
             var result = await _subscriptions.PurchaseAsync(CurrentSelection());
             if (result.ActivePlan is not null)
                 _activePlan = result.ActivePlan;
@@ -493,6 +495,10 @@ public sealed class OnboardingPage : ContentPage
         catch (OperationCanceledException)
         {
             _status.Text = "Purchase flow was cancelled.";
+        }
+        catch (FamilyApiException ex)
+        {
+            _status.Text = "FamilyOS could not record your agreement: " + ex.Message;
         }
         catch (Exception ex)
         {
@@ -538,13 +544,27 @@ public sealed class OnboardingPage : ContentPage
     private async Task ContinueAfterSubscriptionAsync()
     {
         if (_busy || !_signedIn || !_householdCreated) return;
+        if (!_legalAcceptance.IsChecked)
+        {
+            _status.Text = "Read and accept the listed agreements before continuing.";
+            return;
+        }
         if (_activePlan is null || await _subscriptions.GetCurrentPlanAsync() is null)
         {
             _status.Text = "A verified subscription is required before continuing. The local test plan is not a real purchase.";
             return;
         }
 
-        await FinishAsync("Your household is ready.");
+        try
+        {
+            await _api.RecordLegalAgreementAcceptanceAsync(AppInfo.VersionString);
+            await FinishAsync("Your household is ready.");
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.RecordCheckpoint($"LEGAL acceptance recording failed; exception={ex.GetType().Name}");
+            _status.Text = "FamilyOS could not record your agreement. Check your connection and try again.";
+        }
     }
 
     private async Task CreateHouseholdAsync()
