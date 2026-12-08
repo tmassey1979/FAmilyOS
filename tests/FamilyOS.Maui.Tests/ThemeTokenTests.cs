@@ -275,6 +275,17 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Child_dashboard_previews_translate_request_and_meal_statuses_into_simple_language()
+    {
+        var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+        Assert.Contains("childFriendly: true", source, StringComparison.Ordinal);
+        Assert.Contains("You can vote for this meal", source, StringComparison.Ordinal);
+        Assert.Contains("Waiting for your family", source, StringComparison.Ordinal);
+        Assert.Contains("Approved with a few steps", source, StringComparison.Ordinal);
+        Assert.Contains("You asked", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Button_styles_are_declared()
     {
         var path = FindRepoFile("src/FamilyOS.Maui/Resources/Styles/Styles.xaml");

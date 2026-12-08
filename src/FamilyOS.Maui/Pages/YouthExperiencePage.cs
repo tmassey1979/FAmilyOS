@@ -123,9 +123,9 @@ public sealed class YouthExperiencePage : ContentPage
         else
             AddEnvelopePreview(personalEnvelopes.Take(3).ToList(), "🪙");
         _content.Children.Add(Section("MEALS I WANT"));
-        AddMealPreview(results.Meals, IsSectionUnavailable(results, "Meal ideas"));
+        AddMealPreview(results.Meals, IsSectionUnavailable(results, "Meal ideas"), childFriendly: true);
         _content.Children.Add(Section("MY REQUESTS"));
-        AddRequestPreview(results.Requests, IsSectionUnavailable(results, "Requests"));
+        AddRequestPreview(results.Requests, IsSectionUnavailable(results, "Requests"), childFriendly: true);
         _content.Children.Add(Section("MORE"));
         AddYouthAction(_content, "📅", "My week", "See what’s coming up", nameof(CalendarPage));
         AddYouthAction(_content, "☰", "Settings", "Manage my preferences", nameof(SettingsPage));
@@ -389,7 +389,7 @@ public sealed class YouthExperiencePage : ContentPage
         }
     }
 
-    private void AddMealPreview(IReadOnlyList<MealNominationDto> nominations, bool dataUnavailable = false)
+    private void AddMealPreview(IReadOnlyList<MealNominationDto> nominations, bool dataUnavailable = false, bool childFriendly = false)
     {
         if (dataUnavailable)
         {
@@ -407,17 +407,17 @@ public sealed class YouthExperiencePage : ContentPage
         foreach (var nomination in visible)
         {
             var status = nomination.Status.Equals("Open", StringComparison.OrdinalIgnoreCase)
-                ? $"{nomination.VoteCount} vote{(nomination.VoteCount == 1 ? "" : "s")} · voting open"
+                ? childFriendly ? "You can vote for this meal" : $"{nomination.VoteCount} vote{(nomination.VoteCount == 1 ? "" : "s")} · voting open"
                 : nomination.Status.Equals("Selected", StringComparison.OrdinalIgnoreCase)
                     ? "Added to this week's plan"
-                    : "Not selected this week";
+                    : childFriendly ? "Maybe another week" : "Not selected this week";
             _content.Children.Add(InfoCard("🍽", nomination.Title, status, nomination.Note ?? "Family meal idea"));
         }
 
         AddSecondaryButton("Open meal planning", async () => await Shell.Current.GoToAsync(nameof(MealsPage)));
     }
 
-    private void AddRequestPreview(IReadOnlyList<FamilyRequestDto> requests, bool dataUnavailable = false)
+    private void AddRequestPreview(IReadOnlyList<FamilyRequestDto> requests, bool dataUnavailable = false, bool childFriendly = false)
     {
         if (dataUnavailable)
         {
@@ -437,8 +437,23 @@ public sealed class YouthExperiencePage : ContentPage
         }
 
         foreach (var request in latest)
-            _content.Children.Add(InfoCard("💡", request.Title, request.Status, $"{request.Type} · Created by you"));
+            _content.Children.Add(InfoCard("💡", request.Title,
+                FormatYouthRequestStatus(request.Status, childFriendly),
+                $"{request.Type} · {(childFriendly ? "You asked" : "Requested by you")}"));
     }
+
+    private static string FormatYouthRequestStatus(string status, bool childFriendly) => status switch
+    {
+        "Draft" => childFriendly ? "Not sent yet" : "Draft",
+        "Submitted" or "PendingApproval" or "UnderReview" => childFriendly ? "Waiting for your family" : "Waiting for review",
+        "WaitingForInformation" => childFriendly ? "Your family has a question" : "Needs your answer",
+        "ConditionallyApproved" => childFriendly ? "Approved with a few steps" : "Approved with conditions",
+        "Approved" => "Approved",
+        "Denied" => childFriendly ? "Not approved" : "Declined",
+        "Completed" => "Done",
+        "Cancelled" => "Cancelled",
+        _ => status.Replace('_', ' ')
+    };
 
     private void AddYouthAction(VerticalStackLayout host, string glyph, string title, string subtitle, string route)
     {
