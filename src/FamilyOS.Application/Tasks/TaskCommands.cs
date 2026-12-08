@@ -67,6 +67,7 @@ public record ResumeTaskCommand(Guid TaskId) : IRequest<TaskDto>;
 public record CompleteTaskCommand(Guid TaskId) : IRequest<TaskDto>;
 public record SubmitTaskForApprovalCommand(Guid TaskId) : IRequest<TaskDto>;
 public record ApproveTaskRewardCommand(Guid TaskId) : IRequest<TaskDto>;
+public record SetTaskRewardCommand(Guid TaskId, long RewardStars) : IRequest<TaskDto>;
 public record DeferTaskCommand(Guid TaskId, string? Note) : IRequest<TaskDto>;
 public record CancelTaskCommand(Guid TaskId, string? Reason) : IRequest<TaskDto>;
 public record SkipTaskCommand(Guid TaskId, string? Note) : IRequest<TaskDto>;
