@@ -1,4 +1,5 @@
 using FamilyOS.Maui.Services;
+using FamilyOS.Maui.Controls;
 using Microsoft.Maui.Controls.Shapes;
 
 namespace FamilyOS.Maui.Pages;
@@ -14,7 +15,7 @@ public sealed class YouthExperiencePage : ContentPage
     private readonly FinanceApiClient _financeApi;
     private readonly RequestsApiClient _requestsApi;
     private readonly MealsApiClient _mealsApi;
-    private readonly VerticalStackLayout _content = new() { Spacing = 16, Padding = new Thickness(18, 18, 18, 30) };
+    private readonly VerticalStackLayout _content = new() { Spacing = 20, Padding = new Thickness(20, 20, 20, 32) };
     private bool _loading;
 
     public YouthExperiencePage(
@@ -112,20 +113,9 @@ public sealed class YouthExperiencePage : ContentPage
                 : $"You have {taskCount} chore{(taskCount == 1 ? "" : "s")} to work on.", "Let’s do one thing at a time."));
         _content.Children.Add(Section("WHAT I CAN DO"));
 
-        var actions = new Grid
-        {
-            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
-            RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto) },
-            ColumnSpacing = 10,
-            RowSpacing = 10
-        };
-        AddYouthAction(actions, "🧹", "My chores", "See what I need to do", nameof(TasksPage), 0, 0);
-        AddYouthAction(actions, "💰", "My money", balanceSummary + " · activity below", string.Empty, 1, 0);
-        AddYouthAction(actions, "💡", "My requests", "Ask for something", nameof(RequestsPage), 0, 1);
-        AddYouthAction(actions, "🍕", "Meals I want", "Suggest a family meal", nameof(MealsPage), 1, 1);
-        AddYouthAction(actions, "🏆", "My goals", "See my progress", nameof(OutcomesPage), 0, 2);
-        AddYouthAction(actions, "📅", "My week", "See what’s coming", nameof(CalendarPage), 1, 2);
-        _content.Children.Add(actions);
+        AddYouthAction(_content, "🧹", "My chores", "See what I need to do", nameof(TasksPage));
+        AddYouthAction(_content, "💰", "My money", balanceSummary, string.Empty);
+        AddYouthAction(_content, "💡", "My requests", "Ask for something", nameof(RequestsPage));
 
         _content.Children.Add(Section("MY CHORES"));
         AddTaskPreview(results.Tasks, childFriendly: true, dataUnavailable: choresUnavailable);
@@ -173,12 +163,21 @@ public sealed class YouthExperiencePage : ContentPage
         summary.Add(MetricCard("RESPONSIBILITIES", choresUnavailable ? "Unavailable" : openTasks.ToString(), choresUnavailable ? "Task data couldn’t load" : "Still to complete"), 1, 0);
         _content.Children.Add(summary);
         _content.Children.Add(Section("MY DASHBOARD"));
-        AddYouthAction(_content, "📊", "Budget & savings", "Your personal envelopes and activity are below", string.Empty);
-        AddYouthAction(_content, "✓", "Responsibilities", "Assigned and recurring tasks", nameof(TasksPage));
-        AddYouthAction(_content, "✉", "Requests", $"{pendingRequests} awaiting a decision or update", nameof(RequestsPage));
+        var actions = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+            RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto) },
+            ColumnSpacing = 12,
+            RowSpacing = 12
+        };
+        AddYouthAction(actions, "📊", "Budget & savings", "My money and activity", string.Empty, 0, 0);
+        AddYouthAction(actions, "✓", "Responsibilities", "Tasks and commitments", nameof(TasksPage), 1, 0);
+        AddYouthAction(actions, "✉", "Requests", $"{pendingRequests} awaiting a decision or update", nameof(RequestsPage), 0, 1);
+        AddYouthAction(actions, "▦", "Calendar", "Plan the week ahead", nameof(CalendarPage), 1, 1);
+        _content.Children.Add(actions);
+        _content.Children.Add(Section("MORE"));
         AddYouthAction(_content, "🍽", "Meal planning", "Share ideas and take part in the plan", nameof(MealsPage));
         AddYouthAction(_content, "🎯", "Goals & milestones", "Track progress toward what matters", nameof(OutcomesPage));
-        AddYouthAction(_content, "▦", "Calendar", "Plan the week and see commitments", nameof(CalendarPage));
 
         _content.Children.Add(Section("UP NEXT"));
         AddTaskPreview(results.Tasks, childFriendly: false, dataUnavailable: choresUnavailable);
@@ -296,8 +295,8 @@ public sealed class YouthExperiencePage : ContentPage
                 var button = new Button
                 {
                     Text = nextAction.Label,
-                    FontSize = childFriendly ? 15 : 13,
-                    HeightRequest = childFriendly ? 44 : 38,
+                    FontSize = childFriendly ? 16 : 15,
+                    MinimumHeightRequest = 52,
                     HorizontalOptions = LayoutOptions.Start,
                     Padding = new Thickness(18, 0)
                 };
@@ -325,23 +324,18 @@ public sealed class YouthExperiencePage : ContentPage
                 };
                 cardContent.Children.Add(button);
             }
-            var card = new Border
+            var card = new FoCard
             {
-                Padding = new Thickness(14),
-                StrokeThickness = 1,
-                StrokeShape = new RoundRectangle { CornerRadius = 16 },
                 Content = new HorizontalStackLayout
                 {
                     Spacing = 12,
                     Children =
                     {
-                        new Label { Text = childFriendly ? "⭐" : "•", FontSize = childFriendly ? 26 : 20, VerticalTextAlignment = TextAlignment.Center },
+                        new Label { Text = childFriendly ? "⭐" : "•", FontSize = childFriendly ? 28 : 22, VerticalTextAlignment = TextAlignment.Center },
                         cardContent
                     }
                 }
             };
-            card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
-            card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
             _content.Children.Add(card);
         }
         AddSecondaryButton("See all responsibilities", async () => await Shell.Current.GoToAsync(nameof(TasksPage)));
@@ -358,9 +352,10 @@ public sealed class YouthExperiencePage : ContentPage
             var activity = new Button
             {
                 Text = "View money activity",
-                FontSize = 12,
+                FontSize = 14,
+                MinimumHeightRequest = 52,
                 HorizontalOptions = LayoutOptions.Start,
-                Padding = new Thickness(12, 6)
+                Padding = new Thickness(16, 8)
             };
             activity.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
             activity.Clicked += async (_, _) =>
@@ -466,114 +461,70 @@ public sealed class YouthExperiencePage : ContentPage
 
     private View ActionCard(string glyph, string title, string subtitle, bool vertical = false)
     {
-        var icon = new Label { Text = glyph, FontSize = vertical ? 28 : 22, VerticalTextAlignment = TextAlignment.Center };
+        var icon = new Label { Text = glyph, FontSize = vertical ? 30 : 26, VerticalTextAlignment = TextAlignment.Center };
         icon.SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
-        var name = new Label { Text = title, FontSize = vertical ? 14 : 15, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap };
+        var name = new Label { Text = title, FontSize = vertical ? 16 : 17, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap };
         name.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-        var note = new Label { Text = subtitle, FontSize = 11, LineBreakMode = LineBreakMode.WordWrap };
+        var note = new Label { Text = subtitle, FontSize = 14, LineBreakMode = LineBreakMode.WordWrap };
         note.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
         View layout = vertical
-            ? new VerticalStackLayout { Spacing = 5, Children = { icon, name, note } }
-            : new HorizontalStackLayout { Spacing = 12, Children = { icon, new VerticalStackLayout { Spacing = 2, Children = { name, note } } } };
-        var card = new Border
+            ? new VerticalStackLayout { Spacing = 7, Children = { icon, name, note } }
+            : new HorizontalStackLayout { Spacing = 14, Children = { icon, new VerticalStackLayout { Spacing = 3, Children = { name, note } } } };
+        var card = new FoCard
         {
-            Padding = new Thickness(14),
-            StrokeThickness = 1,
-            StrokeShape = new RoundRectangle { CornerRadius = vertical ? 18 : 16 },
+            MinimumHeightRequest = vertical ? 124 : 76,
             Content = layout
         };
-        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
-        card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
+        SemanticProperties.SetDescription(card, $"{title}. {subtitle}");
+        SemanticProperties.SetHint(card, "Double-tap to open");
         return card;
     }
 
     private View ChildHeroCard(string glyph, string eyebrow, string title, string subtitle)
     {
-        var card = new Border
+        var content = new VerticalStackLayout
         {
-            Padding = new Thickness(20),
-            StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = 24 },
-            Content = new VerticalStackLayout
-            {
-                Spacing = 8,
-                Children =
-                {
-                    new Label { Text = glyph, FontSize = 36 },
-                    Caption(eyebrow),
-                    new Label { Text = title, FontSize = 23, FontAttributes = FontAttributes.Bold, TextColor = Colors.White },
-                    new Label { Text = subtitle, FontSize = 13, TextColor = Colors.White, Opacity = 0.9 }
-                }
-            }
+            Spacing = 10,
+            Children = { new Label { Text = glyph, FontSize = 40 }, Caption(eyebrow), Heading(title), Body(subtitle) }
         };
-        card.Background = new LinearGradientBrush(
-            new GradientStopCollection
-            {
-                new( Color.FromArgb("#386C9B"), 0f),
-                new( Color.FromArgb("#4D9C91"), 1f)
-            },
-            new Point(0, 0), new Point(1, 1));
-        return card;
+        return new FoCard { Tone = FoCardTone.Accent, Content = content };
     }
 
     private View MetricCard(string label, string value, string detail)
     {
         var content = new VerticalStackLayout
         {
-            Spacing = 5,
-            Children =
-            {
-                Caption(label),
-                new Label { Text = value, FontSize = 25, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#4D9C91") },
-                Body(detail)
-            }
+            Spacing = 7,
+            Children = { Caption(label), HeadingSmall(value), Body(detail) }
         };
-        var card = new Border { Padding = new Thickness(14), StrokeThickness = 1, StrokeShape = new RoundRectangle { CornerRadius = 18 }, Content = content };
-        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
-        card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
-        return card;
+        return new FoCard { Content = content };
     }
 
     private View InfoCard(string glyph, string title, string value, string detail)
     {
         var text = new VerticalStackLayout
         {
-            Spacing = 3,
+            Spacing = 5,
             Children = { HeadingSmall(title), Body(value), Caption(detail) }
         };
-        var card = new Border
+        return new FoCard
         {
-            Padding = new Thickness(14),
-            StrokeThickness = 1,
-            StrokeShape = new RoundRectangle { CornerRadius = 16 },
             Content = new HorizontalStackLayout
             {
-                Spacing = 12,
-                Children = { new Label { Text = glyph, FontSize = 24, VerticalTextAlignment = TextAlignment.Center }, text }
+                Spacing = 14,
+                Children = { new Label { Text = glyph, FontSize = 28, VerticalTextAlignment = TextAlignment.Center }, text }
             }
         };
-        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
-        card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
-        return card;
     }
 
     private View EmptyCard(string message)
     {
-        var card = new Border
-        {
-            Padding = new Thickness(16),
-            StrokeThickness = 1,
-            StrokeShape = new RoundRectangle { CornerRadius = 16 },
-            Content = Body(message)
-        };
-        card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurfaceAlt");
-        card.SetDynamicResource(Border.StrokeProperty, "BorderSubtle");
-        return card;
+        return new FoCard { Content = Body(message) };
     }
 
     private void AddPrimaryButton(string text, Func<Task> action)
     {
-        var button = new Button { Text = text };
+        var button = new Button { Text = text, MinimumHeightRequest = 52, FontSize = 15 };
         button.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         button.Clicked += async (_, _) => await action();
         _content.Children.Add(button);
@@ -581,7 +532,7 @@ public sealed class YouthExperiencePage : ContentPage
 
     private void AddSecondaryButton(string text, Func<Task> action)
     {
-        var button = new Button { Text = text };
+        var button = new Button { Text = text, MinimumHeightRequest = 52, FontSize = 15 };
         button.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         button.Clicked += async (_, _) => await action();
         _content.Children.Add(button);
@@ -597,28 +548,28 @@ public sealed class YouthExperiencePage : ContentPage
 
     private static Label Heading(string text)
     {
-        var label = new Label { Text = text, FontSize = 26, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap };
+        var label = new Label { Text = text, FontSize = 28, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap };
         label.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         return label;
     }
 
     private static Label HeadingSmall(string text)
     {
-        var label = new Label { Text = text, FontSize = 15, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap };
+        var label = new Label { Text = text, FontSize = 17, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap };
         label.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         return label;
     }
 
     private static Label Body(string text)
     {
-        var label = new Label { Text = text, FontSize = 13, LineBreakMode = LineBreakMode.WordWrap };
+        var label = new Label { Text = text, FontSize = 15, LineBreakMode = LineBreakMode.WordWrap };
         label.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
         return label;
     }
 
     private static Label Caption(string text)
     {
-        var label = new Label { Text = text, FontSize = 11, FontAttributes = FontAttributes.Bold, CharacterSpacing = 1.1 };
+        var label = new Label { Text = text, FontSize = 12, FontAttributes = FontAttributes.Bold, CharacterSpacing = 1.0 };
         label.SetDynamicResource(Label.TextColorProperty, "AccentSecondary");
         return label;
     }
