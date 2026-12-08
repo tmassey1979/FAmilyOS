@@ -621,7 +621,7 @@ public class ThemeTokenTests
         var home = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/HomePage.cs"));
         var youth = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
 
-        Assert.Contains("Children = { heading, _status, profileCard, appearanceCard, accountCard, quietCard, _googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }", settings, StringComparison.Ordinal);
+        Assert.Contains("Children = { heading, _status, profileCard, appearanceCard, accountCard, _starRateCard, quietCard, _googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }", settings, StringComparison.Ordinal);
         Assert.Contains("await app.SignOutAsync()", settings, StringComparison.Ordinal);
         Assert.Contains("public async Task SignOutAsync()", app, StringComparison.Ordinal);
         Assert.Contains("_offlineStore.ClearScope()", app, StringComparison.Ordinal);
