@@ -186,7 +186,8 @@ public class FamilyController : ControllerBase
             body.Role,
             body.ExternalIdentityId,
             body.FirstName,
-            body.LastName), ct);
+            body.LastName,
+            body.DateOfBirth), ct);
         return Ok(dto);
     }
 
@@ -250,7 +251,8 @@ public class FamilyController : ControllerBase
         FamilyRole Role,
         string? ExternalIdentityId,
         string? FirstName,
-        string? LastName);
+        string? LastName,
+        DateOnly? DateOfBirth = null);
 
     public record ChangeRoleBody(FamilyRole Role);
 

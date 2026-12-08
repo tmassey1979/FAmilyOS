@@ -143,6 +143,50 @@ public sealed partial class TenantIsolationIntegrationTests
         Assert.Equal(FamilyOS.Domain.Common.FamilyRole.Child, member.Role);
     }
 
+    [Fact]
+    public async Task Direct_child_member_creation_requires_and_persists_date_of_birth()
+    {
+        using var owner = _factory.CreateAuthenticatedClient("direct-child-dob-owner");
+        var createFamily = await owner.PostAsJsonAsync("/api/family", new
+        {
+            name = "Direct Child DOB Household",
+            timeZone = "America/Chicago",
+            currency = "USD",
+            ownerDisplayName = "Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, createFamily.StatusCode);
+
+        var memberBody = new
+        {
+            email = "direct-child@example.test",
+            displayName = "Direct Child",
+            role = "Child",
+            externalIdentityId = "direct-child-dob-user",
+            firstName = "Direct",
+            lastName = "Child"
+        };
+        var missingDate = await owner.PostAsJsonAsync("/api/family/members", memberBody);
+        Assert.Equal(HttpStatusCode.BadRequest, missingDate.StatusCode);
+
+        var withDate = await owner.PostAsJsonAsync("/api/family/members",
+            new
+            {
+                memberBody.email,
+                memberBody.displayName,
+                memberBody.role,
+                memberBody.externalIdentityId,
+                memberBody.firstName,
+                memberBody.lastName,
+                dateOfBirth = "2016-08-22"
+            });
+        Assert.Equal(HttpStatusCode.OK, withDate.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+        var member = await db.FamilyMembers.SingleAsync(m => m.DisplayName == "Direct Child");
+        Assert.Equal(new DateOnly(2016, 8, 22), member.DateOfBirth);
+    }
+
     private static int CountOccurrences(string value, string search)
     {
         var count = 0;

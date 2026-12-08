@@ -24,7 +24,8 @@ public record AddFamilyMemberCommand(
     FamilyRole Role,
     string? ExternalIdentityId,
     string? FirstName,
-    string? LastName) : IRequest<MemberDto>;
+    string? LastName,
+    DateOnly? DateOfBirth = null) : IRequest<MemberDto>;
 
 public record ChangeMemberRoleCommand(Guid MemberId, FamilyRole Role) : IRequest<MemberDto>;
 public record DeactivateMemberCommand(Guid MemberId) : IRequest<MemberDto>;
@@ -147,6 +148,15 @@ public class FamilyCommandHandlers :
             .FirstOrDefaultAsync(f => f.Id == familyId, ct)
             ?? throw new NotFoundException("Family", familyId);
 
+        if (cmd.Role is FamilyRole.Child or FamilyRole.Teen)
+        {
+            if (cmd.DateOfBirth is null)
+                throw new ValidationException("DateOfBirth", "A date of birth is required for Child and Teen accounts.");
+        }
+
+        if (cmd.DateOfBirth is DateOnly birthDate)
+            AgeBasedExperiencePolicy.CalculateAge(birthDate, GetFamilyLocalDate(family.TimeZone, DateTimeOffset.UtcNow));
+
         var externalId = string.IsNullOrWhiteSpace(cmd.ExternalIdentityId)
             ? cmd.Email.Trim().ToLowerInvariant()
             : cmd.ExternalIdentityId.Trim();
@@ -176,6 +186,8 @@ public class FamilyCommandHandlers :
             throw new DomainException("User is already an active member of this family.");
 
         var member = family.AddMember(user, cmd.Role, cmd.DisplayName);
+        if (cmd.DateOfBirth is DateOnly dateOfBirth)
+            member.SetDateOfBirth(dateOfBirth);
         user.AssignToFamily(family.Id, member.Id);
         await _db.SaveChangesAsync(ct);
 
@@ -275,6 +287,26 @@ public class FamilyCommandHandlers :
         member.SetQuietHours(cmd.Enabled, cmd.StartMinutes, cmd.EndMinutes);
         await _db.SaveChangesAsync(ct);
         return ToQuietHoursDto(member);
+    }
+
+    private static DateOnly GetFamilyLocalDate(string? timeZoneId, DateTimeOffset utcNow)
+    {
+        if (string.IsNullOrWhiteSpace(timeZoneId))
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+
+        try
+        {
+            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utcNow, timeZone).DateTime);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+        }
+        catch (InvalidTimeZoneException)
+        {
+            return DateOnly.FromDateTime(utcNow.UtcDateTime);
+        }
     }
 
     private static QuietHoursDto ToQuietHoursDto(FamilyMember member)
