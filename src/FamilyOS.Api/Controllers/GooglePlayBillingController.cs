@@ -70,8 +70,8 @@ public sealed class GooglePlayBillingController : ControllerBase
             .Where(offerId => !string.IsNullOrWhiteSpace(offerId))
             .Select(offerId => offerId!)
             .Distinct(StringComparer.Ordinal)
-            .ToArray();
-        var hasUsedCoreTrial = coreTrialOfferIds.Length > 0
+            .ToList();
+        var hasUsedCoreTrial = coreTrialOfferIds.Count > 0
             && await _db.GooglePlayPurchaseRecords
                 .AsNoTracking()
                 .AnyAsync(x => (x.UserId == _current.UserId || x.FamilyId == _current.FamilyId)
