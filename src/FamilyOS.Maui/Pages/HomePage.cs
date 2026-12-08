@@ -50,6 +50,7 @@ public sealed class HomePage : ContentPage
     };
     private readonly HorizontalStackLayout _members = new() { Spacing = 12 };
     private readonly VerticalStackLayout _youthSpotlightHost = new() { Spacing = 0 };
+    private bool _hasRoutedYouthMember;
     private readonly Button _editToggle = new()
     {
         Text = "All features",
@@ -367,6 +368,18 @@ public sealed class HomePage : ContentPage
             BindNextUp(pulse);
             BindStats(pulse);
             BindModules();
+
+            if (!_hasRoutedYouthMember && _family is not null)
+            {
+                var currentMember = _family.Members.FirstOrDefault(member => member.Id == _family.CurrentMemberId);
+                var isYouthMember = currentMember?.Role.Equals("Child", StringComparison.OrdinalIgnoreCase) == true
+                    || currentMember?.Role.Equals("Teen", StringComparison.OrdinalIgnoreCase) == true;
+                if (isYouthMember)
+                {
+                    _hasRoutedYouthMember = true;
+                    await Shell.Current.GoToAsync("//youth");
+                }
+            }
         }
         catch (Exception ex)
         {
