@@ -327,18 +327,16 @@ public sealed class YouthExperiencePage : ContentPage
                 };
                 cardContent.Children.Add(button);
             }
-            var card = new FoCard
+            cardContent.HorizontalOptions = LayoutOptions.Fill;
+            var taskRow = new Grid
             {
-                Content = new HorizontalStackLayout
-                {
-                    Spacing = 12,
-                    Children =
-                    {
-                        new Label { Text = childFriendly ? "🐉" : "•", FontSize = childFriendly ? 25 : 22, VerticalTextAlignment = TextAlignment.Center },
-                        cardContent
-                    }
-                }
+                ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+                ColumnSpacing = 10,
+                HorizontalOptions = LayoutOptions.Fill
             };
+            taskRow.Add(new Label { Text = childFriendly ? "🐉" : "•", FontSize = childFriendly ? 25 : 22, VerticalTextAlignment = TextAlignment.Center }, 0, 0);
+            taskRow.Add(cardContent, 1, 0);
+            var card = new FoCard { Content = taskRow };
             _content.Children.Add(card);
         }
         AddSecondaryButton("See all responsibilities", async () => await Shell.Current.GoToAsync(nameof(TasksPage)));
