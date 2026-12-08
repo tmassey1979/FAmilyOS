@@ -132,7 +132,9 @@ public class TasksController : ControllerBase
         {
             return Ok(await _mediator.Send(new ApproveTaskRewardCommand(id), ct));
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (
+            ex.InnerException?.Message.Contains(
+                "UX_EnvelopeLedgerEntries_TaskReward_ExternalRef", StringComparison.Ordinal) == true)
         {
             // A concurrent approval may have won the unique task-reward ledger
             // key. Refreshing reveals the already-completed task and its credit.
