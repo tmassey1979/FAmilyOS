@@ -100,7 +100,7 @@ public partial class TaskCommandHandlers :
             cmd.Description, cmd.Priority, cmd.DueDate ?? recurrence?.NextOccurrenceUtc, cmd.Category,
             recurrenceDefinitionId: recurrence?.Id);
 
-        if (cmd.RewardStars > 0)
+        if (cmd.RewardStars != 0)
         {
             EnsureCanAssign();
             if (!cmd.AssignToMemberId.HasValue)
