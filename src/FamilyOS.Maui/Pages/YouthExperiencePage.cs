@@ -113,9 +113,9 @@ public sealed class YouthExperiencePage : ContentPage
                 : $"You have {taskCount} chore{(taskCount == 1 ? "" : "s")} to work on.", "Let’s do one thing at a time."));
         _content.Children.Add(Section("WHAT I CAN DO"));
 
-        AddYouthAction(_content, "🧹", "My chores", "See what I need to do", nameof(TasksPage));
-        AddYouthAction(_content, "💰", "My money", balanceSummary, string.Empty);
-        AddYouthAction(_content, "💡", "My requests", "Ask for something", nameof(RequestsPage));
+        AddChildAction("chores", "My chores", "See what I need to do", nameof(TasksPage));
+        AddChildAction("money", "My money", balanceSummary, string.Empty);
+        AddChildAction("requests", "My requests", "Ask for something", nameof(RequestsPage));
 
         _content.Children.Add(Section("MY CHORES"));
         AddTaskPreview(results.Tasks, childFriendly: true, dataUnavailable: choresUnavailable);
@@ -485,12 +485,184 @@ public sealed class YouthExperiencePage : ContentPage
 
     private View ChildHeroCard(string glyph, string eyebrow, string title, string subtitle)
     {
-        var content = new VerticalStackLayout
+        var content = new HorizontalStackLayout
         {
-            Spacing = 10,
-            Children = { new Label { Text = glyph, FontSize = 40 }, Caption(eyebrow), Heading(title), Body(subtitle) }
+            Spacing = 16,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { CreateChildMascot(), new VerticalStackLayout
+                {
+                    Spacing = 8,
+                    VerticalOptions = LayoutOptions.Center,
+                    Children = { Caption(eyebrow), Heading(title), Body(subtitle) }
+                }
+            }
         };
         return new FoCard { Tone = FoCardTone.Accent, Content = content };
+    }
+
+    private void AddChildAction(string kind, string title, string subtitle, string route)
+    {
+        var details = new VerticalStackLayout
+        {
+            Spacing = 4,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { HeadingSmall(title), Body(subtitle) }
+        };
+        var card = new FoCard
+        {
+            MinimumHeightRequest = 100,
+            Content = new HorizontalStackLayout
+            {
+                Spacing = 14,
+                VerticalOptions = LayoutOptions.Center,
+                Children = { CreateChildCategoryIllustration(kind), details }
+            }
+        };
+        SemanticProperties.SetDescription(card, $"{title}. {subtitle}");
+        if (!string.IsNullOrWhiteSpace(route))
+        {
+            SemanticProperties.SetHint(card, "Double-tap to open");
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += async (_, _) => await Shell.Current.GoToAsync(route);
+            card.GestureRecognizers.Add(tap);
+        }
+        _content.Children.Add(card);
+    }
+
+    private static View CreateChildMascot()
+    {
+        var face = new Grid
+        {
+            WidthRequest = 78,
+            HeightRequest = 72,
+            RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) },
+            Padding = new Thickness(12, 12, 12, 9)
+        };
+        var eyes = new HorizontalStackLayout
+        {
+            HorizontalOptions = LayoutOptions.Center,
+            VerticalOptions = LayoutOptions.End,
+            Spacing = 16,
+            Children =
+            {
+                MascotEye(),
+                MascotEye()
+            }
+        };
+        var smile = new Label
+        {
+            Text = "⌣",
+            FontSize = 25,
+            HorizontalTextAlignment = TextAlignment.Center,
+            VerticalTextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, -8, 0, 0)
+        };
+        smile.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+        face.Add(eyes, 0, 0);
+        face.Add(smile, 0, 1);
+
+        var head = new Border
+        {
+            WidthRequest = 78,
+            HeightRequest = 72,
+            StrokeThickness = 2,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(25) },
+            Content = face,
+            HorizontalOptions = LayoutOptions.Center,
+            VerticalOptions = LayoutOptions.Center
+        };
+        head.SetDynamicResource(Border.BackgroundProperty, "AccentSkySoft");
+        head.SetDynamicResource(Border.StrokeProperty, "AccentSecondary");
+
+        var scene = new Grid
+        {
+            WidthRequest = 104,
+            HeightRequest = 92,
+            Children =
+            {
+                MascotDecoration(12, 12, 14),
+                MascotDecoration(82, 19, 9),
+                head
+            }
+        };
+        SemanticProperties.SetDescription(scene, "A friendly little FamilyOS helper character smiling.");
+        return scene;
+    }
+
+    private static Ellipse MascotEye()
+    {
+        var eye = new Ellipse { WidthRequest = 8, HeightRequest = 8 };
+        eye.SetDynamicResource(Shape.FillProperty, "TextPrimary");
+        return eye;
+    }
+
+    private static Ellipse MascotDecoration(double x, double y, double size)
+    {
+        var dot = new Ellipse
+        {
+            WidthRequest = size,
+            HeightRequest = size,
+            HorizontalOptions = LayoutOptions.Start,
+            VerticalOptions = LayoutOptions.Start,
+            Margin = new Thickness(x, y, 0, 0)
+        };
+        dot.SetDynamicResource(Shape.FillProperty, "AccentSunshineSoft");
+        return dot;
+    }
+
+    private static View CreateChildCategoryIllustration(string kind)
+    {
+        var art = new Grid { WidthRequest = 68, HeightRequest = 68 };
+        var tile = new Border
+        {
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(20) },
+            Content = art
+        };
+        tile.SetDynamicResource(Border.BackgroundProperty, kind switch
+        {
+            "chores" => "AccentPrimarySoft",
+            "money" => "AccentSunshineSoft",
+            _ => "AccentSkySoft"
+        });
+
+        switch (kind)
+        {
+            case "chores":
+                var handle = new BoxView { WidthRequest = 6, HeightRequest = 39, Rotation = 28, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+                handle.SetDynamicResource(VisualElement.BackgroundColorProperty, "AccentPrimary");
+                var brush = new BoxView { WidthRequest = 25, HeightRequest = 9, Rotation = 28, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.End, Margin = new Thickness(0, 0, 0, 13) };
+                brush.SetDynamicResource(VisualElement.BackgroundColorProperty, "AccentSecondary");
+                art.Children.Add(handle);
+                art.Children.Add(brush);
+                break;
+            case "money":
+                var coinBack = new Ellipse { WidthRequest = 38, HeightRequest = 38, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, StrokeThickness = 3 };
+                coinBack.SetDynamicResource(Shape.StrokeProperty, "AccentSecondary");
+                coinBack.SetDynamicResource(Shape.FillProperty, "AccentSunshineSoft");
+                var coinMark = new Label { Text = "$", FontSize = 22, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
+                coinMark.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+                art.Children.Add(coinBack);
+                art.Children.Add(coinMark);
+                break;
+            default:
+                var bubble = new Border
+                {
+                    WidthRequest = 42,
+                    HeightRequest = 34,
+                    StrokeThickness = 2,
+                    StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(12) },
+                    HorizontalOptions = LayoutOptions.Center,
+                    VerticalOptions = LayoutOptions.Center,
+                    Content = new Label { Text = "?", FontSize = 24, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center }
+                };
+                bubble.SetDynamicResource(Border.BackgroundProperty, "BgSurface");
+                bubble.SetDynamicResource(Border.StrokeProperty, "AccentPrimary");
+                ((Label)bubble.Content).SetDynamicResource(Label.TextColorProperty, "AccentPrimary");
+                art.Children.Add(bubble);
+                break;
+        }
+        return tile;
     }
 
     private View MetricCard(string label, string value, string detail)
