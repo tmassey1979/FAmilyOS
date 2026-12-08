@@ -38,10 +38,6 @@ public sealed class AuthController : ControllerBase
             || !MailAddress.TryCreate(email, out var parsedEmail)
             || !string.Equals(parsedEmail.Address, email, StringComparison.OrdinalIgnoreCase))
             return BadRequest(new { error = "Enter a valid email address." });
-        if (string.IsNullOrWhiteSpace(email) || email.Length > 254
-            || !MailAddress.TryCreate(email, out var parsedEmail)
-            || !string.Equals(parsedEmail.Address, email, StringComparison.OrdinalIgnoreCase))
-            return BadRequest(new { error = "Enter a valid email address." });
         if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length is < 12 or > 128
             || !Regex.IsMatch(request.Password, "[A-Z]", RegexOptions.CultureInvariant)
             || !Regex.IsMatch(request.Password, "[a-z]", RegexOptions.CultureInvariant)
