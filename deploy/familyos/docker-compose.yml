@@ -147,6 +147,7 @@ services:
       # Firebase Admin SDK credentials are supplied as Portainer stack environment variables.
       Firebase__ProjectId: ${FIREBASE_PROJECT_ID:-familyos-65edf}
       Firebase__ServiceAccountJsonBase64: ${FIREBASE_SERVICE_ACCOUNT_JSON_BASE64:-}
+      Billing__ReferralCodes__AlphaTesting__Code: ${BILLING_REFERRAL_ALPHATESTING_CODE:-}
     depends_on:
       postgres:
         condition: service_healthy
