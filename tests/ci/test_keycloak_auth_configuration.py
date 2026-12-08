@@ -278,6 +278,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn("Role = hasHouseholdAccess ? current.Role?.ToString() : null", program)
 
     def test_referral_redemption_finishes_onboarding_and_membership_layout_is_responsive(self):
+        program = (ROOT / "src/FamilyOS.Api/Program.cs").read_text(encoding="utf-8")
         onboarding = (ROOT / "src/FamilyOS.Maui/Pages/OnboardingPage.cs").read_text(encoding="utf-8")
         finish = onboarding.split("private async Task FinishAsync", 1)[1].split("private void ShowChoiceStep", 1)[0]
         redeem = onboarding.split("private async Task RedeemReferralCodeAsync()", 1)[1].split("private async Task PurchaseSubscriptionAsync", 1)[0]
