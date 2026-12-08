@@ -50,7 +50,7 @@ public sealed class GooglePlayBillingControllerTests
         Assert.Equal("com.familyos.app", catalog.PackageName);
         var product = Assert.Single(catalog.Products);
         Assert.Equal("test_core_product", product.ProductId);
-        Assert.Equal(["core"], product.Entitlements);
+        Assert.Equal(["core", "location", "finance"], product.Entitlements);
         Assert.Equal("monthly", product.MonthlyBasePlanId);
         Assert.Equal("annual", product.AnnualBasePlanId);
         Assert.Contains("monthly", product.BasePlanIds);
@@ -161,7 +161,7 @@ public sealed class GooglePlayBillingControllerTests
         ["Billing:GooglePlay:PackageName"] = "com.familyos.app",
         ["Billing:GooglePlay:ServiceAccountJson"] = "{\"client_email\":\"test@example.invalid\"}",
         ["Billing:DataProtection:Enabled"] = "true",
-        ["Billing:GooglePlay:Products:test_core_product:Entitlements"] = "core",
+        ["Billing:GooglePlay:Products:test_core_product:Entitlements"] = "core,location,finance",
         ["Billing:GooglePlay:Products:test_core_product:BasePlans"] = "monthly,annual",
         ["Billing:GooglePlay:Products:test_core_product:MonthlyBasePlanId"] = "monthly",
         ["Billing:GooglePlay:Products:test_core_product:AnnualBasePlanId"] = "annual",
