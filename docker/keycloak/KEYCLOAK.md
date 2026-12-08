@@ -27,11 +27,13 @@ Place `logo.png` under `themes/familyos/login/resources/img/` (copy from `mobile
 
 ## Real login (not DevBypass)
 
-Production compose sets `Auth__UseDevBypass` default **false**. Mobile uses Authorization Code + PKCE:
+Production compose sets `Auth__UseDevBypass` default **false**. Mobile supports native username/password sign-in through the public `familyos-mobile` client, with optional TOTP. Authorization Code + PKCE through the system browser remains available as a fallback:
 
 ```
 https://auth.${DOMAIN}/realms/familyos
 client_id=familyos-mobile
+
+grant_type=password (native credential sign-in; no client secret is embedded in the app)
 ```
 
 ## Fingerprint MFA (WebAuthn)
