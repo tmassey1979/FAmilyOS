@@ -32,7 +32,8 @@ public class RecurrenceDefinition : Entity
         Guid? defaultAssignee = null,
         string? category = null,
         string? description = null,
-        DateTime? firstOccurrenceUtc = null)
+        DateTime? firstOccurrenceUtc = null,
+        TimeOnly? preferredTime = null)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new ArgumentException("Title required.");
@@ -56,6 +57,7 @@ public class RecurrenceDefinition : Entity
             DayOfWeek = dayOfWeek,
             DefaultAssigneeMemberId = defaultAssignee,
             Category = category,
+            PreferredTime = preferredTime,
             NextOccurrenceUtc = first
         };
     }
@@ -122,6 +124,12 @@ public class RecurrenceDefinition : Entity
     public void SetDeclinePolicy(DeclinePolicy policy)
     {
         DeclinePolicy = policy;
+        MarkUpdated();
+    }
+
+    public void SetPreferredTime(TimeOnly? preferredTime)
+    {
+        PreferredTime = preferredTime;
         MarkUpdated();
     }
 
