@@ -684,6 +684,21 @@ public class ThemeTokenTests
         Assert.DoesNotContain("Budget & savings\", \"My money and activity\", string.Empty", youthPage, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Toddler_routine_cards_offer_safe_next_actions_without_duplicate_chore_cards()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+
+        Assert.Contains("GetToddlerRoutineAction(routine)", page, StringComparison.Ordinal);
+        Assert.Contains("\"Assigned\" or \"Reassigned\" => (\"accept\",", page, StringComparison.Ordinal);
+        Assert.Contains("\"Accepted\" or \"Deferred\" => (\"start\",", page, StringComparison.Ordinal);
+        Assert.Contains("\"InProgress\" when task.RewardStars > 0 => (\"submit\",", page, StringComparison.Ordinal);
+        Assert.Contains("_tasksApi.SubmitForApprovalAsync(task.Id)", page, StringComparison.Ordinal);
+        Assert.Contains("_tasksApi.RunActionAsync(task.Id, action)", page, StringComparison.Ordinal);
+        Assert.Contains("excludeRecurring: true", page, StringComparison.Ordinal);
+        Assert.Contains("(!excludeRecurring || !task.IsRecurring)", page, StringComparison.Ordinal);
+    }
+
     private static string FindRepoFile(string relative)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
