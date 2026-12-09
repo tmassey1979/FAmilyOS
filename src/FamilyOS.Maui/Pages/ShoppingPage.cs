@@ -8,16 +8,28 @@ namespace FamilyOS.Maui.Pages;
 public sealed class ShoppingPage : ContentPage
 {
     private readonly ProcurementApiClient _api;
+    private readonly KrogerApiClient _kroger;
+    private readonly Entry _productSearch = new() { Placeholder = "Search Kroger products…", ReturnType = ReturnType.Search };
+    private readonly VerticalStackLayout _krogerResults = new() { Spacing = 10 };
+    private readonly Label _krogerStatus = new() { FontSize = 11 };
+    private readonly Entry _storeZipCode = new() { Placeholder = "ZIP code", Keyboard = Keyboard.Numeric, MaxLength = 10 };
+    private readonly VerticalStackLayout _storeResults = new() { Spacing = 8 };
+    private readonly Label _selectedStoreStatus = new() { FontSize = 11 };
+    private string? _selectedLocationId;
+    private string? _selectedStoreName;
     private readonly VerticalStackLayout _queue = new() { Spacing = 10 };
     private readonly VerticalStackLayout _carts = new() { Spacing = 10 };
     private readonly Label _status = new() { FontSize = 12 };
     private bool _loading;
 
-    public ShoppingPage(ProcurementApiClient api)
+    public ShoppingPage(ProcurementApiClient api, KrogerApiClient kroger)
     {
         _api = api;
+        _kroger = kroger;
         Title = "Shopping";
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+        _krogerStatus.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+        _selectedStoreStatus.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
 
         var add = new Button { Text = "＋ Add an item" };
         add.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
@@ -26,6 +38,17 @@ public sealed class ShoppingPage : ContentPage
         var refresh = new Button { Text = "Refresh" };
         refresh.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
         refresh.Clicked += async (_, _) => await LoadAsync();
+
+        var krogerTitle = SectionTitle("Find products at Kroger");
+        var searchKroger = new Button { Text = "Search Kroger" };
+        searchKroger.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        searchKroger.Clicked += async (_, _) => await SearchKrogerAsync();
+        _productSearch.Completed += async (_, _) => await SearchKrogerAsync();
+
+        var storeTitle = SectionTitle("Choose a Kroger store");
+        var searchStores = new Button { Text = "Find stores" };
+        searchStores.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        searchStores.Clicked += async (_, _) => await SearchStoresAsync();
 
         var queueTitle = SectionTitle("Shopping list");
         var cartTitle = SectionTitle("Store trips");
@@ -52,7 +75,7 @@ public sealed class ShoppingPage : ContentPage
                             AlignItems = FlexAlignItems.Center,
                             Children = { add }
                         },
-                        _status, queueTitle, _queue, cartTitle, createCart, _carts
+                        _status, storeTitle, _storeZipCode, searchStores, _selectedStoreStatus, _storeResults, krogerTitle, _krogerStatus, _productSearch, searchKroger, _krogerResults, queueTitle, _queue, cartTitle, createCart, _carts
                     }
                 }
             }
@@ -72,6 +95,18 @@ public sealed class ShoppingPage : ContentPage
         _status.Text = "Loading household shopping…";
         try
         {
+            try
+            {
+                var integration = await _kroger.GetStatusAsync();
+                _krogerStatus.Text = integration.CatalogSearchConfigured
+                    ? "Kroger catalog search is available."
+                    : "Kroger catalog search needs API credentials configured by the FamilyOS server.";
+            }
+            catch
+            {
+                _krogerStatus.Text = "Kroger catalog status is unavailable right now.";
+            }
+
             var queueTask = _api.GetQueueAsync();
             var cartsTask = _api.GetCartsAsync();
             await Task.WhenAll(queueTask, cartsTask);
@@ -180,6 +215,156 @@ public sealed class ShoppingPage : ContentPage
             };
             stack.Children.Add(abandon);
         }
+        return Card(stack);
+    }
+
+    private async Task SearchKrogerAsync()
+    {
+        var term = _productSearch.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(term))
+        {
+            await DisplayAlertAsync("Search products", "Enter a product name first.", "OK");
+            return;
+        }
+
+        _krogerResults.Children.Clear();
+        _krogerResults.Children.Add(new Label { Text = "Searching Kroger…", FontSize = 12 });
+        try
+        {
+            using var result = await _kroger.SearchProductsAsync(term, _selectedLocationId, limit: 20);
+            _krogerResults.Children.Clear();
+            if (!result.RootElement.TryGetProperty("data", out var data) ||
+                data.ValueKind != System.Text.Json.JsonValueKind.Array || data.GetArrayLength() == 0)
+            {
+                _krogerResults.Children.Add(EmptyCard("No matching products", "Try a shorter or different search."));
+                return;
+            }
+
+            foreach (var product in data.EnumerateArray())
+                _krogerResults.Children.Add(BuildKrogerProduct(product));
+        }
+        catch (Exception ex)
+        {
+            _krogerResults.Children.Clear();
+            _krogerResults.Children.Add(new Label
+            {
+                Text = ex is FamilyApiException ? ex.Message : "Kroger search is temporarily unavailable.",
+                FontSize = 12
+            });
+        }
+    }
+
+    private async Task SearchStoresAsync()
+    {
+        var zip = _storeZipCode.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(zip))
+        {
+            await DisplayAlertAsync("Find Kroger stores", "Enter a ZIP code to find nearby stores.", "OK");
+            return;
+        }
+
+        _storeResults.Children.Clear();
+        _storeResults.Children.Add(new Label { Text = "Finding nearby stores…", FontSize = 12 });
+        try
+        {
+            using var result = await _kroger.SearchLocationsAsync(zipCode: zip, radiusInMiles: 25);
+            _storeResults.Children.Clear();
+            if (!result.RootElement.TryGetProperty("data", out var data) ||
+                data.ValueKind != System.Text.Json.JsonValueKind.Array || data.GetArrayLength() == 0)
+            {
+                _storeResults.Children.Add(EmptyCard("No nearby stores found", "Try another ZIP code."));
+                return;
+            }
+
+            foreach (var location in data.EnumerateArray())
+                _storeResults.Children.Add(BuildKrogerStore(location));
+        }
+        catch (Exception ex)
+        {
+            _storeResults.Children.Clear();
+            _storeResults.Children.Add(new Label
+            {
+                Text = ex is FamilyApiException ? ex.Message : "Kroger store search is temporarily unavailable.",
+                FontSize = 12
+            });
+        }
+    }
+
+    private View BuildKrogerStore(System.Text.Json.JsonElement location)
+    {
+        static string? ReadText(System.Text.Json.JsonElement element, string property)
+            => element.TryGetProperty(property, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
+                ? value.GetString() : null;
+
+        var id = ReadText(location, "locationId");
+        var name = ReadText(location, "name") ?? "Kroger store";
+        var address = string.Empty;
+        if (location.TryGetProperty("address", out var addressNode))
+        {
+            address = string.Join(", ", new[]
+            {
+                ReadText(addressNode, "addressLine1"),
+                ReadText(addressNode, "city"),
+                ReadText(addressNode, "state"),
+                ReadText(addressNode, "zipCode")
+            }.Where(value => !string.IsNullOrWhiteSpace(value)));
+        }
+
+        var stack = new VerticalStackLayout { Spacing = 4 };
+        stack.Children.Add(new Label { Text = name, FontSize = 14, FontAttributes = FontAttributes.Bold });
+        if (!string.IsNullOrWhiteSpace(address))
+            stack.Children.Add(new Label { Text = address, FontSize = 11 });
+        var select = new Button { Text = "Use this store", FontSize = 11, IsEnabled = !string.IsNullOrWhiteSpace(id) };
+        select.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        select.Clicked += (_, _) =>
+        {
+            _selectedLocationId = id;
+            _selectedStoreName = name;
+            _selectedStoreStatus.Text = $"Selected: {name}. Product search will use this store.";
+        };
+        stack.Children.Add(select);
+        return Card(stack);
+    }
+
+    private View BuildKrogerProduct(System.Text.Json.JsonElement product)
+    {
+        static string? ReadText(System.Text.Json.JsonElement element, string property)
+            => element.TryGetProperty(property, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
+                ? value.GetString() : null;
+
+        var name = ReadText(product, "description") ?? ReadText(product, "productId") ?? "Kroger product";
+        var brand = ReadText(product, "brand");
+        var upc = ReadText(product, "upc");
+        var price = (decimal?)null;
+        if (product.TryGetProperty("items", out var items) &&
+            items.ValueKind == System.Text.Json.JsonValueKind.Array && items.GetArrayLength() > 0 &&
+            items[0].TryGetProperty("price", out var priceNode) &&
+            priceNode.TryGetProperty("regular", out var regular) && regular.TryGetDecimal(out var amount))
+            price = amount;
+
+        var details = string.Join(" · ", new[] { brand, price.HasValue ? price.Value.ToString("C") : null }
+            .Where(value => !string.IsNullOrWhiteSpace(value)));
+        var stack = new VerticalStackLayout { Spacing = 5 };
+        stack.Children.Add(new Label { Text = name, FontSize = 14, FontAttributes = FontAttributes.Bold });
+        if (!string.IsNullOrWhiteSpace(details))
+            stack.Children.Add(new Label { Text = details, FontSize = 11 });
+        var add = new Button { Text = "Add to family list", FontSize = 12 };
+        add.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        add.Clicked += async (_, _) =>
+        {
+            try
+            {
+                await _api.CreateItemAsync(new CreateQueueItemDto(name, brand, null, "Groceries", 1, price, _selectedStoreName));
+                await DisplayAlertAsync("Added", $"{name} was added to the family shopping list.", "OK");
+                await LoadAsync();
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlertAsync("Item not added",
+                    ex is FamilyApiException ? ex.Message : "Please try again.", "OK");
+            }
+        };
+        stack.Children.Add(add);
         return Card(stack);
     }
 
