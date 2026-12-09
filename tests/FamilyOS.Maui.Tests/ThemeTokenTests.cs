@@ -699,6 +699,22 @@ public class ThemeTokenTests
         Assert.Contains("(!excludeRecurring || !task.IsRecurring)", page, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Parent_recurring_routine_setup_supports_picture_category_frequency_and_child_assignment()
+    {
+        var createPage = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/TasksPage.Create.cs"));
+        var apiClient = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Services/TasksApiClient.cs"));
+
+        Assert.Contains("Picture routine", createPage, StringComparison.Ordinal);
+        Assert.Contains("Choose a picture", createPage, StringComparison.Ordinal);
+        Assert.Contains("How often?", createPage, StringComparison.Ordinal);
+        Assert.Contains("Who is this routine for?", createPage, StringComparison.Ordinal);
+        Assert.Contains("DefaultAssigneeMemberId: assigneeId", createPage, StringComparison.Ordinal);
+        Assert.Contains("Category: category", createPage, StringComparison.Ordinal);
+        Assert.Contains("CreateRecurrenceBody(", createPage, StringComparison.Ordinal);
+        Assert.Contains("Guid? DefaultAssigneeMemberId = null, string? Category = null", apiClient, StringComparison.Ordinal);
+    }
+
     private static string FindRepoFile(string relative)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
