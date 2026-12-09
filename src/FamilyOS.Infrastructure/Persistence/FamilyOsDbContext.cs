@@ -249,6 +249,7 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.Property(x => x.Title).HasMaxLength(300).IsRequired();
             e.Property(x => x.Frequency).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.DeclinePolicy).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.PreferredTime).HasColumnType("time without time zone");
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 
