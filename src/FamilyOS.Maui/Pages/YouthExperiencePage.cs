@@ -319,7 +319,7 @@ public sealed class YouthExperiencePage : ContentPage
     private static string GetToddlerRoutinePicture(string? category, string title)
     {
         var value = $"{category} {title}".ToLowerInvariant();
-        if (value.Contains("tooth") || value.Contains("brush")) return "🪥";
+        if (value.Contains("tooth") || value.Contains("brush") || value.Contains("hygiene")) return "🪥";
         if (value.Contains("bed") || value.Contains("sleep") || value.Contains("night")) return "🌙";
         if (value.Contains("potty") || value.Contains("toilet") || value.Contains("bathroom")) return "🚽";
         if (value.Contains("wash") || value.Contains("bath")) return "🫧";
