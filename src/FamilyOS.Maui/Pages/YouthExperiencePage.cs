@@ -126,7 +126,7 @@ public sealed class YouthExperiencePage : ContentPage
                 AddToddlerRoutineCard(routine);
 
         _content.Children.Add(Section("MY CHORES"));
-        AddTaskPreview(results.Tasks, currentMemberId, childFriendly: true, dataUnavailable: choresUnavailable);
+        AddTaskPreview(results.Tasks, currentMemberId, childFriendly: true, dataUnavailable: choresUnavailable, excludeRecurring: true);
         AddPrimaryButton("See my picture chores", async () => await Shell.Current.GoToAsync(nameof(TasksPage)));
 
         _content.Children.Add(Section("ASK MY FAMILY"));
@@ -490,7 +490,7 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(EmptyCard("Some information is unavailable right now:\n" + string.Join("\n", data.Warnings)));
     }
 
-    private void AddTaskPreview(IReadOnlyList<FamilyTaskDto> tasks, Guid currentMemberId, bool childFriendly, bool dataUnavailable = false)
+    private void AddTaskPreview(IReadOnlyList<FamilyTaskDto> tasks, Guid currentMemberId, bool childFriendly, bool dataUnavailable = false, bool excludeRecurring = false)
     {
         if (dataUnavailable)
         {
@@ -498,7 +498,7 @@ public sealed class YouthExperiencePage : ContentPage
             return;
         }
 
-        var active = tasks.Where(task => !IsFinished(task.Status))
+        var active = tasks.Where(task => !IsFinished(task.Status) && (!excludeRecurring || !task.IsRecurring))
             .OrderBy(task => task.DueDate ?? DateTime.MaxValue).Take(4).ToList();
         if (active.Count == 0)
         {
