@@ -11,6 +11,7 @@ public sealed class ShoppingPage : ContentPage
     private readonly KrogerApiClient _kroger;
     private readonly Entry _productSearch = new() { Placeholder = "Search Kroger products…", ReturnType = ReturnType.Search };
     private readonly VerticalStackLayout _krogerResults = new() { Spacing = 10 };
+    private readonly Label _krogerStatus = new() { FontSize = 11 };
     private readonly VerticalStackLayout _queue = new() { Spacing = 10 };
     private readonly VerticalStackLayout _carts = new() { Spacing = 10 };
     private readonly Label _status = new() { FontSize = 12 };
@@ -22,6 +23,7 @@ public sealed class ShoppingPage : ContentPage
         _kroger = kroger;
         Title = "Shopping";
         _status.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+        _krogerStatus.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
 
         var add = new Button { Text = "＋ Add an item" };
         add.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
@@ -62,7 +64,7 @@ public sealed class ShoppingPage : ContentPage
                             AlignItems = FlexAlignItems.Center,
                             Children = { add }
                         },
-                        _status, krogerTitle, _productSearch, searchKroger, _krogerResults, queueTitle, _queue, cartTitle, createCart, _carts
+                        _status, krogerTitle, _krogerStatus, _productSearch, searchKroger, _krogerResults, queueTitle, _queue, cartTitle, createCart, _carts
                     }
                 }
             }
@@ -82,6 +84,18 @@ public sealed class ShoppingPage : ContentPage
         _status.Text = "Loading household shopping…";
         try
         {
+            try
+            {
+                var integration = await _kroger.GetStatusAsync();
+                _krogerStatus.Text = integration.CatalogSearchConfigured
+                    ? "Kroger catalog search is available."
+                    : "Kroger catalog search needs API credentials configured by the FamilyOS server.";
+            }
+            catch
+            {
+                _krogerStatus.Text = "Kroger catalog status is unavailable right now.";
+            }
+
             var queueTask = _api.GetQueueAsync();
             var cartsTask = _api.GetCartsAsync();
             await Task.WhenAll(queueTask, cartsTask);
