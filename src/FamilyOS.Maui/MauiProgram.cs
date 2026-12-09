@@ -87,6 +87,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<NotificationsApiClient>();
         builder.Services.AddSingleton<MealsApiClient>();
         builder.Services.AddSingleton<ProcurementApiClient>();
+        builder.Services.AddSingleton<KrogerApiClient>();
         builder.Services.AddSingleton<ChatApiClient>();
         builder.Services.AddSingleton<FamilyChatRealtimeClient>();
         builder.Services.AddSingleton<OutcomesApiClient>();
