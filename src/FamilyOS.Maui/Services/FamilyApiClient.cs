@@ -82,6 +82,16 @@ public sealed class FamilyApiClient
     public Task<CheckInDto> CreateCheckInAsync(Guid targetMemberId, int dueInMinutes = 30, CancellationToken ct = default)
         => RequestCheckInAsync(targetMemberId, DateTimeOffset.UtcNow.AddMinutes(dueInMinutes), ct);
 
+    public Task<PottyChartDto> GetPottyChartAsync(Guid? memberId = null, CancellationToken ct = default)
+    {
+        var query = memberId.HasValue ? $"?memberId={memberId.Value:D}" : string.Empty;
+        return SendAsync<PottyChartDto>(HttpMethod.Get, $"api/toddler-routines/potty-chart{query}", null, ct);
+    }
+
+    public Task<PottyAttemptDto> RecordPottyAttemptAsync(string kind, Guid? memberId = null, CancellationToken ct = default)
+        => SendAsync<PottyAttemptDto>(HttpMethod.Post, "api/toddler-routines/potty-chart",
+            JsonContent.Create(new { kind, memberId }, options: JsonOptions), ct);
+
     public Task<CheckInDto> CreateCheckInAsync(Guid targetMemberId, DateTimeOffset dueAtUtc, CancellationToken ct = default)
         => RequestCheckInAsync(targetMemberId, dueAtUtc, ct);
 
@@ -268,6 +278,9 @@ public sealed record SavedPlaceDto(Guid Id, string Name, double Latitude, double
 public sealed record LocationHistoryConsentDto(bool HistoryEnabled);
 public sealed record LocationHistoryPointDto(double Latitude, double Longitude, double AccuracyMeters, DateTime RecordedAtUtc);
 public sealed record LocationTripDto(DateTime StartedAtUtc, DateTime EndedAtUtc, double StartLatitude, double StartLongitude, double EndLatitude, double EndLongitude, double DistanceMeters, double DurationMinutes);
+public sealed record PottyAttemptDto(Guid Id, Guid MemberId, string Kind, DateTime RecordedAtUtc);
+public sealed record PottyChartDayDto(DateOnly Date, int Tries, int UsedPotty);
+public sealed record PottyChartDto(Guid MemberId, string MemberName, DateOnly LocalDate, int TriesThisWeek, int UsedPottyThisWeek, List<PottyChartDayDto> Days, List<PottyAttemptDto> RecentAttempts);
 public sealed record CheckInDto(Guid Id, Guid RequesterMemberId, string RequesterName, Guid TargetMemberId, string TargetName, DateTime CreatedAtUtc, DateTime DueAtUtc, string Status, DateTime? RespondedAtUtc, string? ResponseMessage, bool CanRespond);
 
 public sealed record DateOfBirthResponse(DateOnly? DateOfBirth, bool ShareBirthday, string? SuggestedRole);

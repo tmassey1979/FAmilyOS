@@ -129,14 +129,85 @@ public sealed partial class TasksPage
     {
         try
         {
-            var title = await DisplayPromptAsync("Recurring task", "Title", accept: "Create", cancel: "Cancel", maxLength: 120);
+            var family = await _family.GetMyFamilyAsync();
+            var children = family.Members
+                .Where(member => member.IsActive &&
+                    string.Equals(member.Role, "Child", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(member => member.DisplayName)
+                .ToList();
+
+            var title = await DisplayPromptAsync(
+                "Picture routine",
+                "What should the child do? Example: Brush teeth",
+                accept: "Next",
+                cancel: "Cancel",
+                maxLength: 120);
             if (string.IsNullOrWhiteSpace(title)) return;
-            await _tasks.CreateRecurrenceAsync(new CreateRecurrenceBody(title.Trim(), "Weekly"));
+
+            var category = await DisplayActionSheet(
+                "Choose a picture",
+                "Skip",
+                null,
+                "Hygiene",
+                "Meals",
+                "Bedtime",
+                "Potty",
+                "Getting dressed",
+                "Other");
+            if (category == "Cancel") return;
+            if (category == "Skip") category = null;
+
+            var frequency = await DisplayActionSheet(
+                "How often?",
+                "Cancel",
+                null,
+                "Daily",
+                "Weekly");
+            if (frequency is not ("Daily" or "Weekly")) return;
+
+            var timeOfDay = await DisplayActionSheet(
+                "When should this routine happen?",
+                "Any time",
+                null,
+                "Morning (7:00 AM)",
+                "Mid-morning (9:00 AM)",
+                "Lunch (12:00 PM)",
+                "Afternoon (3:00 PM)",
+                "Evening (6:00 PM)");
+            var preferredTime = timeOfDay switch
+            {
+                "Morning (7:00 AM)" => "07:00",
+                "Mid-morning (9:00 AM)" => "09:00",
+                "Lunch (12:00 PM)" => "12:00",
+                "Afternoon (3:00 PM)" => "15:00",
+                "Evening (6:00 PM)" => "18:00",
+                _ => null
+            };
+
+            Guid? assigneeId = null;
+            if (children.Count > 0)
+            {
+                var childNames = children.Select(member => member.DisplayName).ToArray();
+                var selectedChild = await DisplayActionSheet(
+                    "Who is this routine for?",
+                    "No child yet",
+                    null,
+                    childNames);
+                if (selectedChild is not null && selectedChild != "Cancel" && selectedChild != "No child yet")
+                    assigneeId = children.FirstOrDefault(member => member.DisplayName == selectedChild)?.Id;
+            }
+
+            await _tasks.CreateRecurrenceAsync(new CreateRecurrenceBody(
+                title.Trim(),
+                frequency,
+                DefaultAssigneeMemberId: assigneeId,
+                Category: category,
+                PreferredTime: preferredTime));
             await LoadAsync();
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Could not create recurrence", ex.Message, "OK");
+            await DisplayAlert("Could not create routine", ex.Message, "OK");
         }
     }
 }

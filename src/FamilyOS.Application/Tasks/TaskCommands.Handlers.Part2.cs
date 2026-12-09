@@ -461,7 +461,7 @@ public partial class TaskCommandHandlers :
 
     private static RecurrenceDto ToRecurrenceDto(RecurrenceDefinition d) =>
         new(d.Id, d.Title, d.Description, d.Frequency, d.Interval, d.DayOfWeek,
-            d.DefaultAssigneeMemberId, d.DeclinePolicy, d.IsActive, d.NextOccurrenceUtc, d.Category);
+            d.DefaultAssigneeMemberId, d.DeclinePolicy, d.IsActive, d.NextOccurrenceUtc, d.Category, d.PreferredTime);
 
     private async Task<TaskDto> ToDto(TaskItem t, CancellationToken ct)
     {

@@ -271,6 +271,44 @@ public class ThemeTokenTests
     }
 
     [Fact]
+    public void Toddler_experience_uses_parent_managed_recurring_routines_and_picture_only_requests()
+    {
+        var youth = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+        Assert.Contains("task => task.IsRecurring && !IsFinished(task.Status)", youth, StringComparison.Ordinal);
+        Assert.Contains("GetToddlerRoutinePicture", youth, StringComparison.Ordinal);
+        Assert.DoesNotContain("AddToddlerRoutineCard(\"🪥\"", youth, StringComparison.Ordinal);
+
+        var requests = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
+        Assert.Contains("AddToddlerPresetChoices();", requests, StringComparison.Ordinal);
+        Assert.Contains("SubmitToddlerPresetAsync", requests, StringComparison.Ordinal);
+        Assert.Contains("I need the potty", requests, StringComparison.Ordinal);
+        Assert.Contains("if (_loading || !IsKnownMemberRole || _isToddlerMember) return;", requests, StringComparison.Ordinal);
+
+        var application = File.ReadAllText(FindRepoFile("src/FamilyOS.Application/Requests/RequestCommands.cs"));
+        Assert.Contains("ToddlerRequestPresetPolicy.IsAllowed(type, title, answers)", application, StringComparison.Ordinal);
+        Assert.Contains("EnsureToddlerRequestIsPresetAsync(request.Type, request.Title, request.GetAnswers(), ct)", application, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Toddler_potty_chart_records_positive_attempts_without_penalties()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+        Assert.Contains("AddToddlerPottyChart(pottyChart, currentMemberId)", page, StringComparison.Ordinal);
+        Assert.Contains("Every try counts.", page, StringComparison.Ordinal);
+        Assert.Contains("RecordToddlerPottyAttemptAsync(memberId, \"Tried\")", page, StringComparison.Ordinal);
+        Assert.Contains("RecordToddlerPottyAttemptAsync(memberId, \"UsedPotty\")", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("accident", page, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("punishment", page, StringComparison.OrdinalIgnoreCase);
+
+        var api = File.ReadAllText(FindRepoFile("src/FamilyOS.Api/Controllers/ToddlerRoutinesController.cs"));
+        Assert.Contains("AgeBasedExperiencePolicy.GetExperienceBand", api, StringComparison.Ordinal);
+        Assert.Contains("ToddlerChartAccessPolicy.CanAccess(currentRole, currentMemberId, target.Id)", api, StringComparison.Ordinal);
+        var family = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/FamilyPage.cs"));
+        Assert.Contains("View potty chart", family, StringComparison.Ordinal);
+        Assert.Contains("GetPottyChartAsync(member.Id)", family, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Child_meal_experience_is_a_simple_read_only_plan_with_voting()
     {
         var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/MealsPage.cs"));
@@ -503,7 +541,7 @@ public class ThemeTokenTests
     {
         var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
 
-        Assert.Contains("tasks.Where(task => !IsFinished(task.Status))", page, StringComparison.Ordinal);
+        Assert.Contains("tasks.Where(task => !IsFinished(task.Status) && (!excludeRecurring || !task.IsRecurring))", page, StringComparison.Ordinal);
         Assert.Contains("requests", page, StringComparison.Ordinal);
         Assert.Contains(".Where(request => !IsFinishedRequest(request.Status))", page, StringComparison.Ordinal);
         Assert.Contains("IsFinishedRequest(string status)", page, StringComparison.Ordinal);
@@ -644,6 +682,45 @@ public class ThemeTokenTests
         var youthPage = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
         Assert.DoesNotContain("AddChildAction(\"money\", \"My money\", balanceSummary, string.Empty)", youthPage, StringComparison.Ordinal);
         Assert.DoesNotContain("Budget & savings\", \"My money and activity\", string.Empty", youthPage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Toddler_routine_cards_offer_safe_next_actions_without_duplicate_chore_cards()
+    {
+        var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
+
+        Assert.Contains("GetToddlerRoutineAction(routine)", page, StringComparison.Ordinal);
+        Assert.Contains("\"Assigned\" or \"Reassigned\" => (\"accept\",", page, StringComparison.Ordinal);
+        Assert.Contains("\"Accepted\" or \"Deferred\" => (\"start\",", page, StringComparison.Ordinal);
+        Assert.Contains("\"InProgress\" when task.RewardStars > 0 => (\"submit\",", page, StringComparison.Ordinal);
+        Assert.Contains("_tasksApi.SubmitForApprovalAsync(task.Id)", page, StringComparison.Ordinal);
+        Assert.Contains("_tasksApi.RunActionAsync(task.Id, action)", page, StringComparison.Ordinal);
+        Assert.Contains("excludeRecurring: true", page, StringComparison.Ordinal);
+        Assert.Contains("(!excludeRecurring || !task.IsRecurring)", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Parent_recurring_routine_setup_supports_picture_category_frequency_and_child_assignment()
+    {
+        var createPage = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/TasksPage.Create.cs"));
+        var apiClient = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Services/TasksApiClient.cs"));
+
+        Assert.Contains("Picture routine", createPage, StringComparison.Ordinal);
+        Assert.Contains("Choose a picture", createPage, StringComparison.Ordinal);
+        Assert.Contains("How often?", createPage, StringComparison.Ordinal);
+        Assert.Contains("Who is this routine for?", createPage, StringComparison.Ordinal);
+        Assert.Contains("DefaultAssigneeMemberId: assigneeId", createPage, StringComparison.Ordinal);
+        Assert.Contains("Category: category", createPage, StringComparison.Ordinal);
+        Assert.Contains("When should this routine happen?", createPage, StringComparison.Ordinal);
+        Assert.Contains("PreferredTime: preferredTime", createPage, StringComparison.Ordinal);
+        Assert.Contains("PreferredTime = null", apiClient, StringComparison.Ordinal);
+        Assert.Contains("CreateRecurrenceBody(", createPage, StringComparison.Ordinal);
+        Assert.Contains("Guid? DefaultAssigneeMemberId = null, string? Category = null", apiClient, StringComparison.Ordinal);
+        var recurrenceDomain = File.ReadAllText(FindRepoFile("src/FamilyOS.Domain/Tasks/RecurrenceDefinition.cs"));
+        Assert.Contains("public TimeOnly? PreferredTime", recurrenceDomain, StringComparison.Ordinal);
+        Assert.Contains("when.Add(PreferredTime.Value.ToTimeSpan())", recurrenceDomain, StringComparison.Ordinal);
+        var migration = FindRepoFile("src/FamilyOS.Infrastructure/Persistence/Migrations/20261209010000_AddPreferredRoutineTime.cs");
+        Assert.True(File.Exists(migration));
     }
 
     private static string FindRepoFile(string relative)

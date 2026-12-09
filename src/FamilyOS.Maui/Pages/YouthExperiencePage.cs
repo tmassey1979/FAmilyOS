@@ -102,6 +102,9 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(Body("Big pictures, little steps. Your grown-up helps choose what comes next."));
 
         var results = await LoadPersonalDataAsync();
+        PottyChartDto? pottyChart = null;
+        try { pottyChart = await _familyApi.GetPottyChartAsync(currentMemberId); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* Keep the rest of the toddler home usable. */ }
         var choresUnavailable = IsSectionUnavailable(results, "Chores");
         var openTasks = results.Tasks.Count(task => !IsFinished(task.Status));
         _content.Children.Add(ChildHeroCard("TODAY", choresUnavailable
@@ -109,13 +112,21 @@ public sealed class YouthExperiencePage : ContentPage
             : openTasks == 0 ? "All done for now!" : $"You have {openTasks} little steps.",
             "You can do one thing at a time."));
 
+        AddToddlerPottyChart(pottyChart, currentMemberId);
         _content.Children.Add(Section("MY ROUTINES"));
-        AddToddlerRoutineCard("🪥", "Brush teeth", "Morning and bedtime", "1. Get your toothbrush", "2. Brush, brush, brush", "3. Rinse with help");
-        AddToddlerRoutineCard("🌙", "Bedtime", "A cozy end to the day", "1. Put on pajamas", "2. Brush your teeth", "3. Story, cuddle, sleep");
-        AddToddlerRoutineCard("🚽", "Potty time", "Every try is a good try", "1. Sit and try", "2. Wash your hands", "3. Tell your grown-up");
+        var routines = results.Tasks
+            .Where(task => task.IsRecurring && !IsFinished(task.Status))
+            .OrderBy(task => task.DueDate ?? DateTime.MaxValue)
+            .Take(6)
+            .ToList();
+        if (routines.Count == 0)
+            _content.Children.Add(EmptyCard("Your grown-up can add picture routines like brushing teeth, bedtime, or potty time."));
+        else
+            foreach (var routine in routines)
+                AddToddlerRoutineCard(routine);
 
         _content.Children.Add(Section("MY CHORES"));
-        AddTaskPreview(results.Tasks, currentMemberId, childFriendly: true, dataUnavailable: choresUnavailable);
+        AddTaskPreview(results.Tasks, currentMemberId, childFriendly: true, dataUnavailable: choresUnavailable, excludeRecurring: true);
         AddPrimaryButton("See my picture chores", async () => await Shell.Current.GoToAsync(nameof(TasksPage)));
 
         _content.Children.Add(Section("ASK MY FAMILY"));
@@ -144,33 +155,177 @@ public sealed class YouthExperiencePage : ContentPage
         AddLoadWarnings(results);
     }
 
-    private void AddToddlerRoutineCard(string picture, string title, string subtitle, string stepOne, string stepTwo, string stepThree)
+    private void AddToddlerPottyChart(PottyChartDto? chart, Guid memberId)
     {
-        var steps = new VerticalStackLayout
+        _content.Children.Add(Section("MY POTTY CHART"));
+        _content.Children.Add(Body("Every try counts. You never lose stars or points for learning."));
+        if (chart is null)
         {
-            Spacing = 5,
-            Children =
-            {
-                Body(stepOne),
-                Body(stepTwo),
-                Body(stepThree)
-            }
+            _content.Children.Add(EmptyCard("Your potty chart is ready when your grown-up can connect."));
+            return;
+        }
+
+        var summary = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 8
         };
-        var content = new Grid
+        summary.Add(MetricCard("TRIES THIS WEEK", chart.TriesThisWeek.ToString(), "You gave it a try"), 0, 0);
+        summary.Add(MetricCard("POTTY WINS", chart.UsedPottyThisWeek.ToString(), "Celebrate each one"), 1, 0);
+        _content.Children.Add(summary);
+
+        var actions = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 8
+        };
+        var tried = new Button { Text = "⭐\nI tried!", HeightRequest = 72, FontSize = 16, CornerRadius = 16 };
+        tried.SetDynamicResource(Button.BackgroundColorProperty, "BgSurface");
+        tried.SetDynamicResource(Button.TextColorProperty, "TextPrimary");
+        SemanticProperties.SetDescription(tried, "Record a potty try. Every try counts.");
+        tried.Clicked += async (_, _) => await RecordToddlerPottyAttemptAsync(memberId, "Tried");
+        var used = new Button { Text = "🎉\nI used the potty!", HeightRequest = 72, FontSize = 15, CornerRadius = 16 };
+        used.SetDynamicResource(Button.BackgroundColorProperty, "BgSurface");
+        used.SetDynamicResource(Button.TextColorProperty, "TextPrimary");
+        SemanticProperties.SetDescription(used, "Celebrate using the potty.");
+        used.Clicked += async (_, _) => await RecordToddlerPottyAttemptAsync(memberId, "UsedPotty");
+        actions.Add(tried, 0, 0);
+        actions.Add(used, 1, 0);
+        _content.Children.Add(actions);
+
+        var recent = chart.Days.TakeLast(7).Where(day => day.Tries > 0 || day.UsedPotty > 0).ToList();
+        if (recent.Count > 0)
+        {
+            var rows = new VerticalStackLayout { Spacing = 4 };
+            foreach (var day in recent)
+                rows.Children.Add(Caption($"{day.Date:ddd}: {day.Tries} tries · {day.UsedPotty} potty wins"));
+            _content.Children.Add(new FoCard { Content = rows });
+        }
+    }
+
+    private async Task RecordToddlerPottyAttemptAsync(Guid memberId, string kind)
+    {
+        try
+        {
+            await _familyApi.RecordPottyAttemptAsync(kind, memberId);
+            await LoadAsync();
+        }
+        catch (FamilyApiException ex)
+        {
+            await DisplayAlert("Potty chart", ex.Message, "Okay");
+        }
+        catch (Exception)
+        {
+            await DisplayAlert("Potty chart", "That try could not be saved. Please ask your grown-up to help.", "Okay");
+        }
+    }
+
+    private void AddToddlerRoutineCard(FamilyTaskDto routine)
+    {
+        var title = routine.Title;
+        var picture = GetToddlerRoutinePicture(routine.Category, title);
+        var status = routine.Status switch
+        {
+            "InProgress" or "Started" => "You’re doing it!",
+            "AwaitingApproval" => "Your grown-up will check",
+            "Completed" => "All done!",
+            _ => "Ready when you are"
+        };
+        var subtitle = string.IsNullOrWhiteSpace(routine.RecurrenceFrequency)
+            ? status
+            : $"{routine.RecurrenceFrequency} · {status}";
+        var details = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
             ColumnSpacing = 12,
-            HorizontalOptions = LayoutOptions.Fill
+            HorizontalOptions = LayoutOptions.Fill,
+            Children =
+            {
+                new Label { Text = picture, FontSize = 38, VerticalTextAlignment = TextAlignment.Center },
+                new VerticalStackLayout
+                {
+                    Spacing = 5,
+                    VerticalOptions = LayoutOptions.Center,
+                    Children = { HeadingSmall(title), Caption(subtitle) }
+                }
+            }
         };
-        content.Add(new Label { Text = picture, FontSize = 34, VerticalTextAlignment = TextAlignment.Center }, 0, 0);
-        content.Add(new VerticalStackLayout
+        var cardContent = new VerticalStackLayout { Spacing = 10, Children = { details } };
+        var action = GetToddlerRoutineAction(routine);
+        if (action is not null)
         {
-            Spacing = 5,
-            Children = { HeadingSmall(title), Caption(subtitle), steps }
-        }, 1, 0);
-        var card = new FoCard { Content = content };
-        SemanticProperties.SetDescription(card, $"{title}. {subtitle}. {stepOne}. {stepTwo}. {stepThree}.");
+            var button = new Button
+            {
+                Text = action.Value.Label,
+                FontSize = 15,
+                FontAttributes = FontAttributes.Bold,
+                HeightRequest = 48,
+                CornerRadius = 16,
+                HorizontalOptions = LayoutOptions.Fill
+            };
+            button.SetDynamicResource(Button.BackgroundColorProperty, "AccentPrimary");
+            button.SetDynamicResource(Button.TextColorProperty, "TextOnAccent");
+            button.Clicked += async (_, _) => await RunToddlerRoutineActionAsync(routine, action.Value.Action, button);
+            cardContent.Children.Add(button);
+        }
+
+        var card = new FoCard { MinimumHeightRequest = 88, Content = cardContent };
+        SemanticProperties.SetDescription(card, $"{title}. {subtitle}. Ask your grown-up if you need help.");
         _content.Children.Add(card);
+    }
+
+    private static (string Action, string Label)? GetToddlerRoutineAction(FamilyTaskDto task)
+    {
+        var status = task.Status?.Replace(" ", string.Empty, StringComparison.Ordinal)
+            .Replace("_", string.Empty, StringComparison.Ordinal)
+            .Replace("-", string.Empty, StringComparison.Ordinal);
+        return status switch
+        {
+            "Assigned" or "Reassigned" => ("accept", "✓  I can do this"),
+            "Accepted" or "Deferred" => ("start", "▶  Let's start"),
+            "InProgress" when task.RewardStars > 0 => ("submit", "🎉  I finished"),
+            "InProgress" => ("complete", "🎉  I finished"),
+            "Paused" => ("resume", "▶  Keep going"),
+            _ => null
+        };
+    }
+
+    private async Task RunToddlerRoutineActionAsync(FamilyTaskDto task, string action, Button button)
+    {
+        button.IsEnabled = false;
+        button.Text = "Saving…";
+        try
+        {
+            if (action == "submit")
+                await _tasksApi.SubmitForApprovalAsync(task.Id);
+            else
+                await _tasksApi.RunActionAsync(task.Id, action);
+            await LoadAsync();
+        }
+        catch (FamilyApiException ex)
+        {
+            button.IsEnabled = true;
+            button.Text = "Try again";
+            await DisplayAlert("Routine", ex.Message, "Okay");
+        }
+        catch (Exception)
+        {
+            button.IsEnabled = true;
+            button.Text = "Try again";
+            await DisplayAlert("Routine", "That step could not be saved. Ask your grown-up to help.", "Okay");
+        }
+    }
+
+    private static string GetToddlerRoutinePicture(string? category, string title)
+    {
+        var value = $"{category} {title}".ToLowerInvariant();
+        if (value.Contains("tooth") || value.Contains("brush") || value.Contains("hygiene")) return "🪥";
+        if (value.Contains("bed") || value.Contains("sleep") || value.Contains("night")) return "🌙";
+        if (value.Contains("potty") || value.Contains("toilet") || value.Contains("bathroom")) return "🚽";
+        if (value.Contains("wash") || value.Contains("bath")) return "🫧";
+        if (value.Contains("dress") || value.Contains("clothes")) return "👕";
+        if (value.Contains("meal") || value.Contains("eat") || value.Contains("food")) return "🍎";
+        return "⭐";
     }
 
     private async Task BuildChildExperienceAsync(string displayName, Guid currentMemberId)
@@ -335,7 +490,7 @@ public sealed class YouthExperiencePage : ContentPage
         _content.Children.Add(EmptyCard("Some information is unavailable right now:\n" + string.Join("\n", data.Warnings)));
     }
 
-    private void AddTaskPreview(IReadOnlyList<FamilyTaskDto> tasks, Guid currentMemberId, bool childFriendly, bool dataUnavailable = false)
+    private void AddTaskPreview(IReadOnlyList<FamilyTaskDto> tasks, Guid currentMemberId, bool childFriendly, bool dataUnavailable = false, bool excludeRecurring = false)
     {
         if (dataUnavailable)
         {
@@ -343,7 +498,7 @@ public sealed class YouthExperiencePage : ContentPage
             return;
         }
 
-        var active = tasks.Where(task => !IsFinished(task.Status))
+        var active = tasks.Where(task => !IsFinished(task.Status) && (!excludeRecurring || !task.IsRecurring))
             .OrderBy(task => task.DueDate ?? DateTime.MaxValue).Take(4).ToList();
         if (active.Count == 0)
         {

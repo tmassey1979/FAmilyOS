@@ -4,6 +4,7 @@ using FamilyOS.Domain.Approvals;
 using FamilyOS.Domain.Calendar;
 using FamilyOS.Domain.Common;
 using FamilyOS.Domain.Execution;
+using FamilyOS.Domain.Family;
 using FamilyOS.Domain.Notifications;
 using FamilyOS.Domain.Procurement;
 using FamilyOS.Domain.Requests;
@@ -101,6 +102,7 @@ public class RequestCommandHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         EnsureAuth();
+        await EnsureToddlerRequestIsPresetAsync(cmd.Type, cmd.Title, cmd.Answers, ct);
         var request = Request.Create(_current.FamilyId!.Value, _current.MemberId!.Value,
             cmd.Type, cmd.Title, cmd.Answers, cmd.Amount, cmd.NeededBy);
         _db.Requests.Add(request);
@@ -113,6 +115,7 @@ public class RequestCommandHandlers :
         await _current.EnsureLoadedAsync(ct);
         EnsureAuth();
         var request = await GetRequest(cmd.RequestId, ct);
+        await EnsureToddlerRequestIsPresetAsync(request.Type, cmd.Title ?? request.Title, cmd.Answers ?? request.GetAnswers(), ct);
         var historyBefore = request.History.Count;
         request.UpdateDraft(
             _current.MemberId!.Value,
@@ -129,6 +132,7 @@ public class RequestCommandHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         var request = await GetRequest(cmd.RequestId, ct);
+        await EnsureToddlerRequestIsPresetAsync(request.Type, request.Title, request.GetAnswers(), ct);
         var historyBefore = request.History.Count;
         request.Submit(_current.MemberId!.Value);
         TrackNewRequestHistory(request, historyBefore);
@@ -748,6 +752,49 @@ public class RequestCommandHandlers :
             .Include(r => r.PendingQuestions)
             .FirstOrDefaultAsync(r => r.Id == id && r.FamilyId == _current.FamilyId, ct)
             ?? throw new NotFoundException("Request", id);
+    }
+
+    private async Task EnsureToddlerRequestIsPresetAsync(
+        RequestTypeCode type,
+        string title,
+        Dictionary<string, object?> answers,
+        CancellationToken ct)
+    {
+        var member = await _db.FamilyMembers.AsNoTracking()
+            .Where(item => item.Id == _current.MemberId && item.FamilyId == _current.FamilyId)
+            .Select(item => new { item.Role, item.DateOfBirth })
+            .SingleOrDefaultAsync(ct);
+        if (member is null || member.Role != FamilyRole.Child || member.DateOfBirth is null)
+            return;
+
+        var dateOfBirth = member.DateOfBirth;
+
+        var timeZoneId = await _db.Families.AsNoTracking()
+            .Where(family => family.Id == _current.FamilyId)
+            .Select(family => family.TimeZone)
+            .SingleOrDefaultAsync(ct);
+        TimeZoneInfo timeZone;
+        try
+        {
+            timeZone = string.IsNullOrWhiteSpace(timeZoneId)
+                ? TimeZoneInfo.Utc
+                : TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            timeZone = TimeZoneInfo.Utc;
+        }
+        catch (InvalidTimeZoneException)
+        {
+            timeZone = TimeZoneInfo.Utc;
+        }
+
+        var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, timeZone).DateTime);
+        if (!string.Equals(AgeBasedExperiencePolicy.GetExperienceBand(dateOfBirth, localDate), "Toddler", StringComparison.Ordinal))
+            return;
+
+        if (!ToddlerRequestPresetPolicy.IsAllowed(type, title, answers))
+            throw new ForbiddenException("Little Explorer requests must use one of the picture choices.");
     }
 
     private void EnsureAuth()

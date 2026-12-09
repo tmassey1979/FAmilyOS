@@ -60,7 +60,8 @@ public sealed class FamilyOsApiFactory : WebApplicationFactory<Program>, IAsyncL
         string memberExternalIdentityId,
         string memberEmail,
         string displayName,
-        FamilyRole role = FamilyRole.Teen)
+        FamilyRole role = FamilyRole.Teen,
+        DateOnly? dateOfBirth = null)
     {
         await using var scope = Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
@@ -72,6 +73,7 @@ public sealed class FamilyOsApiFactory : WebApplicationFactory<Program>, IAsyncL
 
         var memberUser = User.Create(memberExternalIdentityId, memberEmail, displayName, "Test");
         var member = FamilyMember.Create(familyId, memberUser.Id, role, displayName);
+        member.SetDateOfBirth(dateOfBirth);
         memberUser.AssignToFamily(familyId, member.Id);
 
         db.Users.Add(memberUser);

@@ -50,6 +50,21 @@ public class RecurrenceDefinitionTests
     }
 
     [Fact]
+    public void GenerateInstance_applies_preferred_time_to_due_date()
+    {
+        var start = new DateTime(2026, 12, 9, 0, 0, 0, DateTimeKind.Utc);
+        var def = RecurrenceDefinition.Create(
+            FamilyId, "Brush teeth", RecurrenceFrequency.Daily,
+            firstOccurrenceUtc: start,
+            preferredTime: new TimeOnly(7, 30));
+
+        var instance = def.GenerateInstance(CreatorId);
+
+        instance.DueDate.Should().Be(new DateTime(2026, 12, 9, 7, 30, 0, DateTimeKind.Utc));
+        def.PreferredTime.Should().Be(new TimeOnly(7, 30));
+    }
+
+    [Fact]
     public void ComputeNext_daily_respects_interval()
     {
         var from = new DateTime(2026, 1, 1);

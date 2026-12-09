@@ -34,6 +34,7 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
     public DbSet<MemberPlacePresence> MemberPlacePresences => Set<MemberPlacePresence>();
     public DbSet<MemberLocationHistory> MemberLocationHistory => Set<MemberLocationHistory>();
     public DbSet<CheckInRequest> CheckInRequests => Set<CheckInRequest>();
+    public DbSet<PottyAttempt> PottyAttempts => Set<PottyAttempt>();
     public DbSet<DeclineReason> DeclineReasons => Set<DeclineReason>();
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
     public DbSet<TaskHistoryEntry> TaskHistory => Set<TaskHistoryEntry>();
@@ -190,6 +191,13 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.Property(x => x.ResponseMessage).HasMaxLength(500);
         });
 
+        modelBuilder.Entity<PottyAttempt>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.FamilyId, x.MemberId, x.RecordedAtUtc });
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20).IsRequired();
+        });
+
         modelBuilder.Entity<MemberLocationHistory>(e =>
         {
             e.HasKey(x => x.Id);
@@ -241,6 +249,7 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.Property(x => x.Title).HasMaxLength(300).IsRequired();
             e.Property(x => x.Frequency).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.DeclinePolicy).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.PreferredTime).HasColumnType("time without time zone");
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 

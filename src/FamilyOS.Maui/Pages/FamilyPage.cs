@@ -230,6 +230,13 @@ public sealed partial class FamilyPage : ContentPage
                 birthDateButton.Clicked += async (_, _) => await EditMemberDateOfBirthAsync(member);
                 actions.Children.Add(birthDateButton);
             }
+            if (string.Equals(member.Role, "Child", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(member.ExperienceBand, "Toddler", StringComparison.OrdinalIgnoreCase))
+            {
+                var pottyChartButton = Ui.Action("View potty chart");
+                pottyChartButton.Clicked += async (_, _) => await ShowPottyChartAsync(member);
+                actions.Children.Add(pottyChartButton);
+            }
             if (_isOwner)
             {
                 var roleButton = Ui.Action("Change role");
@@ -260,6 +267,26 @@ public sealed partial class FamilyPage : ContentPage
         card.SetDynamicResource(Border.BackgroundColorProperty, "BgSurface");
         card.SetDynamicResource(Border.StrokeProperty, isYou ? "AccentPrimary" : "BorderSubtle");
         _members.Children.Add(card);
+    }
+
+    private async Task ShowPottyChartAsync(FamilyMemberDto member)
+    {
+        try
+        {
+            var chart = await _family.GetPottyChartAsync(member.Id);
+            var daily = chart.Days
+                .Where(day => day.Tries > 0 || day.UsedPotty > 0)
+                .Select(day => $"{day.Date:ddd}: {day.Tries} tries · {day.UsedPotty} potty wins")
+                .ToList();
+            var message = $"Every try counts.\n\nTries this week: {chart.TriesThisWeek}\nPotty wins: {chart.UsedPottyThisWeek}";
+            if (daily.Count > 0)
+                message += "\n\n" + string.Join("\n", daily);
+            await DisplayAlert($"{member.DisplayName} · Potty chart", message, "Close");
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Potty chart unavailable", ex.Message, "Close");
+        }
     }
 
     private async Task EditHouseholdAsync()

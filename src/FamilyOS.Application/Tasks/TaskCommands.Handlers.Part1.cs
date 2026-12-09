@@ -184,6 +184,14 @@ public partial class TaskCommandHandlers :
             cmd.Category,
             cmd.Description);
 
+        if (!string.IsNullOrWhiteSpace(cmd.PreferredTime))
+        {
+            if (!TimeOnly.TryParse(cmd.PreferredTime, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var preferredTime))
+                throw new ValidationException("PreferredTime", "Choose a valid time of day for this routine.");
+            def.SetPreferredTime(preferredTime);
+        }
+
         def.SetDeclinePolicy(cmd.DeclinePolicy);
         _db.RecurrenceDefinitions.Add(def);
 
