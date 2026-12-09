@@ -29,7 +29,7 @@ public record TaskHistoryDto(Guid Id, FamilyTaskStatus Status, Guid ActorMemberI
 public record RecurrenceDto(
     Guid Id, string Title, string? Description, RecurrenceFrequency Frequency, int Interval,
     DayOfWeek? DayOfWeek, Guid? DefaultAssigneeMemberId, DeclinePolicy DeclinePolicy,
-    bool IsActive, DateTime? NextOccurrenceUtc, string? Category);
+    bool IsActive, DateTime? NextOccurrenceUtc, string? Category, TimeOnly? PreferredTime = null);
 
 public record CreateTaskCommand(
     string Title, string? Description, Guid? AssignToMemberId, TaskPriority Priority,
@@ -51,7 +51,8 @@ public record CreateRecurrenceCommand(
     string? Category = null,
     string? Description = null,
     DeclinePolicy DeclinePolicy = DeclinePolicy.NoChange,
-    bool GenerateFirstInstance = true
+    bool GenerateFirstInstance = true,
+    string? PreferredTime = null
 ) : IRequest<RecurrenceDto>;
 
 public record GetRecurrencesQuery() : IRequest<List<RecurrenceDto>>;
