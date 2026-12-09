@@ -33,7 +33,7 @@ public sealed class KrogerApiClient
             ["limit"] = limit.ToString(System.Globalization.CultureInfo.InvariantCulture)
         };
         return SendAsync<JsonDocument>(HttpMethod.Get, "api/kroger/products?" +
-            Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(string.Empty, query).TrimStart('?'), null, ct);
+            BuildQuery(query), null, ct);
     }
 
     public Task<JsonDocument> SearchLocationsAsync(
@@ -48,8 +48,12 @@ public sealed class KrogerApiClient
             ["radiusInMiles"] = radiusInMiles.ToString(System.Globalization.CultureInfo.InvariantCulture)
         };
         return SendAsync<JsonDocument>(HttpMethod.Get, "api/kroger/locations?" +
-            Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(string.Empty, query).TrimStart('?'), null, ct);
+            BuildQuery(query), null, ct);
     }
+
+    private static string BuildQuery(IReadOnlyDictionary<string, string?> values)
+        => string.Join("&", values.Where(pair => pair.Value is not null)
+            .Select(pair => $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(pair.Value!)}"));
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, HttpContent? content, CancellationToken ct)
     {
