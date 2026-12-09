@@ -354,7 +354,7 @@ public sealed class ShoppingPage : ContentPage
         {
             try
             {
-                await _api.CreateItemAsync(new CreateQueueItemDto(name, brand, null, "Groceries", 1, price));
+                await _api.CreateItemAsync(new CreateQueueItemDto(name, brand, null, "Groceries", 1, price, _selectedStoreName));
                 await DisplayAlertAsync("Added", $"{name} was added to the family shopping list.", "OK");
                 await LoadAsync();
             }
