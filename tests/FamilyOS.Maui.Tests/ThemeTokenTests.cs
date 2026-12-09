@@ -541,7 +541,7 @@ public class ThemeTokenTests
     {
         var page = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
 
-        Assert.Contains("tasks.Where(task => !IsFinished(task.Status))", page, StringComparison.Ordinal);
+        Assert.Contains("tasks.Where(task => !IsFinished(task.Status) && (!excludeRecurring || !task.IsRecurring))", page, StringComparison.Ordinal);
         Assert.Contains("requests", page, StringComparison.Ordinal);
         Assert.Contains(".Where(request => !IsFinishedRequest(request.Status))", page, StringComparison.Ordinal);
         Assert.Contains("IsFinishedRequest(string status)", page, StringComparison.Ordinal);
