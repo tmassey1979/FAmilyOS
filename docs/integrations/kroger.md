@@ -12,6 +12,8 @@ FamilyOS uses Kroger's self-service Public APIs through a server-side .NET clien
 - Identity: authenticated shopper profile.
 - Cart: add UPC/quantity items to the authenticated shopper's cart.
 
+FamilyOS currently exposes authenticated catalog and store-discovery proxy endpoints at `GET /api/kroger/status`, `GET /api/kroger/products`, `GET /api/kroger/products/{productId}`, `GET /api/kroger/locations`, and `GET /api/kroger/locations/{locationId}`. The Shopping page uses product search to add selected items to the household procurement list. This does not yet link a shopper account or write to a Kroger cart.
+
 Partner-only APIs (for example partner catalog, delivery reservations/slots, locker and order-validation workflows) are not implied by Public API credentials. Add those only when Kroger has explicitly enabled the corresponding Partner API products and contract.
 
 ## API host configuration
