@@ -19,8 +19,6 @@ namespace FamilyOS.Api.Tests.Integration;
 
 public sealed class FamilyOsApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly Dictionary<string, string?> _previousEnvironment = new();
-
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
         .WithImage("postgres:16-alpine")
         .WithDatabase("familyos_integration")
@@ -31,21 +29,6 @@ public sealed class FamilyOsApiFactory : WebApplicationFactory<Program>, IAsyncL
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync();
-        SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Testing");
-        SetEnvironmentVariable("DOTNET_ENVIRONMENT", "Testing");
-        SetEnvironmentVariable("ConnectionStrings__DefaultConnection", _postgres.GetConnectionString());
-        SetEnvironmentVariable("Keycloak__Authority", "https://identity.test/realms/familyos");
-        SetEnvironmentVariable("Auth__UseDevBypass", "false");
-        SetEnvironmentVariable("Database__MigrateOnStartup", "true");
-        SetEnvironmentVariable("Swagger__Enabled", "false");
-        SetEnvironmentVariable("Seed__Enabled", "false");
-        SetEnvironmentVariable("RabbitMQ__Enabled", "false");
-    }
-
-    private void SetEnvironmentVariable(string name, string value)
-    {
-        _previousEnvironment[name] = Environment.GetEnvironmentVariable(name);
-        Environment.SetEnvironmentVariable(name, value);
     }
 
     public HttpClient CreateAuthenticatedClient(string externalIdentityId)
@@ -122,6 +105,19 @@ public sealed class FamilyOsApiFactory : WebApplicationFactory<Program>, IAsyncL
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        builder.ConfigureAppConfiguration((_, configuration) =>
+        {
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:DefaultConnection"] = _postgres.GetConnectionString(),
+                ["Keycloak:Authority"] = "https://identity.test/realms/familyos",
+                ["Auth:UseDevBypass"] = "false",
+                ["Database:MigrateOnStartup"] = "true",
+                ["Swagger:Enabled"] = "false",
+                ["Seed:Enabled"] = "false",
+                ["RabbitMQ:Enabled"] = "false"
+            });
+        });
         builder.ConfigureTestServices(services =>
         {
             services.AddAuthentication(options =>
@@ -138,8 +134,6 @@ public sealed class FamilyOsApiFactory : WebApplicationFactory<Program>, IAsyncL
     {
         await base.DisposeAsync();
         await _postgres.DisposeAsync();
-        foreach (var (name, value) in _previousEnvironment)
-            Environment.SetEnvironmentVariable(name, value);
     }
 }
 
