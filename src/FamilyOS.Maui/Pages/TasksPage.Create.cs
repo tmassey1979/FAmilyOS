@@ -165,6 +165,25 @@ public sealed partial class TasksPage
                 "Weekly");
             if (frequency is not ("Daily" or "Weekly")) return;
 
+            var timeOfDay = await DisplayActionSheet(
+                "When should this routine happen?",
+                "Any time",
+                null,
+                "Morning (7:00 AM)",
+                "Mid-morning (9:00 AM)",
+                "Lunch (12:00 PM)",
+                "Afternoon (3:00 PM)",
+                "Evening (6:00 PM)");
+            var preferredTime = timeOfDay switch
+            {
+                "Morning (7:00 AM)" => "07:00",
+                "Mid-morning (9:00 AM)" => "09:00",
+                "Lunch (12:00 PM)" => "12:00",
+                "Afternoon (3:00 PM)" => "15:00",
+                "Evening (6:00 PM)" => "18:00",
+                _ => null
+            };
+
             Guid? assigneeId = null;
             if (children.Count > 0)
             {
@@ -182,7 +201,8 @@ public sealed partial class TasksPage
                 title.Trim(),
                 frequency,
                 DefaultAssigneeMemberId: assigneeId,
-                Category: category));
+                Category: category,
+                PreferredTime: preferredTime));
             await LoadAsync();
         }
         catch (Exception ex)
