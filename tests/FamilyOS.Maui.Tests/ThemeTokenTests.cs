@@ -711,8 +711,16 @@ public class ThemeTokenTests
         Assert.Contains("Who is this routine for?", createPage, StringComparison.Ordinal);
         Assert.Contains("DefaultAssigneeMemberId: assigneeId", createPage, StringComparison.Ordinal);
         Assert.Contains("Category: category", createPage, StringComparison.Ordinal);
+        Assert.Contains("When should this routine happen?", createPage, StringComparison.Ordinal);
+        Assert.Contains("PreferredTime: preferredTime", createPage, StringComparison.Ordinal);
+        Assert.Contains("PreferredTime = null", apiClient, StringComparison.Ordinal);
         Assert.Contains("CreateRecurrenceBody(", createPage, StringComparison.Ordinal);
         Assert.Contains("Guid? DefaultAssigneeMemberId = null, string? Category = null", apiClient, StringComparison.Ordinal);
+        var recurrenceDomain = File.ReadAllText(FindRepoFile("src/FamilyOS.Domain/Tasks/RecurrenceDefinition.cs"));
+        Assert.Contains("public TimeOnly? PreferredTime", recurrenceDomain, StringComparison.Ordinal);
+        Assert.Contains("when.Add(PreferredTime.Value.ToTimeSpan())", recurrenceDomain, StringComparison.Ordinal);
+        var migration = FindRepoFile("src/FamilyOS.Infrastructure/Persistence/Migrations/20261209010000_AddPreferredRoutineTime.cs");
+        Assert.True(File.Exists(migration));
     }
 
     private static string FindRepoFile(string relative)
