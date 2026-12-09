@@ -147,6 +147,10 @@ services:
       # Firebase Admin SDK credentials are supplied as Portainer stack environment variables.
       Firebase__ProjectId: ${FIREBASE_PROJECT_ID:-familyos-65edf}
       Firebase__ServiceAccountJsonBase64: ${FIREBASE_SERVICE_ACCOUNT_JSON_BASE64:-}
+      # Kroger credentials stay on the API host; never expose them to the mobile app.
+      Kroger__ClientId: ${KROGER_CLIENT_ID:-}
+      Kroger__ClientSecret: ${KROGER_CLIENT_SECRET:-}
+      Kroger__RedirectUri: ${KROGER_REDIRECT_URI:-}
     depends_on:
       postgres:
         condition: service_healthy
