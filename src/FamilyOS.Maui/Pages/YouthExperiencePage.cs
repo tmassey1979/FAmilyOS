@@ -234,28 +234,86 @@ public sealed class YouthExperiencePage : ContentPage
         var subtitle = string.IsNullOrWhiteSpace(routine.RecurrenceFrequency)
             ? status
             : $"{routine.RecurrenceFrequency} · {status}";
-        var card = new FoCard
+        var details = new Grid
         {
-            MinimumHeightRequest = 88,
-            Content = new Grid
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 12,
+            HorizontalOptions = LayoutOptions.Fill,
+            Children =
             {
-                ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
-                ColumnSpacing = 12,
-                HorizontalOptions = LayoutOptions.Fill,
-                Children =
+                new Label { Text = picture, FontSize = 38, VerticalTextAlignment = TextAlignment.Center },
+                new VerticalStackLayout
                 {
-                    new Label { Text = picture, FontSize = 38, VerticalTextAlignment = TextAlignment.Center },
-                    new VerticalStackLayout
-                    {
-                        Spacing = 5,
-                        VerticalOptions = LayoutOptions.Center,
-                        Children = { HeadingSmall(title), Caption(subtitle) }
-                    }
+                    Spacing = 5,
+                    VerticalOptions = LayoutOptions.Center,
+                    Children = { HeadingSmall(title), Caption(subtitle) }
                 }
             }
         };
+        var cardContent = new VerticalStackLayout { Spacing = 10, Children = { details } };
+        var action = GetToddlerRoutineAction(routine);
+        if (action is not null)
+        {
+            var button = new Button
+            {
+                Text = action.Value.Label,
+                FontSize = 15,
+                FontAttributes = FontAttributes.Bold,
+                HeightRequest = 48,
+                CornerRadius = 16,
+                HorizontalOptions = LayoutOptions.Fill
+            };
+            button.SetDynamicResource(Button.BackgroundColorProperty, "AccentPrimary");
+            button.SetDynamicResource(Button.TextColorProperty, "TextOnAccent");
+            button.Clicked += async (_, _) => await RunToddlerRoutineActionAsync(routine, action.Value.Action, button);
+            cardContent.Children.Add(button);
+        }
+
+        var card = new FoCard { MinimumHeightRequest = 88, Content = cardContent };
         SemanticProperties.SetDescription(card, $"{title}. {subtitle}. Ask your grown-up if you need help.");
         _content.Children.Add(card);
+    }
+
+    private static (string Action, string Label)? GetToddlerRoutineAction(FamilyTaskDto task)
+    {
+        var status = task.Status?.Replace(" ", string.Empty, StringComparison.Ordinal)
+            .Replace("_", string.Empty, StringComparison.Ordinal)
+            .Replace("-", string.Empty, StringComparison.Ordinal);
+        return status switch
+        {
+            "Assigned" or "Reassigned" => ("accept", "✓  I can do this"),
+            "Accepted" or "Deferred" => ("start", "▶  Let's start"),
+            "InProgress" when task.RewardStars > 0 => ("submit", "🎉  I finished"),
+            "InProgress" => ("complete", "🎉  I finished"),
+            "Paused" => ("resume", "▶  Keep going"),
+            _ => null
+        };
+    }
+
+    private async Task RunToddlerRoutineActionAsync(FamilyTaskDto task, string action, Button button)
+    {
+        button.IsEnabled = false;
+        button.Text = "Saving…";
+        try
+        {
+            if (action == "submit")
+                await _tasksApi.SubmitForApprovalAsync(task.Id);
+            else
+                await _tasksApi.RunActionAsync(task.Id, action);
+            await LoadAsync();
+        }
+        catch (FamilyApiException ex)
+        {
+            button.IsEnabled = true;
+            button.Text = "Try again";
+            await DisplayAlert("Routine", ex.Message, "Okay");
+        }
+        catch (Exception)
+        {
+            button.IsEnabled = true;
+            button.Text = "Try again";
+            await DisplayAlert("Routine", "That step could not be saved. Ask your grown-up to help.", "Okay");
+        }
     }
 
     private static string GetToddlerRoutinePicture(string? category, string title)
