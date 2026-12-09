@@ -157,12 +157,13 @@ public sealed record FamilyTaskDto(
 public sealed record RecurrenceDto(
     Guid Id, string Title, string? Description, string Frequency, int Interval,
     string? DayOfWeek, Guid? DefaultAssigneeMemberId, string DeclinePolicy,
-    bool IsActive, DateTime? NextOccurrenceUtc, string? Category);
+    bool IsActive, DateTime? NextOccurrenceUtc, string? Category, string? PreferredTime = null);
 
 public sealed record CreateRecurrenceBody(
     string Title, string Frequency, int Interval = 1, string? DayOfWeek = null,
     Guid? DefaultAssigneeMemberId = null, string? Category = null,
-    string? Description = null, string DeclinePolicy = "NoChange", bool GenerateFirstInstance = true);
+    string? Description = null, string DeclinePolicy = "NoChange", bool GenerateFirstInstance = true,
+    string? PreferredTime = null);
 
 public sealed record CreateTaskBody(
     string Title,
