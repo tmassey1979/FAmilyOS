@@ -26,6 +26,8 @@ Set these values on the API host's secret/configuration provider. Never put the 
 - Optional: `Kroger:ApiBaseUrl` (defaults to `https://api.kroger.com/v1/`)
 - Optional: `Kroger:AuthorizationBaseUrl` (defaults to `https://api.kroger.com/v1/connect/oauth2/`)
 
+The production Docker stack maps `KROGER_CLIENT_ID`, `KROGER_CLIENT_SECRET`, and `KROGER_REDIRECT_URI` from the deployment environment to these API settings. Add them to the API service's Portainer environment; do not add them to the MAUI app or commit real values to `.env` files.
+
 The shopper authorization flow must be initiated by an authenticated FamilyOS member. Generate a cryptographically random state and PKCE verifier/challenge, bind the state and verifier to that member, validate state on callback, and exchange the code server-side. Encrypt refresh tokens at rest and never log authorization codes, access tokens, refresh tokens, or client secrets.
 
 The client exposes shopper token exchange/refresh and shopper endpoints but intentionally does not persist member tokens. Token persistence and the FamilyOS callback/consent UX must use the existing protected-token storage pattern and be implemented with the account-linking workflow.
