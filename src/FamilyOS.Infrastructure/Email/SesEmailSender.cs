@@ -79,12 +79,11 @@ public sealed class SesEmailSender : IEmailSender
             ct.ThrowIfCancellationRequested();
             await client.SendMailAsync(mail);
             _logger.LogInformation(
-                "SES SMTP sent: to={To} subject={Subject}",
-                string.Join(",", message.To), message.Subject);
+                "SES SMTP accepted transactional email.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogError(ex, "SES SMTP send failed: to={To}", string.Join(",", message.To));
+            _logger.LogError(ex, "SES SMTP transactional email request failed.");
             throw;
         }
     }
