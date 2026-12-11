@@ -63,6 +63,13 @@ class ProductionComposeSecurityTests(unittest.TestCase):
         self.assertIn('SMTP_PASS="${KEYCLOAK_SMTP_PASSWORD:-}"', entrypoint)
         self.assertNotIn("EMAIL_RESEND_API_KEY", entrypoint)
 
+    def test_transactional_email_logs_do_not_include_recipient_or_message_content(self):
+        resend = (REPOSITORY_ROOT / "src" / "FamilyOS.Infrastructure" / "Email" / "ResendEmailSender.cs").read_text(encoding="utf-8")
+        ses = (REPOSITORY_ROOT / "src" / "FamilyOS.Infrastructure" / "Email" / "SesEmailSender.cs").read_text(encoding="utf-8")
+        self.assertNotIn("string.Join(",", message.To)", resend)
+        self.assertNotIn("string.Join(",", message.To)", ses)
+        self.assertNotIn("body={Body}", resend)
+
     def test_firebase_credentials_are_injected_from_portainer_environment(self):
         self.assertIn("Firebase__ProjectId: ${FIREBASE_PROJECT_ID:-familyos-65edf}", self.compose)
         self.assertIn("Firebase__ServiceAccountJsonBase64: ${FIREBASE_SERVICE_ACCOUNT_JSON_BASE64:-}", self.compose)
