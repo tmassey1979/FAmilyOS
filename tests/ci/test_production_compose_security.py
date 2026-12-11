@@ -55,6 +55,14 @@ class ProductionComposeSecurityTests(unittest.TestCase):
     def test_production_keycloak_client_is_explicitly_configured(self):
         self.assertIn("Keycloak__Audience: familyos-mobile", self.compose)
 
+    def test_keycloak_smtp_credentials_are_independent_from_api_email_provider(self):
+        keycloak_compose = self.compose.split("  api:", 1)[0]
+        entrypoint = (REPOSITORY_ROOT / "docker" / "keycloak" / "entrypoint.sh").read_text(encoding="utf-8")
+        self.assertIn("KEYCLOAK_SMTP_PASSWORD: ${KEYCLOAK_SMTP_PASSWORD:-}", keycloak_compose)
+        self.assertNotIn("EMAIL_RESEND_API_KEY", keycloak_compose)
+        self.assertIn('SMTP_PASS="${KEYCLOAK_SMTP_PASSWORD:-}"', entrypoint)
+        self.assertNotIn("EMAIL_RESEND_API_KEY", entrypoint)
+
     def test_firebase_credentials_are_injected_from_portainer_environment(self):
         self.assertIn("Firebase__ProjectId: ${FIREBASE_PROJECT_ID:-familyos-65edf}", self.compose)
         self.assertIn("Firebase__ServiceAccountJsonBase64: ${FIREBASE_SERVICE_ACCOUNT_JSON_BASE64:-}", self.compose)
