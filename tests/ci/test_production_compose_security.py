@@ -59,6 +59,7 @@ class ProductionComposeSecurityTests(unittest.TestCase):
         keycloak_compose = self.compose.split("  api:", 1)[0]
         entrypoint = (REPOSITORY_ROOT / "docker" / "keycloak" / "entrypoint.sh").read_text(encoding="utf-8")
         self.assertIn("KEYCLOAK_SMTP_PASSWORD: ${KEYCLOAK_SMTP_PASSWORD:-}", keycloak_compose)
+        self.assertIn("KEYCLOAK_SMTP_FROM: ${KEYCLOAK_SMTP_FROM:-", keycloak_compose)
         self.assertNotIn("EMAIL_RESEND_API_KEY", keycloak_compose)
         self.assertIn('SMTP_PASS="${KEYCLOAK_SMTP_PASSWORD:-}"', entrypoint)
         self.assertNotIn("EMAIL_RESEND_API_KEY", entrypoint)
