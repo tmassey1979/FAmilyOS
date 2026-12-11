@@ -65,20 +65,20 @@ public sealed class ResendEmailSender : IEmailSender
             {
                 var body = await res.Content.ReadAsStringAsync(ct);
                 _logger.LogError(
-                    "Resend send failed: status={Status} body={Body}",
-                    (int)res.StatusCode, body);
+                    "Resend rejected transactional email with HTTP status {StatusCode}.",
+                    (int)res.StatusCode);
                 res.EnsureSuccessStatusCode();
             }
             else
             {
                 _logger.LogInformation(
-                    "Resend sent: to={To} subject={Subject}",
-                    string.Join(",", message.To), message.Subject);
+                    "Resend accepted transactional email (HTTP status {StatusCode}).",
+                    (int)res.StatusCode);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogError(ex, "Resend send exception: to={To}", string.Join(",", message.To));
+            _logger.LogError(ex, "Resend transactional email request failed.");
             throw;
         }
     }
