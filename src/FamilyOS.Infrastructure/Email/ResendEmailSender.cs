@@ -63,7 +63,6 @@ public sealed class ResendEmailSender : IEmailSender
             using var res = await _http.SendAsync(req, ct);
             if (!res.IsSuccessStatusCode)
             {
-                var body = await res.Content.ReadAsStringAsync(ct);
                 _logger.LogError(
                     "Resend rejected transactional email with HTTP status {StatusCode}.",
                     (int)res.StatusCode);
