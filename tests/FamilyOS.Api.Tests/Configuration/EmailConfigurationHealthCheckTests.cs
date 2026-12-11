@@ -1,4 +1,3 @@
-using FamilyOS.Api.Tests.Configuration;
 using FamilyOS.Infrastructure.Email;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
@@ -85,6 +84,6 @@ public sealed class EmailConfigurationHealthCheckTests
         Assert.Contains("valid sender address", result.Description);
     }
 
-    private static EmailConfigurationHealthCheck Create(EmailOptions options) =>
+    private static global::EmailConfigurationHealthCheck Create(EmailOptions options) =>
         new(Options.Create(options));
 }
