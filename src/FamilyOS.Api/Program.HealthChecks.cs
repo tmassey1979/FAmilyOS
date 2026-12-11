@@ -114,7 +114,7 @@ internal sealed class PostgresHealthCheck : IHealthCheck
 }
 
 
-internal sealed class EmailConfigurationHealthCheck : IHealthCheck
+public sealed class EmailConfigurationHealthCheck : IHealthCheck
 {
     private readonly IOptions<EmailOptions> _options;
 
