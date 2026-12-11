@@ -1,4 +1,6 @@
 using FamilyOS.Infrastructure.Persistence;
+using FamilyOS.Infrastructure.Email;
+using System.Net.Mail;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
@@ -108,5 +110,75 @@ internal sealed class PostgresHealthCheck : IHealthCheck
         {
             return HealthCheckResult.Unhealthy("Postgres check failed", ex);
         }
+    }
+}
+
+
+internal sealed class EmailConfigurationHealthCheck : IHealthCheck
+{
+    private readonly IOptions<EmailOptions> _options;
+
+    public EmailConfigurationHealthCheck(IOptions<EmailOptions> options) => _options = options;
+
+    public Task<HealthCheckResult> CheckHealthAsync(
+        HealthCheckContext context, CancellationToken cancellationToken = default)
+    {
+        var options = _options.Value;
+        var provider = options.Provider?.Trim();
+        var issues = new List<string>();
+
+        if (string.IsNullOrWhiteSpace(options.FromAddress)
+            || !MailAddress.TryCreate(options.FromAddress, out _))
+        {
+            issues.Add("A valid sender address is not configured");
+        }
+
+        if (string.Equals(provider, "Resend", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(options.Resend.ApiKey))
+                issues.Add("Resend API credentials are missing");
+        }
+        else if (string.Equals(provider, "Ses", StringComparison.OrdinalIgnoreCase)
+                 || string.Equals(provider, "SES", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(options.Ses.Region))
+                issues.Add("The SES region is not configured");
+
+            if (options.Ses.UseSmtp
+                && (string.IsNullOrWhiteSpace(options.Ses.SmtpHost)
+                    || string.IsNullOrWhiteSpace(options.Ses.SmtpUsername)
+                    || string.IsNullOrWhiteSpace(options.Ses.SmtpPassword)))
+            {
+                issues.Add("SES SMTP connection settings are incomplete");
+            }
+
+            if (!options.Ses.UseSmtp
+                && (string.IsNullOrWhiteSpace(options.Ses.AccessKeyId)
+                    != string.IsNullOrWhiteSpace(options.Ses.SecretAccessKey)))
+            {
+                issues.Add("SES access key configuration is incomplete");
+            }
+        }
+        else if (!string.Equals(provider, "Null", StringComparison.OrdinalIgnoreCase)
+                 && !string.Equals(provider, "None", StringComparison.OrdinalIgnoreCase))
+        {
+            issues.Add("The configured email provider is not supported");
+        }
+        else
+        {
+            issues.Add("Transactional email delivery is explicitly disabled");
+        }
+
+        var data = new Dictionary<string, object>
+        {
+            ["provider"] = string.IsNullOrWhiteSpace(provider) ? "unspecified" : provider,
+            ["configured"] = issues.Count == 0
+        };
+
+        return Task.FromResult(issues.Count == 0
+            ? HealthCheckResult.Healthy("Transactional email configuration is present", data)
+            : HealthCheckResult.Degraded(
+                string.Join("; ", issues),
+                data: data));
     }
 }
