@@ -180,8 +180,8 @@ public sealed class RequestsPage : ContentPage
             var copied = await CopyApiErrorToClipboardAsync(ex);
             _copyErrorButton.IsVisible = true;
             _status.Text = copied
-                ? $"{ex.Message} (full error details copied to clipboard; tap Copy error details to copy again)"
-                : $"{ex.Message} (clipboard copy failed; tap Copy error details to retry)";
+                ? $"{UserErrorMessage.From(ex)} (full error details copied to clipboard; tap Copy error details to copy again)"
+                : $"{UserErrorMessage.From(ex)} (clipboard copy failed; tap Copy error details to retry)";
         }
         catch (HttpRequestException ex)
         {
@@ -277,11 +277,11 @@ public sealed class RequestsPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (Exception ex)
         {
-            _status.Text = $"Could not send that yet: {ex.Message}";
+            _status.Text = $"Could not send that yet: {UserErrorMessage.From(ex)}";
         }
         finally
         {
@@ -316,8 +316,8 @@ public sealed class RequestsPage : ContentPage
         {
             var copied = await CopyApiErrorToClipboardAsync(ex);
             _status.Text = copied
-                ? $"{ex.Message} (full error details copied to clipboard)"
-                : $"{ex.Message} (clipboard copy failed; please retry)";
+                ? $"{UserErrorMessage.From(ex)} (full error details copied to clipboard)"
+                : $"{UserErrorMessage.From(ex)} (clipboard copy failed; please retry)";
         }
         catch (OperationCanceledException)
         {
@@ -623,8 +623,8 @@ public sealed class RequestsPage : ContentPage
             {
                 var copied = await CopyApiErrorToClipboardAsync(ex);
                 status.Text = copied
-                    ? $"{ex.Message} (error details copied to clipboard)"
-                    : $"{ex.Message} (clipboard copy failed)";
+                    ? $"{UserErrorMessage.From(ex)} (error details copied to clipboard)"
+                    : $"{UserErrorMessage.From(ex)} (clipboard copy failed)";
                 submit.IsEnabled = true;
             }
             catch (Exception ex)
@@ -726,8 +726,8 @@ public sealed class RequestsPage : ContentPage
         }
         catch (FamilyApiException ex) { var copied = await CopyApiErrorToClipboardAsync(ex);
             _status.Text = copied
-                ? $"{ex.Message} (full error details copied to clipboard)"
-                : $"{ex.Message} (clipboard copy failed; please retry)"; }
+                ? $"{UserErrorMessage.From(ex)} (full error details copied to clipboard)"
+                : $"{UserErrorMessage.From(ex)} (clipboard copy failed; please retry)"; }
         catch (Exception ex)
         {
             var copied = await CopyApiErrorToClipboardAsync(ex);
@@ -770,8 +770,8 @@ public sealed class RequestsPage : ContentPage
         }
         catch (FamilyApiException ex) { var copied = await CopyApiErrorToClipboardAsync(ex);
             _status.Text = copied
-                ? $"{ex.Message} (full error details copied to clipboard)"
-                : $"{ex.Message} (clipboard copy failed; please retry)"; }
+                ? $"{UserErrorMessage.From(ex)} (full error details copied to clipboard)"
+                : $"{UserErrorMessage.From(ex)} (clipboard copy failed; please retry)"; }
         catch (Exception ex)
         {
             var copied = await CopyApiErrorToClipboardAsync(ex);
@@ -792,8 +792,8 @@ public sealed class RequestsPage : ContentPage
         }
         catch (FamilyApiException ex) { var copied = await CopyApiErrorToClipboardAsync(ex);
             _status.Text = copied
-                ? $"{ex.Message} (full error details copied to clipboard)"
-                : $"{ex.Message} (clipboard copy failed; please retry)"; }
+                ? $"{UserErrorMessage.From(ex)} (full error details copied to clipboard)"
+                : $"{UserErrorMessage.From(ex)} (clipboard copy failed; please retry)"; }
         catch (Exception ex)
         {
             var copied = await CopyApiErrorToClipboardAsync(ex);
@@ -961,8 +961,8 @@ public sealed class RequestsPage : ContentPage
                             try { await _api.SatisfyConditionAsync(condition.Id); await LoadAsync(); }
                             catch (FamilyApiException ex) { var copied = await CopyApiErrorToClipboardAsync(ex);
             _status.Text = copied
-                ? $"{ex.Message} (full error details copied to clipboard)"
-                : $"{ex.Message} (clipboard copy failed; please retry)"; }
+                ? $"{UserErrorMessage.From(ex)} (full error details copied to clipboard)"
+                : $"{UserErrorMessage.From(ex)} (clipboard copy failed; please retry)"; }
                             catch (Exception ex)
                             {
                                 var copied = await CopyApiErrorToClipboardAsync(ex);
@@ -1141,8 +1141,8 @@ public sealed class RequestsPage : ContentPage
         {
             var copied = await CopyApiErrorToClipboardAsync(ex);
             _status.Text = copied
-                ? $"{ex.Message} (full error details copied to clipboard)"
-                : $"{ex.Message} (clipboard copy failed; please retry)";
+                ? $"{UserErrorMessage.From(ex)} (full error details copied to clipboard)"
+                : $"{UserErrorMessage.From(ex)} (clipboard copy failed; please retry)";
         }
         catch (Exception ex)
         {
@@ -1236,7 +1236,7 @@ public sealed class RequestsPage : ContentPage
                     catch (FamilyApiException ex)
                     {
                         var copied = await CopyApiErrorToClipboardAsync(ex);
-                        message.Text = copied ? $"{ex.Message} (details copied to clipboard)" : $"{ex.Message} (clipboard copy failed)";
+                        message.Text = copied ? $"{UserErrorMessage.From(ex)} (details copied to clipboard)" : $"{UserErrorMessage.From(ex)} (clipboard copy failed)";
                         commit.IsEnabled = true;
                     }
                     catch (Exception ex)
@@ -1263,14 +1263,14 @@ public sealed class RequestsPage : ContentPage
         {
             var copied = await CopyApiErrorToClipboardAsync(ex);
             _status.Text = copied
-                ? $"{ex.Message} (full error details copied to clipboard)"
-                : $"{ex.Message} (clipboard copy failed; please retry)";
+                ? $"{UserErrorMessage.From(ex)} (full error details copied to clipboard)"
+                : $"{UserErrorMessage.From(ex)} (clipboard copy failed; please retry)";
         }
         catch (Exception ex)
         {
             var copied = await CopyApiErrorToClipboardAsync(ex);
             _status.Text = copied
-                ? (ex is InvalidOperationException ? $"{ex.Message} (details copied to clipboard)" : "Could not open the execution plan. Error details copied to clipboard.")
+                ? (ex is InvalidOperationException ? $"{UserErrorMessage.From(ex)} (details copied to clipboard)" : "Could not open the execution plan. Error details copied to clipboard.")
                 : "Could not open the execution plan. Tap Copy error details to retry.";
         }
     }

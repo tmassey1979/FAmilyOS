@@ -29,7 +29,7 @@ public sealed class NotificationsPage : ContentPage
                 await _notifications.MarkAllReadAsync();
                 await LoadAsync();
             }
-            catch (FamilyApiException ex) { _status.Text = ex.Message; }
+            catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         };
 
         Content = Ui.PageScroll(
@@ -86,7 +86,7 @@ public sealed class NotificationsPage : ContentPage
                                 await _notifications.MarkReadAsync(n.Id);
                                 await LoadAsync();
                             }
-                            catch (FamilyApiException ex) { _status.Text = ex.Message; }
+                            catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
                         };
                         stack.Children.Add(mark);
                     }
@@ -97,7 +97,7 @@ public sealed class NotificationsPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (Exception)
         {

@@ -245,7 +245,7 @@ public sealed class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = $"Could not sign out: {ex.Message}";
+            _status.Text = $"Could not sign out: {UserErrorMessage.From(ex)}";
             _signOut.IsEnabled = true;
         }
     }
@@ -330,7 +330,7 @@ public sealed class SettingsPage : ContentPage
             _end.Time = TimeSpan.FromMinutes(quiet.EndMinutes ?? 420);
             _status.Text = "Settings loaded.";
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch (HttpRequestException) { _status.Text = "FamilyOS could not be reached. Check your connection."; }
         catch (Exception) { _status.Text = "Could not load settings. Try refreshing."; }
         finally { _busy = false; }
@@ -344,7 +344,7 @@ public sealed class SettingsPage : ContentPage
         name = name.Trim();
         if (string.IsNullOrWhiteSpace(name)) { _status.Text = "Enter a display name."; return; }
         try { await _me.UpdateProfileAsync(name); _status.Text = "Profile updated."; await LoadAsync(); }
-        catch (Exception ex) { _status.Text = ex is FamilyApiException ? ex.Message : "Could not update your profile."; }
+        catch (Exception ex) { _status.Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not update your profile."; }
     }
 
     private async Task ChangeProfilePhotoAsync()
@@ -378,7 +378,7 @@ public sealed class SettingsPage : ContentPage
             await LoadAsync();
         }
         catch (PermissionException) { _status.Text = "Allow camera or photo-library access to change your picture."; }
-        catch (Exception ex) { _status.Text = ex is FamilyApiException ? ex.Message : "Could not update your profile picture."; }
+        catch (Exception ex) { _status.Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not update your profile picture."; }
     }
 
     private async Task ConnectGoogleCalendarAsync()
@@ -389,7 +389,7 @@ public sealed class SettingsPage : ContentPage
             await Launcher.OpenAsync(result.Url);
             _status.Text = "Finish authorization in your browser, then return here and pull down to refresh.";
         }
-        catch (Exception ex) { _status.Text = ex is FamilyApiException ? ex.Message : "Could not open Google authorization."; }
+        catch (Exception ex) { _status.Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not open Google authorization."; }
     }
 
     private async Task SyncGoogleCalendarAsync()
@@ -404,7 +404,7 @@ public sealed class SettingsPage : ContentPage
             _busy = false;
             await LoadAsync();
         }
-        catch (Exception ex) { _status.Text = ex is FamilyApiException ? ex.Message : "Google Calendar sync failed."; }
+        catch (Exception ex) { _status.Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Google Calendar sync failed."; }
         finally { _busy = false; _googleSync.IsEnabled = true; }
     }
 
@@ -422,7 +422,7 @@ public sealed class SettingsPage : ContentPage
             _busy = false;
             await LoadAsync();
         }
-        catch (Exception ex) { _status.Text = ex is FamilyApiException ? ex.Message : "Could not disconnect Google Calendar."; }
+        catch (Exception ex) { _status.Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not disconnect Google Calendar."; }
         finally { _busy = false; _googleDisconnect.IsEnabled = true; }
     }
 
@@ -441,7 +441,7 @@ public sealed class SettingsPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (HttpRequestException)
         {
@@ -488,7 +488,7 @@ public sealed class SettingsPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (Exception)
         {
@@ -521,7 +521,7 @@ public sealed class SettingsPage : ContentPage
             _starValue.Text = value.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
             _status.Text = $"Star value saved: 1 Star = {value:C}.";
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not save the Star conversion rate. Try again."; }
         finally { _busy = false; _saveStarValue.IsEnabled = true; }
     }
@@ -546,7 +546,7 @@ public sealed class SettingsPage : ContentPage
             _end.Time = TimeSpan.FromMinutes(saved.EndMinutes ?? 420);
             _status.Text = "Quiet hours saved.";
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch (Exception) { _status.Text = "Could not save quiet hours. Try again."; }
         finally { _busy = false; _save.IsEnabled = true; }
     }

@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Services;
 using FamilyOS.Maui.Controls;
 
 namespace FamilyOS.Maui.Pages;
@@ -97,7 +98,7 @@ public sealed class LoginPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
     }
 }

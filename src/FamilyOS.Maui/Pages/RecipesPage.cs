@@ -97,7 +97,7 @@ public sealed class RecipesPage : ContentPage
             Render();
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { _status.Text = ex is FamilyApiException ? ex.Message : "Recipes could not be loaded. Try again."; }
+        catch (Exception ex) { _status.Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Recipes could not be loaded. Try again."; }
         finally { if (!token.IsCancellationRequested) _more.IsEnabled = true; }
     }
 
@@ -115,7 +115,7 @@ public sealed class RecipesPage : ContentPage
             var prefs = await _api.GetRecipePreferencesAsync(page.Items.Select(x => x.Id), token);
             _recipes.AddRange(page.Items); _preferences.AddRange(prefs); _total = page.TotalCount; Render();
         }
-        catch (Exception ex) { await DisplayAlertAsync("Recipes unavailable", ex is FamilyApiException ? ex.Message : "Could not load more recipes.", "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Recipes unavailable", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not load more recipes.", "OK"); }
         finally { _loading = false; _more.IsEnabled = true; }
     }
 
@@ -214,13 +214,13 @@ public sealed class RecipesPage : ContentPage
             if (!string.IsNullOrWhiteSpace(details.LegacyIngredientsCsv)) body.Children.Add(new Label { Text = details.LegacyIngredientsCsv });
             await Navigation.PushModalAsync(new NavigationPage(new ContentPage { Title = recipe.Name, Content = new ScrollView { Content = body } }));
         }
-        catch (Exception ex) { await DisplayAlertAsync("Recipe unavailable", ex is FamilyApiException ? ex.Message : "Could not open this recipe.", "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Recipe unavailable", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not open this recipe.", "OK"); }
     }
 
     private async Task SavePreferenceAsync(RecipeDto recipe, string? preference, bool favorite)
     {
         try { await _api.SetRecipePreferenceAsync(recipe.Id, new RecipeMemberPreferenceWriteDto(preference, favorite)); await SearchAsync(_search.Text, false); }
-        catch (Exception ex) { await DisplayAlertAsync("Preference not saved", ex is FamilyApiException ? ex.Message : "Please try again.", "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Preference not saved", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Please try again.", "OK"); }
     }
 
     private async Task EditRecipeAsync()
@@ -244,7 +244,7 @@ public sealed class RecipesPage : ContentPage
                 await SearchAsync(_search.Text, false);
             }
         }
-        catch (Exception ex) { await DisplayAlertAsync("Import unavailable", ex is FamilyApiException ? ex.Message : "Could not import that recipe.", "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Import unavailable", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not import that recipe.", "OK"); }
     }
 
     /// <summary>
@@ -280,7 +280,7 @@ public sealed class RecipesPage : ContentPage
         {
             await DisplayAlertAsync(
                 "Could not nominate recipe",
-                ex is FamilyApiException ? ex.Message : "Please try again.",
+                ex is FamilyApiException ? UserErrorMessage.From(ex) : "Please try again.",
                 "OK");
         }
     }
@@ -301,7 +301,7 @@ public sealed class RecipesPage : ContentPage
             await _api.ApplyRecipeAsync(recipe.Id, new ApplyRecipeDto(choices[index], slot, start));
             await DisplayAlertAsync("Added to meal plan", $"{recipe.Name} was added as a dish. It won't replace other dishes.", "OK");
         }
-        catch (Exception ex) { await DisplayAlertAsync("Could not add recipe", ex is FamilyApiException ? ex.Message : "Please try again.", "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Could not add recipe", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Please try again.", "OK"); }
     }
 
     private async Task AddToShoppingAsync(RecipeDto recipe)
@@ -314,14 +314,14 @@ public sealed class RecipesPage : ContentPage
             var result = await _api.AddRecipeToShoppingAsync(recipe.Id, target);
             await DisplayAlertAsync("Shopping list updated", $"Added {result.Added} new item(s).", "OK");
         }
-        catch (Exception ex) { await DisplayAlertAsync("Shopping list not updated", ex is FamilyApiException ? ex.Message : "Please try again.", "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Shopping list not updated", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Please try again.", "OK"); }
     }
 
     private async Task DeleteAsync(RecipeDto recipe)
     {
         if (!await DisplayAlertAsync("Delete recipe?", $"Delete {recipe.Name}?", "Delete", "Keep")) return;
         try { await _api.DeleteRecipeAsync(recipe.Id); await SearchAsync(_search.Text, false); }
-        catch (Exception ex) { await DisplayAlertAsync("Could not delete recipe", ex is FamilyApiException ? ex.Message : "Please try again.", "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Could not delete recipe", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Please try again.", "OK"); }
     }
 
     private static View Empty(string title, string message)

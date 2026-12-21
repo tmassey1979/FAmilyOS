@@ -240,7 +240,7 @@ public sealed class LocationPage : ContentPage
         }
         catch (Exception ex)
         {
-            _sharingStatus.Text = $"Could not load household sharing settings: {ex.Message}";
+            _sharingStatus.Text = $"Could not load household sharing settings: {UserErrorMessage.From(ex)}";
         }
         RefreshState();
     }
@@ -279,7 +279,7 @@ public sealed class LocationPage : ContentPage
             _loadingSharingSwitch = true;
             _sharingSwitch.IsToggled = _sharingEnabled;
             _loadingSharingSwitch = false;
-            _sharingStatus.Text = $"Could not update household sharing: {ex.Message}";
+            _sharingStatus.Text = $"Could not update household sharing: {UserErrorMessage.From(ex)}";
             RefreshState();
         }
     }
@@ -306,7 +306,7 @@ public sealed class LocationPage : ContentPage
         }
         catch (Exception ex)
         {
-            _batteryStatus.Text = $"Could not load battery sharing settings: {ex.Message}";
+            _batteryStatus.Text = $"Could not load battery sharing settings: {UserErrorMessage.From(ex)}";
         }
     }
 
@@ -347,7 +347,7 @@ public sealed class LocationPage : ContentPage
             _loadingBatterySwitch = true;
             _batterySwitch.IsToggled = !enabled;
             _loadingBatterySwitch = false;
-            _batteryStatus.Text = $"Could not update battery sharing: {ex.Message}";
+            _batteryStatus.Text = $"Could not update battery sharing: {UserErrorMessage.From(ex)}";
         }
     }
 
@@ -366,7 +366,7 @@ public sealed class LocationPage : ContentPage
         catch (Exception ex)
         {
             _historyEnabled = false;
-            _historyStatus.Text = $"Could not load history settings: {ex.Message}";
+            _historyStatus.Text = $"Could not load history settings: {UserErrorMessage.From(ex)}";
         }
         finally
         {
@@ -417,7 +417,7 @@ public sealed class LocationPage : ContentPage
             _historySwitch.IsToggled = !enabled;
             _historyEnabled = !enabled;
             _loadingHistorySwitch = false;
-            _historyStatus.Text = $"Could not update history settings: {ex.Message}";
+            _historyStatus.Text = $"Could not update history settings: {UserErrorMessage.From(ex)}";
             RefreshState();
         }
     }
@@ -436,7 +436,7 @@ public sealed class LocationPage : ContentPage
         }
         catch (Exception ex)
         {
-            _historyStatus.Text = $"Could not delete location history: {ex.Message}";
+            _historyStatus.Text = $"Could not delete location history: {UserErrorMessage.From(ex)}";
         }
     }
 
@@ -509,7 +509,7 @@ public sealed class LocationPage : ContentPage
         catch (Exception ex)
         {
             _hasViewerGrant = false;
-            _viewerStatus.Text = $"Could not load location access list: {ex.Message}";
+            _viewerStatus.Text = $"Could not load location access list: {UserErrorMessage.From(ex)}";
             RefreshState();
             return false;
         }
@@ -566,7 +566,7 @@ public sealed class LocationPage : ContentPage
                     _hasViewerGrant = viewers.Any(x => x.CanView);
                     accessSwitch.IsEnabled = true;
                     RefreshState();
-                    _viewerStatus.Text = $"Server state confirmed: {displayName} is {(currentViewer.CanView ? "allowed" : "not allowed")} to view your location. The original operation reported: {ex.Message}";
+                    _viewerStatus.Text = $"Server state confirmed: {displayName} is {(currentViewer.CanView ? "allowed" : "not allowed")} to view your location. The original operation reported: {UserErrorMessage.From(ex)}";
                     return;
                 }
             }
@@ -580,7 +580,7 @@ public sealed class LocationPage : ContentPage
             _loadingViewerSwitches = false;
             state.Text = "State not verified";
             accessSwitch.IsEnabled = false;
-            _viewerStatus.Text = $"Could not verify the saved access for {displayName}. This control is disabled until the access list can be reloaded. {ex.Message}";
+            _viewerStatus.Text = $"Could not verify the saved access for {displayName}. This control is disabled until the access list can be reloaded. {UserErrorMessage.From(ex)}";
         }
         finally
         {
@@ -609,7 +609,7 @@ public sealed class LocationPage : ContentPage
         }
         catch (Exception ex)
         {
-            _fixStatus.Text = $"Could not share this location: {ex.Message}";
+            _fixStatus.Text = $"Could not share this location: {UserErrorMessage.From(ex)}";
         }
     }
 
@@ -625,7 +625,7 @@ public sealed class LocationPage : ContentPage
         }
         catch (Exception ex)
         {
-            _familyStatus.Text = $"Could not load household locations: {ex.Message}";
+            _familyStatus.Text = $"Could not load household locations: {UserErrorMessage.From(ex)}";
         }
     }
 
@@ -645,7 +645,7 @@ public sealed class LocationPage : ContentPage
         }
         catch (Exception ex)
         {
-            _fixStatus.Text = $"Could not enable location: {ex.Message}";
+            _fixStatus.Text = $"Could not enable location: {UserErrorMessage.From(ex)}";
         }
         finally { SetBusy(false); }
     }
@@ -688,7 +688,7 @@ public sealed class LocationPage : ContentPage
         }
         catch (Exception ex)
         {
-            _fixStatus.Text = $"Could not get a location fix: {ex.Message}";
+            _fixStatus.Text = $"Could not get a location fix: {UserErrorMessage.From(ex)}";
         }
         finally { SetBusy(false); }
         RefreshState();
@@ -715,7 +715,7 @@ public sealed class LocationPage : ContentPage
             }
             catch (Exception ex)
             {
-                _sharingStatus.Text = $"Device location is off, but server sharing could not be revoked. Reconnect and tap Stop household sharing. {ex.Message}";
+                _sharingStatus.Text = $"Device location is off, but server sharing could not be revoked. Reconnect and tap Stop household sharing. {UserErrorMessage.From(ex)}";
             }
         }
         _fixStatus.Text = "Device location access is off. No new location readings can be requested from this screen.";
@@ -755,7 +755,7 @@ public sealed class LocationPage : ContentPage
         }
         catch (Exception ex)
         {
-            _trackingStatus.Text = $"Could not start location tracking: {ex.Message}";
+            _trackingStatus.Text = $"Could not start location tracking: {UserErrorMessage.From(ex)}";
         }
 #else
         _trackingStatus.Text = "Continuous tracking is currently supported on Android only.";
@@ -773,7 +773,7 @@ public sealed class LocationPage : ContentPage
         }
         catch (Exception ex)
         {
-            _trackingStatus.Text = $"Could not stop location tracking: {ex.Message}";
+            _trackingStatus.Text = $"Could not stop location tracking: {UserErrorMessage.From(ex)}";
         }
 #else
         _trackingStatus.Text = "Continuous tracking is currently supported on Android only.";

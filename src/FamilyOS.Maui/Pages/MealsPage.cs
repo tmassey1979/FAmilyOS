@@ -283,7 +283,7 @@ public sealed class MealsPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (HttpRequestException)
         {
@@ -346,7 +346,7 @@ public sealed class MealsPage : ContentPage
                 vote.Clicked += async (_, _) =>
                 {
                     try { await _api.VoteForMealAsync(nomination.Id, nomination.HasVoted); await LoadAsync(); }
-                    catch (Exception ex) { await DisplayAlertAsync("Vote not saved", ex is FamilyApiException ? ex.Message : "Please try again.", "OK"); }
+                    catch (Exception ex) { await DisplayAlertAsync("Vote not saved", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Please try again.", "OK"); }
                 };
                 actions.Children.Add(vote);
                 if (_canReviewMeals)
@@ -375,7 +375,7 @@ public sealed class MealsPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Suggestion not added", ex is FamilyApiException ? ex.Message : "Please try again.", "OK");
+            await DisplayAlertAsync("Suggestion not added", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Please try again.", "OK");
         }
     }
 
@@ -404,7 +404,7 @@ public sealed class MealsPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Decision not saved", ex is FamilyApiException ? ex.Message : "Only a parent can finalize a suggestion. Please try again.", "OK");
+            await DisplayAlertAsync("Decision not saved", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Only a parent can finalize a suggestion. Please try again.", "OK");
         }
     }
 
@@ -423,7 +423,7 @@ public sealed class MealsPage : ContentPage
                 }
                 catch (Exception ex)
                 {
-                    await DisplayAlertAsync("Meal not removed", ex is FamilyApiException ? ex.Message : "Could not remove this meal.", "OK");
+                    await DisplayAlertAsync("Meal not removed", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not remove this meal.", "OK");
                 }
                 return;
             }
@@ -444,7 +444,7 @@ public sealed class MealsPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Meal not saved", ex is FamilyApiException ? ex.Message : "Could not save this meal.", "OK");
+            await DisplayAlertAsync("Meal not saved", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not save this meal.", "OK");
         }
     }
 
@@ -629,7 +629,7 @@ public sealed class MealsPage : ContentPage
         catch (OperationCanceledException) { }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (Exception)
         {
@@ -670,7 +670,7 @@ public sealed class MealsPage : ContentPage
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Recipes unavailable", ex is FamilyApiException ? ex.Message : "Could not load more recipes. Please try again.", "OK");
+            await DisplayAlertAsync("Recipes unavailable", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not load more recipes. Please try again.", "OK");
         }
         finally
         {
@@ -689,7 +689,7 @@ public sealed class MealsPage : ContentPage
         catch (Exception ex)
         {
             await DisplayAlertAsync("Preference not saved",
-                ex is FamilyApiException ? ex.Message : "Could not update this recipe. Please try again.", "OK");
+                ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not update this recipe. Please try again.", "OK");
         }
     }
 
@@ -709,7 +709,7 @@ public sealed class MealsPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Recipe not applied", ex is FamilyApiException ? ex.Message : "Could not add the recipe.", "OK");
+            await DisplayAlertAsync("Recipe not applied", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not add the recipe.", "OK");
         }
     }
 
@@ -726,7 +726,7 @@ public sealed class MealsPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Shopping list not updated", ex is FamilyApiException ? ex.Message : "Could not add ingredients.", "OK");
+            await DisplayAlertAsync("Shopping list not updated", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not add ingredients.", "OK");
         }
     }
 
@@ -740,7 +740,7 @@ public sealed class MealsPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Recipe not deleted", ex is FamilyApiException ? ex.Message : "Could not delete this recipe.", "OK");
+            await DisplayAlertAsync("Recipe not deleted", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not delete this recipe.", "OK");
         }
     }
 
@@ -759,7 +759,7 @@ public sealed class MealsPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Shopping list unavailable", ex is FamilyApiException ? ex.Message : "Could not create this day's list.", "OK");
+            await DisplayAlertAsync("Shopping list unavailable", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not create this day's list.", "OK");
         }
     }
 
@@ -778,7 +778,7 @@ public sealed class MealsPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Shopping list unavailable", ex is FamilyApiException ? ex.Message : "Could not create this week's list.", "OK");
+            await DisplayAlertAsync("Shopping list unavailable", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not create this week's list.", "OK");
         }
     }
 
