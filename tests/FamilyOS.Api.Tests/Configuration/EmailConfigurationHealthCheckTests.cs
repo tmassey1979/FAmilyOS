@@ -69,6 +69,44 @@ public sealed class EmailConfigurationHealthCheckTests
     }
 
     [Fact]
+    public async Task Ses_with_access_keys_but_no_smtp_credentials_is_degraded()
+    {
+        var check = Create(new EmailOptions
+        {
+            Provider = "Ses",
+            FromAddress = "noreply@familyos.app",
+            Ses = new SesEmailOptions { Region = "us-east-1", AccessKeyId = "AKIA_TEST", SecretAccessKey = "secret" }
+        });
+
+        var result = await check.CheckHealthAsync(new HealthCheckContext());
+
+        Assert.Equal(HealthStatus.Degraded, result.Status);
+        Assert.Contains("SES SMTP connection settings are incomplete", result.Description);
+        Assert.DoesNotContain("secret", result.Description);
+    }
+
+    [Fact]
+    public async Task Ses_with_smtp_credentials_is_healthy()
+    {
+        var check = Create(new EmailOptions
+        {
+            Provider = "Ses",
+            FromAddress = "noreply@familyos.app",
+            Ses = new SesEmailOptions
+            {
+                Region = "us-east-1",
+                SmtpHost = "email-smtp.us-east-1.amazonaws.com",
+                SmtpUsername = "smtp-user",
+                SmtpPassword = "smtp-pass"
+            }
+        });
+
+        var result = await check.CheckHealthAsync(new HealthCheckContext());
+
+        Assert.Equal(HealthStatus.Healthy, result.Status);
+    }
+
+    [Fact]
     public async Task Invalid_sender_address_is_degraded()
     {
         var check = Create(new EmailOptions
