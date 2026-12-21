@@ -27,6 +27,10 @@
     <Compile Include="../../src/FamilyOS.Maui/Services/StartupRouteResolver.cs" Link="Services/StartupRouteResolver.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/CalendarContracts.cs" Link="Services/CalendarContracts.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/HouseholdCalendarClock.cs" Link="Services/HouseholdCalendarClock.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/StartupSessionVerifier.cs" Link="Services/StartupSessionVerifier.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/AuthCallbackValidator.cs" Link="Services/AuthCallbackValidator.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/Api/FamilyApiException.cs" Link="Services/Api/FamilyApiException.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/RequestIdentityLabelPolicy.cs" Link="Services/RequestIdentityLabelPolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/StartupPermissionRequestPolicy.cs" Link="Services/StartupPermissionRequestPolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/SettingsThemePreferencePolicy.cs" Link="Services/SettingsThemePreferencePolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/SettingsAccessPolicy.cs" Link="Services/SettingsAccessPolicy.cs" />
@@ -40,6 +44,7 @@
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineStore.cs" Link="Services/Offline/OfflineStore.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineReplayResponsePolicy.cs" Link="Services/Offline/OfflineReplayResponsePolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineRetryPolicy.cs" Link="Services/Offline/OfflineRetryPolicy.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/Offline/OfflineReplayHorizon.cs" Link="Services/Offline/OfflineReplayHorizon.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/PendingInviteLinkService.cs" Link="Services/PendingInviteLinkService.cs" />
   </ItemGroup>
 

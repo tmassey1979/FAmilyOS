@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Net.Sockets;
 using System.Text.Json.Serialization;
@@ -65,37 +64,18 @@ public sealed class KeycloakAuthService : IAuthSessionService
             new Uri(RedirectUri),
             cancellationToken);
         var hasState = authResult.Properties.ContainsKey("state");
-        var hasCode = authResult.Properties.TryGetValue("code", out var code) && !string.IsNullOrWhiteSpace(code);
+        var hasCode = authResult.Properties.TryGetValue("code", out var returnedCode) && !string.IsNullOrWhiteSpace(returnedCode);
         var hasProviderError = authResult.Properties.TryGetValue("error", out var providerError)
             && !string.IsNullOrWhiteSpace(providerError);
         _diagnostics.RecordCheckpoint($"AUTH browser callback received; property_count={authResult.Properties.Count}; has_state={hasState}; has_code={hasCode}; provider_error_present={hasProviderError}");
 
-        if (!authResult.Properties.TryGetValue("state", out var returnedState)
-            || returnedState.Length != state.Length
-            || !CryptographicOperations.FixedTimeEquals(
-                System.Text.Encoding.UTF8.GetBytes(state),
-                System.Text.Encoding.UTF8.GetBytes(returnedState)))
-        {
-            throw new InvalidOperationException("The identity provider returned an invalid sign-in state.");
-        }
-
         if (hasProviderError)
-        {
-            var safeMessage = providerError switch
-            {
-                "access_denied" => "Sign-in was cancelled. No account changes were made.",
-                "login_required" or "interaction_required" => "Your identity-provider session needs attention. Try signing in again.",
-                "temporarily_unavailable" or "server_error" => "The sign-in service is temporarily unavailable. Try again shortly.",
-                _ => "The identity provider could not complete sign-in. Check your account and try again."
-            };
-            _diagnostics.RecordCheckpoint($"AUTH identity provider returned OAuth error; details_omitted=true");
-            throw new AuthenticationFlowException(safeMessage);
-        }
+            _diagnostics.RecordCheckpoint("AUTH identity provider returned OAuth error; details_omitted=true");
 
-        if (!hasCode || string.IsNullOrWhiteSpace(code))
-        {
-            throw new AuthenticationFlowException("The identity provider did not complete sign-in. Try again.");
-        }
+        // State is validated before provider errors or codes are trusted.
+        var code = AuthCallbackValidator.GetAuthorizationCode(
+            new Dictionary<string, string>(authResult.Properties),
+            state);
 
         _diagnostics.RecordCheckpoint("AUTH redirect state validated; authorization code present");
         var tokens = await RequestTokensAsync(new Dictionary<string, string>
@@ -268,7 +248,7 @@ public sealed class KeycloakAuthService : IAuthSessionService
                     ["refresh_token"] = refreshToken
                 }, cancellationToken);
             }
-            catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
+            catch (HttpRequestException ex) when (TokenRefreshFailurePolicy.IsSessionRejected(ex.StatusCode))
             {
                 _diagnostics.RecordCheckpoint($"AUTH refresh rejected; http_status={(int?)ex.StatusCode}");
                 // Refresh rejection is a non-interactive session expiry, not a
@@ -417,10 +397,4 @@ public sealed class KeycloakAuthService : IAuthSessionService
         [JsonPropertyName("expires_in")]
         public int ExpiresIn { get; init; }
     }
-}
-
-/// <summary>A safe, user-displayable authentication outcome without provider response details.</summary>
-public sealed class AuthenticationFlowException : Exception
-{
-    public AuthenticationFlowException(string message) : base(message) { }
 }

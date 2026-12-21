@@ -308,6 +308,8 @@ public sealed class OnboardingPage : ContentPage
                 }
             }
             var account = _signedIn ? await _meApi.GetAsync() : null;
+            if (account is not null && EnterHouseholdIfServerConfirmedAccess(account, "session check"))
+                return;
             _householdCreated = account?.HasHousehold == true;
             _activePlan = _householdCreated ? await _subscriptions.GetCurrentPlanAsync() : null;
             if (_activePlan is not null)
@@ -341,6 +343,25 @@ public sealed class OnboardingPage : ContentPage
         UpdateEnabledState();
         if (_householdCreated && _activePlan is null)
             await LoadPricingOptionsAsync();
+    }
+
+    /// <summary>
+    /// Sends an account whose household access the server already confirmed straight into
+    /// the app, so an active subscriber signing in is never shown checkout again.
+    /// </summary>
+    private bool EnterHouseholdIfServerConfirmedAccess(MeDto account, string stage)
+    {
+        var route = StartupRouteResolver.ResolveAccountAccess(
+            account.HasHousehold,
+            account.UserId.HasValue && account.FamilyId.HasValue && account.MemberId.HasValue);
+        _diagnostics.RecordCheckpoint($"AUTH onboarding {stage} entitlement decision; route={route}; core={account.HasCoreEntitlement}; reason={account.CoreEntitlementReason ?? "unknown"}");
+        if (route != AccountAccessRoute.Household)
+            return false;
+
+        _householdCreated = true;
+        _status.Text = "Welcome back. Opening your household…";
+        HouseholdReady?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 
     public void ShowSubscriptionRequired()
@@ -469,6 +490,8 @@ public sealed class OnboardingPage : ContentPage
                 _legalAcceptance.IsChecked = false;
             }
             var account = await _meApi.GetAsync();
+            if (EnterHouseholdIfServerConfirmedAccess(account, "sign-in"))
+                return;
             _householdCreated = account.HasHousehold;
             _activePlan = _householdCreated ? await _subscriptions.GetCurrentPlanAsync() : null;
             if (_activePlan is not null)

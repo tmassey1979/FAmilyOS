@@ -78,7 +78,11 @@ public sealed class PendingChangesPage : ContentPage
 
     private View CreateMutationCard(QueuedMutation item)
     {
-        var state = item.RequiresUserAction
+        var expired = item.RequiresUserAction
+            && item.LastFailureStatusCode == OfflineReplayHorizon.ExpiredStatusCode;
+        var state = expired
+            ? $"Too old to sync safely (over {OfflineReplayHorizon.MaxReplayAge.TotalDays:0} days). Discard it and make the change again."
+            : item.RequiresUserAction
             ? $"Needs attention · HTTP {item.LastFailureStatusCode?.ToString() ?? "4xx"}"
             : item.NextAttemptAtUtc is { } next && next > DateTime.UtcNow
                 ? $"Waiting to retry · {next.ToLocalTime():t}"
@@ -91,7 +95,7 @@ public sealed class PendingChangesPage : ContentPage
             Text = $"{item.Method} {item.Path}\n{state}\nAdded {item.EnqueuedAtUtc.ToLocalTime():g}",
             FontSize = 13
         };
-        var retry = new Button { Text = "Retry this change" };
+        var retry = new Button { Text = "Retry this change", IsVisible = !expired };
         retry.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         retry.Clicked += async (_, _) => await RetryAsync(item.Id);
         var discard = new Button { Text = "Discard", FontSize = 13 };

@@ -46,3 +46,21 @@ The allowlist is intentionally conservative. Add a route only after confirming r
 - Duplicate idempotency replay, changed-payload key reuse, concurrent duplicate requests, and cross-user key isolation.
 - 2xx, DELETE 404, permanent 4xx, 408, 429, and 5xx response classification.
 - FIFO blocking, retry deadlines/backoff, account changes during in-flight requests, and authorization changes before replay.
+
+## Replay horizon and server retention
+
+- The MAUI client replays a queued mutation automatically only while it is at most
+  **7 days** old (`OfflineReplayHorizon.MaxReplayAge`). Older entries are never sent
+  automatically, and **Retry** cannot send them either. They stay on the Pending Changes
+  screen, marked "Too old to sync safely", until the member discards them and makes the
+  change again.
+- The API keeps `familyos."OfflineIdempotencyRecords"` for **8 days**
+  (`OfflineIdempotencyRetention.RetentionPeriod` = client horizon + 1 day for clock skew).
+  This guarantees that any replay the client still sends automatically matches its stored
+  record and is answered as a duplicate rather than applied as a new operation.
+- `OfflineIdempotencyRetentionWorker` purges expired records 45 seconds after startup and
+  then hourly, deleting 500 rows per statement (one short transaction per batch) using the
+  `IX_OfflineIdempotencyRecords_CreatedAtUtc` index. If a run fails, it retries after
+  5 minutes; the next run resumes from whatever is still expired.
+- Changing either value requires changing both together; the server retention must stay
+  longer than the client horizon.
