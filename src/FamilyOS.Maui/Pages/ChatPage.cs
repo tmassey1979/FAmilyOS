@@ -112,7 +112,7 @@ public sealed class ChatPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (Exception)
         {
@@ -180,7 +180,7 @@ public sealed class ChatPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (HttpRequestException)
         {
@@ -218,7 +218,7 @@ public sealed class ChatPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = ex is FamilyApiException ? ex.Message : "Could not load older messages.";
+            _status.Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not load older messages.";
         }
         finally
         {
@@ -246,7 +246,7 @@ public sealed class ChatPage : ContentPage
         catch (Exception ex)
         {
             await DisplayAlertAsync("Message not sent",
-                ex is FamilyApiException ? ex.Message : "Could not send your message. Check your connection and try again.", "OK");
+                ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not send your message. Check your connection and try again.", "OK");
         }
         finally
         {

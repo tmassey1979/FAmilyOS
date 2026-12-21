@@ -176,7 +176,7 @@ public sealed class SavedPlacesPage : ContentPage
         }
         catch (Exception ex)
         {
-            await ShowErrorAsync($"Could not load saved places: {ex.Message}", ex);
+            await ShowErrorAsync($"Could not load saved places: {UserErrorMessage.From(ex)}", ex);
         }
         finally
         {
@@ -311,7 +311,7 @@ public sealed class SavedPlacesPage : ContentPage
         }
         catch (Exception ex)
         {
-            await ShowErrorAsync($"Could not save {name}: {ex.Message}", ex);
+            await ShowErrorAsync($"Could not save {name}: {UserErrorMessage.From(ex)}", ex);
         }
         finally
         {
@@ -345,7 +345,7 @@ public sealed class SavedPlacesPage : ContentPage
         }
         catch (Exception ex)
         {
-            await ShowErrorAsync($"Could not delete {place.Name}: {ex.Message}", ex);
+            await ShowErrorAsync($"Could not delete {place.Name}: {UserErrorMessage.From(ex)}", ex);
         }
     }
 }

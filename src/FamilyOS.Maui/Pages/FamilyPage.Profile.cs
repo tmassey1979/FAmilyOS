@@ -157,7 +157,7 @@ public sealed partial class FamilyPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Could not update birth date", ex.Message, "OK");
+            await DisplayAlert("Could not update birth date", UserErrorMessage.From(ex), "OK");
         }
     }
 
@@ -189,7 +189,7 @@ public sealed partial class FamilyPage
         }
         catch (FamilyApiException ex)
         {
-            await DisplayAlertAsync("Could not upload photo", ex.Message, "OK");
+            await DisplayAlertAsync("Could not upload photo", UserErrorMessage.From(ex), "OK");
         }
         catch
         {
@@ -208,7 +208,7 @@ public sealed partial class FamilyPage
         }
         catch (FamilyApiException ex)
         {
-            await DisplayAlertAsync("Could not remove photo", ex.Message, "OK");
+            await DisplayAlertAsync("Could not remove photo", UserErrorMessage.From(ex), "OK");
         }
         catch
         {
@@ -238,7 +238,7 @@ public sealed partial class FamilyPage
         }
         catch (FamilyApiException ex)
         {
-            await DisplayAlertAsync("Could not update name", ex.Message, "OK");
+            await DisplayAlertAsync("Could not update name", UserErrorMessage.From(ex), "OK");
         }
         catch
         {
