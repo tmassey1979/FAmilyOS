@@ -3,6 +3,7 @@ using FamilyOS.Domain.Common;
 using FamilyOS.Infrastructure.Identity;
 using FamilyOS.Infrastructure.Persistence;
 using FamilyOS.Application.Interfaces;
+using FamilyOS.Api.Security;
 using Microsoft.EntityFrameworkCore;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -18,17 +19,23 @@ public class FamilyController : ControllerBase
     private readonly FamilyOsDbContext _db;
     private readonly ICurrentUserService _current;
     private readonly ILogger<FamilyController> _logger;
+    private readonly IWebHostEnvironment _environment;
+    private readonly IConfiguration _configuration;
 
     public FamilyController(
         IMediator mediator,
         FamilyOsDbContext db,
         ICurrentUserService current,
-        ILogger<FamilyController> logger)
+        ILogger<FamilyController> logger,
+        IWebHostEnvironment environment,
+        IConfiguration configuration)
     {
         _mediator = mediator;
         _db = db;
         _current = current;
         _logger = logger;
+        _environment = environment;
+        _configuration = configuration;
     }
 
     /// <summary>Onboarding: create a new household. Requires auth but not existing family membership.</summary>
@@ -54,6 +61,10 @@ public class FamilyController : ControllerBase
     [Authorize(Policy = FamilyAuthPolicies.OwnerOnly)]
     public async Task<IActionResult> Reset([FromBody] ResetFamilyBody body, CancellationToken ct)
     {
+        // Production never exposes the reset; other environments follow Family:Reset:Enabled.
+        if (!FamilyResetPolicy.IsEnabled(_environment.EnvironmentName, _configuration))
+            return NotFound();
+
         if (!string.Equals(body.Confirmation, "RESET FAMILY", StringComparison.Ordinal))
             return BadRequest(new { detail = "Type RESET FAMILY exactly to confirm." });
 

@@ -102,7 +102,8 @@ public sealed class NotificationPushInterceptor : SaveChangesInterceptor
             using var scope = _scopeFactory.CreateScope();
             var push = scope.ServiceProvider.GetRequiredService<IPushNotificationSender>();
             var db = scope.ServiceProvider.GetRequiredService<IFamilyOsDbContext>();
-            var memberIds = list.Select(n => n.RecipientMemberId).Distinct().ToArray();
+            // Lists, not arrays: newer C# binds array.Contains to a span overload EF cannot translate.
+            var memberIds = list.Select(n => n.RecipientMemberId).Distinct().ToList();
             var settings = await db.FamilyMembers.AsNoTracking()
                 .Where(m => memberIds.Contains(m.Id) && m.IsActive)
                 .Select(m => new
@@ -114,7 +115,7 @@ public sealed class NotificationPushInterceptor : SaveChangesInterceptor
                     m.QuietHoursEndMinutes
                 })
                 .ToListAsync(ct);
-            var familyIds = settings.Select(s => s.FamilyId).Distinct().ToArray();
+            var familyIds = settings.Select(s => s.FamilyId).Distinct().ToList();
             var timeZones = await db.Families.AsNoTracking()
                 .Where(f => familyIds.Contains(f.Id))
                 .Select(f => new { f.Id, f.TimeZone })

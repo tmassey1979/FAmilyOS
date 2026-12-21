@@ -20,7 +20,7 @@ namespace FamilyOS.Api.Tests.Integration;
 /// The RTDN push endpoint accepts only Google-issued Pub/Sub OIDC tokens for the configured
 /// audience and push service account. A local signing key stands in for Google's JWKS.
 /// </summary>
-public sealed class GooglePlayNotificationEndpointTests : IClassFixture<FamilyOsApiFactory>
+public sealed class GooglePlayNotificationEndpointTests : IClassFixture<FamilyOsApiFactory>, IDisposable
 {
     private const string Audience = "https://api.familyos.test/api/billing/google-play/notifications";
     private const string PushAccount = "play-rtdn@familyos-test.iam.gserviceaccount.com";
@@ -54,6 +54,14 @@ public sealed class GooglePlayNotificationEndpointTests : IClassFixture<FamilyOs
                     options.TokenValidationParameters.IssuerSigningKey = SigningKey;
                 }));
         });
+    }
+
+    // Stop this test's hosts now rather than at class cleanup, where several MassTransit buses
+    // stopping together intermittently throw inside ReceiveEndpoint.Stop.
+    public void Dispose()
+    {
+        _factory.Dispose();
+        _unconfigured.Dispose();
     }
 
     private static string TestNotification => GooglePlayNotificationParserTests.Envelope(new
