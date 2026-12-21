@@ -16,7 +16,7 @@ namespace FamilyOS.Api.Tests.Integration;
 /// Every inbox notification is pushed exactly once, by the SaveChanges interceptor, so quiet
 /// hours apply to all of them. Handlers must not push on their own.
 /// </summary>
-public sealed class NotificationPushDeliveryTests : IClassFixture<FamilyOsApiFactory>
+public sealed class NotificationPushDeliveryTests : IClassFixture<FamilyOsApiFactory>, IDisposable
 {
     private readonly FamilyOsApiFactory _factory;
     private readonly RecordingPushSender _pushes = new();
@@ -32,6 +32,10 @@ public sealed class NotificationPushDeliveryTests : IClassFixture<FamilyOsApiFac
                 services.AddSingleton<IPushNotificationSender>(_pushes);
             }));
     }
+
+    // Stop this test's host now rather than at class cleanup, where several MassTransit buses
+    // stopping together intermittently throw inside ReceiveEndpoint.Stop.
+    public void Dispose() => _recording.Dispose();
 
     private HttpClient Client(string identity)
     {
