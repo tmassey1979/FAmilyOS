@@ -1,3 +1,4 @@
+using FamilyOS.Api.Observability;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using FamilyOS.Application.Interfaces;
@@ -24,7 +25,7 @@ public sealed class FamilyContextMiddleware
         var authenticated = context.User.Identity?.IsAuthenticated == true;
         _logger.LogInformation(
             "Request pipeline: family context entered. Method={Method} Path={Path} Authenticated={Authenticated} TraceId={TraceId}",
-            context.Request.Method, context.Request.Path, authenticated, context.TraceIdentifier);
+            context.Request.Method, TelemetryRedactor.RedactPath(context.Request.Path.Value), authenticated, context.TraceIdentifier);
 
         // ExceptionHandlingMiddleware wraps this middleware and may set the final
         // response status only after this middleware unwinds. Log from OnStarting so

@@ -49,6 +49,7 @@ try
         .ReadFrom.Configuration(ctx.Configuration)
         .ReadFrom.Services(services)
         .Enrich.FromLogContext()
+        .Enrich.With<RedactRequestPathEnricher>()
         .WriteTo.Console());
 
     builder.Services.AddInfrastructure(builder.Configuration);
@@ -236,7 +237,17 @@ try
     // Catch application exceptions and emit structured diagnostics before request logging.
     // Keep this outermost so the request logger records the mapped HTTP status.
     app.UseMiddleware<ExceptionHandlingMiddleware>();
-    app.UseSerilogRequestLogging();
+    app.UseSerilogRequestLogging(options =>
+    {
+        // Invite codes travel in the path; log route literals and placeholders only.
+        options.GetMessageTemplateProperties = (httpContext, _, elapsed, statusCode) =>
+        [
+            new Serilog.Events.LogEventProperty("RequestMethod", new Serilog.Events.ScalarValue(httpContext.Request.Method)),
+            new Serilog.Events.LogEventProperty("RequestPath", new Serilog.Events.ScalarValue(TelemetryRedactor.RedactPath(httpContext.Request.Path.Value))),
+            new Serilog.Events.LogEventProperty("StatusCode", new Serilog.Events.ScalarValue(statusCode)),
+            new Serilog.Events.LogEventProperty("Elapsed", new Serilog.Events.ScalarValue(elapsed)),
+        ];
+    });
     app.UseCors();
     app.UseAuthentication();
     app.UseRateLimiter();
