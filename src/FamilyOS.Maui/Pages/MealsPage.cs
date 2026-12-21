@@ -722,7 +722,7 @@ public sealed class MealsPage : ContentPage
         try
         {
             var result = await _api.AddRecipeToShoppingAsync(recipe.Id, target);
-            await DisplayAlertAsync("Shopping list", $"Added {result.Added} new item(s).", "OK");
+            await DisplayAlertAsync("Shopping list", ShoppingResultMessage.For(result.Added), "OK");
         }
         catch (Exception ex)
         {

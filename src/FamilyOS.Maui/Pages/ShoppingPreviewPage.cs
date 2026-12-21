@@ -88,7 +88,7 @@ public sealed class ShoppingPreviewPage : ContentPage
             var result = _day is null
                 ? await _api.AddWeekToShoppingAsync(_weekStart)
                 : await _api.AddDayToShoppingAsync(_day.Value);
-            await DisplayAlertAsync("Shopping list updated", $"Added {result.Added} new item(s) to household shopping.", "Done");
+            await DisplayAlertAsync("Shopping list updated", ShoppingResultMessage.For(result.Added), "Done");
             await Navigation.PopModalAsync();
         }
         catch (Exception ex)

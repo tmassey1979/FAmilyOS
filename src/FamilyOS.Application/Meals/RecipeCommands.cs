@@ -261,56 +261,36 @@ public class RecipeCommandHandlers :
                                     where row.RecipeId == recipe.Id
                                     orderby row.SortOrder
                                     select new { row.IngredientId, ingredient.Name, row.Quantity, row.Unit }).ToListAsync(ct);
-        var names = new List<string>();
+
+        // Re-pushing the same recipe (retry, or new servings) replaces its earlier open contribution.
+        var sourceKey = ShoppingListMerger.RecipeSource(recipe.Id);
+        var contributions = new List<ShoppingContribution>();
         if (structuredRows.Count > 0)
         {
-            var aggregate = new Dictionary<(Guid IngredientId, string Unit), (string Name, decimal? Quantity, string Unit)>();
             foreach (var row in structuredRows)
             {
-                var unit = NormalizeShoppingUnit(row.Unit);
-                decimal? quantity = row.Quantity is null ? null : ToBaseShoppingQuantity(row.Quantity.Value, row.Unit) * factor;
-                var key = (row.IngredientId, unit);
-                if (aggregate.TryGetValue(key, out var current))
-                    aggregate[key] = (current.Name, current.Quantity is null || quantity is null
-                        ? null : current.Quantity.Value + quantity.Value, current.Unit);
-                else aggregate[key] = (row.Name, quantity, unit);
+                var unit = ShoppingQuantities.NormalizeUnit(row.Unit);
+                contributions.Add(new ShoppingContribution(
+                    sourceKey,
+                    ShoppingListMerger.StructuredIngredientKey(row.IngredientId, unit),
+                    row.Name,
+                    row.Quantity is null ? null : ShoppingQuantities.ToBase(row.Quantity.Value, row.Unit) * factor,
+                    unit));
             }
-            names.AddRange(aggregate.Values.Select(x => x.Quantity is null
-                ? x.Name : FormatShoppingLine(x.Quantity.Value, x.Unit, x.Name)));
         }
         else
         {
-            names.AddRange(targetServings == recipe.Servings
+            var lines = targetServings == recipe.Servings
                 ? recipe.IngredientList()
-                : recipe.ScaleIngredientsForServings(targetServings));
-        }
-        names = names.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (names.Count == 0) return 0;
-
-        var existing = await _db.ProcurementItems
-            .Where(i => i.FamilyId == _current.FamilyId
-                && (i.Status == ProcurementItemStatus.Queued || i.Status == ProcurementItemStatus.InCart))
-            .Select(i => i.Name)
-            .ToListAsync(ct);
-        var existingSet = new HashSet<string>(existing, StringComparer.OrdinalIgnoreCase);
-
-        var added = 0;
-        var approver = _current.MemberId!.Value;
-        foreach (var name in names)
-        {
-            if (existingSet.Contains(name)) continue;
-            _db.ProcurementItems.Add(ProcurementItem.Create(
-                _current.FamilyId!.Value,
-                name,
-                approver,
-                category: "Recipe"));
-            existingSet.Add(name);
-            added++;
+                : recipe.ScaleIngredientsForServings(targetServings);
+            foreach (var line in lines.Where(x => !string.IsNullOrWhiteSpace(x)))
+                contributions.Add(new ShoppingContribution(
+                    sourceKey, ShoppingListMerger.TextIngredientKey(line), line.Trim(), null, ""));
         }
 
-        if (added > 0)
-            await _db.SaveChangesAsync(ct);
-        return added;
+        return await ShoppingListMerger.MergeAsync(
+            _db, _current.FamilyId!.Value, _current.MemberId!.Value, contributions,
+            category: "Recipe", releaseClosedSources: true, ct);
     }
 
     public async Task<ScaledRecipeDto> Handle(ScaleRecipeQuery query, CancellationToken ct)
@@ -323,53 +303,6 @@ public class RecipeCommandHandlers :
         return new ScaledRecipeDto(recipe.Id, recipe.Name, recipe.Servings, query.TargetServings, ingredients);
     }
 
-
-    private static string NormalizeShoppingUnit(string? unit)
-    {
-        if (string.IsNullOrWhiteSpace(unit)) return "";
-        return unit.Trim().ToLowerInvariant() switch
-        {
-            "tsp" or "teaspoon" or "teaspoons" or "tbsp" or "tablespoon" or "tablespoons" or "cup" or "cups" or "fl oz" or "fluid ounce" or "fluid ounces" or "ml" or "milliliter" or "milliliters" or "l" or "liter" or "liters" => "tsp",
-            "oz" or "ounce" or "ounces" or "lb" or "lbs" or "pound" or "pounds" or "g" or "gram" or "grams" or "kg" or "kilogram" or "kilograms" => "g",
-            "each" or "ea" or "item" or "items" => "each",
-            var other => other
-        };
-    }
-
-    private static decimal ToBaseShoppingQuantity(decimal quantity, string? rawUnit)
-        => rawUnit?.Trim().ToLowerInvariant() switch
-        {
-            "tbsp" or "tablespoon" or "tablespoons" => quantity * 3m,
-            "cup" or "cups" => quantity * 48m,
-            "fl oz" or "fluid ounce" or "fluid ounces" => quantity * 6m,
-            "ml" or "milliliter" or "milliliters" => quantity * 0.202884m,
-            "l" or "liter" or "liters" => quantity * 202.884m,
-            "oz" or "ounce" or "ounces" => quantity * 28.3495m,
-            "lb" or "lbs" or "pound" or "pounds" => quantity * 453.592m,
-            "kg" or "kilogram" or "kilograms" => quantity * 1000m,
-            _ => quantity
-        };
-
-    private static string FormatShoppingLine(decimal quantity, string unit, string name)
-    {
-        string displayUnit;
-        decimal displayQuantity;
-        if (unit == "tsp")
-        {
-            if (quantity >= 48m) { displayUnit = "cup"; displayQuantity = quantity / 48m; }
-            else if (quantity >= 3m) { displayUnit = "tbsp"; displayQuantity = quantity / 3m; }
-            else { displayUnit = "tsp"; displayQuantity = quantity; }
-        }
-        else if (unit == "g")
-        {
-            if (quantity >= 453.592m) { displayUnit = "lb"; displayQuantity = quantity / 453.592m; }
-            else if (quantity >= 28.3495m) { displayUnit = "oz"; displayQuantity = quantity / 28.3495m; }
-            else { displayUnit = "g"; displayQuantity = quantity; }
-        }
-        else { displayUnit = unit; displayQuantity = quantity; }
-        return string.Join(" ", new[] { displayQuantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture), displayUnit, name }
-            .Where(x => !string.IsNullOrWhiteSpace(x)));
-    }
 
     private async Task<List<RecipeDto>> AddTagsAsync(List<Recipe> recipes, CancellationToken ct)
     {

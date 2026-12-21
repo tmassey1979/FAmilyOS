@@ -97,6 +97,15 @@ public class ProcurementItem : Entity
         MarkUpdated();
     }
 
+    /// <summary>Sets the human-readable amount needed (e.g. "2 cup"), shown alongside the item name.</summary>
+    public void SetPlannedAmount(string? size)
+    {
+        var normalized = string.IsNullOrWhiteSpace(size) ? null : size.Trim();
+        if (Size == normalized) return;
+        Size = normalized;
+        MarkUpdated();
+    }
+
     public void RemoveFromCart()
     {
         if (Status == ProcurementItemStatus.InCart)
