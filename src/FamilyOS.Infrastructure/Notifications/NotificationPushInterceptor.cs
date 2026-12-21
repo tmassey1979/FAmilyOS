@@ -151,7 +151,9 @@ public sealed class NotificationPushInterceptor : SaveChangesInterceptor
 
                 var data = new Dictionary<string, string>
                 {
-                    ["notificationId"] = n.Id.ToString()
+                    ["notificationId"] = n.Id.ToString(),
+                    // Lets the client pick a destination; it never receives a route to follow.
+                    ["notificationType"] = n.Type.ToString()
                 };
                 if (n.RelatedEntityId.HasValue)
                     data["relatedEntityId"] = n.RelatedEntityId.Value.ToString();
