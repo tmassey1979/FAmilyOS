@@ -116,7 +116,8 @@ public enum NotificationType
     LocationDeparted = 11,
     EmergencySos = 12,
     CheckInRequested = 13,
-    CheckInResponded = 14
+    CheckInResponded = 14,
+    RequestReceived = 15
 }
 
 public enum CalendarEventStatus

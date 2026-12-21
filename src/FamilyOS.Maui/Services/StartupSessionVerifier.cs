@@ -55,10 +55,14 @@ public static class StartupSessionVerifier
             checkpoint?.Invoke("STARTUP sign-out intent restored; skipping household context");
         }
 
-        var requiresSubscription = account?.HasHousehold == true && !account.HasCoreEntitlement;
         var hasHousehold = account?.UserId.HasValue == true
             && account.FamilyId.HasValue
             && account.MemberId.HasValue;
+        // The server grants household scope only when access is allowed (paid, referral or an
+        // approved bypass), so scope wins over the entitlement flag; checkout is shown only for
+        // a household the server did not unlock.
+        var requiresSubscription = StartupRouteResolver.ResolveAccountAccess(
+            account?.HasHousehold == true, hasHousehold) == AccountAccessRoute.SubscriptionRequired;
 
         return new StartupSessionOutcome(
             HasSession: hasSession,

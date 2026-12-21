@@ -13,12 +13,14 @@ public sealed class OfflineFlushService
     private readonly IAuthSessionService _auth;
     private readonly HttpClient _http;
     private readonly SemaphoreSlim _flushLock = new(1, 1);
+    private readonly Func<DateTime> _utcNow;
 
-    public OfflineFlushService(OfflineStore store, IAuthSessionService auth, HttpClient http)
+    public OfflineFlushService(OfflineStore store, IAuthSessionService auth, HttpClient http, Func<DateTime>? utcNow = null)
     {
         _store = store;
         _auth = auth;
         _http = http;
+        _utcNow = utcNow ?? (() => DateTime.UtcNow);
         _http.Timeout = TimeSpan.FromSeconds(30);
     }
 
@@ -47,8 +49,16 @@ public sealed class OfflineFlushService
                 // cannot overtake a prerequisite that failed or is waiting for retry.
                 if (!OfflineReplayResponsePolicy.CanReplay(item.RequiresUserAction))
                     return flushed;
-                if (item.NextAttemptAtUtc is { } nextAttempt && nextAttempt > DateTime.UtcNow)
+                if (item.NextAttemptAtUtc is { } nextAttempt && nextAttempt > _utcNow())
                     return flushed;
+                // Past the replay horizon the server may have purged this key, so an
+                // automatic replay could apply as a brand-new operation. Hold it for the
+                // member to review or discard instead.
+                if (OfflineReplayHorizon.IsExpired(item.EnqueuedAtUtc, _utcNow()))
+                {
+                    _store.MarkRequiresUserAction(item.Id, OfflineReplayHorizon.ExpiredStatusCode, scopeKey);
+                    return flushed;
+                }
                 try
                 {
                     using var req = new HttpRequestMessage(new HttpMethod(item.Method), OfflineMutationUrl.Create(FamilyOsEndpointConfiguration.Current.ApiBaseUri, item.Path));

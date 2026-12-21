@@ -266,12 +266,15 @@ public partial class App : Application
         var page = _services.GetRequiredService<AppUnlockPage>();
         if (_signOutRequired)
             page.ShowSignOutFailure();
-        page.Unlocked += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
+        page.Unlocked += (_, _) => MainThread.BeginInvokeOnMainThread(async () =>
         {
             if (_signOutRequired)
                 return;
             _shouldLockOnResume = false;
             window.Page = _hasHousehold ? _shell : GetOnboardingPage();
+            // Retry push registration after unlock in case permission was granted meanwhile.
+            if (_hasHousehold)
+                await StartPushRegistrationAsync();
         });
         page.SignOutRequested += async (_, _) =>
         {
@@ -386,6 +389,8 @@ public partial class App : Application
                         async ct =>
                         {
                             var me = await _meApi.GetAsync(ct);
+                            if (me is not null)
+                                _diagnostics.RecordCheckpoint($"STARTUP entitlement decision; core={me.HasCoreEntitlement}; reason={me.CoreEntitlementReason ?? "unknown"}");
                             return me is null
                                 ? null
                                 : new StartupAccountContext(me.UserId, me.FamilyId, me.MemberId, me.HasHousehold, me.HasCoreEntitlement);
@@ -454,6 +459,10 @@ public partial class App : Application
             {
                 if (_shouldLockOnResume && _hasAuthenticatedSession)
                     MainThread.BeginInvokeOnMainThread(() => window.Page = CreateUnlockPage(window));
+                // Notification permission may have been granted in system settings while the
+                // app was in the background; registration is idempotent once started.
+                else if (_hasHousehold && !_signOutRequired)
+                    MainThread.BeginInvokeOnMainThread(async () => await StartPushRegistrationAsync());
             };
 
             retry.Clicked += async (_, _) => await RouteFromStartupAsync();
