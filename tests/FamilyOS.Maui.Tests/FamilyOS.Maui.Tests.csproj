@@ -25,6 +25,9 @@
     <Compile Include="../../src/FamilyOS.Maui/Services/Api/FamilyApiErrorParser.cs" Link="Services/Api/FamilyApiErrorParser.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Pkce.cs" Link="Services/Pkce.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/StartupRouteResolver.cs" Link="Services/StartupRouteResolver.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/StartupSessionVerifier.cs" Link="Services/StartupSessionVerifier.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/AuthCallbackValidator.cs" Link="Services/AuthCallbackValidator.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/Api/FamilyApiException.cs" Link="Services/Api/FamilyApiException.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/RequestIdentityLabelPolicy.cs" Link="Services/RequestIdentityLabelPolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/StartupPermissionRequestPolicy.cs" Link="Services/StartupPermissionRequestPolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/SettingsThemePreferencePolicy.cs" Link="Services/SettingsThemePreferencePolicy.cs" />
