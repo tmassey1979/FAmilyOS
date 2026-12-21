@@ -91,7 +91,7 @@ GET api/tasks/recurrences | auth=authenticated | policies=FamilyMember | roles=
 GET api/tasks/{id:guid} | auth=authenticated | policies=FamilyMember | roles=
 GET api/tasks/{id:guid}/history | auth=authenticated | policies=FamilyMember | roles=
 GET api/toddler-routines/potty-chart | auth=authenticated | policies=FamilyMember | roles=
-GET avatars/{fileName} | auth=anonymous | policies= | roles=
+GET avatars/{fileName} | auth=authenticated | policies=FamilyMember | roles=
 POST api/auth/register | auth=anonymous | policies= | roles=
 POST api/billing/google-play/notifications | auth=authenticated | policies=GooglePlayNotifications | roles=
 POST api/billing/google-play/verify | auth=authenticated | policies= | roles=

@@ -14,8 +14,14 @@ public sealed class MeApiClient
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
     private readonly IAuthSessionService _auth;
+    private readonly AvatarImageLoader? _avatarImages;
 
-    public MeApiClient(HttpClient http, IAuthSessionService auth) { _http = http; _auth = auth; }
+    public MeApiClient(HttpClient http, IAuthSessionService auth, AvatarImageLoader? avatarImages = null)
+    {
+        _http = http;
+        _auth = auth;
+        _avatarImages = avatarImages;
+    }
 
     public Task<MeDto> GetAsync(CancellationToken ct = default)
         => SendAsync<MeDto>(HttpMethod.Get, "api/me", null, ct);
@@ -71,8 +77,11 @@ public sealed class MeApiClient
             throw new FamilyApiException(response.StatusCode, message);
         }
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
-        return await JsonSerializer.DeserializeAsync<ProfileDto>(stream, JsonOptions, timeout.Token)
+        var profile = await JsonSerializer.DeserializeAsync<ProfileDto>(stream, JsonOptions, timeout.Token)
             ?? throw new InvalidOperationException("Empty profile response.");
+        // The stored file name is per member, so the URL is reused for a new photo.
+        _avatarImages?.Invalidate(profile.AvatarUrl);
+        return profile;
     }
 
     public Task<ProfileDto> ClearAvatarAsync(CancellationToken ct = default)

@@ -118,6 +118,14 @@ public static class MauiProgram
         builder.Services.AddTransient<EmergencySosPage>();
         builder.Services.AddTransient<FamilyMapPage>();
         builder.Services.AddTransient<SavedPlacesPage>();
+        builder.Services.AddSingleton<AvatarImageLoader>(sp =>
+        {
+            var auth = sp.GetRequiredService<IAuthSessionService>();
+            return new AvatarImageLoader(
+                sp.GetRequiredService<HttpClient>(),
+                endpointOptions.ApiBaseUri,
+                ct => auth.GetAccessTokenAsync(ct));
+        });
         builder.Services.AddSingleton<MeApiClient>();
         builder.Services.AddSingleton<PendingInviteLinkService>();
         builder.Services.AddTransient<FamilyPage>();

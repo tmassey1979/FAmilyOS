@@ -121,7 +121,7 @@ public sealed class RecipeEditorPage : ContentPage
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            _status.Text = ex is FamilyApiException ? ex.Message : "Ingredient search is temporarily unavailable.";
+            _status.Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Ingredient search is temporarily unavailable.";
         }
     }
 
@@ -164,7 +164,7 @@ public sealed class RecipeEditorPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = ex is FamilyApiException ? ex.Message : "Could not import this page. You can still enter the recipe manually.";
+            _status.Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not import this page. You can still enter the recipe manually.";
         }
     }
 
@@ -228,7 +228,7 @@ public sealed class RecipeEditorPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Ingredient not added", ex is FamilyApiException ? ex.Message : "Could not add this ingredient.", "OK");
+            await DisplayAlertAsync("Ingredient not added", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not add this ingredient.", "OK");
         }
     }
 
@@ -302,7 +302,7 @@ public sealed class RecipeEditorPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = ex is FamilyApiException ? ex.Message : "Could not save this recipe. Try again.";
+            _status.Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not save this recipe. Try again.";
         }
         finally
         {

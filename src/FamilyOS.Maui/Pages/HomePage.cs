@@ -392,7 +392,7 @@ public sealed class HomePage : ContentPage
         catch (Exception ex)
         {
             _greeting.Text = "Could not load pulse";
-            _roleHint.Text = ex.Message;
+            _roleHint.Text = UserErrorMessage.From(ex);
         }
         finally
         {

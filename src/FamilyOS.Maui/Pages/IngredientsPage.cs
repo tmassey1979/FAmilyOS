@@ -85,7 +85,7 @@ public sealed class IngredientsPage : ContentPage
             _status.Text = $"{_skip} ingredient{(_skip == 1 ? "" : "s")} shown";
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { _status.Text = ex is FamilyApiException ? ex.Message : "Ingredient catalog unavailable. Try again."; }
+        catch (Exception ex) { _status.Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Ingredient catalog unavailable. Try again."; }
         finally { _loadMore.IsEnabled = true; }
     }
 
@@ -117,7 +117,7 @@ public sealed class IngredientsPage : ContentPage
                 _search.Text = name.Text.Trim();
                 await SearchAsync(_search.Text, false);
             }
-            catch (Exception ex) { await page.DisplayAlertAsync("Ingredient not saved", ex is FamilyApiException ? ex.Message : "Please try again.", "OK"); }
+            catch (Exception ex) { await page.DisplayAlertAsync("Ingredient not saved", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Please try again.", "OK"); }
         };
         await Navigation.PushModalAsync(new NavigationPage(page));
     }
