@@ -154,6 +154,8 @@ public partial class App : Application
             }
 
             _offlineStore.ClearScope();
+
+            _services.GetService<AvatarImageLoader>()?.Clear();
             _hasAuthenticatedSession = false;
             _hasHousehold = false;
             _requiresSubscription = false;
@@ -213,6 +215,7 @@ public partial class App : Application
             catch (Exception ex)
             {
                 _offlineStore.ClearScope();
+                _services.GetService<AvatarImageLoader>()?.Clear();
                 _diagnostics.RecordException("Household activation could not establish offline scope", ex);
             }
         };
@@ -247,6 +250,8 @@ public partial class App : Application
         }
 
         _offlineStore.ClearScope();
+
+        _services.GetService<AvatarImageLoader>()?.Clear();
         _hasAuthenticatedSession = false;
         _hasHousehold = false;
         _requiresSubscription = false;
@@ -302,6 +307,8 @@ public partial class App : Application
             }
 
             _offlineStore.ClearScope();
+
+            _services.GetService<AvatarImageLoader>()?.Clear();
             _hasAuthenticatedSession = false;
             _hasHousehold = false;
             _shouldLockOnResume = false;
@@ -412,6 +419,7 @@ public partial class App : Application
                     else
                     {
                         _offlineStore.ClearScope();
+                        _services.GetService<AvatarImageLoader>()?.Clear();
                     }
 
                     _hasAuthenticatedSession = hasSession;
@@ -490,6 +498,8 @@ public partial class App : Application
                 }
 
                 _offlineStore.ClearScope();
+
+                _services.GetService<AvatarImageLoader>()?.Clear();
                 _hasAuthenticatedSession = false;
                 _hasHousehold = false;
                 _shouldLockOnResume = false;
