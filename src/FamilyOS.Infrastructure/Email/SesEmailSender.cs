@@ -36,7 +36,7 @@ public sealed class SesEmailSender : IEmailSender
             _logger.LogWarning(
                 "SES SMTP settings are incomplete; email delivery is unavailable. " +
                 "Set Email:Ses:SmtpHost/Username/Password or switch Provider to Resend.");
-            throw new InvalidOperationException("SES email delivery is not configured.");
+            throw new EmailDeliveryException(EmailDeliveryOutcome.NotConfigured, "SES email delivery is not configured.");
         }
 
         using var mail = new MailMessage
@@ -81,10 +81,39 @@ public sealed class SesEmailSender : IEmailSender
             _logger.LogInformation(
                 "SES SMTP accepted transactional email.");
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (SmtpException ex)
         {
-            _logger.LogError(ex, "SES SMTP transactional email request failed.");
-            throw;
+            var outcome = ClassifySmtp(ex.StatusCode, ex.Message);
+            _logger.LogError(
+                "SES SMTP did not accept transactional email: SMTP status {StatusCode}; outcome {Outcome}.",
+                (int)ex.StatusCode, outcome);
+            throw new EmailDeliveryException(outcome, $"SES did not accept the email ({outcome}).", ex);
         }
+        catch (Exception ex) when (ex is not OperationCanceledException and not EmailDeliveryException)
+        {
+            _logger.LogError("SES SMTP transactional email request failed: {ErrorType}.", ex.GetType().Name);
+            throw new EmailDeliveryException(EmailDeliveryOutcome.ProviderUnavailable, "SES could not be reached.", ex);
+        }
+    }
+
+    /// <summary>
+    /// Maps SES SMTP replies to a secret-safe outcome. SES reports throttling as
+    /// 454 "Throttling failure" and credential problems as 535 authentication failures.
+    /// </summary>
+    public static EmailDeliveryOutcome ClassifySmtp(SmtpStatusCode status, string? message)
+    {
+        if (message?.Contains("Throttling", StringComparison.OrdinalIgnoreCase) == true
+            || message?.Contains("rate exceeded", StringComparison.OrdinalIgnoreCase) == true)
+            return EmailDeliveryOutcome.RateLimited;
+        if ((int)status == 535 || status == SmtpStatusCode.ClientNotPermitted
+            || message?.Contains("not verified", StringComparison.OrdinalIgnoreCase) == true)
+            return EmailDeliveryOutcome.Unauthorized;
+        return status switch
+        {
+            SmtpStatusCode.MailboxUnavailable or SmtpStatusCode.MailboxNameNotAllowed
+                or SmtpStatusCode.TransactionFailed or SmtpStatusCode.ExceededStorageAllocation
+                or SmtpStatusCode.UserNotLocalTryAlternatePath => EmailDeliveryOutcome.Rejected,
+            _ => EmailDeliveryOutcome.ProviderUnavailable
+        };
     }
 }

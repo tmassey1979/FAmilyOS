@@ -14,6 +14,7 @@ public static class ApiRateLimitPolicy
     public const int AuthenticatedRequestsPerWindow = 120;
     public const int AnonymousRequestsPerWindow = 60;
     public const int ClientLogRequestsPerWindow = 10;
+    public const int EmailDiagnosticsPerHour = 3;
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
     public static void Configure(RateLimiterOptions options)
@@ -42,6 +43,24 @@ public static class ApiRateLimitPolicy
                 {
                     PermitLimit = ClientLogRequestsPerWindow,
                     Window = Window,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                });
+        });
+
+        // Each owner delivery test sends a real email; keep it rare.
+        options.AddPolicy("email-diagnostics", context =>
+        {
+            var subject = context.User.FindFirst("sub")?.Value
+                ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown";
+            return RateLimitPartition.GetFixedWindowLimiter($"email-diagnostics:{subject}", _ =>
+                new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = EmailDiagnosticsPerHour,
+                    Window = TimeSpan.FromHours(1),
                     QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                     QueueLimit = 0,
                     AutoReplenishment = true
