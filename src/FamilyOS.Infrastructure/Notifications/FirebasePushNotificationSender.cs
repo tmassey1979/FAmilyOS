@@ -40,8 +40,9 @@ public sealed class FirebasePushNotificationSender : IPushNotificationSender
         IReadOnlyDictionary<string, string>? data = null,
         CancellationToken ct = default)
     {
-        var ids = memberIds.Where(id => id != Guid.Empty).Distinct().ToArray();
-        if (ids.Length == 0) return;
+        // A List, not an array: newer C# binds array.Contains to a span overload EF cannot translate.
+        var ids = memberIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (ids.Count == 0) return;
 
         var registrations = await _db.DeviceRegistrations
             .Where(device => ids.Contains(device.MemberId) && device.IsActive)
