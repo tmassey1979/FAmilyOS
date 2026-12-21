@@ -164,6 +164,106 @@ public sealed class GooglePlayEntitlementReconcilerTests
         Assert.Equal(0, google.Calls);
     }
 
+    [Theory]
+    [InlineData("SUBSCRIPTION_STATE_EXPIRED")]
+    [InlineData("SUBSCRIPTION_STATE_ON_HOLD")]
+    [InlineData("SUBSCRIPTION_STATE_PAUSED")]
+    public async Task Forced_reconciliation_closes_still_active_access_when_google_revokes(string state)
+    {
+        var (db, record) = await SeedLapsedSubscriberAsync(entitlementUntil: Now.AddDays(20), lastVerified: Now.AddMinutes(-1));
+        var google = new FakeGooglePlay(Snapshot(state, Now.AddDays(20)));
+
+        var result = await CreateReconciler(db, google).ReconcilePurchaseAsync(record.Id, CancellationToken.None);
+
+        Assert.False(result.HasActiveCoreEntitlement);
+        Assert.Equal(EntitlementDecisionReasons.PurchaseNotActive, result.Reason);
+        Assert.Equal(1, google.Calls);
+        Assert.All(await db.FamilyEntitlements.ToListAsync(), x =>
+        {
+            Assert.Equal("Inactive", x.Status);
+            Assert.Equal(Now.UtcDateTime, x.ValidUntilUtc);
+        });
+        Assert.Equal(state, (await db.GooglePlayPurchaseRecords.SingleAsync()).PurchaseState);
+    }
+
+    [Fact]
+    public async Task Forced_reconciliation_extends_access_on_renewal_and_is_idempotent()
+    {
+        var (db, record) = await SeedLapsedSubscriberAsync(entitlementUntil: Now.AddDays(2));
+        var google = new FakeGooglePlay(Snapshot("SUBSCRIPTION_STATE_ACTIVE", Now.AddDays(32)));
+        var reconciler = CreateReconciler(db, google);
+
+        var first = await reconciler.ReconcilePurchaseAsync(record.Id, CancellationToken.None);
+        var second = await reconciler.ReconcilePurchaseAsync(record.Id, CancellationToken.None);
+
+        Assert.True(first.HasActiveCoreEntitlement);
+        Assert.True(second.HasActiveCoreEntitlement);
+        Assert.Equal(2, google.Calls);
+        Assert.All(await db.FamilyEntitlements.ToListAsync(), x => Assert.Equal(Now.AddDays(32).UtcDateTime, x.ValidUntilUtc));
+    }
+
+    [Fact]
+    public async Task Forced_reconciliation_of_an_older_purchase_never_shortens_newer_access()
+    {
+        var (db, oldRecord) = await SeedLapsedSubscriberAsync();
+        var newerPurchaseId = Guid.NewGuid();
+        foreach (var entitlement in await db.FamilyEntitlements.ToListAsync())
+        {
+            entitlement.SourcePurchaseId = newerPurchaseId;
+            entitlement.ValidUntilUtc = Now.AddDays(300).UtcDateTime;
+        }
+        await db.SaveChangesAsync();
+        var google = new FakeGooglePlay(Snapshot("SUBSCRIPTION_STATE_ACTIVE", Now.AddDays(5)));
+
+        await CreateReconciler(db, google).ReconcilePurchaseAsync(oldRecord.Id, CancellationToken.None);
+
+        Assert.All(await db.FamilyEntitlements.ToListAsync(), x =>
+        {
+            Assert.Equal("Active", x.Status);
+            Assert.Equal(newerPurchaseId, x.SourcePurchaseId);
+            Assert.Equal(Now.AddDays(300).UtcDateTime, x.ValidUntilUtc);
+        });
+    }
+
+    [Fact]
+    public async Task Forced_reconciliation_of_older_revoked_purchase_leaves_newer_access()
+    {
+        var (db, oldRecord) = await SeedLapsedSubscriberAsync(entitlementUntil: Now.AddDays(300));
+        var newerPurchaseId = Guid.NewGuid();
+        foreach (var entitlement in await db.FamilyEntitlements.ToListAsync())
+            entitlement.SourcePurchaseId = newerPurchaseId;
+        await db.SaveChangesAsync();
+        var google = new FakeGooglePlay(Snapshot("SUBSCRIPTION_STATE_EXPIRED", Now.AddDays(-1)));
+
+        await CreateReconciler(db, google).ReconcilePurchaseAsync(oldRecord.Id, CancellationToken.None);
+
+        Assert.All(await db.FamilyEntitlements.ToListAsync(), x => Assert.Equal("Active", x.Status));
+    }
+
+    [Fact]
+    public async Task Forced_reconciliation_of_unknown_purchase_makes_no_google_call()
+    {
+        var db = CreateDb();
+        var google = new FakeGooglePlay(Snapshot("SUBSCRIPTION_STATE_ACTIVE", Now.AddDays(30)));
+
+        var result = await CreateReconciler(db, google).ReconcilePurchaseAsync(Guid.NewGuid(), CancellationToken.None);
+
+        Assert.Equal(EntitlementDecisionReasons.PurchaseNotFound, result.Reason);
+        Assert.Equal(0, google.Calls);
+    }
+
+    [Fact]
+    public async Task Forced_reconciliation_reports_google_outage_for_retry()
+    {
+        var (db, record) = await SeedLapsedSubscriberAsync(entitlementUntil: Now.AddDays(20));
+        var google = new FakeGooglePlay(new HttpRequestException("unavailable", null, HttpStatusCode.ServiceUnavailable));
+
+        var result = await CreateReconciler(db, google).ReconcilePurchaseAsync(record.Id, CancellationToken.None);
+
+        Assert.Equal(EntitlementDecisionReasons.VerificationUnavailable, result.Reason);
+        Assert.All(await db.FamilyEntitlements.ToListAsync(), x => Assert.Equal("Active", x.Status));
+    }
+
     private static async Task<(FamilyOsDbContext Db, GooglePlayPurchaseRecord Record)> SeedLapsedSubscriberAsync(
         DateTimeOffset? entitlementUntil = null,
         DateTimeOffset? lastVerified = null)
