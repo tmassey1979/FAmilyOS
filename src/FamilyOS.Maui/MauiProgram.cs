@@ -54,6 +54,8 @@ public static class MauiProgram
 #endif
 
         builder.Services.AddSingleton<FirebasePushNotificationRegistrationService>();
+        builder.Services.AddSingleton<NotificationTapQueue>();
+        builder.Services.AddSingleton<NotificationTapNavigator>();
         builder.Services.AddSingleton<StartupPermissionService>();
         builder.Services.AddSingleton<IFingerprint>(_ => CrossFingerprint.Current);
         builder.Services.AddSingleton<IDeviceUnlockService, BiometricDeviceUnlockService>();

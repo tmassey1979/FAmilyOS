@@ -46,3 +46,27 @@ no inbox row.
 
 When you add a notification, add a row here and an entry in `NotificationCatalog`, and create it
 with `Notification.Create` plus `SaveChangesAsync`. Do not call `IPushNotificationSender` directly.
+
+## Tapping a notification (#128)
+
+Every push carries `notificationId`, `notificationType` and, when there is one, `relatedEntityType` and `relatedEntityId`. It never carries a route.
+
+The app maps `relatedEntityType` to a page with a fixed allowlist (`NotificationDeepLink.EntityRoutes`):
+
+| Related entity | Opens |
+|---|---|
+| Task | Tasks |
+| Request | Requests |
+| Calendar | Calendar |
+| Procurement | Shopping |
+| CheckInRequest | Check-ins |
+| SavedPlace, EmergencySos | Map |
+| anything else | Notifications inbox |
+
+- A tap that arrives before sign-in is restored (cold start) or while the app is locked waits until the household Shell is showing (`NotificationTapQueue`).
+- Before opening, the app marks the notification read. If the server says it is not the member's notification (404/403), the inbox opens instead. The destination page loads through the API, which checks authorization again.
+- Each notification opens at most once per session. Signing out drops any pending tap.
+- Inbox rows with a destination get an **Open** button that uses the same mapping.
+- A test fails if the API starts emitting a related entity type that has no destination.
+
+Firebase registrations are retired when FCM reports `Unregistered` or `SenderIdMismatch`.
