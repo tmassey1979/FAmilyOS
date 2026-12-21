@@ -25,6 +25,8 @@ public static class EntitlementDecisionReasons
     public const string UnrecognizedProduct = "unrecognized_product";
     public const string VerificationUnavailable = "verification_unavailable";
     public const string BillingNotConfigured = "billing_not_configured";
+    public const string PurchaseNotFound = "purchase_not_found";
+    public const string ReferralAccess = "referral_access";
 }
 
 public sealed record EntitlementReconciliationResult(bool HasActiveCoreEntitlement, string Reason);
@@ -36,6 +38,14 @@ public interface IGooglePlayEntitlementReconciler
     /// a previously verified purchase. Fails closed: an unverifiable purchase never unlocks access.
     /// </summary>
     Task<EntitlementReconciliationResult> ReconcileAsync(Guid familyId, CancellationToken ct);
+
+    /// <summary>
+    /// Re-verifies one stored purchase with Google Play now, whatever the household's current
+    /// entitlement, and applies the result. Used for Real-time Developer Notifications so
+    /// cancellations, holds, refunds and revocations close access before the stored expiry.
+    /// Idempotent: the outcome depends only on Google's current state.
+    /// </summary>
+    Task<EntitlementReconciliationResult> ReconcilePurchaseAsync(Guid purchaseRecordId, CancellationToken ct);
 }
 
 /// <summary>
@@ -98,6 +108,29 @@ public sealed class GooglePlayEntitlementReconciler : IGooglePlayEntitlementReco
         if (record.LastVerifiedAtUtc is { } lastVerified && now - lastVerified < InactiveRecheckInterval)
             return Decide(familyId, false, EntitlementDecisionReasons.RecentlyVerifiedInactive);
 
+        return await VerifyAndApplyAsync(record, now, ct);
+    }
+
+    public async Task<EntitlementReconciliationResult> ReconcilePurchaseAsync(Guid purchaseRecordId, CancellationToken ct)
+    {
+        var now = _time.GetUtcNow().UtcDateTime;
+        var record = await _db.GooglePlayPurchaseRecords.SingleOrDefaultAsync(x => x.Id == purchaseRecordId, ct);
+        if (record is null)
+            return new(false, EntitlementDecisionReasons.PurchaseNotFound);
+
+        // Referral lifetime access is granted without expiry and is never replaced by Play state.
+        if (await _db.FamilyReferralRedemptions.AsNoTracking().AnyAsync(x => x.FamilyId == record.FamilyId, ct))
+            return Decide(record.FamilyId, await HasActiveCoreAsync(record.FamilyId, now, ct), EntitlementDecisionReasons.ReferralAccess);
+
+        return await VerifyAndApplyAsync(record, now, ct);
+    }
+
+    private async Task<EntitlementReconciliationResult> VerifyAndApplyAsync(
+        GooglePlayPurchaseRecord record,
+        DateTime now,
+        CancellationToken ct)
+    {
+        var familyId = record.FamilyId;
         if (!_googlePlay.IsConfigured || _tokenProtector is null
             || !string.Equals(_configuration["Billing:DataProtection:Enabled"], "true", StringComparison.OrdinalIgnoreCase))
             return Decide(familyId, false, EntitlementDecisionReasons.BillingNotConfigured);
@@ -136,6 +169,13 @@ public sealed class GooglePlayEntitlementReconciler : IGooglePlayEntitlementReco
                     entitlement = new FamilyEntitlement { FamilyId = familyId, EntitlementKey = key };
                     _db.FamilyEntitlements.Add(entitlement);
                 }
+
+                // Never let an older purchase shorten access granted by a newer one.
+                if (entitlement.Status == "Active"
+                    && entitlement.SourcePurchaseId.HasValue
+                    && entitlement.SourcePurchaseId != record.Id
+                    && entitlement.ValidUntilUtc > expiry.Value)
+                    continue;
 
                 entitlement.Status = "Active";
                 entitlement.ValidFromUtc ??= purchase.StartTimeUtc?.UtcDateTime ?? record.PurchasedAtUtc;

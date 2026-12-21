@@ -93,6 +93,7 @@ GET api/tasks/{id:guid}/history | auth=authenticated | policies=FamilyMember | r
 GET api/toddler-routines/potty-chart | auth=authenticated | policies=FamilyMember | roles=
 GET avatars/{fileName} | auth=anonymous | policies= | roles=
 POST api/auth/register | auth=anonymous | policies= | roles=
+POST api/billing/google-play/notifications | auth=authenticated | policies=GooglePlayNotifications | roles=
 POST api/billing/google-play/verify | auth=authenticated | policies= | roles=
 POST api/billing/referrals/redeem | auth=authenticated | policies= | roles=
 POST api/calendar | auth=authenticated | policies=FamilyMember | roles=

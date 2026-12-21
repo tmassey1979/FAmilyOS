@@ -65,6 +65,13 @@ try
             sp.GetRequiredService<IConfiguration>(),
             sp.GetRequiredService<ILogger<GooglePlayEntitlementReconciler>>(),
             sp.GetService<IGooglePlayPurchaseTokenProtector>()));
+    builder.Services.AddScoped<IGooglePlayNotificationProcessor>(sp =>
+        new GooglePlayNotificationProcessor(
+            sp.GetRequiredService<IFamilyOsDbContext>(),
+            sp.GetRequiredService<IGooglePlayEntitlementReconciler>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<ILogger<GooglePlayNotificationProcessor>>(),
+            sp.GetService<IGooglePlayPurchaseTokenProtector>()));
     builder.Services.AddMediatR(cfg =>
         cfg.RegisterServicesFromAssembly(typeof(TaskCommandHandlers).Assembly));
     builder.Services.AddControllers()
@@ -149,6 +156,13 @@ try
             RoleClaimType = ClaimTypes.Role
         };
     });
+
+    // Google Play RTDN arrives from Cloud Pub/Sub push with a Google-signed OIDC token.
+    authBuilder.AddJwtBearer(GooglePlayNotificationAuthentication.SchemeName,
+        options => GooglePlayNotificationAuthentication.ConfigureJwtBearer(options, builder.Configuration));
+    builder.Services.AddAuthorization(options => options.AddPolicy(
+        GooglePlayNotificationAuthentication.PolicyName,
+        policy => GooglePlayNotificationAuthentication.ConfigurePolicy(policy, builder.Configuration)));
 
     if (useDevBypass)
     {
