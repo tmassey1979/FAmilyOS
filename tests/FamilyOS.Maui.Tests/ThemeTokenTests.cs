@@ -20,7 +20,7 @@ public class ThemeTokenTests
             ["onAccent"] = "#202831",
             ["text"] = "#F5F7FA",
             ["textMuted"] = "#B7C2CC",
-            ["danger"] = "#FF8294",
+            ["danger"] = "#FF8798",
             ["success"] = "#69D5A0",
             ["warning"] = "#F5C46C",
         };
@@ -36,7 +36,7 @@ public class ThemeTokenTests
             ["TextOnAccent"] = "#202831",
             ["TextPrimary"] = "#F5F7FA",
             ["TextMuted"] = "#B7C2CC",
-            ["AccentDanger"] = "#FF8294",
+            ["AccentDanger"] = "#FF8798",
             ["AccentSuccess"] = "#69D5A0",
             ["AccentWarning"] = "#F5C46C",
         };
@@ -82,8 +82,8 @@ public class ThemeTokenTests
         Assert.Contains("x:Key=\"BgSurface\">#FFFFFF", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"BgInset\">#E6EDFF", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"HeroSurface\">#2848C7", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"AccentPrimary\">#315BFF", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"AccentSecondary\">#009F91", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"AccentPrimary\">#2C57FF", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"AccentSecondary\">#00796E", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"BgGlow\">#FFF0D1", xaml, StringComparison.Ordinal);
     }
 
@@ -666,15 +666,15 @@ public class ThemeTokenTests
     {
         var settings = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/SettingsPage.cs"));
         var app = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/App.xaml.cs"));
-        var home = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/HomePage.cs"));
+        var home = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Services/FeatureCatalog.cs"));
         var youth = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
 
-        Assert.Contains("Children = { heading, _status, profileCard, appearanceCard, accountCard, _starRateCard, quietCard, _googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }", settings, StringComparison.Ordinal);
+        Assert.Contains("Children = { heading, _status, profileCard, appearanceCard, accountCard, _starRateCard, quietCard, _googleCard, notificationCard, pendingChangesCard, developerCard, resetCard, _signOut }", settings, StringComparison.Ordinal);
         Assert.Contains("await app.SignOutAsync()", settings, StringComparison.Ordinal);
         Assert.Contains("public async Task SignOutAsync()", app, StringComparison.Ordinal);
         Assert.Contains("_offlineStore.ClearScope()", app, StringComparison.Ordinal);
         Assert.Contains("SetSignOutRequired(true)", app, StringComparison.Ordinal);
-        Assert.Contains("nameof(SettingsPage), \"☰\"", home, StringComparison.Ordinal);
+        Assert.Contains("\"SettingsPage\", \"☰\"", home, StringComparison.Ordinal);
         Assert.Contains("\"☰\", \"Settings\"", youth, StringComparison.Ordinal);
         Assert.Contains("var isChild = string.Equals(me.Role, \"Child\", StringComparison.OrdinalIgnoreCase);", settings, StringComparison.Ordinal);
         Assert.Contains("_googleCard.IsVisible = !isChild;", settings, StringComparison.Ordinal);

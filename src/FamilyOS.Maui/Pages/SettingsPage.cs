@@ -43,7 +43,7 @@ public sealed class SettingsPage : ContentPage
     private readonly TimePicker _end = new() { Time = new TimeSpan(7, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
     private readonly Button _save = new() { Text = "Save quiet hours" };
     private readonly Button _signOut = new() { Text = "Sign out", HeightRequest = 48 };
-    private readonly Button _resetFamily = new() { Text = "Reset family data", TextColor = Colors.White, BackgroundColor = (Color)Application.Current!.Resources["AccentDanger"], IsVisible = false };
+    private readonly Button _resetFamily = new() { Text = "Reset family data", IsVisible = false };
     private readonly Border _resetCard;
     private readonly View _googleCard;
     private bool _busy;
@@ -55,6 +55,9 @@ public sealed class SettingsPage : ContentPage
 
     public SettingsPage(MeApiClient me, FamilyApiClient family, IThemeService theme, NotificationsApiClient notifications)
     {
+        // Theme-aware colors: white on the dark-theme danger color is only 2.4:1.
+        _resetFamily.SetDynamicResource(Button.BackgroundColorProperty, "AccentDanger");
+        _resetFamily.SetDynamicResource(Button.TextColorProperty, "TextOnAccent");
         _me = me;
         _family = family;
         _theme = theme;
@@ -191,6 +194,22 @@ public sealed class SettingsPage : ContentPage
                 pendingChangesButton
             }
         });
+        var developerTools = new VerticalStackLayout { Spacing = 8 };
+        developerTools.Children.Add(new Label { Text = "Debug builds only. These screens are not in release builds.", FontSize = 12 });
+        foreach (var (label, route) in new[]
+        {
+            ("Startup diagnostics", nameof(StartupDiagnosticsPage)),
+            ("Design system gallery", nameof(DesignSystemGalleryPage)),
+            ("Access token", nameof(AccessTokenPage)),
+        })
+        {
+            var open = new Button { Text = label };
+            open.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+            open.Clicked += async (_, _) => await Shell.Current.GoToAsync(route);
+            developerTools.Children.Add(open);
+        }
+        var developerCard = Card("Developer tools", developerTools);
+        developerCard.IsVisible = SettingsAccessPolicy.CanOpenDeveloperTools(IsDebugBuild);
         var resetHeading = new Label { Text = "Reset family data", FontSize = 18, FontAttributes = FontAttributes.Bold };
         resetHeading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
         var resetCard = new Border
@@ -217,7 +236,7 @@ public sealed class SettingsPage : ContentPage
                 {
                     Padding = new Thickness(18, 12),
                     Spacing = 14,
-                    Children = { heading, _status, profileCard, appearanceCard, accountCard, _starRateCard, quietCard, _googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }
+                    Children = { heading, _status, profileCard, appearanceCard, accountCard, _starRateCard, quietCard, _googleCard, notificationCard, pendingChangesCard, developerCard, resetCard, _signOut }
                 }
             },
             Command = new Command(async () => await LoadAsync())
