@@ -39,6 +39,12 @@ public sealed class TasksApiClient
     public Task<RecurrenceDto> DeactivateRecurrenceAsync(Guid recurrenceId, CancellationToken cancellationToken = default)
         => SendAsync<RecurrenceDto>(HttpMethod.Post, $"api/tasks/recurrences/{recurrenceId:D}/deactivate", null, cancellationToken);
 
+    public Task<RecurrenceDto> ResumeRecurrenceAsync(Guid recurrenceId, CancellationToken cancellationToken = default)
+        => SendAsync<RecurrenceDto>(HttpMethod.Post, $"api/tasks/recurrences/{recurrenceId:D}/resume", null, cancellationToken);
+
+    public Task<RecurrenceDto> UpdateRecurrenceAsync(Guid recurrenceId, UpdateRecurrenceBody body, CancellationToken cancellationToken = default)
+        => SendAsync<RecurrenceDto>(HttpMethod.Put, $"api/tasks/recurrences/{recurrenceId:D}", JsonBody(body), cancellationToken);
+
     public Task<FamilyTaskDto> CreateTaskAsync(CreateTaskBody body, CancellationToken cancellationToken = default)
         => SendAsync<FamilyTaskDto>(HttpMethod.Post, "api/tasks", JsonBody(body), cancellationToken);
 
@@ -157,7 +163,22 @@ public sealed record FamilyTaskDto(
 public sealed record RecurrenceDto(
     Guid Id, string Title, string? Description, string Frequency, int Interval,
     string? DayOfWeek, Guid? DefaultAssigneeMemberId, string DeclinePolicy,
-    bool IsActive, DateTime? NextOccurrenceUtc, string? Category, string? PreferredTime = null);
+    bool IsActive, DateTime? NextOccurrenceUtc, string? Category, string? PreferredTime = null,
+    int? DayOfMonth = null);
+
+/// <summary>Partial edit of a routine; null fields keep their current value.</summary>
+public sealed record UpdateRecurrenceBody(
+    string? Title = null,
+    string? Description = null,
+    string? Category = null,
+    string? Frequency = null,
+    int? Interval = null,
+    string? DayOfWeek = null,
+    int? DayOfMonth = null,
+    string? PreferredTime = null,
+    bool ClearPreferredTime = false,
+    Guid? DefaultAssigneeMemberId = null,
+    bool ClearDefaultAssignee = false);
 
 public sealed record CreateRecurrenceBody(
     string Title, string Frequency, int Interval = 1, string? DayOfWeek = null,

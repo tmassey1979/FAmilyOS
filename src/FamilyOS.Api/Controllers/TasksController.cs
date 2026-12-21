@@ -41,6 +41,14 @@ public class TasksController : ControllerBase
     public async Task<ActionResult<RecurrenceDto>> DeactivateRecurrence(Guid id, CancellationToken ct)
         => Ok(await _mediator.Send(new DeactivateRecurrenceCommand(id), ct));
 
+    [HttpPost("recurrences/{id:guid}/resume")]
+    public async Task<ActionResult<RecurrenceDto>> ResumeRecurrence(Guid id, CancellationToken ct)
+        => Ok(await _mediator.Send(new ResumeRecurrenceCommand(id), ct));
+
+    [HttpPut("recurrences/{id:guid}")]
+    public async Task<ActionResult<RecurrenceDto>> UpdateRecurrence(Guid id, [FromBody] UpdateRecurrenceCommand cmd, CancellationToken ct)
+        => Ok(await _mediator.Send(cmd with { RecurrenceId = id }, ct));
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<TaskDto>> Get(Guid id, CancellationToken ct)
         => Ok(await _mediator.Send(new GetTaskQuery(id), ct));
