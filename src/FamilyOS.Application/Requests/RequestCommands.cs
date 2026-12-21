@@ -24,13 +24,17 @@ public record RequestDto(
     decimal? Amount, DateTime? NeededByUtc, Guid RequesterMemberId, string RequesterName,
     Guid? CurrentApproverMemberId, string? DenialReason, DateTime CreatedAtUtc,
     Dictionary<string, object?> Answers, Guid? ExecutionPlanId,
-    List<PendingQuestionDto> PendingQuestions);
+    List<PendingQuestionDto> PendingQuestions,
+    Guid? RecipientMemberId = null,
+    string? RecipientName = null,
+    string? CurrentApproverName = null);
 
 public record RequestTypeDto(Guid Id, RequestTypeCode Code, string Name, string? Description, List<QuestionDefinition> Questions);
 
 public record CreateRequestCommand(
     RequestTypeCode Type, string Title, Dictionary<string, object?> Answers,
-    decimal? Amount, DateTime? NeededBy
+    decimal? Amount, DateTime? NeededBy,
+    Guid? RecipientMemberId = null
 ) : IRequest<RequestDto>;
 
 public record UpdateDraftRequestCommand(
@@ -49,6 +53,8 @@ public record DenyRequestCommand(Guid RequestId, string Reason) : IRequest<Reque
 public record CancelRequestCommand(Guid RequestId, string? Reason = null) : IRequest<RequestDto>;
 public record GetRequestQuery(Guid RequestId) : IRequest<RequestDto>;
 public record GetMyRequestsQuery() : IRequest<List<RequestDto>>;
+/// <summary>Active requests addressed to the signed-in member (the recipient's inbox).</summary>
+public record GetIncomingRequestsQuery() : IRequest<List<RequestDto>>;
 public record GetRequestArchiveQuery() : IRequest<List<RequestDto>>;
 public record GetApprovalQueueQuery() : IRequest<List<RequestDto>>;
 public record GetRequestHistoryQuery(Guid RequestId) : IRequest<List<RequestHistoryDto>>;
@@ -79,6 +85,7 @@ public class RequestCommandHandlers :
     IRequestHandler<CancelRequestCommand, RequestDto>,
     IRequestHandler<GetRequestQuery, RequestDto>,
     IRequestHandler<GetMyRequestsQuery, List<RequestDto>>,
+    IRequestHandler<GetIncomingRequestsQuery, List<RequestDto>>,
     IRequestHandler<GetRequestArchiveQuery, List<RequestDto>>,
     IRequestHandler<GetApprovalQueueQuery, List<RequestDto>>,
     IRequestHandler<GetRequestHistoryQuery, List<RequestHistoryDto>>,
@@ -103,8 +110,18 @@ public class RequestCommandHandlers :
         await _current.EnsureLoadedAsync(ct);
         EnsureAuth();
         await EnsureToddlerRequestIsPresetAsync(cmd.Type, cmd.Title, cmd.Answers, ct);
+        if (cmd.RecipientMemberId is Guid recipientId)
+        {
+            if (recipientId == _current.MemberId)
+                throw new ValidationException("RecipientMemberId", "Choose someone else to send this request to.");
+            // Never reveal whether a member exists in another household.
+            var recipientIsActiveFamilyMember = await _db.FamilyMembers.AsNoTracking()
+                .AnyAsync(m => m.Id == recipientId && m.FamilyId == _current.FamilyId && m.IsActive, ct);
+            if (!recipientIsActiveFamilyMember)
+                throw new ValidationException("RecipientMemberId", "Choose an active member of your family to send this request to.");
+        }
         var request = Request.Create(_current.FamilyId!.Value, _current.MemberId!.Value,
-            cmd.Type, cmd.Title, cmd.Answers, cmd.Amount, cmd.NeededBy);
+            cmd.Type, cmd.Title, cmd.Answers, cmd.Amount, cmd.NeededBy, cmd.RecipientMemberId);
         _db.Requests.Add(request);
         await _db.SaveChangesAsync(ct);
         return await ToDto(request, ct);
@@ -145,7 +162,27 @@ public class RequestCommandHandlers :
             .Select(m => m.Id)
             .ToListAsync(ct);
 
-        foreach (var mid in approvers)
+        // The recipient gets one "sent to you" notification even when they are also a reviewer.
+        var recipientIsActive = request.RecipientMemberId is Guid recipientMemberId
+            && await _db.FamilyMembers.AsNoTracking()
+                .AnyAsync(m => m.Id == recipientMemberId && m.FamilyId == _current.FamilyId && m.IsActive, ct);
+        if (recipientIsActive)
+        {
+            var requesterName = await _db.FamilyMembers.AsNoTracking()
+                .Where(m => m.Id == request.RequesterMemberId)
+                .Select(m => m.DisplayName)
+                .FirstOrDefaultAsync(ct) ?? "A family member";
+            _db.Notifications.Add(Notification.Create(
+                _current.FamilyId!.Value,
+                request.RecipientMemberId!.Value,
+                NotificationType.RequestReceived,
+                $"New request for you: {request.Title}",
+                $"{requesterName} sent you a {request.Type} request.",
+                request.Id,
+                "Request"));
+        }
+
+        foreach (var mid in approvers.Where(id => !recipientIsActive || id != request.RecipientMemberId))
         {
             _db.Notifications.Add(Notification.Create(
                 _current.FamilyId!.Value,
@@ -286,7 +323,31 @@ public class RequestCommandHandlers :
         EnsureAuth();
         var list = await _db.Requests.AsNoTracking()
             .Include(r => r.PendingQuestions)
-            .Where(r => r.FamilyId == _current.FamilyId && r.RequesterMemberId == _current.MemberId)
+            .Where(r => r.FamilyId == _current.FamilyId && r.RequesterMemberId == _current.MemberId
+                && r.Status != RequestStatus.Completed
+                && r.Status != RequestStatus.Denied
+                && r.Status != RequestStatus.Cancelled)
+            .OrderByDescending(r => r.CreatedAtUtc)
+            .ToListAsync(ct);
+        var result = new List<RequestDto>();
+        foreach (var r in list) result.Add(await ToDto(r, ct));
+        return result;
+    }
+
+    public async Task<List<RequestDto>> Handle(GetIncomingRequestsQuery query, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        EnsureAuth();
+        // Drafts are private to their requester until submitted.
+        var list = await _db.Requests.AsNoTracking()
+            .Include(r => r.PendingQuestions)
+            .Where(r => r.FamilyId == _current.FamilyId
+                && r.RecipientMemberId == _current.MemberId
+                && r.RequesterMemberId != _current.MemberId
+                && r.Status != RequestStatus.Draft
+                && r.Status != RequestStatus.Completed
+                && r.Status != RequestStatus.Denied
+                && r.Status != RequestStatus.Cancelled)
             .OrderByDescending(r => r.CreatedAtUtc)
             .ToListAsync(ct);
         var result = new List<RequestDto>();
@@ -308,7 +369,8 @@ public class RequestCommandHandlers :
         // Youth history is strictly personal. Adults and Owners can review the
         // household archive, while each record still retains its requester.
         if (_current.Role is not (FamilyRole.Owner or FamilyRole.Adult))
-            requests = requests.Where(request => request.RequesterMemberId == _current.MemberId);
+            requests = requests.Where(request => request.RequesterMemberId == _current.MemberId
+                || request.RecipientMemberId == _current.MemberId);
 
         var list = await requests.OrderByDescending(request => request.CreatedAtUtc).ToListAsync(ct);
         var result = new List<RequestDto>();
@@ -320,9 +382,10 @@ public class RequestCommandHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         EnsureAdult();
+        // A reviewer's own requests belong in My Requests, never in their review queue.
         var list = await _db.Requests.AsNoTracking()
             .Include(r => r.PendingQuestions)
-            .Where(r => r.FamilyId == _current.FamilyId &&
+            .Where(r => r.FamilyId == _current.FamilyId && r.RequesterMemberId != _current.MemberId &&
                         (r.Status == RequestStatus.Submitted
                          || r.Status == RequestStatus.PendingApproval
                          || r.Status == RequestStatus.UnderReview
@@ -805,7 +868,10 @@ public class RequestCommandHandlers :
 
     private void EnsureCanViewRequest(Request request)
     {
+        var isRecipientOfSubmittedRequest = request.RecipientMemberId == _current.MemberId
+            && request.Status != RequestStatus.Draft;
         if (request.RequesterMemberId != _current.MemberId
+            && !isRecipientOfSubmittedRequest
             && _current.Role is not (FamilyRole.Owner or FamilyRole.Adult))
             throw new NotFoundException("Request", request.Id);
     }
@@ -819,17 +885,29 @@ public class RequestCommandHandlers :
 
     private async Task<RequestDto> ToDto(Request r, CancellationToken ct)
     {
-        var name = await _db.FamilyMembers.AsNoTracking()
-            .Where(m => m.Id == r.RequesterMemberId)
-            .Select(m => m.DisplayName)
-            .FirstOrDefaultAsync(ct) ?? "Member";
+        var memberIds = new[] { r.RequesterMemberId, r.RecipientMemberId, r.CurrentApproverMemberId }
+            .OfType<Guid>()
+            .Distinct()
+            // A List (not an array) keeps EF translating Contains on newer C# versions,
+            // where array.Contains binds to the span overload.
+            .ToList();
+        var names = await _db.FamilyMembers.AsNoTracking()
+            .Where(m => m.FamilyId == r.FamilyId && memberIds.Contains(m.Id))
+            .ToDictionaryAsync(m => m.Id, m => m.DisplayName, ct);
+        var name = names.GetValueOrDefault(r.RequesterMemberId, "Member");
+        string? recipientName = r.RecipientMemberId is Guid recipientId
+            ? names.GetValueOrDefault(recipientId, "Family member")
+            : null;
+        string? approverName = r.CurrentApproverMemberId is Guid approverId
+            ? names.GetValueOrDefault(approverId, "Family reviewer")
+            : null;
 
         var questions = r.PendingQuestions
             .Select(q => new PendingQuestionDto(q.Id, q.QuestionText, q.IsAnswered, q.AnswerText))
             .ToList();
         return new RequestDto(r.Id, r.Type, r.Status, r.Title, r.Summary, r.Amount, r.NeededByUtc,
             r.RequesterMemberId, name, r.CurrentApproverMemberId, r.DenialReason, r.CreatedAtUtc, r.GetAnswers(),
-            r.ExecutionPlanId, questions);
+            r.ExecutionPlanId, questions, r.RecipientMemberId, recipientName, approverName);
     }
 
     private static ExecutionPlanDto ToPlanDto(ExecutionPlan plan) =>
