@@ -99,6 +99,23 @@ public sealed class NotificationsPage : ContentPage
                         stack.Children.Add(mark);
                     }
 
+                    if (NotificationDeepLink.HasDestination(n.RelatedEntityType))
+                    {
+                        var target = NotificationDeepLink.ForEntity(n.Id, n.RelatedEntityType, n.RelatedEntityId);
+                        var open = Ui.Action("Open");
+                        open.Clicked += async (_, _) =>
+                        {
+                            try
+                            {
+                                if (!n.IsRead)
+                                    await _notifications.MarkReadAsync(n.Id);
+                                await Shell.Current.GoToAsync(target.Route);
+                            }
+                            catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
+                        };
+                        stack.Children.Add(open);
+                    }
+
                     _items.Children.Add(Ui.ListCard(stack, railTone: n.IsRead ? "muted" : "info", accent: !n.IsRead));
                 }
             }

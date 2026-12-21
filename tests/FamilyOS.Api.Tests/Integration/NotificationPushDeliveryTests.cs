@@ -59,7 +59,7 @@ public sealed class NotificationPushDeliveryTests : IClassFixture<FamilyOsApiFac
             $"{prefix}-owner", $"{prefix}-teen", $"{prefix}-teen@integration.test", "Teen");
     }
 
-    private async Task AssignTaskAsync(string prefix, Guid teenId, string title)
+    private async Task<Guid> AssignTaskAsync(string prefix, Guid teenId, string title)
     {
         using var owner = Client($"{prefix}-owner");
         using var createTask = await owner.PostAsJsonAsync("/api/tasks", new
@@ -74,6 +74,8 @@ public sealed class NotificationPushDeliveryTests : IClassFixture<FamilyOsApiFac
             estimatedDurationMinutes = 15
         });
         Assert.Equal(HttpStatusCode.OK, createTask.StatusCode);
+        var created = await createTask.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        return created.GetProperty("id").GetGuid();
     }
 
     [Fact]
@@ -106,16 +108,42 @@ public sealed class NotificationPushDeliveryTests : IClassFixture<FamilyOsApiFac
         Assert.True(await verifyDb.Notifications.IgnoreQueryFilters().AnyAsync(x => x.RecipientMemberId == teenId));
     }
 
+    [Fact]
+    public async Task Task_assignment_push_carries_deep_link_metadata_but_no_route()
+    {
+        var teenId = await CreateHouseholdWithTeenAsync("push-link");
+
+        var taskId = await AssignTaskAsync("push-link", teenId, "Water the plants");
+
+        var data = _pushes.PayloadFor(teenId);
+        Assert.NotNull(data);
+        Assert.Equal("Task", data!["relatedEntityType"]);
+        Assert.Equal(taskId.ToString(), data["relatedEntityId"]);
+        Assert.Equal("TaskAssigned", data["notificationType"]);
+        Assert.False(data.ContainsKey("route"));
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
+        var notificationId = Guid.Parse(data["notificationId"]);
+        Assert.True(await db.Notifications.IgnoreQueryFilters()
+            .AnyAsync(x => x.Id == notificationId && x.RecipientMemberId == teenId && x.RelatedEntityId == taskId));
+    }
+
     private sealed class RecordingPushSender : IPushNotificationSender
     {
         private readonly ConcurrentQueue<Guid> _recipients = new();
+        private readonly ConcurrentQueue<(Guid MemberId, IReadOnlyDictionary<string, string>? Data)> _payloads = new();
 
         public int CountFor(Guid memberId) => _recipients.Count(x => x == memberId);
+
+        public IReadOnlyDictionary<string, string>? PayloadFor(Guid memberId) =>
+            _payloads.LastOrDefault(x => x.MemberId == memberId).Data;
 
         public Task SendToMemberAsync(Guid memberId, string title, string body,
             IReadOnlyDictionary<string, string>? data = null, CancellationToken ct = default)
         {
             _recipients.Enqueue(memberId);
+            _payloads.Enqueue((memberId, data));
             return Task.CompletedTask;
         }
 

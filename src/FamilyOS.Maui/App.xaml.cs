@@ -19,6 +19,7 @@ public partial class App : Application
     private readonly OfflineStore _offlineStore;
     private readonly PendingInviteLinkService _pendingInviteLinks;
     private readonly FirebasePushNotificationRegistrationService _pushRegistration;
+    private readonly NotificationTapNavigator _notificationTaps;
     private readonly StartupPermissionService _startupPermissions;
     private OnboardingPage? _onboarding;
     private Window? _startupWindow;
@@ -38,6 +39,7 @@ public partial class App : Application
         OfflineStore offlineStore,
         PendingInviteLinkService pendingInviteLinks,
         FirebasePushNotificationRegistrationService pushRegistration,
+        NotificationTapNavigator notificationTaps,
         StartupPermissionService startupPermissions)
     {
         _services = services;
@@ -48,6 +50,7 @@ public partial class App : Application
         _offlineStore = offlineStore;
         _pendingInviteLinks = pendingInviteLinks;
         _pushRegistration = pushRegistration;
+        _notificationTaps = notificationTaps;
         _startupPermissions = startupPermissions;
         _diagnostics.RecordCheckpoint("App constructor entered");
 
@@ -131,6 +134,7 @@ public partial class App : Application
             // A 401 from the FamilyOS API means the locally cached access token is
             // no longer authoritative. Persist the lock intent before cleanup.
             SetSignOutRequired(true);
+            _notificationTaps.SessionEnded();
             _diagnostics.RecordCheckpoint("AUTH API session rejected; invalidating local session");
             try
             {
@@ -210,7 +214,10 @@ public partial class App : Application
                 _shouldLockOnResume = false;
                 await StartPushRegistrationAsync();
                 if (_startupWindow is { } startupWindow)
+                {
                     await MainThread.InvokeOnMainThreadAsync(() => startupWindow.Page = _shell);
+                    await _notificationTaps.SessionReadyAsync();
+                }
             }
             catch (Exception ex)
             {
@@ -229,6 +236,7 @@ public partial class App : Application
     {
         var window = _startupWindow ?? throw new InvalidOperationException("The application window is not ready to sign out.");
         SetSignOutRequired(true);
+        _notificationTaps.SessionEnded();
         try
         {
             await _pushRegistration.StopAsync();
@@ -245,6 +253,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             SetSignOutRequired(true);
+            _notificationTaps.SessionEnded();
             _diagnostics.RecordException("AUTH local sign-out failed", ex);
             throw;
         }
@@ -279,13 +288,18 @@ public partial class App : Application
             window.Page = _hasHousehold ? _shell : GetOnboardingPage();
             // Retry push registration after unlock in case permission was granted meanwhile.
             if (_hasHousehold)
+            {
                 await StartPushRegistrationAsync();
+                // Open a notification tapped while the app was closed or locked.
+                await _notificationTaps.SessionReadyAsync();
+            }
         });
         page.SignOutRequested += async (_, _) =>
         {
             // Persist intent before any asynchronous cleanup so process death cannot
             // turn a requested sign-out into a normal biometric unlock on next launch.
             SetSignOutRequired(true);
+            _notificationTaps.SessionEnded();
             try
             {
                 await _pushRegistration.StopAsync();
@@ -305,6 +319,7 @@ public partial class App : Application
             {
                 _diagnostics.RecordException("APP_LOCK local sign-out failed", ex);
                 SetSignOutRequired(true);
+                _notificationTaps.SessionEnded();
                 await MainThread.InvokeOnMainThreadAsync(page.ShowSignOutFailure);
                 return;
             }
@@ -461,7 +476,11 @@ public partial class App : Application
             window.Stopped += (_, _) =>
             {
                 if (_hasAuthenticatedSession)
+                {
                     _shouldLockOnResume = true;
+                    // Hold taps until the app is unlocked again.
+                    _notificationTaps.SessionLocked();
+                }
             };
             window.Resumed += (_, _) =>
             {
@@ -477,6 +496,7 @@ public partial class App : Application
             signIn.Clicked += async (_, _) =>
             {
                 SetSignOutRequired(true);
+                _notificationTaps.SessionEnded();
                 signIn.IsEnabled = false;
                 try
                 {
@@ -496,6 +516,7 @@ public partial class App : Application
                 {
                     _diagnostics.RecordException("STARTUP local sign-out failed", ex);
                     SetSignOutRequired(true);
+                    _notificationTaps.SessionEnded();
                     await MainThread.InvokeOnMainThreadAsync(() =>
                     {
                         status.Text = "We couldn't safely sign out. FamilyOS remains locked. Please try again.";

@@ -86,9 +86,12 @@ public sealed class FirebasePushNotificationSender : IPushNotificationSender
                 for (var index = 0; index < response.Responses.Count; index++)
                 {
                     var exception = response.Responses[index].Exception;
+                    // Unregistered: the app was uninstalled or the token rotated.
+                    // SenderIdMismatch: the token belongs to another Firebase project.
+                    // Neither can ever succeed again, so retire the registration.
                     if (exception is FirebaseMessagingException
                         {
-                            MessagingErrorCode: MessagingErrorCode.Unregistered
+                            MessagingErrorCode: MessagingErrorCode.Unregistered or MessagingErrorCode.SenderIdMismatch
                         })
                     {
                         invalidRegistrations.Add(batch[index]);

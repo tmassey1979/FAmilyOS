@@ -27,6 +27,8 @@
     <Compile Include="../../src/FamilyOS.Maui/Services/StartupRouteResolver.cs" Link="Services/StartupRouteResolver.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/PulseContracts.cs" Link="Services/PulseContracts.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/PulseDashboardStatus.cs" Link="Services/PulseDashboardStatus.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/NotificationDeepLink.cs" Link="Services/NotificationDeepLink.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/NotificationTapQueue.cs" Link="Services/NotificationTapQueue.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/PurchaseHistoryFormatter.cs" Link="Services/PurchaseHistoryFormatter.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/NotificationCatalog.cs" Link="Services/NotificationCatalog.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/FeatureCatalog.cs" Link="Services/FeatureCatalog.cs" />
