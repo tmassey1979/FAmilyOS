@@ -399,10 +399,13 @@ public partial class App : Application
                         _diagnostics.RecordCheckpoint("STARTUP sign-out intent restored; skipping household context");
                     }
 
-                    _requiresSubscription = me?.HasHousehold == true && !me.HasCoreEntitlement;
                     var hasHousehold = me?.UserId.HasValue == true
                         && me.FamilyId.HasValue
                         && me.MemberId.HasValue;
+                    _requiresSubscription = StartupRouteResolver.ResolveAccountAccess(
+                        me?.HasHousehold == true, hasHousehold) == AccountAccessRoute.SubscriptionRequired;
+                    if (me is not null)
+                        _diagnostics.RecordCheckpoint($"STARTUP entitlement decision; core={me.HasCoreEntitlement}; reason={me.CoreEntitlementReason ?? "unknown"}; requires_subscription={_requiresSubscription}");
 
                     if (hasHousehold)
                     {
