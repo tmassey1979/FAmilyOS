@@ -30,6 +30,7 @@ Status definitions:
 |---|---|---|---|---|---|
 | Quiet-hours enabled | Settings → Quiet hours | `GET/PUT api/me/quiet-hours` | MAUI + API | Implemented | Push suppression is enforced server-side; in-app inbox entries remain available |
 | Quiet-hours start/end | Settings → Quiet hours | Server stores minute-of-day values; push evaluation uses the household timezone | MAUI + API | Implemented | Validate daylight-saving boundary behavior in deployment and device acceptance |
+| Notification catalog (who gets what) | Notifications page, "Who gets what" | `NotificationCatalog` mirrors docs/NOTIFICATIONS.md | MAUI | Implemented | Keep in step with server notification types (test enforced) |
 | Per-category notification preferences | Not exposed | No general preference contract confirmed | API + MAUI | Planned | Define categories, defaults, server enforcement and migration before adding controls |
 | Push permission and device registration | Notification/platform flows | OS permission + push registration service | MAUI + API | Partial | Verify token lifecycle, permission denial/recovery, delivery receipts and tap routing on physical devices |
 
@@ -58,7 +59,7 @@ Status definitions:
 | Setting / action | Current location | Persistence / source of truth | Owner | Status | Remaining work |
 |---|---|---|---|---|---|
 | Export personal/family data | Not exposed | No export workflow confirmed | API + MAUI | Planned | Define portable export format, authorization and audit behavior |
-| Delete household data | Debug-only Settings card; owner only | Family reset API | API + MAUI | Implemented (debug only) | Keep excluded from Release builds and retain typed + explicit confirmation |
+| Delete household data | Debug-only Settings card; owner only | Family reset API, gated by `FamilyResetPolicy` (404 in Production; Development on by default; Testing/Staging need `Family:Reset:Enabled=true`) | API + MAUI | Implemented (debug only) | Keep excluded from Release builds and retain typed + explicit confirmation |
 | Sign out | App account/navigation flow, not reset | Auth session / Keycloak | MAUI + identity platform | Implemented | Keep visually distinct from household deletion |
 | User-facing diagnostics | Startup diagnostics page | Local diagnostics | MAUI | Partial | Decide which safe diagnostics belong in Settings; preserve useful developer diagnostics during pre-launch work |
 
