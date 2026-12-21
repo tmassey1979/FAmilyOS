@@ -11,7 +11,6 @@ Single source of truth for the .NET MAUI client visual language.
 | [PRINCIPLES.md](PRINCIPLES.md) | Experience principles and visual direction |
 | [TOKENS.md](TOKENS.md) | Colors, type, spacing, radii, elevation, motion |
 | [COMPONENTS.md](COMPONENTS.md) | Shared controls, variants, states |
-| [EXPO_MAPPING.md](EXPO_MAPPING.md) | Legacy Expo → MAUI mapping |
 | [ADDING_A_SCREEN.md](ADDING_A_SCREEN.md) | How to add UI without hard-coded literals |
 | [AGE_EXPERIENCE_GUIDELINES.md](AGE_EXPERIENCE_GUIDELINES.md) | Child, Teen and Adult/Guardian experience standards |
 

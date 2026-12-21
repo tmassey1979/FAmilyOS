@@ -23,7 +23,7 @@ Custom login skin uses navy (`#0F172A`) and logos aligned with the mobile app.
 
 Compose mounts `docker/keycloak/themes` → `/opt/keycloak/themes`.
 
-Place `logo.png` under `themes/familyos/login/resources/img/` (copy from `mobile/assets/brand/play-icon-512.png`).
+Place `logo.png` under `themes/familyos/login/resources/img/` (copy from `branding/brand/play-icon-512.png`).
 
 ## Real login (not DevBypass)
 
@@ -67,4 +67,4 @@ Users enroll: Account Console → Security key / Passkey → device fingerprint.
 | Layer | Setting |
 |-------|---------|
 | API | `AUTH_USE_DEV_BYPASS=false` |
-| Mobile | Sign in via Keycloak; unset `EXPO_PUBLIC_DEV_USER` |
+| MAUI app | Sign in via Keycloak (system browser, `familyos://auth` redirect) |

@@ -23,7 +23,7 @@ public sealed class QueuedMutation
 }
 
 /// <summary>
-/// Preference-backed GET cache + mutation queue (parity with Expo offline #52 / #44).
+/// Preference-backed GET cache + mutation queue (#52 / #44).
 /// </summary>
 public sealed class OfflineStore
 {

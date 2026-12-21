@@ -37,9 +37,9 @@ ensure_pillow
 # ---------------------------------------------------------------------------
 WORDMARK_OUT="$IMAGE_DIR/familyos_wordmark.png"
 WORDMARK_CANDIDATES=(
-  "$ROOT/mobile/assets/brand/logo-lockup-light.png"
-  "$ROOT/mobile/assets/brand/logo-wordmark-navy.png"
-  "$ROOT/mobile/assets/brand/logo-wordmark-black.png"
+  "$ROOT/branding/brand/logo-lockup-light.png"
+  "$ROOT/branding/brand/logo-wordmark-navy.png"
+  "$ROOT/branding/brand/logo-wordmark-black.png"
 )
 WORDMARK_SRC=""
 for c in "${WORDMARK_CANDIDATES[@]}"; do
@@ -49,7 +49,7 @@ for c in "${WORDMARK_CANDIDATES[@]}"; do
   fi
 done
 if [[ -z "$WORDMARK_SRC" ]]; then
-  echo "::error::No FamilyOS wordmark source found under mobile/assets/brand"
+  echo "::error::No FamilyOS wordmark source found under branding/brand"
   exit 1
 fi
 
@@ -179,12 +179,12 @@ ICON_LOGO_RATIO=0.72
 SPLASH_LOGO_RATIO=0.55
 NAVY="#0F172A"
 
-ICON_SRC="$ROOT/mobile/assets/icon.png"
-SPLASH_SRC="$ROOT/mobile/assets/splash-icon.png"
+ICON_SRC="$ROOT/branding/icon.png"
+SPLASH_SRC="$ROOT/branding/splash-icon.png"
 
 for source in "$ICON_SRC" "$SPLASH_SRC"; do
   if [[ ! -s "$source" ]]; then
-    echo "::error::Required mobile brand asset is missing: $source"
+    echo "::error::Required brand asset is missing: $source"
     exit 1
   fi
 done

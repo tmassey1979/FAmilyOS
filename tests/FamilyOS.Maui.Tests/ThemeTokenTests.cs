@@ -180,7 +180,6 @@ public class ThemeTokenTests
             "docs/design-system/PRINCIPLES.md",
             "docs/design-system/TOKENS.md",
             "docs/design-system/COMPONENTS.md",
-            "docs/design-system/EXPO_MAPPING.md",
             "docs/design-system/ADDING_A_SCREEN.md",
             "docs/design-system/AGE_EXPERIENCE_GUIDELINES.md"
         ];
@@ -444,7 +443,7 @@ public class ThemeTokenTests
 
         Assert.Contains("Image.new(\"RGB\", (1024, 1024), NAVY[:3]).save(appicon_dir / \"appicon.png\"", generator, StringComparison.Ordinal);
         Assert.Contains("foreground_path = find_src(", generator, StringComparison.Ordinal);
-        Assert.Contains("\"mobile/assets/adaptive-icon.png\"", generator, StringComparison.Ordinal);
+        Assert.Contains("\"branding/adaptive-icon.png\"", generator, StringComparison.Ordinal);
         Assert.Contains("fit_logo(foreground, 1024, 0.72, (0, 0, 0, 0))", generator, StringComparison.Ordinal);
         Assert.DoesNotContain("fit_logo(icon, 1024, 0.92, NAVY)", generator, StringComparison.Ordinal);
     }

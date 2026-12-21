@@ -44,14 +44,10 @@
         "familyos://*",
         "familyos://auth",
         "familyos://auth/*",
-        "exp://*",
         "http://localhost:*",
         "http://127.0.0.1:*",
         "https://*.sslip.io/*",
-        "https://18.226.226.118.sslip.io/*",
-        "https://auth.expo.io/*",
-        "https://*.expo.dev/*",
-        "https://*.exp.direct/*"
+        "https://18.226.226.118.sslip.io/*"
       ],
       "webOrigins": [
         "*"

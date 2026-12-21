@@ -1,3 +1,5 @@
+> **Archived (historical):** this audit predates the retirement of the Expo client (#55). The `mobile/` paths it cites no longer exist; MAUI (`src/FamilyOS.Maui`) is the only client.
+
 # FamilyOS verified feature audit — 2026-11-14
 
 **Audit baseline:** `main` at `913c43a00b68e628c190aeeebc04b778ea68868c` (PR #73 merge).
