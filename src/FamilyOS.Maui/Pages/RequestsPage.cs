@@ -68,10 +68,9 @@ public sealed class RequestsPage : ContentPage
                 tabs, _historyButton, _createButton, _status, _copyErrorButton, _items
             }
         };
-        Content = new RefreshView
+        Content = new FoRefreshView(() => LoadAsync())
         {
             Content = new ScrollView { Content = content, Orientation = ScrollOrientation.Vertical, HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill },
-            Command = new Command(async () => await LoadAsync())
         };
     }
 

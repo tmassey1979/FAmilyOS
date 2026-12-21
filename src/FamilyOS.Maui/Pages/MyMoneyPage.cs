@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Controls;
 using FamilyOS.Maui.Services;
 using Microsoft.Maui.Controls.Shapes;
 
@@ -20,9 +21,8 @@ public sealed class MyMoneyPage : ContentPage
         _familyApi = familyApi;
         _financeApi = financeApi;
         Title = "My Money";
-        Content = new RefreshView
+        Content = new FoRefreshView(() => LoadAsync())
         {
-            Command = new Command(async () => await LoadAsync()),
             Content = new ScrollView { Content = _content }
         };
     }

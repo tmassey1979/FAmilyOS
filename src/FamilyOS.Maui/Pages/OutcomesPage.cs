@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Controls;
 using FamilyOS.Maui.Services;
 using Microsoft.Maui.Layouts;
 
@@ -41,10 +42,9 @@ public sealed class OutcomesPage : ContentPage
             Spacing = 14,
             Children = { header, subtitle, _status, _content }
         };
-        Content = new RefreshView
+        Content = new FoRefreshView(() => LoadAsync())
         {
             Content = new ScrollView { Content = root },
-            Command = new Command(async () => await LoadAsync())
         };
     }
 

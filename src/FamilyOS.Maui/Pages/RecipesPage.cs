@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Controls;
 using FamilyOS.Maui.Services;
 using Microsoft.Maui.Layouts;
 
@@ -55,9 +56,8 @@ public sealed class RecipesPage : ContentPage
             };
             _filters.Children.Add(chip);
         }
-        Content = new RefreshView
+        Content = new FoRefreshView(() => SearchAsync(_search.Text, false))
         {
-            Command = new Command(async () => await SearchAsync(_search.Text, false)),
             Content = new ScrollView
             {
                 Content = new VerticalStackLayout

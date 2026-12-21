@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Controls;
 using FamilyOS.Maui.Services;
 
 namespace FamilyOS.Maui.Pages;
@@ -54,9 +55,8 @@ public sealed class CheckInsPage : ContentPage
             }
         };
         form.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
-        Content = new RefreshView
+        Content = new FoRefreshView(() => LoadAsync())
         {
-            Command = new Command(async () => await LoadAsync()),
             Content = new ScrollView
             {
                 Content = new VerticalStackLayout

@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Controls;
 using System.Text.Json;
 using FamilyOS.Maui.Services;
 using Microsoft.Maui.Controls.Shapes;
@@ -66,6 +67,9 @@ public sealed class HomePage : ContentPage
     };
 
     private bool _loading;
+    private readonly Label _statusBanner = new() { FontSize = 13, LineBreakMode = LineBreakMode.WordWrap, IsVisible = false };
+    private RefreshView? _refresh;
+    private DateTimeOffset? _lastPulseAt;
     private bool _headerApplied;
     private FamilyDto? _family;
     private List<FeatureDef> _modules = [];
@@ -170,6 +174,7 @@ public sealed class HomePage : ContentPage
             {
                 scan,
                 BuildWelcomePanel(),
+                _statusBanner,
                 _birthdaySpotlightHost,
                 _youthSpotlightHost,
                 SectionLabel("YOUR PEOPLE"),
@@ -182,11 +187,12 @@ public sealed class HomePage : ContentPage
             }
         };
 
-        return new RefreshView
+        _statusBanner.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+        _refresh = new FoRefreshView(() => LoadAsync())
         {
             Content = new ScrollView { Content = pageBody },
-            Command = new Command(async () => await LoadAsync())
         };
+        return _refresh;
     }
 
     private View BuildWelcomePanel()
@@ -341,10 +347,11 @@ public sealed class HomePage : ContentPage
             // Resolve the authenticated household role before loading the optional
             // Pulse dashboard. Youth members must still reach My Space when Pulse
             // is unavailable or temporarily returning an error.
+            var familyFailed = false;
             try { _family = await _familyApi.GetMyFamilyAsync(); }
-            catch { _family = null; }
+            catch { _family = null; familyFailed = true; }
 
-            BindMembers(_family);
+            BindMembers(_family, familyFailed);
             BindYouthSpotlight(_family);
 
             if (!_hasRoutedYouthMember && _family is not null)
@@ -366,20 +373,41 @@ public sealed class HomePage : ContentPage
             BindNextUp(pulse);
             BindStats(pulse);
             BindModules();
+            _lastPulseAt = DateTimeOffset.UtcNow;
+            ApplyStatus(PulseDashboardStatus.ForSuccess(pulse));
         }
         catch (Exception ex)
         {
-            _greeting.Text = "Could not load pulse";
-            _roleHint.Text = UserErrorMessage.From(ex);
+            var status = PulseDashboardStatus.ForFailure(
+                PulseDashboardStatus.IsOfflineFailure(ex), UserErrorMessage.From(ex), _lastPulseAt, DateTimeOffset.UtcNow);
+            if (!status.KeepPreviousData)
+            {
+                // Never leave an earlier account's or a half-loaded dashboard on screen.
+                _greeting.Text = "Could not load pulse";
+                _roleHint.Text = "Pull down to try again.";
+                _nextUpHost.Children.Clear();
+                _statsGrid.Children.Clear();
+            }
+            ApplyStatus(status);
         }
         finally
         {
             _loading = false;
+            if (_refresh is not null)
+                _refresh.IsRefreshing = false;
         }
+    }
+
+    private void ApplyStatus(PulseStatusView status)
+    {
+        _statusBanner.Text = status.Banner ?? string.Empty;
+        _statusBanner.IsVisible = !string.IsNullOrWhiteSpace(status.Banner);
     }
 
     private void ShowSignedOut()
     {
+        _lastPulseAt = null;
+        _statusBanner.IsVisible = false;
         _greeting.Text = "Sign in to open Family OS";
         _roleHint.Text = "Your household command center.";
         _nextUpHost.Children.Clear();
@@ -502,13 +530,13 @@ public sealed class HomePage : ContentPage
         _youthSpotlightHost.Children.Add(card);
     }
 
-    private void BindMembers(FamilyDto? family)
+    private void BindMembers(FamilyDto? family, bool loadFailed = false)
     {
         BindWelcomeSummary(family);
         _members.Children.Clear();
         if (family is null || family.Members.All(m => !m.IsActive))
         {
-            var empty = new Label { Text = "Your household members will appear here.", FontSize = 12, VerticalTextAlignment = TextAlignment.Center };
+            var empty = new Label { Text = PulseDashboardStatus.MembersMessage(loadFailed), FontSize = 12, VerticalTextAlignment = TextAlignment.Center };
             empty.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
             _members.Children.Add(empty);
             return;

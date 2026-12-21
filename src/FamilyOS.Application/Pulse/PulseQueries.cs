@@ -60,7 +60,9 @@ public class PulseQueryHandler : IRequestHandler<GetPulseQuery, PulseDto>
         var name = member?.DisplayName?.Split(' ').FirstOrDefault() ?? "there";
         var family = await _db.Families.AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == familyId, ct);
-        var localDate = GetFamilyLocalDate(family?.TimeZone, DateTimeOffset.UtcNow);
+        var utcNow = DateTimeOffset.UtcNow;
+        var localDate = HouseholdDayWindow.LocalDate(family?.TimeZone, utcNow);
+        var (todayStartUtc, todayEndUtc) = HouseholdDayWindow.Today(family?.TimeZone, utcNow);
         var suggestedRole = member?.DateOfBirth is DateOnly memberDateOfBirth && memberDateOfBirth <= localDate
             ? AgeBasedExperiencePolicy.GetSuggestedRole(memberDateOfBirth, localDate)
             : null;
@@ -203,7 +205,8 @@ public class PulseQueryHandler : IRequestHandler<GetPulseQuery, PulseDto>
                 (r.Status == RequestStatus.Submitted || r.Status == RequestStatus.UnderReview), ct)
             : 0;
         var tasksDueToday = await _db.Tasks.CountAsync(t =>
-            t.FamilyId == familyId && t.DueDate != null && t.DueDate.Value.Date == DateTime.UtcNow.Date &&
+            // The household's local day, not the server's UTC day.
+            t.FamilyId == familyId && t.DueDate != null && t.DueDate >= todayStartUtc && t.DueDate < todayEndUtc &&
             ((role == FamilyRole.Owner || role == FamilyRole.Adult) || t.AssigneeMemberId == memberId) &&
             t.Status != FamilyTaskStatus.Completed && t.Status != FamilyTaskStatus.Cancelled &&
             t.Status != FamilyTaskStatus.Skipped, ct);
@@ -216,13 +219,28 @@ public class PulseQueryHandler : IRequestHandler<GetPulseQuery, PulseDto>
         ProcurementSummaryDto? procurement = null;
         if (role is FamilyRole.Owner or FamilyRole.Adult)
         {
+            // New items start Queued; Approved is the legacy status for the same state.
             var approved = await _db.ProcurementItems.CountAsync(p =>
-                p.FamilyId == familyId && p.Status == ProcurementItemStatus.Approved, ct);
+                p.FamilyId == familyId &&
+                (p.Status == ProcurementItemStatus.Queued || p.Status == ProcurementItemStatus.Approved), ct);
             var inCart = await _db.ProcurementItems.CountAsync(p =>
                 p.FamilyId == familyId && p.Status == ProcurementItemStatus.InCart, ct);
 
             if (approved > 0 || inCart > 0)
-                procurement = new ProcurementSummaryDto(approved + inCart, inCart, "Walmart");
+            {
+                // The store most of the open items prefer; null when none name one.
+                var primaryStore = await _db.ProcurementItems.AsNoTracking()
+                    .Where(p => p.FamilyId == familyId &&
+                                (p.Status == ProcurementItemStatus.Queued || p.Status == ProcurementItemStatus.Approved ||
+                                 p.Status == ProcurementItemStatus.InCart) &&
+                                p.PreferredStore != null && p.PreferredStore != "")
+                    .GroupBy(p => p.PreferredStore!)
+                    .OrderByDescending(g => g.Count())
+                    .ThenBy(g => g.Key)
+                    .Select(g => g.Key)
+                    .FirstOrDefaultAsync(ct);
+                procurement = new ProcurementSummaryDto(approved + inCart, inCart, primaryStore);
+            }
         }
 
         var conditionsQuery = _db.Conditions.AsNoTracking()
@@ -281,26 +299,6 @@ public class PulseQueryHandler : IRequestHandler<GetPulseQuery, PulseDto>
         return new PulseDto(
             greeting, roleLabel, roleHint,
             nextAction, attention, waitingBlockers, upcoming, household, procurement, conditionItems, birthdayGreeting);
-    }
-
-    private static DateOnly GetFamilyLocalDate(string? timeZoneId, DateTimeOffset utcNow)
-    {
-        if (string.IsNullOrWhiteSpace(timeZoneId))
-            return DateOnly.FromDateTime(utcNow.UtcDateTime);
-
-        try
-        {
-            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utcNow, timeZone).DateTime);
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return DateOnly.FromDateTime(utcNow.UtcDateTime);
-        }
-        catch (InvalidTimeZoneException)
-        {
-            return DateOnly.FromDateTime(utcNow.UtcDateTime);
-        }
     }
 
 }
