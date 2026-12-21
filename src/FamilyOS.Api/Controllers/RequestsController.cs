@@ -24,6 +24,11 @@ public class RequestsController : ControllerBase
     public async Task<ActionResult<List<RequestDto>>> Mine(CancellationToken ct)
         => Ok(await _mediator.Send(new GetMyRequestsQuery(), ct));
 
+    /// <summary>Active requests addressed to the signed-in member.</summary>
+    [HttpGet("incoming")]
+    public async Task<ActionResult<List<RequestDto>>> Incoming(CancellationToken ct)
+        => Ok(await _mediator.Send(new GetIncomingRequestsQuery(), ct));
+
     [HttpGet("history")]
     public async Task<ActionResult<List<RequestDto>>> History(CancellationToken ct)
         => Ok(await _mediator.Send(new GetRequestArchiveQuery(), ct));

@@ -37,6 +37,13 @@ public static class EnsureOfflineIdempotencySchema
                 ("UserId", "FamilyId", "MemberId", "HttpMethod", "RequestPath", "IdempotencyKey");
             """, ct);
 
+        // Supports bounded retention purges by age.
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE INDEX IF NOT EXISTS "IX_OfflineIdempotencyRecords_CreatedAtUtc"
+            ON familyos."OfflineIdempotencyRecords" ("CreatedAtUtc");
+            """, ct);
+
         logger.LogInformation("Offline idempotency schema ensured.");
     }
 }
