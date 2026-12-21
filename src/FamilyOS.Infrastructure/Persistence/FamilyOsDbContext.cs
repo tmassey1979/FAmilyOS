@@ -303,6 +303,7 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.HasKey(x => x.Id);
             e.HasIndex(x => x.FamilyId);
             e.HasIndex(x => new { x.FamilyId, x.Status });
+            e.HasIndex(x => new { x.FamilyId, x.RecipientMemberId });
             e.Property(x => x.Title).HasMaxLength(300).IsRequired();
             e.Property(x => x.Type).HasConversion<string>().HasMaxLength(30);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);

@@ -58,6 +58,20 @@ try
         new GooglePlayDeveloperApiClient(
             new HttpClient(new SocketsHttpHandler()),
             sp.GetRequiredService<IConfiguration>()));
+    builder.Services.AddScoped<IGooglePlayEntitlementReconciler>(sp =>
+        new GooglePlayEntitlementReconciler(
+            sp.GetRequiredService<IFamilyOsDbContext>(),
+            sp.GetRequiredService<IGooglePlayDeveloperApiClient>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<ILogger<GooglePlayEntitlementReconciler>>(),
+            sp.GetService<IGooglePlayPurchaseTokenProtector>()));
+    builder.Services.AddScoped<IGooglePlayNotificationProcessor>(sp =>
+        new GooglePlayNotificationProcessor(
+            sp.GetRequiredService<IFamilyOsDbContext>(),
+            sp.GetRequiredService<IGooglePlayEntitlementReconciler>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<ILogger<GooglePlayNotificationProcessor>>(),
+            sp.GetService<IGooglePlayPurchaseTokenProtector>()));
     builder.Services.AddMediatR(cfg =>
         cfg.RegisterServicesFromAssembly(typeof(TaskCommandHandlers).Assembly));
     builder.Services.AddControllers()
@@ -143,6 +157,13 @@ try
         };
     });
 
+    // Google Play RTDN arrives from Cloud Pub/Sub push with a Google-signed OIDC token.
+    authBuilder.AddJwtBearer(GooglePlayNotificationAuthentication.SchemeName,
+        options => GooglePlayNotificationAuthentication.ConfigureJwtBearer(options, builder.Configuration));
+    builder.Services.AddAuthorization(options => options.AddPolicy(
+        GooglePlayNotificationAuthentication.PolicyName,
+        policy => GooglePlayNotificationAuthentication.ConfigurePolicy(policy, builder.Configuration)));
+
     if (useDevBypass)
     {
         authBuilder.AddScheme<AuthenticationSchemeOptions, DevAuthenticationHandler>(DevAuthenticationHandler.SchemeName, _ => { });
@@ -169,7 +190,8 @@ try
         .AddCheck("self", () => HealthCheckResult.Healthy("API process is running"))
         .AddCheck<PostgresHealthCheck>("postgres")
         .AddCheck<KeycloakSigningKeysHealthCheck>("keycloak-signing-keys")
-        .AddCheck<EmailConfigurationHealthCheck>("email-configuration");
+        .AddCheck<EmailConfigurationHealthCheck>("email-configuration")
+        .AddCheck<PushConfigurationHealthCheck>("push-configuration");
 
     builder.Services.AddHttpClient("posthog");
     // Server-only Keycloak service-account transport for native account registration.
@@ -177,6 +199,15 @@ try
     builder.Services.AddSingleton<IPostHogErrorReporter, PostHogErrorReporter>();
 
     var app = builder.Build();
+
+    // Validate the operator subscription bypass at startup and make it visible in logs.
+    if (HouseholdCreationBillingPolicy.IsSubscriptionBypassEnabled(app.Configuration)
+        && !app.Environment.IsDevelopment())
+    {
+        Log.Warning(
+            "SUBSCRIPTION BYPASS ENABLED ({Setting}=true): households can use FamilyOS without a membership. " +
+            "Disable before public launch.", HouseholdCreationBillingPolicy.SubscriptionBypassSetting);
+    }
 
     using (var migrationScope = app.Services.CreateScope())
     {
@@ -227,10 +258,15 @@ try
         ResponseWriter = WriteDetailedHealth
     }).AllowAnonymous();
 
-    app.MapGet("/api/me", async (ICurrentUserService current, IFamilyOsDbContext db, IHostEnvironment environment, CancellationToken ct) =>
+    app.MapGet("/api/me", async (ICurrentUserService current, IFamilyOsDbContext db, IGooglePlayEntitlementReconciler reconciler, IHostEnvironment environment, IConfiguration configuration, CancellationToken ct) =>
     {
         await current.EnsureLoadedAsync(ct);
-        var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environment.EnvironmentName);
+        var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environment.EnvironmentName, configuration);
+        // Refresh a lapsed stored entitlement from Google Play before deciding access, so
+        // renewed subscribers are not routed back to checkout. Fails closed on any doubt.
+        var entitlementDecision = current.FamilyId.HasValue
+            ? await reconciler.ReconcileAsync(current.FamilyId.Value, ct)
+            : new EntitlementReconciliationResult(false, EntitlementDecisionReasons.NoHousehold);
         var now = DateTime.UtcNow;
         var activeEntitlements = current.FamilyId.HasValue
             ? await db.FamilyEntitlements
@@ -274,6 +310,10 @@ try
             HasLocationEntitlement = hasLocationEntitlement,
             HasFinanceEntitlement = hasFinanceEntitlement,
             CoreBasePlanId = coreBasePlanId,
+            // Non-sensitive reason code for client diagnostics; never contains billing identifiers.
+            CoreEntitlementReason = hasCoreEntitlement
+                ? EntitlementDecisionReasons.ActiveEntitlement
+                : entitlementDecision.Reason,
             FamilyId = hasHouseholdAccess ? current.FamilyId : null,
             MemberId = hasHouseholdAccess ? current.MemberId : null,
             Role = hasHouseholdAccess ? current.Role?.ToString() : null

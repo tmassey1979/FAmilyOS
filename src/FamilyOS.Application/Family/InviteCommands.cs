@@ -106,7 +106,9 @@ public class InviteCommandHandlers :
             {
                 // The invite is already committed. Preserve it and report the delivery
                 // outcome so the caller can retry or share the code without duplicating it.
-                _logger.LogError(ex, "Family invite email delivery failed for invite {InviteId}", invite.Id);
+                _logger.LogError(
+                    "Family invite email delivery failed for invite {InviteId}: outcome {Outcome}.",
+                    invite.Id, EmailDeliveryException.Classify(ex));
             }
         }
 

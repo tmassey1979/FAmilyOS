@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Security.Claims;
 using FamilyOS.Api.Middleware;
 using FamilyOS.Application.Interfaces;
@@ -311,6 +312,28 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
     }
 
     [Fact]
+    public async Task Explicit_production_subscription_bypass_opens_paid_routes()
+    {
+        var (_, nextCalled) = await InvokeAsync("Production", "/api/tasks", "GET",
+            settings: new() { ["Billing:SubscriptionBypass:Enabled"] = "true" });
+
+        Assert.True(nextCalled);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("false")]
+    public async Task Production_stays_fail_closed_unless_bypass_is_explicitly_true(string? value)
+    {
+        var (context, nextCalled) = await InvokeAsync("Production", "/api/tasks", "GET",
+            settings: new() { ["Billing:SubscriptionBypass:Enabled"] = value });
+
+        Assert.False(nextCalled);
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+    }
+
+    [Fact]
     public async Task Development_keeps_local_api_workflows_available()
     {
         var (_, nextCalled) = await InvokeAsync("Development", "/api/tasks", "GET");
@@ -326,7 +349,8 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
         Guid? familyId = null,
         bool isAuthenticated = true,
         bool hasHousehold = true,
-        FamilyInvite? invite = null)
+        FamilyInvite? invite = null,
+        Dictionary<string, string?>? settings = null)
     {
         var options = new DbContextOptionsBuilder<FamilyOsDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
@@ -355,7 +379,10 @@ public sealed class BillingNotConfiguredAccessMiddlewareTests
                 nextCalled = true;
                 return Task.CompletedTask;
             },
-            new TestHostEnvironment(environmentName));
+            new TestHostEnvironment(environmentName),
+            new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+                .AddInMemoryCollection(settings ?? new Dictionary<string, string?>())
+                .Build());
 
         await middleware.InvokeAsync(context, currentUser, db);
         return (context, nextCalled);
