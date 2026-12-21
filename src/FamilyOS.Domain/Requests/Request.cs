@@ -14,6 +14,11 @@ public class Request : Entity
     public decimal? Amount { get; private set; }
     public DateTime? NeededByUtc { get; private set; }
     public string? AnswersJson { get; private set; }
+    /// <summary>
+    /// Optional member the request is addressed to. Distinct from the requester (creator)
+    /// and from <see cref="CurrentApproverMemberId"/> (the assigned reviewer).
+    /// </summary>
+    public Guid? RecipientMemberId { get; private set; }
     public Guid? CurrentApproverMemberId { get; private set; }
     public string? DenialReason { get; private set; }
     public Guid? ExecutionPlanId { get; private set; }
@@ -33,10 +38,15 @@ public class Request : Entity
         string title,
         Dictionary<string, object?>? answers = null,
         decimal? amount = null,
-        DateTime? neededBy = null)
+        DateTime? neededBy = null,
+        Guid? recipientMemberId = null)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new ArgumentException("Title required.");
+        if (recipientMemberId == Guid.Empty)
+            throw new ArgumentException("Recipient must be a family member.", nameof(recipientMemberId));
+        if (recipientMemberId == requesterMemberId)
+            throw new ArgumentException("A request cannot be addressed to its own requester.", nameof(recipientMemberId));
 
         var request = new Request
         {
@@ -46,6 +56,7 @@ public class Request : Entity
             Title = title.Trim(),
             Amount = amount,
             NeededByUtc = neededBy,
+            RecipientMemberId = recipientMemberId,
             Status = RequestStatus.Draft,
             AnswersJson = answers != null ? JsonSerializer.Serialize(answers) : null
         };
@@ -228,6 +239,10 @@ public class Request : Entity
         if (string.IsNullOrEmpty(AnswersJson)) return new();
         return JsonSerializer.Deserialize<Dictionary<string, object?>>(AnswersJson) ?? new();
     }
+
+    /// <summary>Completed, denied and cancelled requests leave active views and live in History.</summary>
+    public static bool IsTerminalStatus(RequestStatus status)
+        => status is RequestStatus.Completed or RequestStatus.Denied or RequestStatus.Cancelled;
 
     private void AddHistory(RequestStatus status, Guid actorMemberId, string detail)
     {

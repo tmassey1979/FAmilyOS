@@ -58,6 +58,13 @@ try
         new GooglePlayDeveloperApiClient(
             new HttpClient(new SocketsHttpHandler()),
             sp.GetRequiredService<IConfiguration>()));
+    builder.Services.AddScoped<IGooglePlayEntitlementReconciler>(sp =>
+        new GooglePlayEntitlementReconciler(
+            sp.GetRequiredService<IFamilyOsDbContext>(),
+            sp.GetRequiredService<IGooglePlayDeveloperApiClient>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<ILogger<GooglePlayEntitlementReconciler>>(),
+            sp.GetService<IGooglePlayPurchaseTokenProtector>()));
     builder.Services.AddMediatR(cfg =>
         cfg.RegisterServicesFromAssembly(typeof(TaskCommandHandlers).Assembly));
     builder.Services.AddControllers()
@@ -169,7 +176,8 @@ try
         .AddCheck("self", () => HealthCheckResult.Healthy("API process is running"))
         .AddCheck<PostgresHealthCheck>("postgres")
         .AddCheck<KeycloakSigningKeysHealthCheck>("keycloak-signing-keys")
-        .AddCheck<EmailConfigurationHealthCheck>("email-configuration");
+        .AddCheck<EmailConfigurationHealthCheck>("email-configuration")
+        .AddCheck<PushConfigurationHealthCheck>("push-configuration");
 
     builder.Services.AddHttpClient("posthog");
     // Server-only Keycloak service-account transport for native account registration.
@@ -236,10 +244,15 @@ try
         ResponseWriter = WriteDetailedHealth
     }).AllowAnonymous();
 
-    app.MapGet("/api/me", async (ICurrentUserService current, IFamilyOsDbContext db, IHostEnvironment environment, IConfiguration configuration, CancellationToken ct) =>
+    app.MapGet("/api/me", async (ICurrentUserService current, IFamilyOsDbContext db, IGooglePlayEntitlementReconciler reconciler, IHostEnvironment environment, IConfiguration configuration, CancellationToken ct) =>
     {
         await current.EnsureLoadedAsync(ct);
         var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environment.EnvironmentName, configuration);
+        // Refresh a lapsed stored entitlement from Google Play before deciding access, so
+        // renewed subscribers are not routed back to checkout. Fails closed on any doubt.
+        var entitlementDecision = current.FamilyId.HasValue
+            ? await reconciler.ReconcileAsync(current.FamilyId.Value, ct)
+            : new EntitlementReconciliationResult(false, EntitlementDecisionReasons.NoHousehold);
         var now = DateTime.UtcNow;
         var activeEntitlements = current.FamilyId.HasValue
             ? await db.FamilyEntitlements
@@ -283,6 +296,10 @@ try
             HasLocationEntitlement = hasLocationEntitlement,
             HasFinanceEntitlement = hasFinanceEntitlement,
             CoreBasePlanId = coreBasePlanId,
+            // Non-sensitive reason code for client diagnostics; never contains billing identifiers.
+            CoreEntitlementReason = hasCoreEntitlement
+                ? EntitlementDecisionReasons.ActiveEntitlement
+                : entitlementDecision.Reason,
             FamilyId = hasHouseholdAccess ? current.FamilyId : null,
             MemberId = hasHouseholdAccess ? current.MemberId : null,
             Role = hasHouseholdAccess ? current.Role?.ToString() : null

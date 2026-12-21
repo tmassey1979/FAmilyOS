@@ -103,8 +103,9 @@ For Resend:
 - `KEYCLOAK_SMTP_HOST=smtp.resend.com`
 - `KEYCLOAK_SMTP_PORT=587`
 - `KEYCLOAK_SMTP_USER=resend`
-- `KEYCLOAK_SMTP_PASSWORD` may be left blank because the Keycloak entrypoint falls
-  back to `EMAIL_RESEND_API_KEY`; setting it explicitly is also supported.
+- `KEYCLOAK_SMTP_PASSWORD=re_...` (the same Resend API key). **Required:** the
+  Keycloak entrypoint no longer falls back to `EMAIL_RESEND_API_KEY`, so leaving this
+  blank skips realm SMTP and account-verification email silently fails.
 
 For Amazon SES:
 - `EMAIL_PROVIDER=Ses`
@@ -121,6 +122,23 @@ Keycloak startup log for the secret-safe message confirming SMTP configuration w
 applied and read back. Then verify a new account email and a FamilyOS invitation against
 real inboxes, including spam/suppression behavior. Never paste provider secrets into
 GitHub, source files or chat.
+
+### Verifying delivery after a deploy
+
+1. `GET /health/ready` and check the `email-configuration` entry. `Degraded` names the
+   missing piece (for example "Resend API credentials are missing" or "SES SMTP
+   connection settings are incomplete") without echoing any secret.
+2. API path: as the household **owner**, call `POST /api/email-diagnostics/test`
+   (limited to 3 per hour). It sends one fixed test message to the owner's own account
+   address and returns `{ provider, accepted, outcome }`, where `outcome` is one of
+   `accepted`, `not_configured`, `provider_unauthorized` (bad key or unverified sender/
+   domain), `rejected` (validation or suppression list), `rate_limited` or
+   `provider_unavailable`. The response never includes the address or provider error text.
+3. Keycloak path: in the Keycloak admin console open realm **familyos → Realm settings →
+   Email** and use **Test connection**, or register a throwaway account and confirm the
+   verification email arrives.
+4. Invitation failures are logged as `Family invite email delivery failed for invite
+   {InviteId}: outcome {Outcome}` with the same outcome names.
 
 ## Private pre-launch subscription bypass
 
