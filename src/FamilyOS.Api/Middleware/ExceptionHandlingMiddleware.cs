@@ -67,12 +67,12 @@ public sealed class ExceptionHandlingMiddleware
 
             _logger.LogError(concurrency,
                 "EF concurrency conflict. Method={Method} Path={Path} FailedEntries={@FailedEntries}",
-                context.Request.Method, context.Request.Path, failedEntries);
+                context.Request.Method, TelemetryRedactor.RedactPath(context.Request.Path.Value), failedEntries);
         }
         else
         {
             _logger.LogError(ex, "Unhandled exception {StatusCode} {Method} {Path}",
-                status, context.Request.Method, context.Request.Path);
+                status, context.Request.Method, TelemetryRedactor.RedactPath(context.Request.Path.Value));
         }
 
         // 5xx → PostHog (when configured)
@@ -99,7 +99,7 @@ public sealed class ExceptionHandlingMiddleware
             ["title"] = title,
             ["status"] = (int)status,
             ["detail"] = detail,
-            ["instance"] = context.Request.Path.Value,
+            ["instance"] = TelemetryRedactor.RedactPath(context.Request.Path.Value),
             ["traceId"] = context.TraceIdentifier
         };
 

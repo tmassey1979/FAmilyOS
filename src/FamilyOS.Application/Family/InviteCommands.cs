@@ -154,7 +154,7 @@ public class InviteCommandHandlers :
         var code = NormalizeCode(query.Code);
         var invite = await _db.FamilyInvites.AsNoTracking()
             .FirstOrDefaultAsync(i => i.Code == code, ct)
-            ?? throw new NotFoundException("Invite", code);
+            ?? throw new NotFoundException("This invite code was not found. Check the code or ask for a new invite."); // never echo the code: exceptions are logged
 
         var family = await _db.Families.AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == invite.FamilyId, ct)
@@ -178,7 +178,7 @@ public class InviteCommandHandlers :
         var code = NormalizeCode(cmd.Code);
         var invite = await _db.FamilyInvites
             .FirstOrDefaultAsync(i => i.Code == code, ct)
-            ?? throw new NotFoundException("Invite", code);
+            ?? throw new NotFoundException("This invite code was not found. Check the code or ask for a new invite."); // never echo the code: exceptions are logged
 
         // Give the caller one clear reason instead of collapsing every closed
         // invite into the same generic conflict.
