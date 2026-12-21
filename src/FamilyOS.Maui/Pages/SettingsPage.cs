@@ -228,7 +228,7 @@ public sealed class SettingsPage : ContentPage
         };
         resetCard.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
         _resetCard = resetCard;
-        Content = new RefreshView
+        Content = new FoRefreshView(() => LoadAsync())
         {
             Content = new ScrollView
             {
@@ -239,7 +239,6 @@ public sealed class SettingsPage : ContentPage
                     Children = { heading, _status, profileCard, appearanceCard, accountCard, _starRateCard, quietCard, _googleCard, notificationCard, pendingChangesCard, developerCard, resetCard, _signOut }
                 }
             },
-            Command = new Command(async () => await LoadAsync())
         };
     }
 

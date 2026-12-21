@@ -57,9 +57,8 @@ public sealed class ShoppingPage : ContentPage
         createCart.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         createCart.Clicked += async (_, _) => await CreateCartAsync();
 
-        Content = new RefreshView
+        Content = new FoRefreshView(() => LoadAsync())
         {
-            Command = new Command(async () => await LoadAsync()),
             Content = new ScrollView
             {
                 Content = new VerticalStackLayout

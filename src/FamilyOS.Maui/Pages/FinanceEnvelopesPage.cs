@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Controls;
 using FamilyOS.Maui.Services;
 
 namespace FamilyOS.Maui.Pages;
@@ -34,9 +35,8 @@ public sealed class FinanceEnvelopesPage : ContentPage
         var allowHeading = new Label { Text = "Allowances", FontSize = 18, FontAttributes = FontAttributes.Bold, Margin = new Thickness(0, 12, 0, 0) };
         allowHeading.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
 
-        Content = new RefreshView
+        Content = new FoRefreshView(() => LoadAsync())
         {
-            Command = new Command(async () => await LoadAsync()),
             Content = new ScrollView
             {
                 Content = new VerticalStackLayout

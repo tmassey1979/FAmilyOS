@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Controls;
 using FamilyOS.Maui.Services;
 
 namespace FamilyOS.Maui.Pages;
@@ -34,9 +35,8 @@ public sealed class IngredientsPage : ContentPage
         _loadMore.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         _loadMore.IsVisible = false;
         _loadMore.Clicked += async (_, _) => await SearchAsync(_search.Text, false, false);
-        Content = new RefreshView
+        Content = new FoRefreshView(() => SearchAsync(_search.Text, false))
         {
-            Command = new Command(async () => await SearchAsync(_search.Text, false)),
             Content = new ScrollView
             {
                 Content = new VerticalStackLayout

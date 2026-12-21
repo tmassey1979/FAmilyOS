@@ -81,10 +81,9 @@ public sealed class CalendarPage : ContentPage
             Spacing = 14,
             Children = { heading, toolbar, _today, _status, _events }
         };
-        Content = new RefreshView
+        Content = new FoRefreshView(() => LoadAsync())
         {
             Content = new ScrollView { Content = content, Orientation = ScrollOrientation.Vertical, HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill },
-            Command = new Command(async () => await LoadAsync())
         };
     }
 

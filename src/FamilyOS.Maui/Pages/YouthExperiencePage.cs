@@ -31,11 +31,10 @@ public sealed class YouthExperiencePage : ContentPage
         _requestsApi = requestsApi;
         _mealsApi = mealsApi;
         Title = "My Space";
-        Content = new RefreshView
+        Content = new FoRefreshView(() => LoadAsync())
         {
             HorizontalOptions = LayoutOptions.Fill,
             Content = new ScrollView { Content = _content, Orientation = ScrollOrientation.Vertical, HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill },
-            Command = new Command(async () => await LoadAsync())
         };
     }
 

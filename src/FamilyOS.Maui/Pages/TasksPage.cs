@@ -197,10 +197,9 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             Spacing = 14,
             Children = { header, _items, _routinesSection }
         };
-        Content = new RefreshView
+        Content = new FoRefreshView(() => LoadAsync())
         {
             Content = new ScrollView { Content = layout, Orientation = ScrollOrientation.Vertical, HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill },
-            Command = new Command(async () => await LoadAsync())
         };
     }
 

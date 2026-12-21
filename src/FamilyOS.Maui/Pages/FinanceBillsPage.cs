@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Controls;
 using FamilyOS.Maui.Services;
 
 namespace FamilyOS.Maui.Pages;
@@ -27,9 +28,8 @@ public sealed class FinanceBillsPage : ContentPage
         var sub = new Label { Text = "Recurring · pay · pause", FontSize = 13 };
         sub.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
 
-        Content = new RefreshView
+        Content = new FoRefreshView(() => LoadAsync())
         {
-            Command = new Command(async () => await LoadAsync()),
             Content = new ScrollView
             {
                 Content = new VerticalStackLayout

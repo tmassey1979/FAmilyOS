@@ -91,10 +91,9 @@ public sealed partial class BudgetPage : ContentPage
             }
         };
 
-        Content = new RefreshView
+        Content = new FoRefreshView(() => LoadAsync())
         {
             Content = new ScrollView { Content = root },
-            Command = new Command(async () => await LoadAsync())
         };
     }
 
