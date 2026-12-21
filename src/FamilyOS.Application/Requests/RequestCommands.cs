@@ -516,6 +516,11 @@ public class RequestCommandHandlers :
             .FirstOrDefaultAsync(p => p.Id == cmd.PlanId && p.FamilyId == _current.FamilyId, ct)
             ?? throw new NotFoundException("ExecutionPlan", cmd.PlanId);
 
+        // A retried commit (double tap, offline replay, lost response) must not create a
+        // second set of tasks/events. Return the committed plan as-is instead of failing.
+        if (plan.Status == ExecutionPlanStatus.Committed)
+            return ToPlanDto(plan);
+
         if (cmd.DeselectedItemIds != null)
             foreach (var id in cmd.DeselectedItemIds)
                 plan.RemoveItem(id);
