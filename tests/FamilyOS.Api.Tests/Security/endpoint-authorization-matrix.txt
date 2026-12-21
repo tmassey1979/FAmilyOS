@@ -179,6 +179,7 @@ POST api/requests/{id:guid}/submit | auth=authenticated | policies=FamilyMember 
 POST api/tasks | auth=authenticated | policies=FamilyMember | roles=
 POST api/tasks/recurrences | auth=authenticated | policies=FamilyMember | roles=
 POST api/tasks/recurrences/{id:guid}/deactivate | auth=authenticated | policies=FamilyMember | roles=
+POST api/tasks/recurrences/{id:guid}/resume | auth=authenticated | policies=FamilyMember | roles=
 POST api/tasks/{id:guid}/accept | auth=authenticated | policies=FamilyMember | roles=
 POST api/tasks/{id:guid}/approve-reward | auth=authenticated | policies=FamilyMember | roles=
 POST api/tasks/{id:guid}/assign | auth=authenticated | policies=FamilyMember | roles=
@@ -216,6 +217,7 @@ PUT api/notifications/devices | auth=authenticated | policies=FamilyMember | rol
 PUT api/recipes/{id:guid} | auth=authenticated | policies=FamilyMember | roles=
 PUT api/recipes/{recipeId:guid}/preference | auth=authenticated | policies=FamilyMember | roles=
 PUT api/requests/{id:guid} | auth=authenticated | policies=FamilyMember | roles=
+PUT api/tasks/recurrences/{id:guid} | auth=authenticated | policies=FamilyMember | roles=
 PUT api/tasks/{id:guid} | auth=authenticated | policies=FamilyMember | roles=
 PUT api/tasks/{id:guid}/planned-times | auth=authenticated | policies=FamilyMember | roles=
 PUT api/tasks/{id:guid}/reward | auth=authenticated | policies=FamilyMember | roles=
