@@ -168,8 +168,9 @@ try
     builder.Services.AddHealthChecks()
         .AddCheck("self", () => HealthCheckResult.Healthy("API process is running"))
         .AddCheck<PostgresHealthCheck>("postgres")
-        .AddCheck<KeycloakSigningKeysHealthCheck>("keycloak-signing-keys");
-        .AddCheck<EmailConfigurationHealthCheck>("email-configuration");
+        .AddCheck<KeycloakSigningKeysHealthCheck>("keycloak-signing-keys")
+        .AddCheck<EmailConfigurationHealthCheck>("email-configuration")
+        .AddCheck<PushConfigurationHealthCheck>("push-configuration");
 
     builder.Services.AddHttpClient("posthog");
     // Server-only Keycloak service-account transport for native account registration.

@@ -1,5 +1,6 @@
 using FamilyOS.Infrastructure.Persistence;
 using FamilyOS.Infrastructure.Email;
+using FamilyOS.Infrastructure.Notifications;
 using System.Net.Mail;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -180,5 +181,45 @@ public sealed class EmailConfigurationHealthCheck : IHealthCheck
             : HealthCheckResult.Degraded(
                 string.Join("; ", issues),
                 data: data));
+    }
+}
+
+
+/// <summary>
+/// Reports whether native push can be delivered. Without a Firebase service account the
+/// API uses the unavailable sender, so push silently never arrives; surface that as Degraded.
+/// Never includes credential material.
+/// </summary>
+public sealed class PushConfigurationHealthCheck : IHealthCheck
+{
+    private readonly IConfiguration _configuration;
+
+    public PushConfigurationHealthCheck(IConfiguration configuration) => _configuration = configuration;
+
+    public Task<HealthCheckResult> CheckHealthAsync(
+        HealthCheckContext context, CancellationToken cancellationToken = default)
+    {
+        FirebasePushOptions? options;
+        try
+        {
+            options = FirebasePushOptions.FromConfiguration(_configuration);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Text.Json.JsonException)
+        {
+            return Task.FromResult(HealthCheckResult.Unhealthy(
+                "Firebase service-account configuration is malformed",
+                data: new Dictionary<string, object> { ["provider"] = "firebase", ["configured"] = false }));
+        }
+
+        if (options is null)
+        {
+            return Task.FromResult(HealthCheckResult.Degraded(
+                "Native push is unavailable: Firebase service-account credentials are not configured",
+                data: new Dictionary<string, object> { ["provider"] = "none", ["configured"] = false }));
+        }
+
+        return Task.FromResult(HealthCheckResult.Healthy(
+            "Firebase Cloud Messaging is configured",
+            new Dictionary<string, object> { ["provider"] = "firebase", ["projectId"] = options.ProjectId, ["configured"] = true }));
     }
 }
