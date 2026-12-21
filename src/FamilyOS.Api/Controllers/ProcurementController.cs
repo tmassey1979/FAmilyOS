@@ -59,6 +59,11 @@ public class ProcurementController : ControllerBase
     public async Task<ActionResult<ProcurementItemDto>> Purchase(Guid id, [FromBody] PurchaseBody body, CancellationToken ct)
         => Ok(await _mediator.Send(new MarkPurchasedCommand(id, body.ActualPrice, body.Store), ct));
 
+    /// <summary>Purchased items with actual price, store and date, newest first.</summary>
+    [HttpGet("purchases")]
+    public async Task<ActionResult<List<ProcurementItemDto>>> Purchases([FromQuery] DateTime? beforeUtc, [FromQuery] int take = 50, CancellationToken ct = default)
+        => Ok(await _mediator.Send(new GetPurchaseHistoryQuery(beforeUtc, take), ct));
+
     [HttpGet("products")]
     public async Task<ActionResult<List<ProductDto>>> Products(CancellationToken ct)
         => Ok(await _mediator.Send(new GetProductHistoryQuery(), ct));

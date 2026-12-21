@@ -19,6 +19,7 @@ public sealed class ShoppingPage : ContentPage
     private string? _selectedStoreName;
     private readonly VerticalStackLayout _queue = new() { Spacing = 10 };
     private readonly VerticalStackLayout _carts = new() { Spacing = 10 };
+    private readonly VerticalStackLayout _purchases = new() { Spacing = 8 };
     private readonly Label _status = new() { FontSize = 12 };
     private bool _loading;
 
@@ -75,7 +76,7 @@ public sealed class ShoppingPage : ContentPage
                             AlignItems = FlexAlignItems.Center,
                             Children = { add }
                         },
-                        _status, storeTitle, _storeZipCode, searchStores, _selectedStoreStatus, _storeResults, krogerTitle, _krogerStatus, _productSearch, searchKroger, _krogerResults, queueTitle, _queue, cartTitle, createCart, _carts
+                        _status, storeTitle, _storeZipCode, searchStores, _selectedStoreStatus, _storeResults, krogerTitle, _krogerStatus, _productSearch, searchKroger, _krogerResults, queueTitle, _queue, cartTitle, createCart, _carts, SectionTitle("Recent purchases"), _purchases
                     }
                 }
             }
@@ -86,6 +87,32 @@ public sealed class ShoppingPage : ContentPage
     {
         base.OnAppearing();
         if (!_loading) await LoadAsync();
+    }
+
+    private async Task LoadPurchasesAsync()
+    {
+        _purchases.Children.Clear();
+        try
+        {
+            var purchases = await _api.GetPurchasesAsync(take: 20);
+            if (purchases.Count == 0)
+            {
+                _purchases.Children.Add(Ui.Caption("Nothing bought yet. Items you mark as bought show here with the price you paid."));
+                return;
+            }
+            _purchases.Children.Add(Ui.Caption(PurchaseHistoryFormatter.Total(purchases.Select(p => p.ActualPrice))));
+            foreach (var purchase in purchases)
+                _purchases.Children.Add(Ui.Body(PurchaseHistoryFormatter.Line(
+                    purchase.Name, purchase.ActualPrice, purchase.PurchasedStore, purchase.PurchasedAtUtc)));
+        }
+        catch (FamilyApiException ex)
+        {
+            _purchases.Children.Add(Ui.Caption(UserErrorMessage.From(ex)));
+        }
+        catch (Exception)
+        {
+            _purchases.Children.Add(Ui.Caption("Purchase history is unavailable right now."));
+        }
     }
 
     private async Task LoadAsync()
@@ -128,6 +155,7 @@ public sealed class ShoppingPage : ContentPage
                     _carts.Children.Add(BuildCart(cart));
 
             _status.Text = $"{items.Count} item{(items.Count == 1 ? "" : "s")} waiting · {carts.Sum(c => c.Items.Count)} in active trips";
+            await LoadPurchasesAsync();
         }
         catch (Exception ex)
         {

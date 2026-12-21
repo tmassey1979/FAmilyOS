@@ -25,6 +25,7 @@
     <Compile Include="../../src/FamilyOS.Maui/Services/Api/FamilyApiErrorParser.cs" Link="Services/Api/FamilyApiErrorParser.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/Pkce.cs" Link="Services/Pkce.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/StartupRouteResolver.cs" Link="Services/StartupRouteResolver.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/PurchaseHistoryFormatter.cs" Link="Services/PurchaseHistoryFormatter.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/FeatureCatalog.cs" Link="Services/FeatureCatalog.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/OutcomesPresenter.cs" Link="Services/OutcomesPresenter.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/OutcomesContracts.cs" Link="Services/OutcomesContracts.cs" />

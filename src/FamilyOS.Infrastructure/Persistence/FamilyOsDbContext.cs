@@ -406,7 +406,10 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.HasIndex(x => x.FamilyId);
             e.HasIndex(x => new { x.FamilyId, x.Status });
             e.Property(x => x.Name).HasMaxLength(300).IsRequired();
-            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+            // Concurrency token: a double-submitted purchase records the purchase once.
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30).IsConcurrencyToken();
+            e.Property(x => x.PurchasedStore).HasMaxLength(120);
+            e.HasIndex(x => new { x.FamilyId, x.PurchasedAtUtc });
             e.Property(x => x.EstimatedPrice).HasPrecision(18, 2);
             e.Property(x => x.ActualPrice).HasPrecision(18, 2);
             e.HasQueryFilter(x => !x.IsDeleted);

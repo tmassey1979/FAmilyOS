@@ -11,7 +11,9 @@ public record ProcurementItemDto(
     Guid Id, string Name, string? Brand, string? Size, string? Category,
     decimal? Quantity, decimal? EstimatedPrice, decimal? ActualPrice,
     string? PreferredStore, ProcurementItemStatus Status, DateTime CreatedAtUtc,
-    Guid? RequestId = null);
+    Guid? RequestId = null,
+    DateTime? PurchasedAtUtc = null,
+    string? PurchasedStore = null);
 
 public record CartDto(Guid Id, string StoreName, List<ProcurementItemDto> Items, bool IsActive);
 
@@ -35,6 +37,8 @@ public record RemoveFromCartCommand(Guid ProcurementItemId) : IRequest<Procureme
 public record AbandonCartCommand(Guid CartId) : IRequest<CartDto>;
 public record MarkPurchasedCommand(Guid ProcurementItemId, decimal ActualPrice, string? Store) : IRequest<ProcurementItemDto>;
 public record GetProductHistoryQuery() : IRequest<List<ProductDto>>;
+/// <summary>Purchased items, newest first. Page with <paramref name="BeforeUtc"/> = the last item's purchase time.</summary>
+public record GetPurchaseHistoryQuery(DateTime? BeforeUtc = null, int Take = 50) : IRequest<List<ProcurementItemDto>>;
 public record ProductDto(Guid Id, string Name, string? Brand, string? Size, string? Category, decimal? TypicalPrice, int PurchaseCount, DateTime? LastPurchasedAtUtc);
 
 public class ProcurementHandlers :
@@ -49,6 +53,7 @@ public class ProcurementHandlers :
     IRequestHandler<RemoveFromCartCommand, ProcurementItemDto>,
     IRequestHandler<AbandonCartCommand, CartDto>,
     IRequestHandler<MarkPurchasedCommand, ProcurementItemDto>,
+    IRequestHandler<GetPurchaseHistoryQuery, List<ProcurementItemDto>>,
     IRequestHandler<GetProductHistoryQuery, List<ProductDto>>
 {
     private readonly IFamilyOsDbContext _db;
@@ -248,10 +253,20 @@ public class ProcurementHandlers :
     {
         await _current.EnsureLoadedAsync(ct);
         EnsureAdult();
+        if (cmd.ActualPrice < 0)
+            throw new ValidationException("actualPrice", "Price cannot be negative.");
+        if (cmd.Store?.Trim().Length > 120)
+            throw new ValidationException("store", "Store name must be 120 characters or fewer.");
 
         var item = await _db.ProcurementItems
             .FirstOrDefaultAsync(p => p.Id == cmd.ProcurementItemId && p.FamilyId == _current.FamilyId, ct)
             ?? throw new NotFoundException("ProcurementItem", cmd.ProcurementItemId);
+
+        // A retried or double-tapped purchase returns the recorded purchase instead of counting it again.
+        if (item.Status == ProcurementItemStatus.Purchased)
+            return ToDto(item);
+        if (!item.CanBePurchased)
+            throw new DomainException($"This item is {item.Status} and can no longer be bought. Add it to the list again if it is needed.");
 
         var product = await _db.Products
             .FirstOrDefaultAsync(p => p.FamilyId == _current.FamilyId &&
@@ -266,9 +281,49 @@ public class ProcurementHandlers :
         }
 
         product.RecordPurchase(cmd.ActualPrice, cmd.Store);
-        item.MarkPurchased(cmd.ActualPrice, product.Id);
-        await _db.SaveChangesAsync(ct);
+        item.MarkPurchased(cmd.ActualPrice, product.Id, cmd.Store);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another request changed the item first. If it was the same purchase, answer with it.
+            var current = await _db.ProcurementItems.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == cmd.ProcurementItemId && p.FamilyId == _current.FamilyId, ct);
+            if (current?.Status == ProcurementItemStatus.Purchased)
+                return ToDto(current);
+            throw;
+        }
         return ToDto(item);
+    }
+
+    public async Task<List<ProcurementItemDto>> Handle(GetPurchaseHistoryQuery query, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        EnsureAuth();
+        if (query.Take is < 1 or > 200)
+            throw new ValidationException("take", "Take must be between 1 and 200.");
+
+        var familyId = _current.FamilyId!.Value;
+        var purchases = _db.ProcurementItems.AsNoTracking()
+            .Where(p => p.FamilyId == familyId
+                && p.Status == ProcurementItemStatus.Purchased
+                && p.PurchasedAtUtc != null);
+        if (query.BeforeUtc is { } requested)
+        {
+            var before = requested.Kind == DateTimeKind.Local
+                ? requested.ToUniversalTime()
+                : DateTime.SpecifyKind(requested, DateTimeKind.Utc);
+            purchases = purchases.Where(p => p.PurchasedAtUtc < before);
+        }
+
+        var items = await purchases
+            .OrderByDescending(p => p.PurchasedAtUtc)
+            .ThenByDescending(p => p.Id)
+            .Take(query.Take)
+            .ToListAsync(ct);
+        return items.Select(ToDto).ToList();
     }
 
     public async Task<List<ProductDto>> Handle(GetProductHistoryQuery query, CancellationToken ct)
@@ -298,5 +353,6 @@ public class ProcurementHandlers :
 
     private static ProcurementItemDto ToDto(ProcurementItem p) =>
         new(p.Id, p.Name, p.Brand, p.Size, p.Category, p.Quantity,
-            p.EstimatedPrice, p.ActualPrice, p.PreferredStore, p.Status, p.CreatedAtUtc, p.RequestId);
+            p.EstimatedPrice, p.ActualPrice, p.PreferredStore, p.Status, p.CreatedAtUtc, p.RequestId,
+            p.PurchasedAtUtc, p.PurchasedStore);
 }

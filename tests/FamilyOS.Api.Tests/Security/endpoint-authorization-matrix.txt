@@ -68,6 +68,7 @@ GET api/notifications | auth=authenticated | policies=FamilyMember | roles=
 GET api/outcomes | auth=authenticated | policies=AdultOrOwner | roles=
 GET api/procurement/carts | auth=authenticated | policies=FamilyMember | roles=
 GET api/procurement/products | auth=authenticated | policies=FamilyMember | roles=
+GET api/procurement/purchases | auth=authenticated | policies=FamilyMember | roles=
 GET api/procurement/queue | auth=authenticated | policies=FamilyMember | roles=
 GET api/pulse | auth=authenticated | policies=FamilyMember | roles=
 GET api/recipes | auth=authenticated | policies=FamilyMember | roles=

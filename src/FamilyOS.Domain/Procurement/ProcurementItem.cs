@@ -20,6 +20,8 @@ public class ProcurementItem : Entity
     public Guid? CartId { get; private set; }
     public Guid ApprovedByMemberId { get; private set; }
     public DateTime? PurchasedAtUtc { get; private set; }
+    /// <summary>Store recorded at purchase time (may differ from <see cref="PreferredStore"/>).</summary>
+    public string? PurchasedStore { get; private set; }
     public string? Notes { get; private set; }
 
     private ProcurementItem() { }
@@ -73,10 +75,17 @@ public class ProcurementItem : Entity
         MarkUpdated();
     }
 
-    public void MarkPurchased(decimal actualPrice, Guid? productId = null)
+    /// <summary>Statuses from which an item can still be bought.</summary>
+    public bool CanBePurchased => Status is ProcurementItemStatus.Approved or ProcurementItemStatus.Queued
+        or ProcurementItemStatus.InCart or ProcurementItemStatus.Held or ProcurementItemStatus.Deferred;
+
+    public void MarkPurchased(decimal actualPrice, Guid? productId = null, string? store = null)
     {
+        if (!CanBePurchased)
+            throw new InvalidOperationException($"Cannot purchase an item that is {Status}.");
         ActualPrice = actualPrice;
         PurchasedAtUtc = DateTime.UtcNow;
+        PurchasedStore = string.IsNullOrWhiteSpace(store) ? null : store.Trim();
         Status = ProcurementItemStatus.Purchased;
         if (productId.HasValue) ProductId = productId;
         MarkUpdated();
