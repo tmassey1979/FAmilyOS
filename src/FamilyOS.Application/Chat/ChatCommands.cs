@@ -18,7 +18,7 @@ public record ChatMessageDto(
 
 public record GetFamilyChannelQuery() : IRequest<ChatChannelDto>;
 public record GetChatMessagesQuery(Guid? ChannelId, int Take = 50, DateTime? BeforeUtc = null) : IRequest<List<ChatMessageDto>>;
-public record SendChatMessageCommand(string Body, Guid? ChannelId = null) : IRequest<ChatMessageDto>;
+public record SendChatMessageCommand(string Body, Guid? ChannelId = null, Guid? ClientMessageId = null) : IRequest<ChatMessageDto>;
 
 public class ChatHandlers :
     IRequestHandler<GetFamilyChannelQuery, ChatChannelDto>,
@@ -91,16 +91,30 @@ public class ChatHandlers :
               ?? throw new NotFoundException("ChatChannel", cmd.ChannelId.Value)
             : await EnsureFamilyChannelAsync(familyId, ct);
 
-        var msg = ChatMessage.Create(familyId, channel.Id, memberId, cmd.Body);
+        var clientMessageId = cmd.ClientMessageId == Guid.Empty ? null : cmd.ClientMessageId;
+        if (clientMessageId.HasValue)
+        {
+            var original = await FindByClientIdAsync(familyId, memberId, clientMessageId.Value, ct);
+            if (original is not null)
+                return await ToDtoAsync(original, familyId, memberId, ct); // retry: no second message or broadcast
+        }
+
+        var msg = ChatMessage.Create(familyId, channel.Id, memberId, cmd.Body, clientMessageId);
         _db.ChatMessages.Add(msg);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException) when (clientMessageId.HasValue)
+        {
+            // A concurrent retry with the same client id won the insert; return that message.
+            _db.ChatMessages.Remove(msg);
+            var original = await FindByClientIdAsync(familyId, memberId, clientMessageId.Value, ct)
+                ?? throw new DomainException("The message could not be sent. Try again.");
+            return await ToDtoAsync(original, familyId, memberId, ct);
+        }
 
-        var senderName = await _db.FamilyMembers.AsNoTracking()
-            .Where(m => m.Id == memberId && m.FamilyId == familyId && m.IsActive)
-            .Select(m => m.DisplayName)
-            .FirstOrDefaultAsync(ct) ?? "Member";
-
-        var dto = new ChatMessageDto(msg.Id, msg.ChannelId, msg.SenderMemberId, senderName, msg.Body, msg.SentAtUtc);
+        var dto = await ToDtoAsync(msg, familyId, memberId, ct);
 
         await _notifier.MessageSentAsync(
             familyId,
@@ -108,6 +122,19 @@ public class ChatHandlers :
             ct);
 
         return dto;
+    }
+
+    private Task<ChatMessage?> FindByClientIdAsync(Guid familyId, Guid memberId, Guid clientMessageId, CancellationToken ct)
+        => _db.ChatMessages.AsNoTracking().FirstOrDefaultAsync(m =>
+            m.FamilyId == familyId && m.SenderMemberId == memberId && m.ClientMessageId == clientMessageId, ct);
+
+    private async Task<ChatMessageDto> ToDtoAsync(ChatMessage msg, Guid familyId, Guid memberId, CancellationToken ct)
+    {
+        var senderName = await _db.FamilyMembers.AsNoTracking()
+            .Where(m => m.Id == memberId && m.FamilyId == familyId && m.IsActive)
+            .Select(m => m.DisplayName)
+            .FirstOrDefaultAsync(ct) ?? "Member";
+        return new ChatMessageDto(msg.Id, msg.ChannelId, msg.SenderMemberId, senderName, msg.Body, msg.SentAtUtc);
     }
 
     private async Task<ChatChannel> EnsureFamilyChannelAsync(Guid familyId, CancellationToken ct)

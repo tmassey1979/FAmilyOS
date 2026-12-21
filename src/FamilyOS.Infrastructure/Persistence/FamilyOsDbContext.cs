@@ -301,6 +301,10 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.HasIndex(x => new { x.ChannelId, x.SentAtUtc });
             e.HasIndex(x => x.FamilyId);
             e.Property(x => x.Body).HasMaxLength(4000).IsRequired();
+            e.HasIndex(x => new { x.SenderMemberId, x.ClientMessageId })
+                .IsUnique()
+                .HasDatabaseName("UX_ChatMessages_Sender_ClientMessageId")
+                .HasFilter("\"ClientMessageId\" IS NOT NULL");
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 

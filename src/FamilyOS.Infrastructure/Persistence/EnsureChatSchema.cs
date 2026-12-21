@@ -58,6 +58,15 @@ public static class EnsureChatSchema
                 ON familyos."ChatMessages" ("FamilyId");
             """, ct);
 
+        // Idempotent sends: a retried POST with the same client id returns the original message.
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE familyos."ChatMessages" ADD COLUMN IF NOT EXISTS "ClientMessageId" uuid NULL;
+            CREATE UNIQUE INDEX IF NOT EXISTS "UX_ChatMessages_Sender_ClientMessageId"
+                ON familyos."ChatMessages" ("SenderMemberId", "ClientMessageId")
+                WHERE "ClientMessageId" IS NOT NULL;
+            """, ct);
+
         logger.LogInformation("Chat schema ensured.");
     }
 }

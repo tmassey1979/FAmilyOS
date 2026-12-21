@@ -33,9 +33,10 @@ public sealed class ChatApiClient
         return SendAsync<List<ChatMessageDto>>(HttpMethod.Get, "api/chat/messages" + query, null, ct);
     }
 
-    public Task<ChatMessageDto> SendAsync(string body, Guid? channelId = null, CancellationToken ct = default)
+    /// <param name="clientMessageId">Reuse the same id when retrying one message; the API then returns the original.</param>
+    public Task<ChatMessageDto> SendAsync(string body, Guid? channelId = null, Guid? clientMessageId = null, CancellationToken ct = default)
         => SendAsync<ChatMessageDto>(HttpMethod.Post, "api/chat/messages",
-            new StringContent(JsonSerializer.Serialize(new SendChatMessageBody(body, channelId), JsonOptions),
+            new StringContent(JsonSerializer.Serialize(new SendChatMessageBody(body, channelId, clientMessageId), JsonOptions),
                 Encoding.UTF8, "application/json"), ct);
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, HttpContent? content, CancellationToken ct)
@@ -66,4 +67,4 @@ public sealed class ChatApiClient
 
 public sealed record ChatChannelDto(Guid Id, string Name, string Kind);
 public sealed record ChatMessageDto(Guid Id, Guid ChannelId, Guid SenderMemberId, string SenderName, string Body, DateTime SentAtUtc);
-public sealed record SendChatMessageBody(string Body, Guid? ChannelId);
+public sealed record SendChatMessageBody(string Body, Guid? ChannelId, Guid? ClientMessageId = null);
