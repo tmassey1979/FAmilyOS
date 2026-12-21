@@ -22,7 +22,10 @@ public sealed class CalendarPage : ContentPage
     private readonly Button _next;
     private readonly Button _today;
     private readonly Button _add;
-    private DateTime _rangeStart = DateTime.Today;
+    private const int RangeDays = 14;
+    private HouseholdCalendarClock _clock = new(null);
+    private bool _rangeAnchoredToHousehold;
+    private DateOnly _rangeStart = DateOnly.FromDateTime(DateTime.Today);
     private bool _loading;
 
     public CalendarPage(CalendarApiClient calendar, TasksApiClient tasks, FamilyApiClient family)
@@ -43,14 +46,14 @@ public sealed class CalendarPage : ContentPage
         _previous = new Button { Text = "‹", FontSize = 18, WidthRequest = 48, MinimumHeightRequest = 52, Padding = new Thickness(8, 0) };
         _previous.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         SemanticProperties.SetDescription(_previous, "Previous 14 days");
-        _previous.Clicked += async (_, _) => { _rangeStart = _rangeStart.AddDays(-14); await LoadAsync(); };
+        _previous.Clicked += async (_, _) => { _rangeStart = _rangeStart.AddDays(-RangeDays); await LoadAsync(); };
         _next = new Button { Text = "›", FontSize = 18, WidthRequest = 48, MinimumHeightRequest = 52, Padding = new Thickness(8, 0) };
         _next.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
         SemanticProperties.SetDescription(_next, "Next 14 days");
-        _next.Clicked += async (_, _) => { _rangeStart = _rangeStart.AddDays(14); await LoadAsync(); };
+        _next.Clicked += async (_, _) => { _rangeStart = _rangeStart.AddDays(RangeDays); await LoadAsync(); };
         _today = new Button { Text = "Today", FontSize = 12 };
         _today.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
-        _today.Clicked += async (_, _) => { _rangeStart = DateTime.Today; await LoadAsync(); };
+        _today.Clicked += async (_, _) => { _rangeStart = _clock.Today; await LoadAsync(); };
         _add = new Button { Text = "New event" };
         _add.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         _add.Clicked += async (_, _) => await CreateEventAsync();
@@ -97,8 +100,6 @@ public sealed class CalendarPage : ContentPage
         if (_loading) return;
         _loading = true;
         SetBusy(true);
-        var end = _rangeStart.AddDays(14);
-        _rangeLabel.Text = $"{_rangeStart:MMM d} – {end.AddDays(-1):MMM d, yyyy}";
         _status.Text = "Loading family events…";
         try
         {
@@ -108,6 +109,7 @@ public sealed class CalendarPage : ContentPage
             {
                 var family = await _family.GetMyFamilyAsync();
                 var role = family.Members.FirstOrDefault(member => member.Id == family.CurrentMemberId)?.Role;
+                ApplyHouseholdTimeZone(family.TimeZone);
                 _currentRole = role;
                 _canManageEvents = string.Equals(role, "Owner", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(role, "Adult", StringComparison.OrdinalIgnoreCase);
@@ -117,6 +119,8 @@ public sealed class CalendarPage : ContentPage
                 _pageSubtitle.Text = IsChildMember ? "See what’s happening with your family."
                     : IsTeenMember ? "Keep track of your plans and family events."
                     : "Your family, on the same page.";
+                if (_clock.DiffersFromDevice)
+                    _pageSubtitle.Text += $" Times are shown in household time ({_clock.TimeZone.Id}).";
                 _add.Text = IsChildMember || IsTeenMember ? "Add to my calendar" : "New event";
             }
             catch
@@ -128,7 +132,9 @@ public sealed class CalendarPage : ContentPage
                 _pageSubtitle.Text = "Your calendar is unavailable until your family profile loads.";
             }
 
-            var events = await _calendar.GetRangeAsync(_rangeStart, end);
+            _rangeLabel.Text = $"{_rangeStart:MMM d} – {_rangeStart.AddDays(RangeDays - 1):MMM d, yyyy}";
+            var (fromUtc, toUtc) = _clock.RangeUtc(_rangeStart, RangeDays);
+            var events = await _calendar.GetRangeAsync(fromUtc, toUtc);
             _taskTitles.Clear();
             try
             {
@@ -155,12 +161,12 @@ public sealed class CalendarPage : ContentPage
             else
             {
                 _status.Text = $"{events.Count} event{(events.Count == 1 ? "" : "s")}";
-                foreach (var group in events.OrderBy(e => e.StartUtc).GroupBy(e => e.StartUtc.ToLocalTime().Date))
+                foreach (var (day, dayEvents) in _clock.GroupByDay(events, _rangeStart, RangeDays))
                 {
-                    var heading = new Label { Text = group.Key.ToString("dddd, MMMM d"), FontSize = 16, FontAttributes = FontAttributes.Bold };
+                    var heading = new Label { Text = day.ToString("dddd, MMMM d"), FontSize = 16, FontAttributes = FontAttributes.Bold };
                     heading.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
                     _events.Children.Add(heading);
-                    foreach (var item in group) AddEvent(item);
+                    foreach (var item in dayEvents) AddEvent(item);
                 }
             }
         }
@@ -200,11 +206,7 @@ public sealed class CalendarPage : ContentPage
             stack.Children.Add(generatedLabel);
         }
 
-        var start = item.StartUtc.ToLocalTime();
-        var when = item.AllDay ? "All day" : start.ToString("h:mm tt");
-        if (!item.AllDay && item.EndUtc is not null)
-            when += $" – {item.EndUtc.Value.ToLocalTime():h:mm tt}";
-        var details = new List<string> { when };
+        var details = new List<string> { _clock.FormatWhen(item) };
         if (!string.IsNullOrWhiteSpace(item.Location)) details.Add(item.Location);
         var meta = new Label { Text = string.Join(" · ", details), FontSize = 13 };
         meta.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
@@ -248,7 +250,12 @@ public sealed class CalendarPage : ContentPage
     {
         var title = await DisplayPromptAsync("New event", "Event title");
         if (string.IsNullOrWhiteSpace(title)) return;
-        var pickedStart = await PickEventDateTimeAsync("Event start", _rangeStart.AddHours(18));
+        var kind = await DisplayActionSheetAsync("Event type", "Cancel", null, TimedEventChoice, AllDayEventChoice);
+        if (kind is not (TimedEventChoice or AllDayEventChoice)) return;
+        var allDay = kind == AllDayEventChoice;
+        var defaultStart = _rangeStart < _clock.Today ? _clock.Today : _rangeStart;
+        var pickedStart = await PickEventDateTimeAsync(allDay ? "Event date" : "Event start",
+            defaultStart.ToDateTime(new TimeOnly(18, 0)), includeTime: !allDay);
         if (!pickedStart.HasValue) return;
         var location = await DisplayPromptAsync("Location", "Optional location", "Save", "Skip", maxLength: 160);
         Guid? linkedTaskId = null;
@@ -277,8 +284,10 @@ public sealed class CalendarPage : ContentPage
             await DisplayAlertAsync("Could not load tasks", UserErrorMessage.From(ex), "Continue without link");
         }
 
-        var start = pickedStart.Value.ToUniversalTime();
-        var body = new CalendarEventWriteDto(title.Trim(), start, start.AddHours(1), false,
+        var (start, end) = allDay
+            ? _clock.AllDayUtc(DateOnly.FromDateTime(pickedStart.Value))
+            : (_clock.ToUtc(pickedStart.Value), _clock.ToUtc(pickedStart.Value).AddHours(1));
+        var body = new CalendarEventWriteDto(title.Trim(), start, end, allDay,
             string.IsNullOrWhiteSpace(location) ? null : location.Trim(), LinkedTaskId: linkedTaskId);
         await SaveAsync(() => _calendar.CreateAsync(body), "Event created.");
     }
@@ -287,22 +296,33 @@ public sealed class CalendarPage : ContentPage
     {
         var title = await DisplayPromptAsync("Edit event", "Event title", initialValue: item.Title, maxLength: 160);
         if (string.IsNullOrWhiteSpace(title)) return;
-        var pickedStart = await PickEventDateTimeAsync("Event start", item.StartUtc.ToLocalTime());
+        var pickedStart = await PickEventDateTimeAsync(item.AllDay ? "Event date" : "Event start",
+            _clock.ToHouseholdLocal(item.StartUtc), includeTime: !item.AllDay);
         if (!pickedStart.HasValue) return;
         var location = await DisplayPromptAsync("Location", "Optional location", initialValue: item.Location ?? "", maxLength: 160);
-        var start = pickedStart.Value.ToUniversalTime();
-        var duration = item.EndUtc is null ? TimeSpan.FromHours(1) : item.EndUtc.Value - item.StartUtc;
-        if (duration <= TimeSpan.Zero) duration = TimeSpan.FromHours(1);
-        var body = new CalendarEventWriteDto(title.Trim(), start, start.Add(duration), item.AllDay,
+        var (start, end) = CalendarEventEditPolicy.Reschedule(_clock, item, pickedStart.Value);
+        var body = new CalendarEventWriteDto(title.Trim(), start, end, item.AllDay,
             string.IsNullOrWhiteSpace(location) ? null : location.Trim());
         await SaveAsync(() => _calendar.UpdateAsync(item.Id, body), "Event updated.");
     }
 
-    private async Task<DateTime?> PickEventDateTimeAsync(string title, DateTime initialValue)
+    private void ApplyHouseholdTimeZone(string? timeZoneId)
+    {
+        _clock = new HouseholdCalendarClock(timeZoneId);
+        if (_rangeAnchoredToHousehold) return;
+        // The first range was computed from the device date before the household zone was known.
+        _rangeAnchoredToHousehold = true;
+        _rangeStart = _clock.Today;
+    }
+
+    private const string TimedEventChoice = "Timed event";
+    private const string AllDayEventChoice = "All-day event";
+
+    private async Task<DateTime?> PickEventDateTimeAsync(string title, DateTime initialValue, bool includeTime = true)
     {
         var completion = new TaskCompletionSource<DateTime?>();
         var date = new DatePicker { Date = initialValue.Date, Format = "ddd, MMM d, yyyy" };
-        var time = new TimePicker { Time = initialValue.TimeOfDay, Format = "h:mm tt" };
+        var time = new TimePicker { Time = initialValue.TimeOfDay, Format = "h:mm tt", IsVisible = includeTime };
         var page = new ContentPage { Title = title };
         var cancel = new Button { Text = "Cancel" };
         cancel.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
@@ -321,7 +341,7 @@ public sealed class CalendarPage : ContentPage
             {
                 new Label { Text = title, FontSize = 20, FontAttributes = FontAttributes.Bold },
                 new Label { Text = "Date" }, date,
-                new Label { Text = "Time" }, time,
+                new Label { Text = "Time", IsVisible = includeTime }, time,
                 new HorizontalStackLayout { Spacing = 10, Children = { cancel, save } }
             }
         };
