@@ -65,6 +65,13 @@ try
             sp.GetRequiredService<IConfiguration>(),
             sp.GetRequiredService<ILogger<GooglePlayEntitlementReconciler>>(),
             sp.GetService<IGooglePlayPurchaseTokenProtector>()));
+    builder.Services.AddScoped<IGooglePlayNotificationProcessor>(sp =>
+        new GooglePlayNotificationProcessor(
+            sp.GetRequiredService<IFamilyOsDbContext>(),
+            sp.GetRequiredService<IGooglePlayEntitlementReconciler>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<ILogger<GooglePlayNotificationProcessor>>(),
+            sp.GetService<IGooglePlayPurchaseTokenProtector>()));
     builder.Services.AddMediatR(cfg =>
         cfg.RegisterServicesFromAssembly(typeof(TaskCommandHandlers).Assembly));
     builder.Services.AddControllers()
@@ -149,6 +156,13 @@ try
             RoleClaimType = ClaimTypes.Role
         };
     });
+
+    // Google Play RTDN arrives from Cloud Pub/Sub push with a Google-signed OIDC token.
+    authBuilder.AddJwtBearer(GooglePlayNotificationAuthentication.SchemeName,
+        options => GooglePlayNotificationAuthentication.ConfigureJwtBearer(options, builder.Configuration));
+    builder.Services.AddAuthorization(options => options.AddPolicy(
+        GooglePlayNotificationAuthentication.PolicyName,
+        policy => GooglePlayNotificationAuthentication.ConfigurePolicy(policy, builder.Configuration)));
 
     if (useDevBypass)
     {
@@ -408,18 +422,21 @@ try
 
     var avatarsRoot = Path.Combine(app.Environment.ContentRootPath, "avatars");
     Directory.CreateDirectory(avatarsRoot);
-    app.MapGet("/avatars/{fileName}", (string fileName) =>
+    app.MapGet("/avatars/{fileName}", async (string fileName, ICurrentUserService current, IFamilyOsDbContext db, CancellationToken ct) =>
     {
-        if (string.IsNullOrWhiteSpace(fileName) || fileName.Contains("..") || fileName.Contains('/') || fileName.Contains('\\'))
-            return Results.BadRequest();
+        // Household-private: a photo is served only to members of the same household.
+        // Unknown, foreign and malformed names all return 404 so membership is not revealed.
+        if (!AvatarAccessPolicy.TryParse(fileName, out var memberId, out var contentType))
+            return Results.NotFound();
+        var (familyId, _, _) = await current.RequireFamilyAsync(ct);
+        var sameHousehold = await db.FamilyMembers.AnyAsync(m => m.Id == memberId && m.FamilyId == familyId, ct);
+        if (!sameHousehold)
+            return Results.NotFound();
         var path = Path.Combine(avatarsRoot, fileName);
         if (!System.IO.File.Exists(path))
             return Results.NotFound();
-        var contentType = fileName.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png"
-            : fileName.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ? "image/webp"
-            : "image/jpeg";
         return Results.File(path, contentType);
-    }).AllowAnonymous();
+    }).RequireAuthorization(FamilyAuthPolicies.FamilyMember);
 
     app.Run();
 }

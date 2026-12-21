@@ -276,10 +276,9 @@ public sealed class SettingsPage : ContentPage
             _profileName.Text = _profile.DisplayName;
             if (!string.IsNullOrWhiteSpace(_profile.AvatarUrl))
             {
-                var avatarUri = _profile.AvatarUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
-                    ? _profile.AvatarUrl
-                    : new Uri(FamilyOsEndpointConfiguration.Current.ApiBaseUri, _profile.AvatarUrl.TrimStart('/')).ToString();
-                _profilePhoto.Source = ImageSource.FromUri(new Uri(avatarUri));
+                // Household-private photo: loaded with the session token, never as a public URI.
+                _profilePhoto.Source = null;
+                AvatarImageBinding.LoadInto(_profilePhoto, _profile.AvatarUrl);
             }
             else
             {
