@@ -38,6 +38,11 @@ public sealed class ProcurementApiClient
     public Task<ProcurementItemDto> PurchaseAsync(Guid id, decimal price, string? store, CancellationToken ct = default)
         => SendAsync<ProcurementItemDto>(HttpMethod.Post, $"api/procurement/items/{id:D}/purchase", JsonContent(new { actualPrice = price, store }), ct);
 
+    public Task<List<ProcurementItemDto>> GetPurchasesAsync(int take = 20, DateTime? beforeUtc = null, CancellationToken ct = default)
+        => SendAsync<List<ProcurementItemDto>>(HttpMethod.Get,
+            $"api/procurement/purchases?take={take}" + (beforeUtc is { } before ? $"&beforeUtc={Uri.EscapeDataString(before.ToUniversalTime().ToString("O"))}" : ""),
+            null, ct);
+
     private static StringContent JsonContent<T>(T body) => new(JsonSerializer.Serialize(body, JsonOptions), Encoding.UTF8, "application/json");
     private async Task<T> SendAsync<T>(HttpMethod method, string path, HttpContent? content, CancellationToken ct)
     {
@@ -64,7 +69,8 @@ public sealed class ProcurementApiClient
 
 public sealed record ProcurementItemDto(Guid Id, string Name, string? Brand, string? Size, string? Category,
     decimal? Quantity, decimal? EstimatedPrice, decimal? ActualPrice, string? PreferredStore, string Status,
-    DateTime CreatedAtUtc, Guid? RequestId = null, Guid? CartId = null);
+    DateTime CreatedAtUtc, Guid? RequestId = null, Guid? CartId = null,
+    DateTime? PurchasedAtUtc = null, string? PurchasedStore = null);
 public sealed record CartDto(Guid Id, string StoreName, List<ProcurementItemDto> Items, bool IsActive);
 public sealed record CreateQueueItemDto(string Name, string? Brand = null, string? Size = null, string? Category = null,
     decimal? Quantity = 1, decimal? EstimatedPrice = null, string? PreferredStore = null, Guid? RequestId = null);
