@@ -666,15 +666,15 @@ public class ThemeTokenTests
     {
         var settings = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/SettingsPage.cs"));
         var app = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/App.xaml.cs"));
-        var home = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/HomePage.cs"));
+        var home = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Services/FeatureCatalog.cs"));
         var youth = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/YouthExperiencePage.cs"));
 
-        Assert.Contains("Children = { heading, _status, profileCard, appearanceCard, accountCard, _starRateCard, quietCard, _googleCard, notificationCard, pendingChangesCard, resetCard, _signOut }", settings, StringComparison.Ordinal);
+        Assert.Contains("Children = { heading, _status, profileCard, appearanceCard, accountCard, _starRateCard, quietCard, _googleCard, notificationCard, pendingChangesCard, developerCard, resetCard, _signOut }", settings, StringComparison.Ordinal);
         Assert.Contains("await app.SignOutAsync()", settings, StringComparison.Ordinal);
         Assert.Contains("public async Task SignOutAsync()", app, StringComparison.Ordinal);
         Assert.Contains("_offlineStore.ClearScope()", app, StringComparison.Ordinal);
         Assert.Contains("SetSignOutRequired(true)", app, StringComparison.Ordinal);
-        Assert.Contains("nameof(SettingsPage), \"☰\"", home, StringComparison.Ordinal);
+        Assert.Contains("\"SettingsPage\", \"☰\"", home, StringComparison.Ordinal);
         Assert.Contains("\"☰\", \"Settings\"", youth, StringComparison.Ordinal);
         Assert.Contains("var isChild = string.Equals(me.Role, \"Child\", StringComparison.OrdinalIgnoreCase);", settings, StringComparison.Ordinal);
         Assert.Contains("_googleCard.IsVisible = !isChild;", settings, StringComparison.Ordinal);

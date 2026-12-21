@@ -68,30 +68,8 @@ public sealed class HomePage : ContentPage
     private bool _loading;
     private bool _headerApplied;
     private FamilyDto? _family;
-    private List<ModuleDef> _modules = [];
+    private List<FeatureDef> _modules = [];
     private string? _expandedGroupKey;
-    private static readonly ModuleDef[] DefaultModules =
-    [
-        new("tasks", "Tasks", "Finish what's assigned", nameof(TasksPage), "✓"),
-        new("requests", "Requests", "Approve or ask", nameof(RequestsPage), "◉"),
-        new("budget", "Budget", "Move money with purpose", nameof(BudgetPage), "$"),
-        new("calendar", "Calendar", "See what's next", nameof(CalendarPage), "▦"),
-        new("family", "Family", "Manage the household", "//family", "♧"),
-        new("meals", "Meals", "Plan the week", nameof(MealsPage), "◎"),
-        new("map", "Map", "Find everyone", "//map", "⌖"),
-        new("recipes", "Recipes", "Cook from favorites", nameof(RecipesPage), "♨"),
-        new("ingredients", "Ingredients", "Stock the pantry", nameof(IngredientsPage), "✿"),
-        new("shopping", "Shopping", "Run the list", nameof(ShoppingPage), "▣"),
-        new("chat", "Chat", "Message the family", nameof(ChatPage), "💬"),
-        new("notifications", "Notifications", "Catch up on alerts", nameof(NotificationsPage), "🔔"),
-        new("outcomes", "Outcomes", "Track progress", nameof(OutcomesPage), "✧"),
-        new("location", "Location", "Share where you are", nameof(LocationPage), "📍"),
-        new("checkins", "Check-ins", "Confirm you're safe", nameof(CheckInsPage), "✓"),
-        new("sos", "Emergency SOS", "Get help now", nameof(EmergencySosPage), "SOS"),
-        new("places", "Saved Places", "Jump to key spots", nameof(SavedPlacesPage), "⚑"),
-        new("settings", "Settings", "Tune FamilyOS", nameof(SettingsPage), "☰")
-    ];
-
     public HomePage(
         PulseApiClient pulseApi,
         FamilyApiClient familyApi,
@@ -711,21 +689,9 @@ public sealed class HomePage : ContentPage
         _moduleGrid.Children.Clear();
         _moduleGrid.RowDefinitions.Clear();
 
-        var groups = new[]
-        {
-            new ModuleGroup("daily", "Daily life", "Work the queue · approve · plan", "✓",
-                new[] { "tasks", "requests", "calendar" }),
-            new ModuleGroup("family", "Family", "People · chat · check-ins", "♧",
-                new[] { "family", "chat", "checkins", "outcomes" }),
-            new ModuleGroup("home", "Home & meals", "Cook · shop · stock up", "◎",
-                new[] { "meals", "recipes", "ingredients", "shopping" }),
-            new ModuleGroup("places", "Places", "Map · share · go", "⌖",
-                new[] { "map", "location", "places" }),
-            new ModuleGroup("safety", "Alerts & safety", "Stay informed · get help", "!",
-                new[] { "notifications", "sos" })
-        };
+        var groups = FeatureCatalog.Groups;
 
-        for (var i = 0; i < groups.Length; i++)
+        for (var i = 0; i < groups.Count; i++)
         {
             var row = i;
             if (row >= _moduleGrid.RowDefinitions.Count)
@@ -734,9 +700,9 @@ public sealed class HomePage : ContentPage
         }
     }
 
-    private View BuildCategoryCard(ModuleGroup group)
+    private View BuildCategoryCard(FeatureGroup group)
     {
-        var features = _modules.Where(m => group.ModuleKeys.Contains(m.Key, StringComparer.OrdinalIgnoreCase)).ToList();
+        var features = _modules.Where(m => group.FeatureKeys.Contains(m.Key, StringComparer.OrdinalIgnoreCase)).ToList();
         var expanded = string.Equals(_expandedGroupKey, group.Key, StringComparison.OrdinalIgnoreCase);
 
         var glyph = new Label
@@ -840,7 +806,7 @@ public sealed class HomePage : ContentPage
         return card;
     }
 
-    private View BuildFeatureActionRow(ModuleDef feature)
+    private View BuildFeatureActionRow(FeatureDef feature)
     {
         var icon = new Label
         {
@@ -932,46 +898,24 @@ public sealed class HomePage : ContentPage
         catch { }
     }
 
-    private List<ModuleDef> LoadModuleOrder()
+    private List<FeatureDef> LoadModuleOrder()
     {
         try
         {
             var raw = Preferences.Default.Get(ModuleOrderPrefsKey, string.Empty);
             if (!string.IsNullOrWhiteSpace(raw))
-            {
-                var keys = JsonSerializer.Deserialize<List<string>>(raw);
-                if (keys is { Count: > 0 })
-                {
-                    var ordered = new List<ModuleDef>();
-                    foreach (var key in keys)
-                    {
-                        var hit = DefaultModules.FirstOrDefault(m => m.Key == key);
-                        if (hit is not null && ordered.All(o => o.Key != hit.Key))
-                            ordered.Add(hit);
-                    }
-                    foreach (var m in DefaultModules)
-                        if (ordered.All(o => o.Key != m.Key))
-                            ordered.Add(m);
-                    return ordered;
-                }
-            }
+                return FeatureCatalog.Ordered(JsonSerializer.Deserialize<List<string>>(raw));
         }
         catch { }
-        return DefaultModules.ToList();
+        return FeatureCatalog.Ordered(null);
     }
 
     private async Task OpenNextActionAsync(PulseNextActionDto action)
     {
         try
         {
-            var route = action.Kind.ToLowerInvariant() switch
-            {
-                "task" => "//tasks",
-                "request" => "//requests",
-                "calendar" or "event" => "//calendar",
-                "meal" => nameof(MealsPage),
-                _ => "//home"
-            };
+            // Shell has no //tasks, //requests or //calendar tabs; these are pushed routes.
+            var route = FeatureCatalog.NextActionRoute(action.Kind);
             await Shell.Current.GoToAsync(route);
         }
         catch { /* ignore */ }
@@ -1004,6 +948,4 @@ public sealed class HomePage : ContentPage
         return string.IsNullOrWhiteSpace(part) ? displayName : part;
     }
 
-    private sealed record ModuleDef(string Key, string Title, string Subtitle, string Route, string Glyph);
-    private sealed record ModuleGroup(string Key, string Title, string Subtitle, string Glyph, string[] ModuleKeys);
 }

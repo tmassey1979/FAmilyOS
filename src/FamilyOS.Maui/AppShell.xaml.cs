@@ -24,7 +24,7 @@ public partial class AppShell : Shell
         YouthShellContent.ContentTemplate = new DataTemplate(() => services.GetRequiredService<YouthExperiencePage>());
         MapShellContent.ContentTemplate = new DataTemplate(() => services.GetRequiredService<FamilyMapPage>());
 
-        // Modules opened from the Home grid (not bottom tabs).
+        // Pushed routes; launcher entries and contextual routes are listed in FeatureCatalog.
         Routing.RegisterRoute(nameof(TasksPage), typeof(TasksPage));
         Routing.RegisterRoute(nameof(CalendarPage), typeof(CalendarPage));
         Routing.RegisterRoute(nameof(OnboardingPage), typeof(OnboardingPage));
@@ -44,9 +44,12 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(nameof(CheckInsPage), typeof(CheckInsPage));
         Routing.RegisterRoute(nameof(EmergencySosPage), typeof(EmergencySosPage));
         Routing.RegisterRoute(nameof(SavedPlacesPage), typeof(SavedPlacesPage));
+#if DEBUG
+        // Developer tools (FeatureCatalog.DeveloperRoutes): never routable in Release builds.
         Routing.RegisterRoute(nameof(DesignSystemGalleryPage), typeof(DesignSystemGalleryPage));
         Routing.RegisterRoute(nameof(StartupDiagnosticsPage), typeof(StartupDiagnosticsPage));
         Routing.RegisterRoute(nameof(AccessTokenPage), typeof(AccessTokenPage));
+#endif
 
         Navigated += (_, _) =>
         {
