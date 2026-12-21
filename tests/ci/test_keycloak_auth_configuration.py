@@ -271,7 +271,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
     def test_release_billing_gate_exposes_context_only_after_verified_entitlement(self):
         program = (ROOT / "src/FamilyOS.Api/Program.cs").read_text(encoding="utf-8")
 
-        self.assertIn("var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement", program)
+        self.assertIn("var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environment.EnvironmentName, configuration)", program)
         self.assertIn("HasHousehold = current.FamilyId.HasValue", program)
         self.assertIn("HasCoreEntitlement = hasCoreEntitlement", program)
         self.assertIn('x.EntitlementKey == "core"', program)

@@ -186,6 +186,15 @@ try
 
     var app = builder.Build();
 
+    // Validate the operator subscription bypass at startup and make it visible in logs.
+    if (HouseholdCreationBillingPolicy.IsSubscriptionBypassEnabled(app.Configuration)
+        && !app.Environment.IsDevelopment())
+    {
+        Log.Warning(
+            "SUBSCRIPTION BYPASS ENABLED ({Setting}=true): households can use FamilyOS without a membership. " +
+            "Disable before public launch.", HouseholdCreationBillingPolicy.SubscriptionBypassSetting);
+    }
+
     using (var migrationScope = app.Services.CreateScope())
     {
         var migrationDb = migrationScope.ServiceProvider.GetRequiredService<FamilyOsDbContext>();
@@ -235,10 +244,10 @@ try
         ResponseWriter = WriteDetailedHealth
     }).AllowAnonymous();
 
-    app.MapGet("/api/me", async (ICurrentUserService current, IFamilyOsDbContext db, IGooglePlayEntitlementReconciler reconciler, IHostEnvironment environment, CancellationToken ct) =>
+    app.MapGet("/api/me", async (ICurrentUserService current, IFamilyOsDbContext db, IGooglePlayEntitlementReconciler reconciler, IHostEnvironment environment, IConfiguration configuration, CancellationToken ct) =>
     {
         await current.EnsureLoadedAsync(ct);
-        var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environment.EnvironmentName);
+        var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environment.EnvironmentName, configuration);
         // Refresh a lapsed stored entitlement from Google Play before deciding access, so
         // renewed subscribers are not routed back to checkout. Fails closed on any doubt.
         var entitlementDecision = current.FamilyId.HasValue
