@@ -11,6 +11,7 @@ public sealed class OutcomesPage : ContentPage
     private readonly Label _status = new() { FontSize = 13 };
     private readonly Button _refresh = new() { Text = "Refresh" };
     private bool _loading;
+    private DateTime? _lastLoadedLocal;
 
     public OutcomesPage(OutcomesApiClient api)
     {
@@ -64,6 +65,17 @@ public sealed class OutcomesPage : ContentPage
             var data = await _api.GetAsync();
             _content.Children.Clear();
 
+            if (OutcomesPresenter.IsEmpty(data))
+            {
+                var empty = new Label
+                {
+                    Text = "No household activity yet. Completed tasks, request decisions and purchases will show up here.",
+                    FontSize = 14
+                };
+                empty.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
+                _content.Children.Add(empty);
+            }
+
             AddSection("Current workload");
             AddMetricGrid(
                 ("Open tasks", data.OpenTasks.ToString()),
@@ -76,8 +88,8 @@ public sealed class OutcomesPage : ContentPage
                 ("Requests approved", data.RequestsApprovedLast7Days.ToString()),
                 ("Requests denied", data.RequestsDeniedLast7Days.ToString()),
                 ("Items purchased", data.ShoppingItemsPurchasedLast7Days.ToString()),
-                ("Approval rate", data.ApprovalRateLast7Days is null ? "—" : $"{data.ApprovalRateLast7Days:0.#}%"),
-                ("Average task time", data.AvgTaskCompletionMinutes is null ? "—" : $"{data.AvgTaskCompletionMinutes:0} min"));
+                ("Approval rate", OutcomesPresenter.Percent(data.ApprovalRateLast7Days)),
+                ("Average task time", OutcomesPresenter.Minutes(data.AvgTaskCompletionMinutes)));
 
             AddSection("Last 30 days");
             AddMetricGrid(
@@ -86,26 +98,27 @@ public sealed class OutcomesPage : ContentPage
                 ("Requests denied", data.RequestsDeniedLast30Days.ToString()));
 
             AddSection("Eight-week activity");
-            AddWeeklySeries("Tasks completed", data.WeeklyTasksCompleted);
-            AddWeeklySeries("Requests approved", data.WeeklyRequestsApproved);
-            AddWeeklySeries("Shopping purchased", data.WeeklyShoppingPurchased);
+            AddWeeklySeries("Tasks completed", data.WeeklyTasksCompleted, data.WeekStartsUtc);
+            AddWeeklySeries("Requests approved", data.WeeklyRequestsApproved, data.WeekStartsUtc);
+            AddWeeklySeries("Shopping purchased", data.WeeklyShoppingPurchased, data.WeekStartsUtc);
+            _lastLoadedLocal = DateTime.Now;
             _status.Text = "Household metrics updated just now.";
         }
         catch (OperationCanceledException)
         {
-            _status.Text = "The request timed out. Pull to refresh and try again.";
+            _status.Text = WithStaleNote("The request timed out. Pull to refresh and try again.");
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = UserErrorMessage.From(ex);
+            _status.Text = WithStaleNote(UserErrorMessage.From(ex));
         }
         catch (HttpRequestException)
         {
-            _status.Text = "FamilyOS could not be reached. Check your connection and try again.";
+            _status.Text = WithStaleNote("FamilyOS could not be reached. Check your connection and try again.");
         }
         catch (Exception)
         {
-            _status.Text = "Something went wrong while loading outcomes.";
+            _status.Text = WithStaleNote("Something went wrong while loading outcomes.");
         }
         finally
         {
@@ -114,10 +127,16 @@ public sealed class OutcomesPage : ContentPage
         }
     }
 
+    private string WithStaleNote(string message) =>
+        _lastLoadedLocal is { } loaded
+            ? $"{message} Showing figures from {loaded:t}."
+            : message;
+
     private void AddSection(string title)
     {
         var label = new Label { Text = title, FontSize = 18, FontAttributes = FontAttributes.Bold };
         label.SetDynamicResource(VisualElement.StyleProperty, "TextTitle");
+        SemanticProperties.SetHeadingLevel(label, SemanticHeadingLevel.Level2);
         _content.Children.Add(label);
     }
 
@@ -144,54 +163,56 @@ public sealed class OutcomesPage : ContentPage
                 Content = stack
             };
             card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
+            SemanticProperties.SetDescription(card, OutcomesPresenter.MetricDescription(label, value));
             grid.Children.Add(card);
         }
         _content.Children.Add(grid);
     }
 
-    private void AddWeeklySeries(string title, IReadOnlyList<int> values)
+    private void AddWeeklySeries(string title, IReadOnlyList<int> values, IReadOnlyList<DateTime>? weekStartsUtc)
     {
         var rows = new VerticalStackLayout { Spacing = 8 };
-        var maximum = Math.Max(1, values.DefaultIfEmpty(0).Max());
-        for (var i = 0; i < values.Count; i++)
+        foreach (var bar in OutcomesPresenter.WeeklyBars(title, values, weekStartsUtc, DateTime.Today))
         {
-            var weekStart = DateTime.Today.AddDays(-7 * (7 - i));
             var label = new Label
             {
-                Text = weekStart.ToString("MMM d"),
+                Text = bar.Label,
                 FontSize = 12,
-                WidthRequest = 54,
                 VerticalTextAlignment = TextAlignment.Center
             };
             label.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
-            var bar = new ProgressBar
+            var progress = new ProgressBar
             {
-                Progress = Math.Clamp(values[i] / (double)maximum, 0, 1),
+                Progress = bar.Progress,
                 VerticalOptions = LayoutOptions.Center
             };
-            bar.SetDynamicResource(ProgressBar.ProgressColorProperty, "AccentPrimary");
+            progress.SetDynamicResource(ProgressBar.ProgressColorProperty, "AccentPrimary");
             var count = new Label
             {
-                Text = values[i].ToString(),
+                Text = bar.Value.ToString(),
                 FontSize = 12,
-                WidthRequest = 24,
                 HorizontalTextAlignment = TextAlignment.End,
                 VerticalTextAlignment = TextAlignment.Center
             };
             count.SetDynamicResource(VisualElement.StyleProperty, "TextBody");
+            // Auto-sized label and count columns keep text legible at large font sizes.
             var row = new Grid
             {
-                ColumnDefinitions = { new ColumnDefinition(58), new ColumnDefinition(GridLength.Star), new ColumnDefinition(28) },
+                ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
                 ColumnSpacing = 8,
-                Children = { label, bar, count }
+                Children = { label, progress, count }
             };
-            Grid.SetColumn(bar, 1);
+            Grid.SetColumn(progress, 1);
             Grid.SetColumn(count, 2);
+            SemanticProperties.SetDescription(row, bar.Description);
             rows.Children.Add(row);
         }
         var heading = new Label { Text = title, FontSize = 15, FontAttributes = FontAttributes.Bold };
         heading.SetDynamicResource(VisualElement.StyleProperty, "TextBodyStrong");
-        var stack = new VerticalStackLayout { Spacing = 10, Children = { heading, rows } };
+        SemanticProperties.SetHeadingLevel(heading, SemanticHeadingLevel.Level3);
+        var summary = new Label { Text = OutcomesPresenter.SeriesSummary(title, values), FontSize = 12 };
+        summary.SetDynamicResource(VisualElement.StyleProperty, "TextCaption");
+        var stack = new VerticalStackLayout { Spacing = 10, Children = { heading, summary, rows } };
         var card = new Border { Padding = 14, Content = stack };
         card.SetDynamicResource(VisualElement.StyleProperty, "FoCardFrameStyle");
         _content.Children.Add(card);
