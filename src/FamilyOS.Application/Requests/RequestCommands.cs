@@ -888,7 +888,9 @@ public class RequestCommandHandlers :
         var memberIds = new[] { r.RequesterMemberId, r.RecipientMemberId, r.CurrentApproverMemberId }
             .OfType<Guid>()
             .Distinct()
-            .ToArray();
+            // A List (not an array) keeps EF translating Contains on newer C# versions,
+            // where array.Contains binds to the span overload.
+            .ToList();
         var names = await _db.FamilyMembers.AsNoTracking()
             .Where(m => m.FamilyId == r.FamilyId && memberIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.DisplayName, ct);
