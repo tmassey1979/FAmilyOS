@@ -168,7 +168,7 @@ try
     builder.Services.AddHealthChecks()
         .AddCheck("self", () => HealthCheckResult.Healthy("API process is running"))
         .AddCheck<PostgresHealthCheck>("postgres")
-        .AddCheck<KeycloakSigningKeysHealthCheck>("keycloak-signing-keys");
+        .AddCheck<KeycloakSigningKeysHealthCheck>("keycloak-signing-keys")
         .AddCheck<EmailConfigurationHealthCheck>("email-configuration");
 
     builder.Services.AddHttpClient("posthog");
@@ -177,6 +177,15 @@ try
     builder.Services.AddSingleton<IPostHogErrorReporter, PostHogErrorReporter>();
 
     var app = builder.Build();
+
+    // Validate the operator subscription bypass at startup and make it visible in logs.
+    if (HouseholdCreationBillingPolicy.IsSubscriptionBypassEnabled(app.Configuration)
+        && !app.Environment.IsDevelopment())
+    {
+        Log.Warning(
+            "SUBSCRIPTION BYPASS ENABLED ({Setting}=true): households can use FamilyOS without a membership. " +
+            "Disable before public launch.", HouseholdCreationBillingPolicy.SubscriptionBypassSetting);
+    }
 
     using (var migrationScope = app.Services.CreateScope())
     {
@@ -227,10 +236,10 @@ try
         ResponseWriter = WriteDetailedHealth
     }).AllowAnonymous();
 
-    app.MapGet("/api/me", async (ICurrentUserService current, IFamilyOsDbContext db, IHostEnvironment environment, CancellationToken ct) =>
+    app.MapGet("/api/me", async (ICurrentUserService current, IFamilyOsDbContext db, IHostEnvironment environment, IConfiguration configuration, CancellationToken ct) =>
     {
         await current.EnsureLoadedAsync(ct);
-        var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environment.EnvironmentName);
+        var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environment.EnvironmentName, configuration);
         var now = DateTime.UtcNow;
         var activeEntitlements = current.FamilyId.HasValue
             ? await db.FamilyEntitlements

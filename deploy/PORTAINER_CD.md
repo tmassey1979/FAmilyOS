@@ -122,6 +122,25 @@ applied and read back. Then verify a new account email and a FamilyOS invitation
 real inboxes, including spam/suppression behavior. Never paste provider secrets into
 GitHub, source files or chat.
 
+## Private pre-launch subscription bypass
+
+While FamilyOS is private, the owner can let households use every feature without a
+membership by setting `BILLING_SUBSCRIPTION_BYPASS_ENABLED=true` in Portainer and
+redeploying.
+
+- The API enforces it (`Billing:SubscriptionBypass:Enabled`); no app build, local
+  preference or hidden screen can turn it on.
+- No Google Play purchase, token, entitlement or payment history is created. `/api/me`
+  still reports `hasCoreEntitlement=false` and exposes household scope, so the app opens
+  the household instead of checkout.
+- Roles, consent, tenant isolation and deletion controls still apply.
+- The API logs a `SUBSCRIPTION BYPASS ENABLED` warning at startup. Any value other than
+  `true`/`false` stops the API from starting.
+
+**Before public launch:** set `BILLING_SUBSCRIPTION_BYPASS_ENABLED=false` (or remove it),
+redeploy, confirm the startup warning is gone, and confirm a household without a paid or
+AlphaTesting membership is routed to checkout again.
+
 ## Firebase push notification credentials
 
 The `familyos` GitOps stack reads Firebase values from its Portainer stack environment variables.
