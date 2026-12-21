@@ -400,7 +400,8 @@ public sealed class RequestsPage : ContentPage
             if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(label)) continue;
 
             var required = ReadBool(question, "required");
-            var kind = ReadQuestionType(question, "type");
+            var parsedType = RequestQuestionTypePolicy.Parse(question, "type");
+            var kind = parsedType.Type;
             var placeholder = ReadString(question, "placeholder");
             View control;
             TimePicker? time = null;
@@ -534,6 +535,13 @@ public sealed class RequestsPage : ContentPage
                 }
             }
             form.Children.Add(caption);
+            if (!parsedType.IsSupported)
+            {
+                // Report schema drift instead of silently degrading the field.
+                var notice = new Label { Text = RequestQuestionTypePolicy.UnsupportedNotice, FontSize = 12 };
+                notice.SetDynamicResource(Label.TextColorProperty, "AccentWarning");
+                form.Children.Add(notice);
+            }
             form.Children.Add(control);
             fields.Add((key, label, required, kind, control, time));
         }
@@ -713,38 +721,7 @@ public sealed class RequestsPage : ContentPage
     }
 
     private static int ReadQuestionType(JsonElement element, string property)
-    {
-        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(property, out var value))
-            return 0;
-
-        // The API serializes QuestionType as its enum name (e.g. "MoneyAmount"),
-        // while older clients may still receive the underlying numeric value.
-        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var numeric))
-            return numeric;
-
-        if (value.ValueKind != JsonValueKind.String)
-            return 0;
-
-        var typeName = new string((value.GetString() ?? string.Empty)
-            .Where(char.IsLetterOrDigit).ToArray())
-            .ToLowerInvariant();
-
-        return typeName switch
-        {
-            "text" => 0,
-            "number" => 1,
-            "boolean" => 2,
-            "choice" => 3,
-            "datetime" => 4,
-            "multiline" => 5,
-            "personselection" => 6,
-            "location" => 7,
-            "yesno" => 8,
-            "moneyamount" => 9,
-            "date" => 10,
-            _ => 0
-        };
-    }
+        => RequestQuestionTypePolicy.Parse(element, property).Type;
 
     private static bool ReadBool(JsonElement element, string property)
         => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value)

@@ -379,7 +379,10 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
         {
             e.HasKey(x => x.Id);
             e.HasIndex(x => x.RequestId).IsUnique();
-            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20)
+                // Concurrent commits race on Proposed -> Committed; the loser gets a 409 and its
+                // whole SaveChanges (tasks, events) rolls back.
+                .IsConcurrencyToken();
             e.HasMany(x => x.Items).WithOne().HasForeignKey(i => i.ExecutionPlanId);
             e.Navigation(x => x.Items).HasField("_items");
             e.HasQueryFilter(x => !x.IsDeleted);
