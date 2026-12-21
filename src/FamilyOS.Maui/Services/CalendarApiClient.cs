@@ -21,10 +21,11 @@ public sealed class CalendarApiClient
         _auth = auth;
     }
 
-    public Task<List<CalendarEventDto>> GetRangeAsync(DateTime fromLocal, DateTime toLocal, CancellationToken ct = default)
+    /// <summary>Events overlapping [fromUtc, toUtc). Callers compute bounds from household days.</summary>
+    public Task<List<CalendarEventDto>> GetRangeAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default)
     {
-        var from = Uri.EscapeDataString(fromLocal.ToUniversalTime().ToString("O"));
-        var to = Uri.EscapeDataString(toLocal.ToUniversalTime().ToString("O"));
+        var from = Uri.EscapeDataString(DateTime.SpecifyKind(fromUtc, DateTimeKind.Utc).ToString("O"));
+        var to = Uri.EscapeDataString(DateTime.SpecifyKind(toUtc, DateTimeKind.Utc).ToString("O"));
         return SendAsync<List<CalendarEventDto>>(HttpMethod.Get, $"api/calendar?from={from}&to={to}", null, ct);
     }
 
@@ -83,11 +84,3 @@ public sealed class CalendarApiClient
         throw new FamilyApiException(response.StatusCode, message);
     }
 }
-
-public sealed record CalendarEventDto(
-    Guid Id, string Title, string? Description, DateTime StartUtc, DateTime? EndUtc,
-    bool AllDay, string? Location, Guid? LinkedTaskId, Guid? LinkedRequestId, bool IsSystemGenerated = false);
-
-public sealed record CalendarEventWriteDto(
-    string Title, DateTime StartUtc, DateTime? EndUtc, bool AllDay, string? Location,
-    string? Description = null, Guid? LinkedTaskId = null, Guid? LinkedRequestId = null);

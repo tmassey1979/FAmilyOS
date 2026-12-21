@@ -24,6 +24,7 @@ public class CalendarQueryHandlers :
     IRequestHandler<GetUpcomingEventsQuery, List<CalendarEventDto>>,
     IRequestHandler<GetEventsRangeQuery, List<CalendarEventDto>>
 {
+    private static readonly TimeSpan MaxRange = TimeSpan.FromDays(400);
     private readonly IFamilyOsDbContext _db;
     private readonly ICurrentUserService _current;
 
@@ -51,11 +52,19 @@ public class CalendarQueryHandlers :
     public async Task<List<CalendarEventDto>> Handle(GetEventsRangeQuery query, CancellationToken ct)
     {
         var (familyId, _, _) = await _current.RequireFamilyAsync(ct);
+        if (query.ToUtc <= query.FromUtc)
+            throw new ValidationException("to", "The calendar range must end after it starts.");
+        if (query.ToUtc - query.FromUtc > MaxRange)
+            throw new ValidationException("to", $"The calendar range cannot exceed {MaxRange.TotalDays:0} days.");
 
         return await _db.CalendarEvents.AsNoTracking()
             .Where(e => e.FamilyId == familyId && !e.IsCancelled
                         && e.StartUtc < query.ToUtc
-                        && (e.EndUtc == null || e.EndUtc > query.FromUtc))
+                        // [start, end) overlaps [from, to). An event with no end is a point in time,
+                        // so it belongs only to the range containing its start.
+                        && (e.EndUtc == null || e.EndUtc <= e.StartUtc
+                            ? e.StartUtc >= query.FromUtc
+                            : e.EndUtc > query.FromUtc))
             .OrderBy(e => e.StartUtc)
             .Select(e => new CalendarEventDto(
                 e.Id, e.Title, e.Description, e.StartUtc, e.EndUtc, e.AllDay, e.Location,
