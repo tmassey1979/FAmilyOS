@@ -22,7 +22,7 @@
     <Color x:Key="AccentPrimary">#FF927B</Color>
     <Color x:Key="AccentSecondary">#58D0B8</Color>
     <Color x:Key="AccentGlow">#69BFE5</Color>
-    <Color x:Key="AccentDanger">#FF8294</Color>
+    <Color x:Key="AccentDanger">#FF8798</Color>
     <Color x:Key="AccentSuccess">#69D5A0</Color>
     <Color x:Key="AccentWarning">#F5C46C</Color>
     <Color x:Key="OverlayScrim">#111820B8</Color>

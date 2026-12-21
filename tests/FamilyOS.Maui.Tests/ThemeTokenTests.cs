@@ -20,7 +20,7 @@ public class ThemeTokenTests
             ["onAccent"] = "#202831",
             ["text"] = "#F5F7FA",
             ["textMuted"] = "#B7C2CC",
-            ["danger"] = "#FF8294",
+            ["danger"] = "#FF8798",
             ["success"] = "#69D5A0",
             ["warning"] = "#F5C46C",
         };
@@ -36,7 +36,7 @@ public class ThemeTokenTests
             ["TextOnAccent"] = "#202831",
             ["TextPrimary"] = "#F5F7FA",
             ["TextMuted"] = "#B7C2CC",
-            ["AccentDanger"] = "#FF8294",
+            ["AccentDanger"] = "#FF8798",
             ["AccentSuccess"] = "#69D5A0",
             ["AccentWarning"] = "#F5C46C",
         };
@@ -82,8 +82,8 @@ public class ThemeTokenTests
         Assert.Contains("x:Key=\"BgSurface\">#FFFFFF", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"BgInset\">#E6EDFF", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"HeroSurface\">#2848C7", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"AccentPrimary\">#315BFF", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"AccentSecondary\">#009F91", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"AccentPrimary\">#2C57FF", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"AccentSecondary\">#00796E", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"BgGlow\">#FFF0D1", xaml, StringComparison.Ordinal);
     }
 
