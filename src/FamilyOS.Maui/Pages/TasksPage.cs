@@ -296,7 +296,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                recurrenceLoadError = ex.Message;
+                recurrenceLoadError = UserErrorMessage.From(ex);
                 _lastErrorDetails = ex.ToString();
                 _copyErrorButton.IsVisible = true;
             }
@@ -352,8 +352,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             var copied = await CopyApiErrorToClipboardAsync(ex);
             _copyErrorButton.IsVisible = true;
             _status.Text = copied
-                ? $"{ex.Message} (full error details copied to clipboard; tap Copy error details to copy again)"
-                : $"{ex.Message} (clipboard copy failed; tap Copy error details to retry)";
+                ? $"{UserErrorMessage.From(ex)} (full error details copied to clipboard; tap Copy error details to copy again)"
+                : $"{UserErrorMessage.From(ex)} (clipboard copy failed; tap Copy error details to retry)";
         }
         catch (HttpRequestException ex)
         {
@@ -706,16 +706,16 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
         {
             var copied = await CopyApiErrorToClipboardAsync(ex);
             _status.Text = copied
-                ? $"{ex.Message} (full error details copied to clipboard)"
-                : $"{ex.Message} (clipboard copy failed; please retry)";
+                ? $"{UserErrorMessage.From(ex)} (full error details copied to clipboard)"
+                : $"{UserErrorMessage.From(ex)} (clipboard copy failed; please retry)";
         }
         catch (Exception ex)
         {
             var copied = await CopyApiErrorToClipboardAsync(ex);
             _copyErrorButton.IsVisible = true;
             await DisplayAlert("Assignment failed", copied
-                ? $"{ex.Message}\n\nFull error details copied to clipboard."
-                : $"{ex.Message}\n\nClipboard copy failed. Use Copy error details on the page to retry.", "OK");
+                ? $"{UserErrorMessage.From(ex)}\n\nFull error details copied to clipboard."
+                : $"{UserErrorMessage.From(ex)}\n\nClipboard copy failed. Use Copy error details on the page to retry.", "OK");
         }
     }
 
@@ -768,8 +768,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             var copied = await CopyApiErrorToClipboardAsync(ex);
             _copyErrorButton.IsVisible = true;
             await DisplayAlert("Task action failed", copied
-                ? $"{ex.Message}\n\nFull error details copied to clipboard."
-                : $"{ex.Message}\n\nClipboard copy failed. Use Copy error details on the page to retry.", "OK");
+                ? $"{UserErrorMessage.From(ex)}\n\nFull error details copied to clipboard."
+                : $"{UserErrorMessage.From(ex)}\n\nClipboard copy failed. Use Copy error details on the page to retry.", "OK");
         }
     }
 
@@ -794,8 +794,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             var copied = await CopyApiErrorToClipboardAsync(ex);
             _copyErrorButton.IsVisible = true;
             await DisplayAlert("Could not delete task", copied
-                ? $"{ex.Message}\n\nFull error details copied to clipboard."
-                : $"{ex.Message}\n\nClipboard copy failed. Use Copy error details to retry.", "OK");
+                ? $"{UserErrorMessage.From(ex)}\n\nFull error details copied to clipboard."
+                : $"{UserErrorMessage.From(ex)}\n\nClipboard copy failed. Use Copy error details to retry.", "OK");
         }
     }
 
@@ -812,8 +812,8 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
             var copied = await CopyApiErrorToClipboardAsync(ex);
             _copyErrorButton.IsVisible = true;
             await DisplayAlert("History", copied
-                ? $"{ex.Message}\n\nFull error details copied to clipboard."
-                : $"{ex.Message}\n\nClipboard copy failed. Use Copy error details on the page to retry.", "OK");
+                ? $"{UserErrorMessage.From(ex)}\n\nFull error details copied to clipboard."
+                : $"{UserErrorMessage.From(ex)}\n\nClipboard copy failed. Use Copy error details on the page to retry.", "OK");
         }
     }
     private async Task<bool> CopyApiErrorToClipboardAsync(Exception exception)

@@ -148,7 +148,7 @@ public sealed partial class BudgetPage : ContentPage
             _status.Text = "Up to date.";
         }
         catch (OperationCanceledException) { _status.Text = "Timed out. Pull to refresh."; }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch (HttpRequestException) { _status.Text = "Could not reach FamilyOS. Check your connection."; }
         catch { _status.Text = "Something went wrong while loading finance."; }
         finally

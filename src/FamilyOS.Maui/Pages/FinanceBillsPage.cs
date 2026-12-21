@@ -72,7 +72,7 @@ public sealed class FinanceBillsPage : ContentPage
             foreach (var b in _bills.OrderBy(x => x.NextDueUtc ?? DateTime.MaxValue).ThenBy(x => x.Name))
                 _list.Children.Add(Card(b));
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not load bills."; }
         finally { _loading = false; }
     }
@@ -166,7 +166,7 @@ public sealed class FinanceBillsPage : ContentPage
                 payee: string.IsNullOrWhiteSpace(payee) ? null : payee.Trim());
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not create bill."; }
     }
 
@@ -191,21 +191,21 @@ public sealed class FinanceBillsPage : ContentPage
             await _api.PayBillAsync(b.Id, actual);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not pay bill."; }
     }
 
     private async Task PauseAsync(BillDto b)
     {
         try { await _api.PauseBillAsync(b.Id); await LoadAsync(); }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not pause bill."; }
     }
 
     private async Task ResumeAsync(BillDto b)
     {
         try { await _api.ResumeBillAsync(b.Id); await LoadAsync(); }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not resume bill."; }
     }
 
@@ -213,7 +213,7 @@ public sealed class FinanceBillsPage : ContentPage
     {
         if (!await DisplayAlert("End bill", $"End {b.Name}? It will no longer appear as due.", "End", "Cancel")) return;
         try { await _api.EndBillAsync(b.Id); await LoadAsync(); }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not end bill."; }
     }
 

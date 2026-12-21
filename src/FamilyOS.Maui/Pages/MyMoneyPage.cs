@@ -142,7 +142,7 @@ public sealed class MyMoneyPage : ContentPage
                 }
                 catch (FamilyApiException ex)
                 {
-                    await DisplayAlert("Could not create goal", ex.Message, "OK");
+                    await DisplayAlert("Could not create goal", UserErrorMessage.From(ex), "OK");
                 }
             };
             _content.Children.Add(Card(new VerticalStackLayout
@@ -188,7 +188,7 @@ public sealed class MyMoneyPage : ContentPage
                     }
                     catch (FamilyApiException ex)
                     {
-                        await DisplayAlert("Could not record spending", ex.Message, "OK");
+                        await DisplayAlert("Could not record spending", UserErrorMessage.From(ex), "OK");
                     }
                 };
                 _content.Children.Add(Card(new VerticalStackLayout
@@ -257,7 +257,7 @@ public sealed class MyMoneyPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _content.Children.Add(Card(Muted(ex.Message)));
+            _content.Children.Add(Card(Muted(UserErrorMessage.From(ex))));
         }
         catch
         {

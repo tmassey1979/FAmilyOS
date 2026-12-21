@@ -93,7 +93,7 @@ public sealed class ShoppingPreviewPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = ex is FamilyApiException ? ex.Message : "Could not add these items. Try again.";
+            _status.Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not add these items. Try again.";
         }
         finally
         {

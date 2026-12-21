@@ -99,7 +99,7 @@ public sealed class CheckInsPage : ContentPage
                     AddCheckIn(item);
             _status.Text = $"{rows.Count(x => x.Status is "Pending" or "Overdue")} open · {rows.Count} total";
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch (Exception) { _status.Text = "Could not load check-ins. Check your connection and try again."; }
         finally { _busy = false; _send.IsEnabled = _members.Count > 0; _refresh.IsEnabled = true; }
     }
@@ -133,7 +133,7 @@ public sealed class CheckInsPage : ContentPage
             _status.Text = "Check-in request sent.";
             await LoadAfterActionAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch (Exception) { _status.Text = "Could not send the check-in request."; }
         finally { _busy = false; _send.IsEnabled = _members.Count > 0; }
     }
@@ -194,7 +194,7 @@ public sealed class CheckInsPage : ContentPage
             _status.Text = "You marked yourself safe. The requester has been notified.";
             await LoadAfterActionAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not submit your response."; }
     }
 
@@ -206,7 +206,7 @@ public sealed class CheckInsPage : ContentPage
             _status.Text = "Check-in cancelled.";
             await LoadAfterActionAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not cancel that check-in."; }
     }
 

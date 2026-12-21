@@ -168,7 +168,7 @@ public sealed class EmergencySosPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = $"Could not send SOS: {ex.Message}";
+            _status.Text = $"Could not send SOS: {UserErrorMessage.From(ex)}";
         }
         catch (Exception)
         {
