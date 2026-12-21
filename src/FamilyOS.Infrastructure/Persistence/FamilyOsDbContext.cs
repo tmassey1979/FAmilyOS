@@ -228,9 +228,14 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 
+        // History rows and time segments are appended to a tracked task's private collections
+        // with client-generated IDs. Without ValueGeneratedNever, EF treats a new child with a
+        // non-default key as existing and issues an UPDATE, so cancel/skip/defer failed with a
+        // concurrency conflict. With it, children discovered through the task are inserted.
         modelBuilder.Entity<TaskHistoryEntry>(e =>
         {
             e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
             e.HasIndex(x => x.TaskId);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
             e.Property(x => x.Detail).HasMaxLength(1000);
@@ -239,6 +244,7 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
         modelBuilder.Entity<TaskTimeSegment>(e =>
         {
             e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
             e.HasIndex(x => x.TaskId);
         });
 

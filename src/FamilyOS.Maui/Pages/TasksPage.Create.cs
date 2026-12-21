@@ -157,13 +157,13 @@ public sealed partial class TasksPage
             if (category == "Cancel") return;
             if (category == "Skip") category = null;
 
-            var frequency = await DisplayActionSheet(
+            var frequencyLabel = await DisplayActionSheet(
                 "How often?",
                 "Cancel",
                 null,
-                "Daily",
-                "Weekly");
-            if (frequency is not ("Daily" or "Weekly")) return;
+                RecurrenceSummaryPolicy.ScheduleChoices.Select(x => x.Label).ToArray());
+            var frequency = RecurrenceSummaryPolicy.ScheduleChoices.FirstOrDefault(x => x.Label == frequencyLabel).Frequency;
+            if (frequency is null) return;
 
             var timeOfDay = await DisplayActionSheet(
                 "When should this routine happen?",

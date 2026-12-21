@@ -29,7 +29,8 @@ public record TaskHistoryDto(Guid Id, FamilyTaskStatus Status, Guid ActorMemberI
 public record RecurrenceDto(
     Guid Id, string Title, string? Description, RecurrenceFrequency Frequency, int Interval,
     DayOfWeek? DayOfWeek, Guid? DefaultAssigneeMemberId, DeclinePolicy DeclinePolicy,
-    bool IsActive, DateTime? NextOccurrenceUtc, string? Category, TimeOnly? PreferredTime = null);
+    bool IsActive, DateTime? NextOccurrenceUtc, string? Category, TimeOnly? PreferredTime = null,
+    int? DayOfMonth = null);
 
 public record CreateTaskCommand(
     string Title, string? Description, Guid? AssignToMemberId, TaskPriority Priority,
@@ -57,6 +58,28 @@ public record CreateRecurrenceCommand(
 
 public record GetRecurrencesQuery() : IRequest<List<RecurrenceDto>>;
 public record DeactivateRecurrenceCommand(Guid RecurrenceId) : IRequest<RecurrenceDto>;
+
+/// <summary>Resume a paused series; creates the next task if none is open.</summary>
+public record ResumeRecurrenceCommand(Guid RecurrenceId) : IRequest<RecurrenceDto>;
+
+/// <summary>
+/// Edit a series. Null schedule/detail fields keep their current value. Changes apply to
+/// future occurrences; the task already open is left as it is.
+/// </summary>
+public record UpdateRecurrenceCommand(
+    Guid RecurrenceId,
+    string? Title = null,
+    string? Description = null,
+    string? Category = null,
+    RecurrenceFrequency? Frequency = null,
+    int? Interval = null,
+    DayOfWeek? DayOfWeek = null,
+    int? DayOfMonth = null,
+    string? PreferredTime = null,
+    bool ClearPreferredTime = false,
+    Guid? DefaultAssigneeMemberId = null,
+    bool ClearDefaultAssignee = false
+) : IRequest<RecurrenceDto>;
 
 public record AssignTaskCommand(Guid TaskId, Guid AssignToMemberId) : IRequest<TaskDto>;
 public record DeleteTaskCommand(Guid TaskId) : IRequest<bool>;

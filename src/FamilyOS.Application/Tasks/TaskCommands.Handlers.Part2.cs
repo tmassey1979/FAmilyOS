@@ -17,6 +17,8 @@ public partial class TaskCommandHandlers :
     IRequestHandler<CreateRecurrenceCommand, RecurrenceDto>,
     IRequestHandler<GetRecurrencesQuery, List<RecurrenceDto>>,
     IRequestHandler<DeactivateRecurrenceCommand, RecurrenceDto>,
+    IRequestHandler<ResumeRecurrenceCommand, RecurrenceDto>,
+    IRequestHandler<UpdateRecurrenceCommand, RecurrenceDto>,
     IRequestHandler<AssignTaskCommand, TaskDto>,
     IRequestHandler<AcceptTaskCommand, TaskDto>,
     IRequestHandler<DeclineTaskCommand, TaskDto>,
@@ -461,7 +463,8 @@ public partial class TaskCommandHandlers :
 
     private static RecurrenceDto ToRecurrenceDto(RecurrenceDefinition d) =>
         new(d.Id, d.Title, d.Description, d.Frequency, d.Interval, d.DayOfWeek,
-            d.DefaultAssigneeMemberId, d.DeclinePolicy, d.IsActive, d.NextOccurrenceUtc, d.Category, d.PreferredTime);
+            d.DefaultAssigneeMemberId, d.DeclinePolicy, d.IsActive, d.NextOccurrenceUtc, d.Category, d.PreferredTime,
+            d.DayOfMonth);
 
     private async Task<TaskDto> ToDto(TaskItem t, CancellationToken ct)
     {

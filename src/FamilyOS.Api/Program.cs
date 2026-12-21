@@ -168,7 +168,7 @@ try
     builder.Services.AddHealthChecks()
         .AddCheck("self", () => HealthCheckResult.Healthy("API process is running"))
         .AddCheck<PostgresHealthCheck>("postgres")
-        .AddCheck<KeycloakSigningKeysHealthCheck>("keycloak-signing-keys");
+        .AddCheck<KeycloakSigningKeysHealthCheck>("keycloak-signing-keys")
         .AddCheck<EmailConfigurationHealthCheck>("email-configuration");
 
     builder.Services.AddHttpClient("posthog");
