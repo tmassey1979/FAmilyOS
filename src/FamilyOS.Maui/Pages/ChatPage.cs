@@ -18,6 +18,7 @@ public sealed class ChatPage : ContentPage
     private readonly Button _older = new() { Text = "Load older messages" };
     private readonly ScrollView _scroll = new() { VerticalOptions = LayoutOptions.FillAndExpand };
     private readonly List<ChatMessageOrderKey> _messageOrder = new();
+    private readonly ChatSendRetryPolicy _sendRetry = new();
     private ChatChannelDto? _channel;
     private DateTime? _oldestMessage;
     private bool _loading;
@@ -237,7 +238,9 @@ public sealed class ChatPage : ContentPage
         try
         {
             _channel ??= await _api.GetChannelAsync();
-            var sent = await _api.SendAsync(body, _channel.Id);
+            var clientMessageId = _sendRetry.IdFor(body);
+            var sent = await _api.SendAsync(body, _channel.Id, clientMessageId);
+            _sendRetry.Confirmed(clientMessageId);
             _composer.Text = string.Empty;
             AddMessage(sent);
             _status.Text = $"Sent · {sent.SentAtUtc.ToLocalTime():t}";

@@ -29,7 +29,7 @@ public class ChatController : ControllerBase
 
     [HttpPost("messages")]
     public async Task<ActionResult<ChatMessageDto>> Send([FromBody] SendBody body, CancellationToken ct) =>
-        Ok(await _mediator.Send(new SendChatMessageCommand(body.Body, body.ChannelId), ct));
+        Ok(await _mediator.Send(new SendChatMessageCommand(body.Body, body.ChannelId, body.ClientMessageId), ct));
 
-    public record SendBody(string Body, Guid? ChannelId = null);
+    public record SendBody(string Body, Guid? ChannelId = null, Guid? ClientMessageId = null);
 }
