@@ -78,6 +78,7 @@ GET api/recipes/{id:guid}/details | auth=authenticated | policies=FamilyMember |
 GET api/recipes/{id:guid}/scale | auth=authenticated | policies=FamilyMember | roles=
 GET api/requests/approval-queue | auth=authenticated | policies=FamilyMember | roles=
 GET api/requests/history | auth=authenticated | policies=FamilyMember | roles=
+GET api/requests/incoming | auth=authenticated | policies=FamilyMember | roles=
 GET api/requests/mine | auth=authenticated | policies=FamilyMember | roles=
 GET api/requests/types | auth=authenticated | policies=FamilyMember | roles=
 GET api/requests/{id:guid} | auth=authenticated | policies=FamilyMember | roles=
@@ -105,6 +106,7 @@ POST api/conditions | auth=authenticated | policies=AdultOrOwner,FamilyMember | 
 POST api/conditions/{id:guid}/cancel | auth=authenticated | policies=AdultOrOwner,FamilyMember | roles=
 POST api/conditions/{id:guid}/fail | auth=authenticated | policies=AdultOrOwner,FamilyMember | roles=
 POST api/conditions/{id:guid}/satisfy | auth=authenticated | policies=FamilyMember | roles=
+POST api/email-diagnostics/test | auth=authenticated | policies=OwnerOnly | roles=
 POST api/family | auth=authenticated | policies= | roles=
 POST api/family/members | auth=authenticated | policies=AdultOrOwner | roles=
 POST api/family/members/{id:guid}/change-role | auth=authenticated | policies=OwnerOnly | roles=
