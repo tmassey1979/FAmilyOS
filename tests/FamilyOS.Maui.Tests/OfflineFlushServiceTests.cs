@@ -30,6 +30,39 @@ public sealed class OfflineFlushServiceTests
         Assert.True(fixture.Store.IsOnline);
     }
 
+    [Fact]
+    public async Task FlushAsync_MutationPastReplayHorizon_IsHeldForReviewAndNeverSent()
+    {
+        var fixture = await FlushFixture.CreateAsync((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)),
+            utcNow: () => DateTime.UtcNow.Add(OfflineReplayHorizon.MaxReplayAge).AddHours(1));
+        var item = fixture.Store.Enqueue("/api/tasks", "POST", "{}");
+
+        Assert.Equal(0, await fixture.Service.FlushAsync());
+
+        var retained = Assert.Single(fixture.Store.GetQueue());
+        Assert.Equal(item.Id, retained.Id);
+        Assert.True(retained.RequiresUserAction);
+        Assert.Equal(OfflineReplayHorizon.ExpiredStatusCode, retained.LastFailureStatusCode);
+        Assert.Equal(0, fixture.Handler.RequestCount);
+
+        // An explicit retry cannot sneak an expired mutation through either.
+        fixture.Store.PrepareForRetry(item.Id);
+        Assert.Equal(0, await fixture.Service.FlushAsync());
+        Assert.Equal(0, fixture.Handler.RequestCount);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(6, false)]
+    [InlineData(7, false)]
+    [InlineData(8, true)]
+    public void Replay_horizon_is_seven_days(int ageDays, bool expired)
+    {
+        var now = new DateTime(2026, 12, 21, 12, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(expired, OfflineReplayHorizon.IsExpired(now.AddDays(-ageDays), now));
+    }
+
     [Theory]
     [InlineData(400)]
     [InlineData(401)]
@@ -238,6 +271,7 @@ public sealed class OfflineFlushServiceTests
         }
 
         public OfflineStore Store { get; }
+        public RecordingHandler Handler { get; private set; } = null!;
         public FakeAuthSession Auth { get; }
         public OfflineFlushService Service { get; }
         public Guid UserId { get; }
@@ -245,10 +279,11 @@ public sealed class OfflineFlushServiceTests
 
         public static async Task<FlushFixture> CreateAsync(
             Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send,
-            string? token = "fresh-token") =>
-            await CreateAsync(new RecordingHandler(send), token);
+            string? token = "fresh-token",
+            Func<DateTime>? utcNow = null) =>
+            await CreateAsync(new RecordingHandler(send), token, utcNow);
 
-        public static async Task<FlushFixture> CreateAsync(RecordingHandler handler, string? token = "fresh-token")
+        public static async Task<FlushFixture> CreateAsync(RecordingHandler handler, string? token = "fresh-token", Func<DateTime>? utcNow = null)
         {
             FamilyOsEndpointConfiguration.Initialize(FamilyOsEndpointOptions.Create(
                 "https://api.example.com/", "https://auth.example.com/realms/familyos", isReleaseBuild: true));
@@ -260,8 +295,8 @@ public sealed class OfflineFlushServiceTests
             var familyId = Guid.NewGuid();
             store.SetScope(userId, familyId);
             var auth = new FakeAuthSession { AccessToken = token };
-            var service = new OfflineFlushService(store, auth, new HttpClient(handler));
-            return new FlushFixture(store, auth, service, userId, familyId);
+            var service = new OfflineFlushService(store, auth, new HttpClient(handler), utcNow);
+            return new FlushFixture(store, auth, service, userId, familyId) { Handler = handler };
         }
     }
 

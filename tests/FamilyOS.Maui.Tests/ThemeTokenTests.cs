@@ -253,7 +253,8 @@ public class ThemeTokenTests
         var source = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Pages/RequestsPage.cs"));
         Assert.Contains("Ask my family", source, StringComparison.Ordinal);
         Assert.Contains("Your family has a question", source, StringComparison.Ordinal);
-        Assert.Contains("You asked", source, StringComparison.Ordinal);
+        var labels = File.ReadAllText(FindRepoFile("src/FamilyOS.Maui/Services/RequestIdentityLabelPolicy.cs"));
+        Assert.Contains("You asked", labels, StringComparison.Ordinal);
         Assert.Contains("What I asked for", source, StringComparison.Ordinal);
     }
 
@@ -633,9 +634,9 @@ public class ThemeTokenTests
         var guidelines = File.ReadAllText(FindRepoFile("docs/design-system/AGE_EXPERIENCE_GUIDELINES.md"));
 
         Assert.Contains("IsHistoryStatus(request.Status)", page, StringComparison.Ordinal);
-        Assert.Contains("Requested by you", page, StringComparison.Ordinal);
-        Assert.Contains("Asked by {request.RequesterName}", page, StringComparison.Ordinal);
-        Assert.Contains("Reviewing: you", page, StringComparison.Ordinal);
+        Assert.Contains("RequestIdentityLabelPolicy.Describe(", page, StringComparison.Ordinal);
+        Assert.Contains("GetIncomingAsync()", page, StringComparison.Ordinal);
+        Assert.Contains("Incoming to me", page, StringComparison.Ordinal);
         Assert.Contains("Family review", page, StringComparison.Ordinal);
         Assert.Contains("canReviewFamilyRequests", page, StringComparison.Ordinal);
         Assert.Contains("string.Equals(_currentRole, \"Owner\"", page, StringComparison.Ordinal);
@@ -655,6 +656,9 @@ public class ThemeTokenTests
         Assert.Contains("FamilyRole.Owner or FamilyRole.Adult", archiveHandler, StringComparison.Ordinal);
         Assert.Contains("is not (FamilyRole.Owner or FamilyRole.Adult)", archiveHandler, StringComparison.Ordinal);
         Assert.Contains("request.RequesterMemberId == _current.MemberId", archiveHandler, StringComparison.Ordinal);
+        Assert.Contains("request.RecipientMemberId == _current.MemberId", archiveHandler, StringComparison.Ordinal);
+        Assert.Contains("api/requests/incoming", apiClient, StringComparison.Ordinal);
+        Assert.Contains("[HttpGet(\"incoming\")]", apiController, StringComparison.Ordinal);
     }
 
     [Fact]

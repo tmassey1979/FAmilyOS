@@ -266,12 +266,15 @@ public partial class App : Application
         var page = _services.GetRequiredService<AppUnlockPage>();
         if (_signOutRequired)
             page.ShowSignOutFailure();
-        page.Unlocked += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
+        page.Unlocked += (_, _) => MainThread.BeginInvokeOnMainThread(async () =>
         {
             if (_signOutRequired)
                 return;
             _shouldLockOnResume = false;
             window.Page = _hasHousehold ? _shell : GetOnboardingPage();
+            // Retry push registration after unlock in case permission was granted meanwhile.
+            if (_hasHousehold)
+                await StartPushRegistrationAsync();
         });
         page.SignOutRequested += async (_, _) =>
         {
@@ -381,32 +384,29 @@ public partial class App : Application
                     if (!offlineReady)
                         _diagnostics.RecordCheckpoint("STARTUP secure storage unavailable; offline cache and queue disabled");
 
-                    var token = await _auth.GetAccessTokenAsync();
-                    var hasSession = !string.IsNullOrWhiteSpace(token);
-                    if (!hasSession && _signOutRequired)
+                    var outcome = await StartupSessionVerifier.VerifyAsync(
+                        ct => _auth.GetAccessTokenAsync(ct),
+                        async ct =>
+                        {
+                            var me = await _meApi.GetAsync(ct);
+                            if (me is not null)
+                                _diagnostics.RecordCheckpoint($"STARTUP entitlement decision; core={me.HasCoreEntitlement}; reason={me.CoreEntitlementReason ?? "unknown"}");
+                            return me is null
+                                ? null
+                                : new StartupAccountContext(me.UserId, me.FamilyId, me.MemberId, me.HasHousehold, me.HasCoreEntitlement);
+                        },
+                        _signOutRequired,
+                        _diagnostics.RecordCheckpoint);
+                    var hasSession = outcome.HasSession;
+                    if (outcome.SignOutIntentSatisfied)
                         SetSignOutRequired(false);
-                    MeDto? me = null;
 
-                    if (hasSession && !_signOutRequired)
-                    {
-                        _diagnostics.RecordCheckpoint("STARTUP session restored; verifying household context");
-                        me = await _meApi.GetAsync();
-                    }
-                    else if (hasSession)
-                    {
-                        // A persisted sign-out request takes precedence over restoring
-                        // household scope, offline cache or push registration.
-                        _diagnostics.RecordCheckpoint("STARTUP sign-out intent restored; skipping household context");
-                    }
+                    _requiresSubscription = outcome.RequiresSubscription;
+                    var hasHousehold = outcome.HasHousehold;
 
-                    _requiresSubscription = me?.HasHousehold == true && !me.HasCoreEntitlement;
-                    var hasHousehold = me?.UserId.HasValue == true
-                        && me.FamilyId.HasValue
-                        && me.MemberId.HasValue;
-
-                    if (hasHousehold)
+                    if (hasHousehold && outcome.Account is { } account)
                     {
-                        _offlineStore.SetScope(me!.UserId, me.FamilyId);
+                        _offlineStore.SetScope(account.UserId, account.FamilyId);
                         await StartPushRegistrationAsync();
                     }
                     else
@@ -417,7 +417,7 @@ public partial class App : Application
                     _hasAuthenticatedSession = hasSession;
                     _hasHousehold = hasHousehold;
                     _shouldLockOnResume = false;
-                    var destination = StartupRouteResolver.Resolve(hasSession, hasHousehold);
+                    var destination = outcome.Destination;
                     _diagnostics.RecordCheckpoint($"STARTUP route resolved; destination={destination}; app_unlock_required={hasSession}");
 
                     await MainThread.InvokeOnMainThreadAsync(() =>
@@ -429,13 +429,17 @@ public partial class App : Application
                 }
                 catch (Exception ex)
                 {
-                    _diagnostics.RecordException("STARTUP session verification failed", ex);
+                    // Every failure keeps the household shell unavailable and clears scope.
+                    _offlineStore.ClearScope();
+                    _hasHousehold = false;
+                    var failure = StartupFailurePolicy.Classify(ex);
+                    _diagnostics.RecordException($"STARTUP session verification failed; kind={failure.Kind}", ex);
                     await MainThread.InvokeOnMainThreadAsync(() =>
                     {
                         activity.IsRunning = false;
-                        status.Text = "We couldn't verify your account or household. Check your connection and try again.";
-                        retry.IsVisible = true;
-                        retry.IsEnabled = true;
+                        status.Text = failure.Message;
+                        retry.IsVisible = failure.CanRetry;
+                        retry.IsEnabled = failure.CanRetry;
                         signIn.Text = _signOutRequired ? "Retry sign out" : "Return to sign in";
                         signIn.IsVisible = true;
                     });
@@ -455,6 +459,10 @@ public partial class App : Application
             {
                 if (_shouldLockOnResume && _hasAuthenticatedSession)
                     MainThread.BeginInvokeOnMainThread(() => window.Page = CreateUnlockPage(window));
+                // Notification permission may have been granted in system settings while the
+                // app was in the background; registration is idempotent once started.
+                else if (_hasHousehold && !_signOutRequired)
+                    MainThread.BeginInvokeOnMainThread(async () => await StartPushRegistrationAsync());
             };
 
             retry.Clicked += async (_, _) => await RouteFromStartupAsync();
