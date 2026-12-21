@@ -144,20 +144,15 @@ public sealed class EmailConfigurationHealthCheck : IHealthCheck
             if (string.IsNullOrWhiteSpace(options.Ses.Region))
                 issues.Add("The SES region is not configured");
 
-            if (options.Ses.UseSmtp
-                && (string.IsNullOrWhiteSpace(options.Ses.SmtpHost)
+            // SesEmailSender delivers through SES SMTP only, so SMTP credentials are
+            // required even when UseSmtp is not set; access keys alone cannot send.
+            if ((string.IsNullOrWhiteSpace(options.Ses.SmtpHost)
                     || string.IsNullOrWhiteSpace(options.Ses.SmtpUsername)
                     || string.IsNullOrWhiteSpace(options.Ses.SmtpPassword)))
             {
                 issues.Add("SES SMTP connection settings are incomplete");
             }
 
-            if (!options.Ses.UseSmtp
-                && (string.IsNullOrWhiteSpace(options.Ses.AccessKeyId)
-                    != string.IsNullOrWhiteSpace(options.Ses.SecretAccessKey)))
-            {
-                issues.Add("SES access key configuration is incomplete");
-            }
         }
         else if (!string.Equals(provider, "Null", StringComparison.OrdinalIgnoreCase)
                  && !string.Equals(provider, "None", StringComparison.OrdinalIgnoreCase))
