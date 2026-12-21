@@ -15,7 +15,7 @@ public sealed partial class FamilyPage : ContentPage
     private readonly VerticalStackLayout _members;
     private readonly VerticalStackLayout _invites;
     private readonly Button _createInvite;
-    private readonly Button _switchTestAccount;
+    private readonly Button _switchAccount;
     private readonly Button _editSettings;
     private readonly Label _name;
     private readonly Label _details;
@@ -60,9 +60,9 @@ public sealed partial class FamilyPage : ContentPage
         _createInvite = new Button { Text = "Create invite" };
         _createInvite.SetDynamicResource(VisualElement.StyleProperty, "FoPrimaryButtonStyle");
         _createInvite.Clicked += async (_, _) => await CreateInviteAsync();
-        _switchTestAccount = new Button { Text = "Switch test account", FontSize = 13 };
-        _switchTestAccount.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
-        _switchTestAccount.Clicked += async (_, _) => await SwitchTestAccountAsync();
+        _switchAccount = new Button { Text = "Sign out & switch account", FontSize = 13 };
+        _switchAccount.SetDynamicResource(VisualElement.StyleProperty, "FoGhostButtonStyle");
+        _switchAccount.Clicked += async (_, _) => await SwitchAccountAsync();
 
         var accentRule = new BoxView { HeightRequest = 1.5, Opacity = 0.55 };
         accentRule.SetDynamicResource(BoxView.ColorProperty, "AccentPrimary");
@@ -78,15 +78,15 @@ public sealed partial class FamilyPage : ContentPage
                 {
                     Ui.Heading("Testing & account"),
                     Ui.Caption("Sign out to test another FamilyOS user or invitation role."),
-                    _switchTestAccount
+                    _switchAccount
                 }
             }
         };
         accountPanel.SetDynamicResource(Border.BackgroundColorProperty, "BgSurfaceAlt");
         accountPanel.SetDynamicResource(Border.StrokeProperty, "AccentSecondary");
-        _switchTestAccount.Text = "Sign out & switch account";
-        _switchTestAccount.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
-        _switchTestAccount.HorizontalOptions = LayoutOptions.Fill;
+        _switchAccount.Text = "Sign out & switch account";
+        _switchAccount.SetDynamicResource(VisualElement.StyleProperty, "FoSecondaryButtonStyle");
+        _switchAccount.HorizontalOptions = LayoutOptions.Fill;
 
         Content = Ui.PageScroll(
             header,
@@ -385,16 +385,16 @@ public sealed partial class FamilyPage : ContentPage
         }
     }
 
-    private async Task SwitchTestAccountAsync()
+    private async Task SwitchAccountAsync()
     {
         var confirmed = await DisplayAlert(
-            "Switch test account",
-            "This will sign out of FamilyOS and Keycloak so you can sign in as another test user. Your household data and invitations will not be changed.",
+            "Switch account",
+            "This signs you out of FamilyOS on this device so you can sign in with a different account. Your household data and invitations will not be changed.",
             "Sign out",
             "Cancel");
         if (!confirmed) return;
 
-        _switchTestAccount.IsEnabled = false;
+        _switchAccount.IsEnabled = false;
         _status.Text = "Signing out…";
         try
         {
@@ -405,7 +405,7 @@ public sealed partial class FamilyPage : ContentPage
         catch (Exception ex)
         {
             _status.Text = $"Could not complete sign-out: {ex.Message}";
-            _switchTestAccount.IsEnabled = true;
+            _switchAccount.IsEnabled = true;
         }
     }
 
