@@ -451,7 +451,7 @@ public sealed class OnboardingPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (HttpRequestException)
         {
@@ -524,7 +524,7 @@ public sealed class OnboardingPage : ContentPage
         catch (AuthenticationFlowException ex)
         {
             _diagnostics.RecordCheckpoint("AUTH onboarding sign-in ended by identity provider with a safe user-facing outcome");
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (Exception ex)
         {
@@ -665,7 +665,7 @@ public sealed class OnboardingPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = "FamilyOS could not record your agreement: " + ex.Message;
+            _status.Text = "FamilyOS could not record your agreement: " + UserErrorMessage.From(ex);
         }
         catch (Exception ex)
         {
@@ -782,7 +782,7 @@ public sealed class OnboardingPage : ContentPage
             _diagnostics.RecordCheckpoint($"AUTH household creation rejected; status={(int)ex.StatusCode}");
             if ((int)ex.StatusCode >= 500 && await TryRecoverCreatedHouseholdAsync())
                 return;
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (HttpRequestException ex)
         {
@@ -882,7 +882,7 @@ public sealed class OnboardingPage : ContentPage
         {
             _currentInvite = null;
             _invitePreview.IsVisible = false;
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (Exception)
         {
@@ -940,7 +940,7 @@ public sealed class OnboardingPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (HttpRequestException)
         {

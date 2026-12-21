@@ -65,7 +65,7 @@ public sealed class FinanceAccountsPage : ContentPage
             foreach (var a in _accounts.OrderBy(x => x.Name))
                 _list.Children.Add(Card(a));
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not load accounts."; }
         finally { _loading = false; }
     }
@@ -123,7 +123,7 @@ public sealed class FinanceAccountsPage : ContentPage
             await _api.CreateAccountAsync(name.Trim(), type, 0, isIncomeAccount: type is "Checking" or "Savings");
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not create account."; }
     }
 
@@ -136,7 +136,7 @@ public sealed class FinanceAccountsPage : ContentPage
             await _api.RecordIncomeAsync(a.Id, (long)Math.Round(usd * 100m));
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not record income."; }
     }
 
@@ -149,7 +149,7 @@ public sealed class FinanceAccountsPage : ContentPage
             await _api.SetAccountBalanceAsync(a.Id, (long)Math.Round(usd * 100m));
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not set balance."; }
     }
 
@@ -161,7 +161,7 @@ public sealed class FinanceAccountsPage : ContentPage
             await _api.ArchiveAccountAsync(a.Id);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not archive."; }
     }
 

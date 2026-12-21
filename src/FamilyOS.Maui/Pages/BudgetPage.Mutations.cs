@@ -30,7 +30,7 @@ public sealed partial class BudgetPage
             _status.Text = $"Created account “{name.Trim()}”.";
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not create account."; }
     }
 
@@ -45,7 +45,7 @@ public sealed partial class BudgetPage
             await _api.RecordIncomeAsync(a.Id, minor.Value, string.IsNullOrWhiteSpace(note) ? null : note.Trim());
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not record income."; }
     }
 
@@ -59,7 +59,7 @@ public sealed partial class BudgetPage
             await _api.SetAccountBalanceAsync(a.Id, minor);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not set balance."; }
     }
 
@@ -71,7 +71,7 @@ public sealed partial class BudgetPage
             await _api.ArchiveAccountAsync(a.Id);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not archive account."; }
     }
 
@@ -104,7 +104,7 @@ public sealed partial class BudgetPage
             _status.Text = $"Created envelope “{name.Trim()}”.";
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not create envelope."; }
     }
 
@@ -122,7 +122,7 @@ public sealed partial class BudgetPage
                 await _api.SetBackingAsync(env.Id, "PhysicalAccount", _accountCache.First(a => a.Name == pick).Id);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not update backing."; }
     }
 
@@ -135,7 +135,7 @@ public sealed partial class BudgetPage
             await _api.RenameAsync(env.Id, name.Trim());
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not rename."; }
     }
 
@@ -147,7 +147,7 @@ public sealed partial class BudgetPage
             await _api.ArchiveAsync(env.Id);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not archive."; }
     }
 
@@ -161,7 +161,7 @@ public sealed partial class BudgetPage
             await _api.FundAsync(env.Id, minor.Value);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not fund envelope."; }
     }
 
@@ -176,7 +176,7 @@ public sealed partial class BudgetPage
             await _api.ExpenseAsync(env.Id, minor.Value, string.IsNullOrWhiteSpace(note) ? null : note.Trim());
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not record spend."; }
     }
 
@@ -199,7 +199,7 @@ public sealed partial class BudgetPage
             await _api.TransferAsync(source.Id, target.Id, minor.Value);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not transfer."; }
     }
 
@@ -220,7 +220,7 @@ public sealed partial class BudgetPage
             });
             await DisplayAlert($"{env.Name} ledger", string.Join("\n", lines), "OK");
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not load ledger."; }
     }
 
@@ -247,7 +247,7 @@ public sealed partial class BudgetPage
             await _api.CreateBillAsync(name.Trim(), minor.Value, cadence, env.Id);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not create bill."; }
     }
 
@@ -260,7 +260,7 @@ public sealed partial class BudgetPage
             await _api.PayBillAsync(b.Id);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not pay bill."; }
     }
 
@@ -274,7 +274,7 @@ public sealed partial class BudgetPage
             await _api.SetBillEnvelopeAsync(b.Id, _envelopeCache.First(e => e.Name == pick).Id);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not update bill envelope."; }
     }
 
@@ -291,7 +291,7 @@ public sealed partial class BudgetPage
             }
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not update bill."; }
     }
 
@@ -327,7 +327,7 @@ public sealed partial class BudgetPage
             await _api.CreateAllowanceAsync(name.Trim(), beneficiaryId, target.Id, minor.Value, cadence, sourceId);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not create allowance."; }
     }
 
@@ -343,7 +343,7 @@ public sealed partial class BudgetPage
             await _api.SetAllowanceSourceAsync(a.Id, sourceId);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not update source."; }
     }
 
@@ -360,7 +360,7 @@ public sealed partial class BudgetPage
             }
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not update allowance."; }
     }
 
@@ -374,7 +374,7 @@ public sealed partial class BudgetPage
                 ? "No due allowances (or source envelopes lacked funds)."
                 : $"Applied {applied} allowance payout(s).";
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not apply allowances."; }
     }
 }

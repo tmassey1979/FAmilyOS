@@ -259,7 +259,7 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
         }
         catch (Exception ex)
         {
-            _shareLabel.Text = $"Sharing: unavailable ({ex.Message})";
+            _shareLabel.Text = $"Sharing: unavailable ({UserErrorMessage.From(ex)})";
             _shareNow.IsEnabled = false;
         }
     }
@@ -330,7 +330,7 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
                 _loadingShareToggle = true;
                 _shareToggle.IsToggled = _sharingEnabled;
                 _loadingShareToggle = false;
-                _status.Text = $"Sharing state reloaded from FamilyOS. {ex.Message}";
+                _status.Text = $"Sharing state reloaded from FamilyOS. {UserErrorMessage.From(ex)}";
             }
             catch
             {
@@ -392,7 +392,7 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
         }
         catch (Exception ex)
         {
-            _status.Text = $"Share failed: {ex.Message}";
+            _status.Text = $"Share failed: {UserErrorMessage.From(ex)}";
         }
         finally
         {
@@ -421,7 +421,7 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
         }
         catch (Exception ex)
         {
-            _status.Text = $"Could not get your location: {ex.Message}";
+            _status.Text = $"Could not get your location: {UserErrorMessage.From(ex)}";
         }
         finally
         {
@@ -446,7 +446,7 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
         catch (Exception ex)
         {
             _historyStatus.IsVisible = true;
-            _historyStatus.Text = $"Household: {ex.Message}";
+            _historyStatus.Text = $"Household: {UserErrorMessage.From(ex)}";
         }
     }
 
@@ -470,7 +470,7 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
         catch (Exception ex)
         {
             _historyStatus.IsVisible = true;
-            _historyStatus.Text = $"History unavailable: {ex.Message}";
+            _historyStatus.Text = $"History unavailable: {UserErrorMessage.From(ex)}";
         }
     }
 
@@ -559,7 +559,7 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
         }
         catch (Exception ex)
         {
-            _historyStatus.Text = $"Trips unavailable: {ex.Message}";
+            _historyStatus.Text = $"Trips unavailable: {UserErrorMessage.From(ex)}";
         }
         finally
         {
@@ -625,7 +625,7 @@ public sealed class FamilyMapPage : ContentPage, IQueryAttributable
         }
         catch (Exception ex)
         {
-            _status.Text = $"Map update failed: {ex.Message}";
+            _status.Text = $"Map update failed: {UserErrorMessage.From(ex)}";
         }
         finally
         {

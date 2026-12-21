@@ -1,3 +1,4 @@
+using FamilyOS.Maui.Services;
 using SkiaSharp;
 
 namespace FamilyOS.Maui.Pages;
@@ -172,7 +173,7 @@ public sealed class AvatarCropPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
             _saving = false;
         }
     }

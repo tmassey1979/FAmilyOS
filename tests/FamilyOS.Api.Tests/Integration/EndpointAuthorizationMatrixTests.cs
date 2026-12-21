@@ -25,7 +25,6 @@ public sealed class EndpointAuthorizationMatrixTests : IClassFixture<FamilyOsApi
         "POST api/client-logs",
         "GET api/invites/{code}",
         "GET api/integrations/google/callback",
-        "GET avatars/{fileName}",
     };
 
     private readonly FamilyOsApiFactory _factory;

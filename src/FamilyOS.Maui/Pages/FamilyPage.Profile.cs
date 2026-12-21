@@ -15,30 +15,30 @@ public sealed partial class FamilyPage
     {
         if (!string.IsNullOrWhiteSpace(member.AvatarUrl))
         {
-            var path = member.AvatarUrl!;
-            var abs = path.StartsWith("http", StringComparison.OrdinalIgnoreCase)
-                ? path
-                : new Uri(FamilyOsEndpointConfiguration.Current.ApiBaseUri, path.TrimStart('/')).ToString();
-            return new Border
+            // Household-private photo: loaded with the session token, never as a public URI.
+            var photo = new Image
+            {
+                Aspect = Aspect.AspectFill,
+                WidthRequest = 56,
+                HeightRequest = 56,
+                Clip = new Microsoft.Maui.Controls.Shapes.EllipseGeometry
+                {
+                    Center = new Point(28, 28),
+                    RadiusX = 28,
+                    RadiusY = 28
+                }
+            };
+            AvatarImageBinding.LoadInto(photo, member.AvatarUrl);
+            var photoFrame = new Border
             {
                 WidthRequest = 56,
                 HeightRequest = 56,
                 StrokeThickness = 0,
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 22 },
-                Content = new Image
-                {
-                    Source = ImageSource.FromUri(new Uri(abs)),
-                    Aspect = Aspect.AspectFill,
-                    WidthRequest = 56,
-                    HeightRequest = 56,
-                    Clip = new Microsoft.Maui.Controls.Shapes.EllipseGeometry
-                    {
-                        Center = new Point(28, 28),
-                        RadiusX = 28,
-                        RadiusY = 28
-                    }
-                }
+                Content = photo
             };
+            photoFrame.SetDynamicResource(VisualElement.BackgroundColorProperty, isYou ? "AccentPrimary" : "BgSurfaceAlt");
+            return photoFrame;
         }
 
         var initialsLabel = new Label
@@ -157,7 +157,7 @@ public sealed partial class FamilyPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Could not update birth date", ex.Message, "OK");
+            await DisplayAlert("Could not update birth date", UserErrorMessage.From(ex), "OK");
         }
     }
 
@@ -189,7 +189,7 @@ public sealed partial class FamilyPage
         }
         catch (FamilyApiException ex)
         {
-            await DisplayAlertAsync("Could not upload photo", ex.Message, "OK");
+            await DisplayAlertAsync("Could not upload photo", UserErrorMessage.From(ex), "OK");
         }
         catch
         {
@@ -208,7 +208,7 @@ public sealed partial class FamilyPage
         }
         catch (FamilyApiException ex)
         {
-            await DisplayAlertAsync("Could not remove photo", ex.Message, "OK");
+            await DisplayAlertAsync("Could not remove photo", UserErrorMessage.From(ex), "OK");
         }
         catch
         {
@@ -238,7 +238,7 @@ public sealed partial class FamilyPage
         }
         catch (FamilyApiException ex)
         {
-            await DisplayAlertAsync("Could not update name", ex.Message, "OK");
+            await DisplayAlertAsync("Could not update name", UserErrorMessage.From(ex), "OK");
         }
         catch
         {

@@ -82,7 +82,7 @@ public sealed class YouthExperiencePage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            ShowError(ex.Message);
+            ShowError(UserErrorMessage.From(ex));
         }
         catch
         {
@@ -212,7 +212,7 @@ public sealed class YouthExperiencePage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            await DisplayAlert("Potty chart", ex.Message, "Okay");
+            await DisplayAlert("Potty chart", UserErrorMessage.From(ex), "Okay");
         }
         catch (Exception)
         {
@@ -306,7 +306,7 @@ public sealed class YouthExperiencePage : ContentPage
         {
             button.IsEnabled = true;
             button.Text = "Try again";
-            await DisplayAlert("Routine", ex.Message, "Okay");
+            await DisplayAlert("Routine", UserErrorMessage.From(ex), "Okay");
         }
         catch (Exception)
         {
@@ -476,7 +476,7 @@ public sealed class YouthExperiencePage : ContentPage
     private static async Task<SectionLoad<T>> LoadSectionAsync<T>(Func<Task<List<T>>> load, string section)
     {
         try { return new SectionLoad<T>(await load(), null); }
-        catch (FamilyApiException ex) { return new SectionLoad<T>([], $"{section}: {ex.Message}"); }
+        catch (FamilyApiException ex) { return new SectionLoad<T>([], $"{section}: {UserErrorMessage.From(ex)}"); }
         catch (HttpRequestException) { return new SectionLoad<T>([], $"{section}: couldn't reach FamilyOS. Check your connection."); }
         catch { return new SectionLoad<T>([], $"{section}: couldn't be loaded. Pull down to retry."); }
     }
@@ -553,7 +553,7 @@ public sealed class YouthExperiencePage : ContentPage
                     }
                     catch (FamilyApiException ex)
                     {
-                        await DisplayAlertAsync("Could not update chore", ex.Message, "OK");
+                        await DisplayAlertAsync("Could not update chore", UserErrorMessage.From(ex), "OK");
                     }
                     catch
                     {
@@ -612,7 +612,7 @@ public sealed class YouthExperiencePage : ContentPage
                 }
                 catch (FamilyApiException ex)
                 {
-                    await DisplayAlertAsync("Activity unavailable", ex.Message, "OK");
+                    await DisplayAlertAsync("Activity unavailable", UserErrorMessage.From(ex), "OK");
                 }
                 catch
                 {

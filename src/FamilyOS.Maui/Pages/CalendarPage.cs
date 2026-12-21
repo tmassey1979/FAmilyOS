@@ -176,7 +176,7 @@ public sealed class CalendarPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (HttpRequestException)
         {
@@ -281,7 +281,7 @@ public sealed class CalendarPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            await DisplayAlertAsync("Could not load tasks", ex.Message, "Continue without link");
+            await DisplayAlertAsync("Could not load tasks", UserErrorMessage.From(ex), "Continue without link");
         }
 
         var (start, end) = allDay
@@ -360,7 +360,7 @@ public sealed class CalendarPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Calendar update failed", ex is FamilyApiException ? ex.Message : "The event could not be cancelled.", "OK");
+            await DisplayAlertAsync("Calendar update failed", ex is FamilyApiException ? UserErrorMessage.From(ex) : "The event could not be cancelled.", "OK");
         }
     }
 
@@ -374,7 +374,7 @@ public sealed class CalendarPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Calendar update failed", ex is FamilyApiException ? ex.Message : "The event could not be saved.", "OK");
+            await DisplayAlertAsync("Calendar update failed", ex is FamilyApiException ? UserErrorMessage.From(ex) : "The event could not be saved.", "OK");
         }
     }
 
