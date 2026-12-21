@@ -43,7 +43,7 @@ public sealed class SettingsPage : ContentPage
     private readonly TimePicker _end = new() { Time = new TimeSpan(7, 0, 0), Format = "h:mm tt", WidthRequest = 120 };
     private readonly Button _save = new() { Text = "Save quiet hours" };
     private readonly Button _signOut = new() { Text = "Sign out", HeightRequest = 48 };
-    private readonly Button _resetFamily = new() { Text = "Reset family data", TextColor = Colors.White, BackgroundColor = (Color)Application.Current!.Resources["AccentDanger"], IsVisible = false };
+    private readonly Button _resetFamily = new() { Text = "Reset family data", IsVisible = false };
     private readonly Border _resetCard;
     private readonly View _googleCard;
     private bool _busy;
@@ -55,6 +55,9 @@ public sealed class SettingsPage : ContentPage
 
     public SettingsPage(MeApiClient me, FamilyApiClient family, IThemeService theme, NotificationsApiClient notifications)
     {
+        // Theme-aware colors: white on the dark-theme danger color is only 2.4:1.
+        _resetFamily.SetDynamicResource(Button.BackgroundColorProperty, "AccentDanger");
+        _resetFamily.SetDynamicResource(Button.TextColorProperty, "TextOnAccent");
         _me = me;
         _family = family;
         _theme = theme;

@@ -14,12 +14,12 @@ The light theme uses a clean near-white blue-tinted canvas with bold cobalt, cor
 | `BorderSubtle` | `#DCE4F4` | `#485766` |
 | `TextPrimary` | `#202B45` | `#F5F7FA` |
 | `TextSecondary` | `#465574` | `#D5DDE4` |
-| `TextMuted` | `#66738D` | `#B7C2CC` |
-| `AccentPrimary` | `#315BFF` | `#FF927B` |
-| `AccentSecondary` | `#009F91` | `#58D0B8` |
-| `AccentGlow` | `#7954E8` | `#69BFE5` |
-| `AccentDanger` | `#E44859` | `#FF8294` |
-| `AccentSuccess` | `#16845B` | `#69D5A0` |
+| `TextMuted` | `#606C84` | `#B7C2CC` |
+| `AccentPrimary` | `#2C57FF` | `#FF927B` |
+| `AccentSecondary` | `#00796E` | `#58D0B8` |
+| `AccentGlow` | `#744DE7` | `#69BFE5` |
+| `AccentDanger` | `#D01F32` | `#FF8798` |
+| `AccentSuccess` | `#147953` | `#69D5A0` |
 | `AccentWarning` | `#946000` | `#F5C46C` |
 
 ## Typography
