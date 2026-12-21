@@ -157,6 +157,8 @@ services:
       Kroger__ClientSecret: ${KROGER_CLIENT_SECRET:-}
       Kroger__RedirectUri: ${KROGER_REDIRECT_URI:-}
       Billing__ReferralCodes__AlphaTesting__Code: ${BILLING_REFERRAL_ALPHATESTING_CODE:-}
+      # Private pre-launch only: skips the membership paywall server-side. Keep false for public launch.
+      Billing__SubscriptionBypass__Enabled: ${BILLING_SUBSCRIPTION_BYPASS_ENABLED:-false}
     depends_on:
       postgres:
         condition: service_healthy

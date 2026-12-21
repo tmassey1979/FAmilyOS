@@ -98,6 +98,7 @@ public static class DependencyInjection
         services.AddHttpClient<IGoogleCalendarClient, GoogleCalendarClient>();
         services.AddHostedService<GoogleCalendarSyncWorker>();
         services.AddHostedService<LocationHistoryRetentionWorker>();
+        services.AddHostedService<Persistence.OfflineIdempotencyRetentionWorker>();
 
         // Domain events (#51): opt-in RabbitMQ — default in-memory so CI/local boot without broker
         var rabbitEnabled = string.Equals(

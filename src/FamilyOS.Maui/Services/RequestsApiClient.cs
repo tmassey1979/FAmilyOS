@@ -24,6 +24,9 @@ public sealed class RequestsApiClient
     public Task<List<FamilyRequestDto>> GetMineAsync(CancellationToken ct = default)
         => SendAsync<List<FamilyRequestDto>>(HttpMethod.Get, "api/requests/mine", null, ct);
 
+    public Task<List<FamilyRequestDto>> GetIncomingAsync(CancellationToken ct = default)
+        => SendAsync<List<FamilyRequestDto>>(HttpMethod.Get, "api/requests/incoming", null, ct);
+
     public Task<List<FamilyRequestDto>> GetApprovalQueueAsync(CancellationToken ct = default)
         => SendAsync<List<FamilyRequestDto>>(HttpMethod.Get, "api/requests/approval-queue", null, ct);
 
@@ -50,9 +53,9 @@ public sealed class RequestsApiClient
     }
 
     public Task<FamilyRequestDto> CreateAsync(string type, string title, Dictionary<string, object?> answers,
-        decimal? amount = null, DateTime? neededBy = null, CancellationToken ct = default)
+        decimal? amount = null, DateTime? neededBy = null, Guid? recipientMemberId = null, CancellationToken ct = default)
     {
-        var body = JsonSerializer.Serialize(new { type, title, answers, amount, neededBy }, JsonOptions);
+        var body = JsonSerializer.Serialize(new { type, title, answers, amount, neededBy, recipientMemberId }, JsonOptions);
         return SendAsync<FamilyRequestDto>(HttpMethod.Post, "api/requests",
             new StringContent(body, Encoding.UTF8, "application/json"), ct);
     }
@@ -157,7 +160,8 @@ public sealed record FamilyRequestDto(
     decimal? Amount, DateTime? NeededByUtc, Guid RequesterMemberId, string RequesterName,
     Guid? CurrentApproverMemberId, string? DenialReason, DateTime CreatedAtUtc,
     Dictionary<string, JsonElement>? Answers = null, Guid? ExecutionPlanId = null,
-    List<PendingRequestQuestionDto>? PendingQuestions = null);
+    List<PendingRequestQuestionDto>? PendingQuestions = null,
+    Guid? RecipientMemberId = null, string? RecipientName = null, string? CurrentApproverName = null);
 
 public sealed record PendingRequestQuestionDto(Guid Id, string QuestionText, bool IsAnswered, string? Answer);
 

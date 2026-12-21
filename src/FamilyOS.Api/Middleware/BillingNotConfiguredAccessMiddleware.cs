@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using FamilyOS.Api.Security;
 using FamilyOS.Application.Interfaces;
 using Microsoft.AspNetCore.Http;
@@ -15,11 +16,14 @@ public sealed class BillingNotConfiguredAccessMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly IHostEnvironment _environment;
+    private readonly bool _subscriptionBypass;
 
-    public BillingNotConfiguredAccessMiddleware(RequestDelegate next, IHostEnvironment environment)
+    public BillingNotConfiguredAccessMiddleware(RequestDelegate next, IHostEnvironment environment, IConfiguration? configuration = null)
     {
         _next = next;
         _environment = environment;
+        _subscriptionBypass = configuration is not null
+            && HouseholdCreationBillingPolicy.IsSubscriptionBypassEnabled(configuration);
     }
 
     public async Task InvokeAsync(
@@ -27,7 +31,8 @@ public sealed class BillingNotConfiguredAccessMiddleware
         ICurrentUserService currentUser,
         IFamilyOsDbContext db)
     {
-        if (HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(_environment.EnvironmentName))
+        if (_subscriptionBypass
+            || HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(_environment.EnvironmentName))
         {
             await _next(context);
             return;
