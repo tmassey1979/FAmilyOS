@@ -152,11 +152,13 @@ public class MealCommandHandlers :
 
         var plannedEntries = plan.Entries.Where(e => !e.IsDeleted
             && (cmd.DayUtc is null || e.DayUtc.Date == cmd.DayUtc.Value.Date)).ToList();
-        var names = plannedEntries.Where(e => e.RecipeId is null).SelectMany(e => e.IngredientList()).ToList();
+        var contributions = new List<ShoppingContribution>();
+        foreach (var entry in plannedEntries.Where(e => e.RecipeId is null))
+            AddTextLines(contributions, ShoppingListMerger.MealEntrySource(entry.Id), entry.IngredientList());
 
         var recipeIds = plannedEntries.Where(e => e.RecipeId.HasValue)
-            .Select(e => e.RecipeId!.Value).Distinct().ToArray();
-        if (recipeIds.Length > 0)
+            .Select(e => e.RecipeId!.Value).Distinct().ToList();
+        if (recipeIds.Count > 0)
         {
             var recipeRows = await (from row in _db.RecipeIngredients.AsNoTracking()
                                     join ingredient in _db.IngredientCatalog.AsNoTracking()
@@ -170,135 +172,56 @@ public class MealCommandHandlers :
                                         row.RecipeId, row.IngredientId, ingredient.Name,
                                         row.Quantity, row.Unit
                                     }).ToListAsync(ct);
+            var rowsByRecipe = recipeRows.GroupBy(x => x.RecipeId).ToDictionary(g => g.Key, g => g.ToList());
 
-            var structuredRecipeIds = recipeRows.Select(x => x.RecipeId).ToHashSet();
-            var legacyRecipeIds = recipeIds.Where(id => !structuredRecipeIds.Contains(id)).ToArray();
-            if (legacyRecipeIds.Length > 0)
+            var legacyRecipeIds = recipeIds.Where(id => !rowsByRecipe.ContainsKey(id)).ToList();
+            var legacyById = new Dictionary<Guid, string?>();
+            if (legacyRecipeIds.Count > 0)
             {
                 var legacyRecipes = await _db.Recipes.AsNoTracking()
                     .Where(x => legacyRecipeIds.Contains(x.Id)
                         && (x.FamilyId == _current.FamilyId || x.FamilyId == Guid.Empty))
                     .Select(x => new { x.Id, x.IngredientsCsv }).ToListAsync(ct);
-                var legacyById = legacyRecipes.ToDictionary(x => x.Id, x => x.IngredientsCsv);
-                foreach (var entry in plannedEntries.Where(x => x.RecipeId.HasValue && legacyById.ContainsKey(x.RecipeId.Value)))
+                legacyById = legacyRecipes.ToDictionary(x => x.Id, x => x.IngredientsCsv);
+            }
+
+            // Each planned entry is its own source, so a recipe planned twice contributes twice,
+            // while converting the same entry again (retry, or day then week) changes nothing.
+            foreach (var entry in plannedEntries.Where(e => e.RecipeId.HasValue))
+            {
+                var sourceKey = ShoppingListMerger.MealEntrySource(entry.Id);
+                if (rowsByRecipe.TryGetValue(entry.RecipeId!.Value, out var rows))
                 {
-                    var csv = legacyById[entry.RecipeId!.Value];
-                    if (!string.IsNullOrWhiteSpace(csv))
-                        names.AddRange(csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                    foreach (var row in rows)
+                    {
+                        var unit = ShoppingQuantities.NormalizeUnit(row.Unit);
+                        contributions.Add(new ShoppingContribution(
+                            sourceKey,
+                            ShoppingListMerger.StructuredIngredientKey(row.IngredientId, unit),
+                            row.Name,
+                            row.Quantity is null ? null : ShoppingQuantities.ToBase(row.Quantity.Value, row.Unit),
+                            unit));
+                    }
+                }
+                else if (legacyById.TryGetValue(entry.RecipeId!.Value, out var csv) && !string.IsNullOrWhiteSpace(csv))
+                {
+                    AddTextLines(contributions, sourceKey,
+                        csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
                 }
             }
-
-            var recipeUseCounts = plannedEntries.Where(e => e.RecipeId.HasValue)
-                .GroupBy(e => e.RecipeId!.Value)
-                .ToDictionary(g => g.Key, g => g.Count());
-
-            var aggregate = new Dictionary<(Guid IngredientId, string Unit), (string Name, decimal? Quantity, string Unit)>();
-            foreach (var row in recipeRows)
-            {
-                var uses = recipeUseCounts[row.RecipeId];
-                var unit = NormalizeShoppingUnit(row.Unit);
-                var key = (row.IngredientId, unit);
-                decimal? quantity = row.Quantity is null ? null : ToBaseShoppingQuantity(row.Quantity.Value, row.Unit) * uses;
-                if (aggregate.TryGetValue(key, out var current))
-                    aggregate[key] = (current.Name, current.Quantity is null || quantity is null
-                        ? null : current.Quantity.Value + quantity.Value, current.Unit);
-                else
-                    aggregate[key] = (row.Name, quantity, unit);
-            }
-
-            foreach (var item in aggregate.Values)
-                names.Add(item.Quantity is null ? item.Name : FormatShoppingLine(item.Quantity.Value, item.Unit, item.Name));
         }
 
-        names = names.Where(x => !string.IsNullOrWhiteSpace(x))
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (names.Count == 0) return 0;
-
-        var existing = await _db.ProcurementItems
-            .Where(i => i.FamilyId == _current.FamilyId
-                && (i.Status == ProcurementItemStatus.Queued || i.Status == ProcurementItemStatus.InCart))
-            .Select(i => i.Name)
-            .ToListAsync(ct);
-        var existingSet = new HashSet<string>(existing, StringComparer.OrdinalIgnoreCase);
-
-        var added = 0;
-        var approver = _current.MemberId!.Value;
-        foreach (var name in names)
-        {
-            if (existingSet.Contains(name)) continue;
-            _db.ProcurementItems.Add(ProcurementItem.Create(
-                _current.FamilyId!.Value,
-                name,
-                approver,
-                category: "Meal plan"));
-            existingSet.Add(name);
-            added++;
-        }
-
-        if (added > 0)
-            await _db.SaveChangesAsync(ct);
-        return added;
+        return await ShoppingListMerger.MergeAsync(
+            _db, _current.FamilyId!.Value, _current.MemberId!.Value, contributions,
+            category: "Meal plan", releaseClosedSources: false, ct);
     }
 
-
-    private static string NormalizeShoppingUnit(string? unit)
+    private static void AddTextLines(List<ShoppingContribution> contributions, string sourceKey, IEnumerable<string> lines)
     {
-        if (string.IsNullOrWhiteSpace(unit)) return "";
-        return unit.Trim().ToLowerInvariant() switch
-        {
-            "tsp" or "teaspoon" or "teaspoons" or "tbsp" or "tablespoon" or "tablespoons" or "cup" or "cups" or "fl oz" or "fluid ounce" or "fluid ounces" or "ml" or "milliliter" or "milliliters" or "l" or "liter" or "liters" => "tsp",
-            "oz" or "ounce" or "ounces" or "lb" or "lbs" or "pound" or "pounds" or "g" or "gram" or "grams" or "kg" or "kilogram" or "kilograms" => "g",
-            "each" or "ea" or "item" or "items" => "each",
-            var other => other
-        };
+        foreach (var line in lines.Where(x => !string.IsNullOrWhiteSpace(x)))
+            contributions.Add(new ShoppingContribution(
+                sourceKey, ShoppingListMerger.TextIngredientKey(line), line.Trim(), null, ""));
     }
-
-    private static decimal ToBaseShoppingQuantity(decimal quantity, string? rawUnit)
-    {
-        var unit = rawUnit?.Trim().ToLowerInvariant() ?? "";
-        return unit switch
-        {
-            "tbsp" or "tablespoon" or "tablespoons" => quantity * 3m,
-            "cup" or "cups" => quantity * 48m,
-            "fl oz" or "fluid ounce" or "fluid ounces" => quantity * 6m,
-            "ml" or "milliliter" or "milliliters" => quantity * 0.202884m,
-            "l" or "liter" or "liters" => quantity * 202.884m,
-            "oz" or "ounce" or "ounces" => quantity * 28.3495m,
-            "lb" or "lbs" or "pound" or "pounds" => quantity * 453.592m,
-            "kg" or "kilogram" or "kilograms" => quantity * 1000m,
-            _ => quantity
-        };
-    }
-
-    private static string FormatShoppingLine(decimal quantity, string unit, string name)
-    {
-        string displayUnit;
-        decimal displayQuantity;
-        if (unit == "tsp")
-        {
-            if (quantity >= 48m) { displayUnit = "cup"; displayQuantity = quantity / 48m; }
-            else if (quantity >= 3m) { displayUnit = "tbsp"; displayQuantity = quantity / 3m; }
-            else { displayUnit = "tsp"; displayQuantity = quantity; }
-        }
-        else if (unit == "g")
-        {
-            if (quantity >= 453.592m) { displayUnit = "lb"; displayQuantity = quantity / 453.592m; }
-            else if (quantity >= 28.3495m) { displayUnit = "oz"; displayQuantity = quantity / 28.3495m; }
-            else { displayUnit = "g"; displayQuantity = quantity; }
-        }
-        else if (unit == "ml")
-        {
-            if (quantity >= 1000m) { displayUnit = "l"; displayQuantity = quantity / 1000m; }
-            else { displayUnit = "ml"; displayQuantity = quantity; }
-        }
-        else { displayUnit = unit; displayQuantity = quantity; }
-
-        return string.Join(" ", new[] { FormatShoppingQuantity(displayQuantity), displayUnit, name }
-            .Where(x => !string.IsNullOrWhiteSpace(x)));
-    }
-
-    private static string FormatShoppingQuantity(decimal quantity)
-        => quantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
 
     private async Task<MealPlan> LoadOrCreateAsync(DateTime weekStart, CancellationToken ct)
     {

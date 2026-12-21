@@ -312,7 +312,7 @@ public sealed class RecipesPage : ContentPage
         try
         {
             var result = await _api.AddRecipeToShoppingAsync(recipe.Id, target);
-            await DisplayAlertAsync("Shopping list updated", $"Added {result.Added} new item(s).", "OK");
+            await DisplayAlertAsync("Shopping list updated", ShoppingResultMessage.For(result.Added), "OK");
         }
         catch (Exception ex) { await DisplayAlertAsync("Shopping list not updated", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Please try again.", "OK"); }
     }
