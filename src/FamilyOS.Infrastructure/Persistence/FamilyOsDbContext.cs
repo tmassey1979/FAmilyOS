@@ -54,6 +54,7 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
     public DbSet<ExecutionPlan> ExecutionPlans => Set<ExecutionPlan>();
     public DbSet<ExecutionItem> ExecutionItems => Set<ExecutionItem>();
     public DbSet<ProcurementItem> ProcurementItems => Set<ProcurementItem>();
+    public DbSet<ProcurementItemSource> ProcurementItemSources => Set<ProcurementItemSource>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Cart> Carts => Set<Cart>();
     public DbSet<Notification> Notifications => Set<Notification>();
@@ -409,6 +410,19 @@ public partial class FamilyOsDbContext : DbContext, FamilyOS.Application.Interfa
             e.Property(x => x.EstimatedPrice).HasPrecision(18, 2);
             e.Property(x => x.ActualPrice).HasPrecision(18, 2);
             e.HasQueryFilter(x => !x.IsDeleted);
+        });
+
+        modelBuilder.Entity<ProcurementItemSource>(e =>
+        {
+            e.ToTable("ProcurementItemSources");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.SourceKey).HasMaxLength(80).IsRequired();
+            e.Property(x => x.IngredientKey).HasMaxLength(300).IsRequired();
+            e.Property(x => x.BaseUnit).HasMaxLength(20).IsRequired();
+            e.Property(x => x.BaseQuantity).HasPrecision(18, 4);
+            e.HasIndex(x => new { x.FamilyId, x.SourceKey, x.IngredientKey }).IsUnique();
+            e.HasIndex(x => x.ProcurementItemId);
         });
 
         modelBuilder.Entity<Product>(e =>

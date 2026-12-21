@@ -46,6 +46,7 @@ public interface IFamilyOsDbContext
     DbSet<ExecutionPlan> ExecutionPlans { get; }
     DbSet<ExecutionItem> ExecutionItems { get; }
     DbSet<ProcurementItem> ProcurementItems { get; }
+    DbSet<ProcurementItemSource> ProcurementItemSources { get; }
     DbSet<Product> Products { get; }
     DbSet<Cart> Carts { get; }
     DbSet<Notification> Notifications { get; }
