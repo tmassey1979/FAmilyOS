@@ -176,9 +176,6 @@ public partial class TaskCommandHandlers :
                 task.Id, "Task"));
         }
         await _db.SaveChangesAsync(ct);
-        foreach (var adultId in adultMemberIds)
-            await TryPushAsync(adultId, $"Chore needs approval: {task.Title}",
-                $"A child submitted this chore for its {task.RewardStars}-Star reward.", task.Id, "Task", ct);
         return await ToDto(task, ct);
     }
 
@@ -227,8 +224,6 @@ public partial class TaskCommandHandlers :
             $"Chore approved: {task.Title}",
             $"You earned {task.RewardStars} Stars!", task.Id, "Task"));
         await _db.SaveChangesAsync(ct);
-        await TryPushAsync(childMemberId, $"Chore approved: {task.Title}",
-            $"You earned {task.RewardStars} Stars!", task.Id, "Task", ct);
         return await ToDto(task, ct);
     }
 

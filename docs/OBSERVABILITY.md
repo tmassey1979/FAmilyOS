@@ -47,3 +47,22 @@ EXPO_PUBLIC_POSTHOG_KEY=phc_...
 ```
 
 Without keys, PostHog calls no-op.
+
+## Redaction (what never leaves the API)
+
+`TelemetryRedactor` is an allowlist: request paths keep only lowercase route literals. Every other
+segment becomes `{id}` (GUIDs), `{code}` (anything after `invites/`) or `{value}`. Invite codes are
+bearer secrets carried in the URL, so this matters.
+
+- Serilog: `RedactRequestPathEnricher` rewrites the `RequestPath` and `Path` properties on every
+  event. ASP.NET Core adds the raw path to the logging scope of all logs written during a request.
+  The request-completion log uses the redacted path too.
+- Exception logs and problem details (`instance`) use the redacted path.
+- PostHog `$exception` events send a pseudonymous `distinct_id` (truncated SHA-256 of the account
+  subject), the exception type chain, stack frames without messages, and the redacted path.
+  Exception messages are not sent, because they can contain database values or user input.
+- Invite lookups no longer put the code in their not-found message.
+
+`TelemetryRedactionIntegrationTests` captures every log event while invites are looked up and
+accepted, and fails if a code appears. `TelemetryRedactorTests` covers paths, ids and exception
+summaries.

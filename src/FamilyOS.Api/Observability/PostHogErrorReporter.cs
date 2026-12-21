@@ -38,9 +38,12 @@ public sealed class PostHogErrorReporter : IPostHogErrorReporter
         try
         {
             var client = _httpFactory.CreateClient("posthog");
-            var distinctId = http?.User?.FindFirst("sub")?.Value
-                ?? http?.TraceIdentifier
-                ?? "api";
+            // Pseudonymous id only; exception messages and raw paths can carry personal data or
+            // secrets (for example invite codes), so only types, stack frames and redacted paths leave.
+            var subject = http?.User?.FindFirst("sub")?.Value;
+            var distinctId = subject is not null
+                ? TelemetryRedactor.PseudonymousId(subject)
+                : http?.TraceIdentifier ?? "api";
 
             var payload = new
             {
@@ -49,10 +52,10 @@ public sealed class PostHogErrorReporter : IPostHogErrorReporter
                 distinct_id = distinctId,
                 properties = new Dictionary<string, object?>
                 {
-                    ["$exception_message"] = ex.Message,
+                    ["$exception_message"] = TelemetryRedactor.ExceptionTypes(ex),
                     ["$exception_type"] = ex.GetType().FullName,
-                    ["$exception_stack_trace_raw"] = ex.ToString(),
-                    ["path"] = http?.Request.Path.Value,
+                    ["$exception_stack_trace_raw"] = TelemetryRedactor.StackTraces(ex),
+                    ["path"] = TelemetryRedactor.RedactPath(http?.Request.Path.Value),
                     ["method"] = http?.Request.Method,
                     ["traceId"] = http?.TraceIdentifier,
                     ["source"] = "FamilyOS.Api"

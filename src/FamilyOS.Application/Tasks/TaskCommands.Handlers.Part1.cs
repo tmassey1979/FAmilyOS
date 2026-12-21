@@ -41,34 +41,15 @@ public partial class TaskCommandHandlers :
 {
     private readonly IFamilyOsDbContext _db;
     private readonly ICurrentUserService _current;
-    private readonly IPushNotificationSender _push;
     private readonly ILogger<TaskCommandHandlers> _logger;
 
-    public TaskCommandHandlers(IFamilyOsDbContext db, ICurrentUserService current, IPushNotificationSender push, ILogger<TaskCommandHandlers> logger)
+    // Push delivery for every notification created here is handled once by the
+    // NotificationPushInterceptor after SaveChanges, which also applies quiet hours.
+    public TaskCommandHandlers(IFamilyOsDbContext db, ICurrentUserService current, ILogger<TaskCommandHandlers> logger)
     {
         _db = db;
         _current = current;
-        _push = push;
         _logger = logger;
-    }
-
-    private async Task TryPushAsync(
-        Guid memberId, string title, string body,
-        Guid? relatedEntityId, string? relatedEntityType, CancellationToken ct)
-    {
-        try
-        {
-            var data = new Dictionary<string, string>();
-            if (relatedEntityId.HasValue)
-                data["relatedEntityId"] = relatedEntityId.Value.ToString();
-            if (!string.IsNullOrWhiteSpace(relatedEntityType))
-                data["relatedEntityType"] = relatedEntityType!;
-            await _push.SendToMemberAsync(memberId, title, body, data, ct);
-        }
-        catch
-        {
-            /* never fail the API on push */
-        }
     }
 
     public async Task<TaskDto> Handle(CreateTaskCommand cmd, CancellationToken ct)
@@ -147,8 +128,6 @@ public partial class TaskCommandHandlers :
         }
 
         await _db.SaveChangesAsync(ct);
-        if (cmd.AssignToMemberId.HasValue && cmd.AssignToMemberId.Value != _current.MemberId)
-            await TryPushAsync(cmd.AssignToMemberId.Value, $"Assigned: {task.Title}", "You have a new task to accept.", task.Id, "Task", ct);
         return await ToDto(task, ct);
     }
 
@@ -357,8 +336,6 @@ public partial class TaskCommandHandlers :
         }
 
         await _db.SaveChangesAsync(ct);
-        if (asTitle is not null && asBody is not null)
-            await TryPushAsync(cmd.AssignToMemberId, asTitle, asBody, task.Id, "Task", ct);
         return await ToDto(task, ct);
     }
 
@@ -548,8 +525,6 @@ public partial class TaskCommandHandlers :
         }
 
         await _db.SaveChangesAsync(ct);
-        if (dlTitle is not null && dlBody is not null)
-            await TryPushAsync(task.CreatedByMemberId, dlTitle, dlBody, task.Id, "Task", ct);
         return await ToDto(task, ct);
     }
 

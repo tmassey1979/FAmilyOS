@@ -8,6 +8,7 @@ public sealed class NotificationsPage : ContentPage
     private readonly NotificationsApiClient _notifications;
     private readonly VerticalStackLayout _items;
     private readonly Label _status;
+    private readonly VerticalStackLayout _catalog;
     private bool _loading;
 
     public NotificationsPage(NotificationsApiClient notifications)
@@ -32,8 +33,14 @@ public sealed class NotificationsPage : ContentPage
             catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         };
 
+        _catalog = BuildCatalog();
+        var about = Ui.Ghost("Who gets what");
+        about.Clicked += (_, _) => _catalog.IsVisible = !_catalog.IsVisible;
+
         Content = Ui.PageScroll(
             Ui.PageHeader("Notifications", "Inbox", markAll, refresh),
+            about,
+            _catalog,
             _status,
             _items);
     }
@@ -72,7 +79,8 @@ public sealed class NotificationsPage : ContentPage
                         {
                             Ui.Heading(n.Title),
                             Ui.Body(n.Body),
-                            Ui.Caption($"{n.Type}  ·  {n.CreatedAtUtc.ToLocalTime():g}")
+                            Ui.Caption($"{NotificationCatalog.LabelFor(n.Type)}  ·  {n.CreatedAtUtc.ToLocalTime():g}"),
+                            Ui.Caption(NotificationCatalog.WhyYouGotThis(n.Type))
                         }
                     };
 
@@ -107,5 +115,26 @@ public sealed class NotificationsPage : ContentPage
         {
             _loading = false;
         }
+    }
+
+    private static VerticalStackLayout BuildCatalog()
+    {
+        var list = new VerticalStackLayout { Spacing = 10, IsVisible = false };
+        list.Children.Add(Ui.Caption("Every notification lands in this inbox and is pushed to your devices. Pushes wait out your quiet hours, except safety alerts."));
+        foreach (var entry in NotificationCatalog.Entries)
+        {
+            list.Children.Add(Ui.ListCard(new VerticalStackLayout
+            {
+                Spacing = 4,
+                Children =
+                {
+                    Ui.Heading(entry.Label),
+                    Ui.Body($"When: {entry.Trigger}"),
+                    Ui.Body($"Who: {entry.Recipients}"),
+                    Ui.Caption(NotificationCatalog.DeliveryNote(entry))
+                }
+            }, railTone: entry.QuietHoursApply ? "muted" : "info"));
+        }
+        return list;
     }
 }
