@@ -555,14 +555,7 @@ public sealed partial class TasksPage : ContentPage, IQueryAttributable
     }
 
     private void AddRecurrence(RecurrenceDto recurrence)
-    {
-        var title = new Label { Text = recurrence.Title, FontSize = 15, FontAttributes = FontAttributes.Bold };
-        title.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-        var meta = new Label { Text = recurrence.Frequency ?? "Recurring", FontSize = 12 };
-        meta.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
-        var card = Ui.ListCard(new VerticalStackLayout { Spacing = 4, Children = { title, meta } }, "muted");
-        _recurrences.Children.Add(card);
-    }
+        => _recurrences.Children.Add(BuildRoutineCard(recurrence));
 
     private static string FormatTaskStatus(string status)
     {
