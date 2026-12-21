@@ -139,7 +139,14 @@ public class InviteCommandHandlers :
             .FirstOrDefaultAsync(i => i.Id == cmd.InviteId && i.FamilyId == familyId, ct)
             ?? throw new NotFoundException("FamilyInvite", cmd.InviteId);
         invite.Revoke();
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new DomainException("This invitation was accepted before it could be revoked. Deactivate the member instead if needed.");
+        }
     }
 
     public async Task<InvitePreviewDto> Handle(GetInvitePreviewQuery query, CancellationToken ct)
@@ -260,7 +267,15 @@ public class InviteCommandHandlers :
         user.AssignToFamily(family.Id, member.Id);
         invite.Accept(member.Id);
 
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another device accepted (or the family revoked) this invite between our read and write.
+            throw new DomainException("This invitation was just used or revoked. Ask a family administrator for a new invite.");
+        }
         return new MemberDto(member.Id, user.Id, member.DisplayName, member.Role, member.IsActive);
     }
 

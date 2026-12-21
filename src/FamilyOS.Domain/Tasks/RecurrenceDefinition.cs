@@ -55,6 +55,8 @@ public class RecurrenceDefinition : Entity
             Frequency = frequency,
             Interval = Math.Max(1, interval),
             DayOfWeek = dayOfWeek,
+            // Monthly series remember their day so Jan 31 -> Feb 28 -> Mar 31 does not drift.
+            DayOfMonth = frequency == RecurrenceFrequency.Monthly ? first.Day : null,
             DefaultAssigneeMemberId = defaultAssignee,
             Category = category,
             PreferredTime = preferredTime,
@@ -90,7 +92,12 @@ public class RecurrenceDefinition : Entity
         return task;
     }
 
-    public static DateTime ComputeNext(DateTime from, RecurrenceFrequency frequency, int interval, DayOfWeek? dayOfWeek = null)
+    public static DateTime ComputeNext(
+        DateTime from,
+        RecurrenceFrequency frequency,
+        int interval,
+        DayOfWeek? dayOfWeek = null,
+        int? dayOfMonth = null)
     {
         interval = Math.Max(1, interval);
         var next = frequency switch
@@ -98,7 +105,7 @@ public class RecurrenceDefinition : Entity
             RecurrenceFrequency.Daily => from.AddDays(interval),
             RecurrenceFrequency.Weekly => from.AddDays(7 * interval),
             RecurrenceFrequency.BiWeekly => from.AddDays(14),
-            RecurrenceFrequency.Monthly => from.AddMonths(interval),
+            RecurrenceFrequency.Monthly => AddMonthsClamped(from, interval, dayOfMonth),
             RecurrenceFrequency.Yearly => from.AddYears(interval),
             _ => from.AddDays(interval)
         };
@@ -117,8 +124,77 @@ public class RecurrenceDefinition : Entity
     public void AdvanceSchedule(DateTime? from = null)
     {
         var cursor = from ?? NextOccurrenceUtc?.Date ?? DateTime.UtcNow.Date;
-        NextOccurrenceUtc = ComputeNext(cursor, Frequency, Interval, DayOfWeek);
+        NextOccurrenceUtc = ComputeNext(cursor, Frequency, Interval, DayOfWeek, DayOfMonth);
         MarkUpdated();
+    }
+
+    /// <summary>Adds months and lands on the anchored day, clamped to the month's length.</summary>
+    private static DateTime AddMonthsClamped(DateTime from, int months, int? dayOfMonth)
+    {
+        var target = from.Date.AddMonths(months);
+        if (dayOfMonth is not int anchor)
+            return target;
+        var day = Math.Clamp(anchor, 1, DateTime.DaysInMonth(target.Year, target.Month));
+        return new DateTime(target.Year, target.Month, day, 0, 0, 0, target.Kind);
+    }
+
+    /// <summary>Rename or re-describe the series. Future occurrences use the new text.</summary>
+    public void UpdateDetails(string title, string? description, string? category)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            throw new ArgumentException("Title required.", nameof(title));
+        Title = title.Trim();
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        Category = string.IsNullOrWhiteSpace(category) ? null : category.Trim();
+        MarkUpdated();
+    }
+
+    /// <summary>
+    /// Change how often the series repeats. The next occurrence stays on or after the date
+    /// already scheduled (never earlier than <paramref name="today"/>), moved forward to the
+    /// first date that matches the new schedule, so a change never creates a back-dated task.
+    /// </summary>
+    public void Reschedule(
+        RecurrenceFrequency frequency,
+        int interval,
+        DayOfWeek? dayOfWeek,
+        int? dayOfMonth,
+        DateTime today)
+    {
+        if (frequency == RecurrenceFrequency.None)
+            throw new ArgumentException("Frequency must not be None.", nameof(frequency));
+        if (dayOfMonth is < 1 or > 31)
+            throw new ArgumentOutOfRangeException(nameof(dayOfMonth), "Day of month must be between 1 and 31.");
+
+        var cursor = NextOccurrenceUtc?.Date ?? today.Date;
+        if (cursor < today.Date)
+            cursor = today.Date;
+
+        Frequency = frequency;
+        Interval = Math.Max(1, interval);
+        DayOfWeek = frequency is RecurrenceFrequency.Weekly or RecurrenceFrequency.BiWeekly ? dayOfWeek : null;
+        DayOfMonth = frequency == RecurrenceFrequency.Monthly ? dayOfMonth ?? cursor.Day : null;
+        NextOccurrenceUtc = AlignOnOrAfter(cursor);
+        MarkUpdated();
+    }
+
+    private DateTime AlignOnOrAfter(DateTime date)
+    {
+        if (DayOfWeek is { } weekday)
+        {
+            while (date.DayOfWeek != weekday)
+                date = date.AddDays(1);
+            return date;
+        }
+
+        if (DayOfMonth is int anchor)
+        {
+            var day = Math.Clamp(anchor, 1, DateTime.DaysInMonth(date.Year, date.Month));
+            var candidate = new DateTime(date.Year, date.Month, day, 0, 0, 0, date.Kind);
+            return candidate >= date ? candidate : AddMonthsClamped(candidate, 1, anchor);
+        }
+
+        return date;
     }
 
     public void SetDeclinePolicy(DeclinePolicy policy)
@@ -150,6 +226,20 @@ public class RecurrenceDefinition : Entity
         IsActive = true;
         if (!NextOccurrenceUtc.HasValue)
             NextOccurrenceUtc = DateTime.UtcNow.Date;
+        MarkUpdated();
+    }
+
+    /// <summary>
+    /// Resume a paused series. Occurrences missed while paused are not back-filled: the next
+    /// occurrence moves to today or later, aligned to the schedule.
+    /// </summary>
+    public void Resume(DateTime today)
+    {
+        IsActive = true;
+        var cursor = NextOccurrenceUtc?.Date ?? today.Date;
+        if (cursor < today.Date)
+            cursor = today.Date;
+        NextOccurrenceUtc = AlignOnOrAfter(cursor);
         MarkUpdated();
     }
 }

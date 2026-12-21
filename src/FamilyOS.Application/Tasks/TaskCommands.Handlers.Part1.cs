@@ -237,6 +237,99 @@ public partial class TaskCommandHandlers :
         return ToRecurrenceDto(def);
     }
 
+    public async Task<RecurrenceDto> Handle(ResumeRecurrenceCommand cmd, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        EnsureCanAssign();
+        var def = await _db.RecurrenceDefinitions
+            .FirstOrDefaultAsync(r => r.Id == cmd.RecurrenceId && r.FamilyId == _current.FamilyId, ct)
+            ?? throw new NotFoundException("RecurrenceDefinition", cmd.RecurrenceId);
+        if (def.IsActive)
+            return ToRecurrenceDto(def);
+
+        def.Resume(DateTime.UtcNow.Date);
+
+        // Occurrences spawn when the previous one finishes. If it finished while the series
+        // was paused, nothing is open, so create the next one now or the series stays idle.
+        var hasOpenOccurrence = await _db.Tasks.AnyAsync(t =>
+            t.RecurrenceDefinitionId == def.Id
+            && t.FamilyId == _current.FamilyId
+            && t.Status != FamilyTaskStatus.Completed
+            && t.Status != FamilyTaskStatus.Cancelled
+            && t.Status != FamilyTaskStatus.Skipped, ct);
+        if (!hasOpenOccurrence)
+        {
+            if (def.DefaultAssigneeMemberId is Guid assigneeId
+                && !await _db.FamilyMembers.AnyAsync(m => m.Id == assigneeId && m.FamilyId == _current.FamilyId && m.IsActive, ct))
+                def.SetDefaultAssignee(null);
+
+            var instance = def.GenerateInstance(_current.MemberId!.Value);
+            _db.Tasks.Add(instance);
+            if (instance.AssigneeMemberId is Guid aid && aid != _current.MemberId)
+            {
+                _db.Notifications.Add(Notification.Create(
+                    _current.FamilyId!.Value, aid, NotificationType.TaskAssigned,
+                    $"Assigned: {instance.Title}", "A recurring task has resumed.", instance.Id, "Task"));
+            }
+        }
+
+        await _db.SaveChangesAsync(ct);
+        return ToRecurrenceDto(def);
+    }
+
+    public async Task<RecurrenceDto> Handle(UpdateRecurrenceCommand cmd, CancellationToken ct)
+    {
+        await _current.EnsureLoadedAsync(ct);
+        EnsureCanAssign();
+        var def = await _db.RecurrenceDefinitions
+            .FirstOrDefaultAsync(r => r.Id == cmd.RecurrenceId && r.FamilyId == _current.FamilyId, ct)
+            ?? throw new NotFoundException("RecurrenceDefinition", cmd.RecurrenceId);
+
+        if (cmd.Title is not null && string.IsNullOrWhiteSpace(cmd.Title))
+            throw new ValidationException("Title", "Give this routine a name.");
+        if (cmd.Interval is < 1 or > 52)
+            throw new ValidationException("Interval", "Repeat every 1 to 52 periods.");
+        if (cmd.DayOfMonth is < 1 or > 31)
+            throw new ValidationException("DayOfMonth", "Choose a day of the month from 1 to 31.");
+        if (cmd.Frequency == RecurrenceFrequency.None)
+            throw new ValidationException("Frequency", "Choose how often this routine repeats.");
+
+        if (cmd.Title is not null || cmd.Description is not null || cmd.Category is not null)
+            def.UpdateDetails(cmd.Title ?? def.Title, cmd.Description ?? def.Description, cmd.Category ?? def.Category);
+
+        if (cmd.Frequency is not null || cmd.Interval is not null || cmd.DayOfWeek is not null || cmd.DayOfMonth is not null)
+        {
+            var frequency = cmd.Frequency ?? def.Frequency;
+            def.Reschedule(
+                frequency,
+                cmd.Interval ?? def.Interval,
+                cmd.DayOfWeek ?? def.DayOfWeek,
+                cmd.DayOfMonth ?? (frequency == def.Frequency ? def.DayOfMonth : null),
+                DateTime.UtcNow.Date);
+        }
+
+        if (cmd.ClearPreferredTime)
+            def.SetPreferredTime(null);
+        else if (!string.IsNullOrWhiteSpace(cmd.PreferredTime))
+        {
+            if (!TimeOnly.TryParse(cmd.PreferredTime, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var preferredTime))
+                throw new ValidationException("PreferredTime", "Choose a valid time of day for this routine.");
+            def.SetPreferredTime(preferredTime);
+        }
+
+        if (cmd.ClearDefaultAssignee)
+            def.SetDefaultAssignee(null);
+        else if (cmd.DefaultAssigneeMemberId is Guid assignee)
+        {
+            await EnsureMemberInFamily(assignee, ct);
+            def.SetDefaultAssignee(assignee);
+        }
+
+        await _db.SaveChangesAsync(ct);
+        return ToRecurrenceDto(def);
+    }
+
     public async Task<TaskDto> Handle(AssignTaskCommand cmd, CancellationToken ct)
     {
         await _current.EnsureLoadedAsync(ct);

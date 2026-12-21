@@ -27,6 +27,7 @@
     <Compile Include="../../src/FamilyOS.Maui/Services/StartupRouteResolver.cs" Link="Services/StartupRouteResolver.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/RequestQuestionTypePolicy.cs" Link="Services/RequestQuestionTypePolicy.cs" />
     <Compile Include="../../src/FamilyOS.Domain/Common/Enums.cs" Link="ServerContracts/Enums.cs" />
+    <Compile Include="../../src/FamilyOS.Maui/Services/RecurrenceSummaryPolicy.cs" Link="Services/RecurrenceSummaryPolicy.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/UserErrorMessage.cs" Link="Services/UserErrorMessage.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/AvatarImageLoader.cs" Link="Services/AvatarImageLoader.cs" />
     <Compile Include="../../src/FamilyOS.Maui/Services/StartupSessionVerifier.cs" Link="Services/StartupSessionVerifier.cs" />
