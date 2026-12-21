@@ -43,7 +43,6 @@ Used for feature flags, product analytics, and exception capture when keys are s
 ```
 PostHog__ApiKey=phc_...
 PostHog__Host=https://us.i.posthog.com
-EXPO_PUBLIC_POSTHOG_KEY=phc_...
 ```
 
 Without keys, PostHog calls no-op.

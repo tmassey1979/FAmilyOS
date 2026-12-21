@@ -40,9 +40,8 @@ artifacts/
 appsettings.*.local.json
 **/secrets.json
 
-## Node / Expo
+## Node
 node_modules/
-**/.expo/
 **/dist/
 **/web-build/
 *.jks

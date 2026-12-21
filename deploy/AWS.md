@@ -129,10 +129,12 @@ Endpoints:
 
 ## 7. Mobile / API URL
 
-Point the app at the public API:
+Point the MAUI app at the public API with the `FamilyOS:ApiBaseUrl` setting
+(or `FAMILYOS_API_BASE_URL`); the default lives in
+`src/FamilyOS.Maui/Configuration/FamilyOsEndpointOptions.cs`:
 
 ```text
-EXPO_PUBLIC_API_URL=https://api.yourdomain.com
+FAMILYOS_API_BASE_URL=https://api.yourdomain.com/
 ```
 
 Keycloak authority becomes `https://auth.yourdomain.com/realms/familyos` (already set in compose).

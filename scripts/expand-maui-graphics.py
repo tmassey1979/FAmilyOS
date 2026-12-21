@@ -3,7 +3,7 @@
 
 1) Generates solid navy menu icons (Pillow)
 2) Optionally writes embedded_*.json overlays
-3) Builds AppIcon, Splash, and Brand logos from mobile/assets
+3) Builds AppIcon, Splash, and Brand logos from branding/
 """
 from __future__ import annotations
 
@@ -241,28 +241,28 @@ def build_from_mobile() -> int:
 
     written = 0
     icon_path = find_src(
-        "mobile/assets/brand/icon-app-1024.png",
-        "mobile/assets/icon.png",
-        "mobile/assets/brand/play-icon-512.png",
+        "branding/brand/icon-app-1024.png",
+        "branding/icon.png",
+        "branding/brand/play-icon-512.png",
     )
     # Android adaptive foreground must be the mark-only asset, not the full
     # square app icon. Layering the full icon over itself creates a doubled mark.
     foreground_path = find_src(
-        "mobile/assets/adaptive-icon.png",
-        "mobile/assets/brand/icon-mark-48.png",
-        "mobile/assets/brand/icon-app-1024.png",
-        "mobile/assets/icon.png",
-        "mobile/assets/brand/play-icon-512.png",
+        "branding/adaptive-icon.png",
+        "branding/brand/icon-mark-48.png",
+        "branding/brand/icon-app-1024.png",
+        "branding/icon.png",
+        "branding/brand/play-icon-512.png",
     )
     splash_path = find_src(
-        "mobile/assets/splash-icon.png",
-        "mobile/assets/brand/icon-app-1024.png",
-        "mobile/assets/icon.png",
+        "branding/splash-icon.png",
+        "branding/brand/icon-app-1024.png",
+        "branding/icon.png",
     )
-    mark_path = find_src("mobile/assets/brand/icon-mark-48.png")
-    word_navy = find_src("mobile/assets/brand/logo-wordmark-navy.png")
-    word_black = find_src("mobile/assets/brand/logo-wordmark-black.png")
-    lockup = find_src("mobile/assets/brand/logo-lockup-light.png")
+    mark_path = find_src("branding/brand/icon-mark-48.png")
+    word_navy = find_src("branding/brand/logo-wordmark-navy.png")
+    word_black = find_src("branding/brand/logo-wordmark-black.png")
+    lockup = find_src("branding/brand/logo-lockup-light.png")
 
     icon = Image.open(icon_path).convert("RGBA") if icon_path else None
     foreground = Image.open(foreground_path).convert("RGBA") if foreground_path else icon
@@ -347,8 +347,8 @@ def build_from_mobile() -> int:
     # Firebase/Android status-bar notifications require a dedicated monochrome
     # silhouette. A launcher icon is full-colour and must not be used here.
     notification_source = find_src(
-        "mobile/assets/adaptive-icon.png",
-        "mobile/assets/brand/icon-mark-48.png",
+        "branding/adaptive-icon.png",
+        "branding/brand/icon-mark-48.png",
     )
     if notification_source is None:
         raise RuntimeError("Required FamilyOS notification mark is missing")
@@ -425,7 +425,7 @@ def build_from_mobile() -> int:
     # repeats the app symbol beside the wordmark in the header.
     header_src = word_navy or word_black
     if header_src is None:
-        raise RuntimeError("Required wordmark-only source is missing under mobile/assets/brand")
+        raise RuntimeError("Required wordmark-only source is missing under branding/brand")
     header_image = Image.open(header_src).convert("RGBA")
     # Recolor the wordmark white while preserving its alpha; remove any solid
     # edge-connected source background so it sits cleanly on HeroSurface.

@@ -14,7 +14,7 @@
 In the Keycloak admin console for the `familyos` realm:
 
 - **Realm settings → Login → User registration**: **ON**
-- **Clients → familyos-mobile** (or your public client): Valid redirect URIs include the Expo scheme / auth redirect
+- **Clients → familyos-mobile** (or your public client): Valid redirect URIs include the MAUI app redirect `familyos://auth`
 - Optional: **Authentication → required actions** include WebAuthn Register for biometrics
 
 Without registration enabled, Create account shows Keycloak’s login-only page.
@@ -23,11 +23,7 @@ Without registration enabled, Create account shows Keycloak’s login-only page.
 
 - Scheme: `familyos`
 - Invite: `familyos://invite/{CODE}`
-- Android intent filters are set in `mobile/app.json`
-
-## EAS / Release notes
-
-Android EAS builds on the Expo **Free** plan have a monthly quota. If Release fails with “used its Android builds from the Free plan”, wait for the monthly reset or upgrade the Expo account — this is not an app code failure.
+- Android intent filters are declared on `MainActivity` and `KeycloakCallbackActivity` in `src/FamilyOS.Maui/Platforms/Android/`
 
 ## API
 
