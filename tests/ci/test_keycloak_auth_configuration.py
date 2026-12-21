@@ -227,7 +227,10 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
         self.assertIn('x.EntitlementKey == "core"', program)
         self.assertIn('x.Status == "Active"', program)
         self.assertIn("x.ValidUntilUtc > now", program)
-        self.assertIn("_requiresSubscription = me?.HasHousehold == true && !me.HasCoreEntitlement", app)
+        self.assertIn("_requiresSubscription = StartupRouteResolver.ResolveAccountAccess(", app)
+        self.assertIn("AccountAccessRoute.SubscriptionRequired", app)
+        self.assertIn("EnterHouseholdIfServerConfirmedAccess(account, \"sign-in\")", onboarding)
+        self.assertIn("reconciler.ReconcileAsync(current.FamilyId.Value, ct)", program)
         self.assertIn("_onboarding.ShowSubscriptionRequired();", app)
         self.assertIn("public void ShowSubscriptionRequired()", onboarding)
         self.assertIn("_subscriptionCard!.IsVisible = true;", onboarding)
@@ -268,7 +271,7 @@ class KeycloakAuthConfigurationTests(unittest.TestCase):
     def test_release_billing_gate_exposes_context_only_after_verified_entitlement(self):
         program = (ROOT / "src/FamilyOS.Api/Program.cs").read_text(encoding="utf-8")
 
-        self.assertIn("var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement", program)
+        self.assertIn("var householdAccessAvailable = HouseholdCreationBillingPolicy.CanAccessPaidHouseholdWithoutVerifiedEntitlement(environment.EnvironmentName, configuration)", program)
         self.assertIn("HasHousehold = current.FamilyId.HasValue", program)
         self.assertIn("HasCoreEntitlement = hasCoreEntitlement", program)
         self.assertIn('x.EntitlementKey == "core"', program)

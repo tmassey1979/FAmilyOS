@@ -35,7 +35,7 @@ public sealed class ResendEmailSender : IEmailSender
         if (string.IsNullOrWhiteSpace(_options.Resend.ApiKey))
         {
             _logger.LogWarning("Resend API key is missing; email delivery is unavailable.");
-            throw new InvalidOperationException("Resend email delivery is not configured.");
+            throw new EmailDeliveryException(EmailDeliveryOutcome.NotConfigured, "Resend email delivery is not configured.");
         }
 
         var from = $"{_options.FromName} <{_options.FromAddress}>";
@@ -58,29 +58,45 @@ public sealed class ResendEmailSender : IEmailSender
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.Resend.ApiKey);
         req.Content = JsonContent.Create(payload);
 
+        HttpResponseMessage res;
         try
         {
-            using var res = await _http.SendAsync(req, ct);
-            if (!res.IsSuccessStatusCode)
-            {
-                _logger.LogError(
-                    "Resend rejected transactional email with HTTP status {StatusCode}.",
-                    (int)res.StatusCode);
-                res.EnsureSuccessStatusCode();
-            }
-            else
+            res = await _http.SendAsync(req, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError("Resend transactional email request failed: {ErrorType}.", ex.GetType().Name);
+            throw new EmailDeliveryException(EmailDeliveryOutcome.ProviderUnavailable, "Resend could not be reached.", ex);
+        }
+
+        using (res)
+        {
+            var outcome = ClassifyStatus(res.StatusCode);
+            if (outcome == EmailDeliveryOutcome.Accepted)
             {
                 _logger.LogInformation(
                     "Resend accepted transactional email (HTTP status {StatusCode}).",
                     (int)res.StatusCode);
+                return;
             }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogError(ex, "Resend transactional email request failed.");
-            throw;
+
+            // Log only the status and outcome: provider error bodies can echo recipients.
+            _logger.LogError(
+                "Resend did not accept transactional email: HTTP status {StatusCode}; outcome {Outcome}.",
+                (int)res.StatusCode, outcome);
+            throw new EmailDeliveryException(outcome, $"Resend did not accept the email ({outcome}).");
         }
     }
+
+    /// <summary>Maps Resend API status codes to a secret-safe delivery outcome.</summary>
+    public static EmailDeliveryOutcome ClassifyStatus(System.Net.HttpStatusCode status) => (int)status switch
+    {
+        >= 200 and < 300 => EmailDeliveryOutcome.Accepted,
+        401 or 403 => EmailDeliveryOutcome.Unauthorized,
+        429 => EmailDeliveryOutcome.RateLimited,
+        >= 400 and < 500 => EmailDeliveryOutcome.Rejected,
+        _ => EmailDeliveryOutcome.ProviderUnavailable
+    };
 
     private sealed class ResendSendRequest
     {

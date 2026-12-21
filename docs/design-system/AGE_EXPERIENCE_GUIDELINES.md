@@ -87,6 +87,8 @@ Active task views are separated into assigned-to-me, created-by-me, and (for aut
 
 Active request views show outgoing requests separately from incoming requests and adult family review. Completed, denied, and withdrawn requests leave active lists and remain available in History. A household-wide approval queue is not a substitute for a personal incoming inbox; direct recipient support must be represented in the domain and authorized by the API before a UI presents a request as addressed to a member.
 
+Requests carry three separate identities: **Created by** (requester), **Sent to** (optional recipient, `RecipientMemberId`) and **Assigned reviewer** (`CurrentApproverMemberId`). `GET /api/requests/mine` returns active outgoing requests, `GET /api/requests/incoming` returns active submitted requests addressed to the signed-in member, and `GET /api/requests/approval-queue` (Owner/Adult only) never includes the reviewer's own requests. Child screens say "My asks / Asks for me" and do not name the reviewer; Teen screens say "Outgoing / Incoming"; adult screens say "My requests / Incoming to me / Family review".
+
 Child, Teen, and Adult screens use age-appropriate labels for these same underlying ownership facts. UI filtering is for clarity only; the API remains the security and authorization boundary.
 
 ## Shared requirements
