@@ -97,7 +97,7 @@ public sealed class OutcomesPage : ContentPage
         }
         catch (FamilyApiException ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         catch (HttpRequestException)
         {

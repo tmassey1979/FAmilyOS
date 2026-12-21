@@ -65,7 +65,7 @@ public sealed partial class TasksPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Could not create task", ex.Message, "OK");
+            await DisplayAlert("Could not create task", UserErrorMessage.From(ex), "OK");
         }
     }
 
@@ -207,7 +207,7 @@ public sealed partial class TasksPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Could not create routine", ex.Message, "OK");
+            await DisplayAlert("Could not create routine", UserErrorMessage.From(ex), "OK");
         }
     }
 }

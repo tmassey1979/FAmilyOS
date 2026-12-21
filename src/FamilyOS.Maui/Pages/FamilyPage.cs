@@ -133,7 +133,7 @@ public sealed partial class FamilyPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = ex.Message;
+            _status.Text = UserErrorMessage.From(ex);
         }
         finally
         {
@@ -285,7 +285,7 @@ public sealed partial class FamilyPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Potty chart unavailable", ex.Message, "Close");
+            await DisplayAlert("Potty chart unavailable", UserErrorMessage.From(ex), "Close");
         }
     }
 
@@ -308,7 +308,7 @@ public sealed partial class FamilyPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Update failed", ex.Message, "OK");
+            await DisplayAlert("Update failed", UserErrorMessage.From(ex), "OK");
         }
     }
 
@@ -324,7 +324,7 @@ public sealed partial class FamilyPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Role change failed", ex.Message, "OK");
+            await DisplayAlert("Role change failed", UserErrorMessage.From(ex), "OK");
         }
     }
 
@@ -339,7 +339,7 @@ public sealed partial class FamilyPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Remove failed", ex.Message, "OK");
+            await DisplayAlert("Remove failed", UserErrorMessage.From(ex), "OK");
         }
     }
 
@@ -381,7 +381,7 @@ public sealed partial class FamilyPage : ContentPage
         }
         catch (Exception ex)
         {
-            _invites.Children.Add(new Label { Text = ex.Message, FontSize = 12, TextColor = Colors.OrangeRed });
+            _invites.Children.Add(new Label { Text = UserErrorMessage.From(ex), FontSize = 12, TextColor = Colors.OrangeRed });
         }
     }
 
@@ -404,7 +404,7 @@ public sealed partial class FamilyPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = $"Could not complete sign-out: {ex.Message}";
+            _status.Text = $"Could not complete sign-out: {UserErrorMessage.From(ex)}";
             _switchAccount.IsEnabled = true;
         }
     }
@@ -429,7 +429,7 @@ public sealed partial class FamilyPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Invite failed", ex.Message, "OK");
+            await DisplayAlert("Invite failed", UserErrorMessage.From(ex), "OK");
         }
     }
 
@@ -438,6 +438,6 @@ public sealed partial class FamilyPage : ContentPage
         if (!await DisplayAlert("Revoke invite", $"Revoke code {invite.Code}?", "Revoke", "Cancel"))
             return;
         try { await _family.RevokeInviteAsync(invite.Id); await LoadInvitesAsync(); }
-        catch (Exception ex) { await DisplayAlert("Revoke failed", ex.Message, "OK"); }
+        catch (Exception ex) { await DisplayAlert("Revoke failed", UserErrorMessage.From(ex), "OK"); }
     }
 }

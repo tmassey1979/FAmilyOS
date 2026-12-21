@@ -85,7 +85,7 @@ public sealed class FinanceEnvelopesPage : ContentPage
                 foreach (var a in _allowanceCache.OrderBy(x => x.Name))
                     _allowances.Children.Add(AllowanceCard(a));
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not load envelopes."; }
         finally { _loading = false; }
     }
@@ -195,7 +195,7 @@ public sealed class FinanceEnvelopesPage : ContentPage
                 ownerMemberId: ownerMemberId);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not create envelope."; }
     }
 
@@ -208,7 +208,7 @@ public sealed class FinanceEnvelopesPage : ContentPage
             await _api.FundAsync(e.Id, (long)Math.Round(usd * 100m));
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not fund."; }
     }
 
@@ -222,7 +222,7 @@ public sealed class FinanceEnvelopesPage : ContentPage
             await _api.ExpenseAsync(e.Id, (long)Math.Round(usd * 100m), string.IsNullOrWhiteSpace(memo) ? null : memo.Trim());
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not record expense."; }
     }
 
@@ -246,7 +246,7 @@ public sealed class FinanceEnvelopesPage : ContentPage
             await _api.TransferAsync(source.Id, target.Id, (long)Math.Round(usd * 100m));
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not transfer."; }
     }
 
@@ -280,7 +280,7 @@ public sealed class FinanceEnvelopesPage : ContentPage
                 Content = new ScrollView { Content = body }
             }));
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not load ledger."; }
     }
 
@@ -292,21 +292,21 @@ public sealed class FinanceEnvelopesPage : ContentPage
             await _api.ArchiveAsync(e.Id);
             await LoadAsync();
         }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not archive."; }
     }
 
     private async Task PauseAllowanceAsync(AllowanceDto a)
     {
         try { await _api.PauseAllowanceAsync(a.Id); await LoadAsync(); }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not pause allowance."; }
     }
 
     private async Task ResumeAllowanceAsync(AllowanceDto a)
     {
         try { await _api.ResumeAllowanceAsync(a.Id); await LoadAsync(); }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not resume allowance."; }
     }
 
@@ -314,7 +314,7 @@ public sealed class FinanceEnvelopesPage : ContentPage
     {
         if (!await DisplayAlert("End allowance", $"End {a.Name}?", "End", "Cancel")) return;
         try { await _api.EndAllowanceAsync(a.Id); await LoadAsync(); }
-        catch (FamilyApiException ex) { _status.Text = ex.Message; }
+        catch (FamilyApiException ex) { _status.Text = UserErrorMessage.From(ex); }
         catch { _status.Text = "Could not end allowance."; }
     }
 

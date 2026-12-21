@@ -131,7 +131,7 @@ public sealed class ShoppingPage : ContentPage
         }
         catch (Exception ex)
         {
-            _status.Text = ex is FamilyApiException ? ex.Message : "Could not load shopping. Check your connection and try again.";
+            _status.Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Could not load shopping. Check your connection and try again.";
         }
         finally { _loading = false; }
     }
@@ -248,7 +248,7 @@ public sealed class ShoppingPage : ContentPage
             _krogerResults.Children.Clear();
             _krogerResults.Children.Add(new Label
             {
-                Text = ex is FamilyApiException ? ex.Message : "Kroger search is temporarily unavailable.",
+                Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Kroger search is temporarily unavailable.",
                 FontSize = 12
             });
         }
@@ -284,7 +284,7 @@ public sealed class ShoppingPage : ContentPage
             _storeResults.Children.Clear();
             _storeResults.Children.Add(new Label
             {
-                Text = ex is FamilyApiException ? ex.Message : "Kroger store search is temporarily unavailable.",
+                Text = ex is FamilyApiException ? UserErrorMessage.From(ex) : "Kroger store search is temporarily unavailable.",
                 FontSize = 12
             });
         }
@@ -361,7 +361,7 @@ public sealed class ShoppingPage : ContentPage
             catch (Exception ex)
             {
                 await DisplayAlertAsync("Item not added",
-                    ex is FamilyApiException ? ex.Message : "Please try again.", "OK");
+                    ex is FamilyApiException ? UserErrorMessage.From(ex) : "Please try again.", "OK");
             }
         };
         stack.Children.Add(add);
@@ -403,7 +403,7 @@ public sealed class ShoppingPage : ContentPage
                             await Navigation.PopModalAsync();
                             await LoadAsync();
                         }
-                        catch (Exception ex) { await DisplayAlertAsync("Item not saved", ex is FamilyApiException ? ex.Message : "Please try again.", "OK"); }
+                        catch (Exception ex) { await DisplayAlertAsync("Item not saved", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Please try again.", "OK"); }
                     }) }
                 }
             }
@@ -435,7 +435,7 @@ public sealed class ShoppingPage : ContentPage
     private async Task RunActionAsync(Func<Task> action)
     {
         try { await action(); await LoadAsync(); }
-        catch (Exception ex) { await DisplayAlertAsync("Shopping not updated", ex is FamilyApiException ? ex.Message : "Please try again.", "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Shopping not updated", ex is FamilyApiException ? UserErrorMessage.From(ex) : "Please try again.", "OK"); }
     }
 
     private static Label SectionTitle(string value)
